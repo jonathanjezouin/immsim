@@ -231,3 +231,64 @@ const BODY_APPETITE_IDS = Object.keys(BODY_APPETITES);
 
 // Sleep cut-offs (M3): while sleeping, the segment is cut when one of these is reached.
 const BODY_SLEEP_WAKE = { bladder: 80, hunger: 90, restedBelow: 5 };
+
+// ---- Events and mood (M4) ----
+
+const BODY_MAX_EVENTS = 3; // events accepted per turn
+const BODY_MOOD_TURN_CAP = 30; // the positive (and the negative) mood change of one turn is capped at this
+const BODY_TRACKER_TURN_CAP = 40; // no tracker moves by more than this in a turn because of events
+const BODY_REPEAT_HOURS = 3; // the same event type again within this delay...
+const BODY_REPEAT_FACTOR = 0.5; // ...counts for this fraction
+const BODY_NEGATIVE_AMPLIFY = 1.3; // negative events when tired or stressed
+const BODY_AMPLIFY_FROM = 70; // sleepiness (felt) or stress above this amplifies negative events
+
+// Mood = baseline + sum of decaying event offsets - pressure of the unmet needs.
+const BODY_MOOD = {
+  baseline: 0, // slow morale: a later milestone
+  needTrackers: ["hunger", "thirst", "bladder", "sleepiness", "discomfort", "boredom", "stress"],
+  from: 50, // a need only weighs on mood above this value...
+  weight: 0.4, // ...by this many mood points per point above
+  cap: 50,
+};
+
+// Words the AI may use instead of a number for an intensity.
+const BODY_INTENSITY_WORDS = { light: 1, low: 1, small: 1, slight: 1, medium: 2, moderate: 2, noticeable: 2, high: 3, strong: 3, big: 3, intense: 3 };
+
+// Names the AI may use for an appetite (events with a target, e.g. a temptation).
+const BODY_APPETITE_ALIASES = {
+  craving: "craving", food: "craving", eat: "craving", eating: "craving",
+  desire: "desire", sex: "desire", sexual: "desire",
+  contactNeed: "contactNeed", contact: "contactNeed", company: "contactNeed",
+  solitudeNeed: "solitudeNeed", solitude: "solitudeNeed", alone: "solitudeNeed",
+  viceUrge: "viceUrge", vice: "viceUrge", habit: "viceUrge",
+};
+
+// Event catalogue. Arrays have one value per intensity (1, 2, 3).
+//   mood         offset added to the mood, which then decays with `halfLifeHours`
+//   effects      immediate change (points) of other trackers
+//   cue          temporary bump of an appetite (the `appetite` of the event, or `defaultAppetite`)
+//   mask         the displayed band of these trackers is lowered by `dropBands` for `minutes` (0 = no mask at that intensity)
+const BODY_EVENTS = {
+  humiliation: { mood: [-6, -12, -20], halfLifeHours: 6, effects: { stress: [4, 8, 14], willpower: [-3, -6, -10] } },
+  shame: { mood: [-5, -10, -16], halfLifeHours: 8, effects: { stress: [3, 6, 10] } },
+  pride: { mood: [6, 12, 18], halfLifeHours: 10, effects: { willpower: [3, 6, 10] } },
+  compliment: { mood: [5, 9, 14], halfLifeHours: 4, effects: {} },
+  warm_contact: { mood: [6, 11, 16], halfLifeHours: 5, effects: { stress: [-3, -6, -10], contactNeed: [-6, -12, -20] } },
+  laugh: { mood: [5, 8, 12], halfLifeHours: 3, effects: { boredom: [-5, -10, -18] } },
+  conflict: { mood: [-6, -12, -20], halfLifeHours: 6, effects: { stress: [5, 10, 16] } },
+  rejection: { mood: [-8, -14, -24], halfLifeHours: 12, effects: { stress: [4, 8, 14] } },
+  small_success: { mood: [4, 8, 12], halfLifeHours: 4, effects: {} },
+  setback: { mood: [-5, -10, -16], halfLifeHours: 5, effects: { stress: [3, 6, 10] } },
+  relief: { mood: [5, 9, 14], halfLifeHours: 3, effects: { stress: [-8, -14, -22] } },
+  treat: { mood: [4, 8, 12], halfLifeHours: 2, effects: { discomfort: [-3, -6, -9] } },
+  scare: { mood: [-4, -8, -14], halfLifeHours: 1, effects: { stress: [8, 16, 28] },
+    mask: { trackers: ["sleepiness", "hunger"], dropBands: 2, minutes: [0, 15, 30] } },
+  worry: { mood: [-3, -7, -12], halfLifeHours: 4, effects: { stress: [3, 6, 10] } },
+  pressure: { mood: [-2, -5, -9], halfLifeHours: 3, effects: { stress: [3, 6, 10], willpower: [-2, -4, -8] } },
+  pain_sharp: { mood: [-3, -7, -12], halfLifeHours: 2, effects: { discomfort: [10, 20, 35] } },
+  unpleasant_sensation: { mood: [-2, -5, -8], halfLifeHours: 1.5, effects: { discomfort: [4, 8, 14] } },
+  pleasant_sensation: { mood: [3, 6, 9], halfLifeHours: 1.5, effects: { discomfort: [-4, -8, -14] } },
+  temptation: { mood: null, effects: {}, cue: [10, 20, 35], defaultAppetite: "craving" },
+  exhaustion_spike: { mood: [-2, -5, -9], halfLifeHours: 2, effects: { sleepiness: [8, 16, 28] } },
+};
+const BODY_EVENT_IDS = Object.keys(BODY_EVENTS);

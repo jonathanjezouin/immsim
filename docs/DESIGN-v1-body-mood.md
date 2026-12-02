@@ -88,6 +88,7 @@ An **appetite** is an urge that builds up by itself, can be triggered by cues, c
 - `event_offsets`: each event adds an offset that decays with its own half-life (§6).
 - `need_pressure`: `k × (excess over 50 of the worst needs: hunger, thirst, bladder, sleepiness, discomfort, boredom, stress)`, so unmet needs weigh on mood continuously.
 - Reactivity and fatigue amplify negative offsets (×1.3 when `sleepiness` or `stress` > 70).
+- `values.mood` is **derived**: it is recomputed from the offsets and the needs every time the clock is applied (`updateBands(state, clockMs)`), so it cannot be set by hand in a running game. Need pressure is `0.4 × (value − 50)` per need above 50, capped at 50 points in total.
 
 ### 2.5 Signifiers (what the player reads)
 
@@ -215,8 +216,10 @@ An event is a **qualitative tag** with intensity 1..3. The app maps it to deltas
 | `temptation` | cue for craving | – | – | craving +10 / +20 / +35 |
 | `exhaustion_spike` | sudden weariness | −2 / −5 / −9 | 2 h | sleepiness + |
 
+**Reading the table.** The intensity may be given as 1–3, a digit string or a word (light/medium/strong…); numbers are rounded and capped at 3, 0 or below is ignored. A `temptation` targets an appetite (`appetite`: food, sex, contact, solitude, vice; default food) and is a **cue** (temporary bump), not a stored value. Effects on an appetite the hero does not have are skipped. A mask exists from intensity 2 (`scare`: 15 min at 2, 30 min at 3) and lowers the displayed band by 2; the band the AI and the player see is the lowered one, the real value keeps running, and the return of the true band is reported as a crossing. Giving in to an urge with a guilt-prone hero applies a light `shame` (intensity 1).
+
 **Caps and safeguards:**
-- Max 3 events per turn; total mood change per turn clamped to ±30; a single tracker never changes by more than 40 points in a turn from events.
+- Max 3 events per turn; the positive and the negative mood totals of a turn are each clamped to 30 (a good and a bad event in the same turn do not cancel the cap); a single tracker never changes by more than 40 points in a turn from events.
 - Amplifiers: negative events ×1.3 when `sleepiness` or `stress` > 70 and ×(emotional reactivity) for the hero.
 - Diminishing returns: the same type again within 3 h counts for 50 %.
 - **Override**: a strong event (intensity 3) can `mask` the displayed band of other trackers for a time (`scare` masks fatigue/hunger for ~30 min). The real values continue underneath.

@@ -1,10 +1,15 @@
-// Body / mood module (v1, milestones M1-M3): state, hero traits and temperament, signifiers, time integration, appetites. Pure logic: no DOM, no AI.
+// Body / mood module (v1, milestones M1-M4): state, hero traits and temperament, signifiers, time integration, appetites, events and mood. Pure logic: no DOM, no AI.
 // Data and tuning are in body-data.js; randomness comes from a seeded Rng (rng.js).
 //
 // State shape (JSON-friendly, goes into snapshots and exports):
 //   { version, values: { <trackerId>: number }, hero: { metabolism, bladder, sensitivity, reactivity, selfControl,
 //     chronotypeShiftHours, guiltProne, adult, appetites: { <urgeTrackerId>: level }, viceKind },
-//     bands: { <trackerId>: bandIndex }, circadian, cues: { <urgeTrackerId>: number } }
+//     bands: { <trackerId>: bandIndex }, circadian, cues: { <urgeTrackerId>: number },
+//     offsets: [{ type, startMs, amount, halfLifeHours }]   decaying mood offsets of events
+//     masks: [{ tracker, startMs, untilMs, drop }]          perception filters (displayed band lowered)
+//     maskDrop: { <trackerId>: bands }                      active masks at the last updateBands
+//     recent: [{ type, atMs }]                              recent events, for the diminishing returns }
+// `values.mood` is DERIVED (offsets and need pressure): it is recomputed by updateBands(state, clockMs).
 // `bands` remembers the displayed band of each tracker so that the hysteresis works between calls.
 // `circadian` is the current circadian offset of the felt sleepiness (it depends on the clock, see updateBands).
 
@@ -57,19 +62,61 @@ const Body = (() => {
     return clamp(v, t.min, t.max);
   }
 
-  // Recomputes the displayed band of every tracker, starting from the remembered ones. With a clock, the circadian
-  // offset is refreshed first.
+  // ---- Mood, masks ----
+
+  // Mood from the decaying event offsets and the pressure of the unmet needs (see BODY_MOOD).
+  function computeMood(state, clockMs) {
+    let m = BODY_MOOD.baseline;
+    for (const o of state.offsets || []) {
+      const ageHours = Math.max(0, clockMs - o.startMs) / 3600000;
+      m += o.amount * Math.pow(0.5, ageHours / o.halfLifeHours);
+    }
+    let pressure = 0;
+    for (const id of BODY_MOOD.needTrackers) pressure += BODY_MOOD.weight * Math.max(0, felt(state, id) - BODY_MOOD.from);
+    return m - Math.min(pressure, BODY_MOOD.cap);
+  }
+
+  // For each tracker, how many bands the active masks lower its displayed band by (the largest one).
+  function activeMaskDrops(state, clockMs) {
+    const drops = {};
+    for (const m of state.masks || []) {
+      if (m.startMs <= clockMs && clockMs < m.untilMs) drops[m.tracker] = Math.max(drops[m.tracker] || 0, m.drop);
+    }
+    return drops;
+  }
+
+  // Forgets what has no effect any more: offsets long decayed, expired masks, old recent events.
+  function prune(state, clockMs) {
+    state.offsets = (state.offsets || []).filter((o) => clockMs - o.startMs <= 8 * o.halfLifeHours * 3600000);
+    state.masks = (state.masks || []).filter((m) => m.untilMs > clockMs);
+    state.recent = (state.recent || []).filter((r) => clockMs - r.atMs < BODY_REPEAT_HOURS * 3600000);
+  }
+
+  // The band the player sees: the real band, lowered while a perception mask is active.
+  function shownBand(state, id) {
+    const band = Number.isInteger(state.bands[id]) ? state.bands[id] : bandIndex(id, felt(state, id));
+    return Math.max(0, band - ((state.maskDrop && state.maskDrop[id]) || 0));
+  }
+
+  // Recomputes the displayed band of every tracker, starting from the remembered ones. With a clock, the clock-dependent
+  // parts are refreshed first: the circadian offset, the active masks, the mood (and old events are forgotten).
   function updateBands(state, clockMs) {
-    if (clockMs !== undefined) state.circadian = circadian(clockMs, state.hero);
+    if (clockMs !== undefined) {
+      state.circadian = circadian(clockMs, state.hero);
+      state.maskDrop = activeMaskDrops(state, clockMs);
+      const t = BODY_TRACKER_BY_ID.mood;
+      state.values.mood = clamp(computeMood(state, clockMs), t.min, t.max);
+      prune(state, clockMs);
+    }
     for (const t of BODY_TRACKERS) state.bands[t.id] = bandIndex(t.id, felt(state, t.id), state.bands[t.id]);
     return state;
   }
 
-  // Trackers that are not in a neutral band: [{ id, band, label }], in the order of BODY_TRACKERS.
+  // Trackers that are not in a neutral (displayed) band: [{ id, band, label }], in the order of BODY_TRACKERS.
   function signifiers(state) {
     const out = [];
     for (const t of BODY_TRACKERS) {
-      const band = Number.isInteger(state.bands[t.id]) ? state.bands[t.id] : bandIndex(t.id, felt(state, t.id));
+      const band = shownBand(state, t.id);
       const label = t.bands[band].label;
       if (label) out.push({ id: t.id, band, label });
     }
@@ -141,14 +188,136 @@ const Body = (() => {
     return true;
   }
 
-  // The hero gives in to an urge: it drops at once. `guilt` tells the mood module that a guilt-prone hero regrets it.
-  function giveIn(state, id) {
+  // The hero gives in to an urge: it drops at once. `guilt` says that a guilt-prone hero regrets it; with `clockMs`, the
+  // regret is applied as a light `shame` event (mood offset). Works in place, like `set`.
+  function giveIn(state, id, clockMs) {
     if (!hasAppetite(state, id)) return { ok: false, relieved: 0, guilt: false };
     const before = state.values[id];
     state.values[id] = before * BODY_GIVE_IN_FACTOR;
     state.cues[id] = 0;
     state.bands[id] = bandIndex(id, felt(state, id), state.bands[id]);
-    return { ok: true, relieved: before - state.values[id], guilt: !!state.hero.guiltProne && !!BODY_APPETITES[id].guiltIfProne };
+    const guilt = !!state.hero.guiltProne && !!BODY_APPETITES[id].guiltIfProne;
+    if (guilt && Number.isFinite(clockMs)) {
+      for (const key of ["offsets", "masks", "recent"]) if (!Array.isArray(state[key])) state[key] = [];
+      applyEventsInto(state, [{ type: "shame", intensity: 1 }], clockMs);
+      updateBands(state, clockMs);
+    }
+    return { ok: true, relieved: before - state.values[id], guilt };
+  }
+
+  // ---- Events (M4) ----
+
+  function shownBands(state) {
+    const out = {};
+    for (const t of BODY_TRACKERS) out[t.id] = shownBand(state, t.id);
+    return out;
+  }
+
+  // The changes of displayed band between a previous `shownBands` and the current state: [{ id, from, to, up }].
+  function bandChanges(previous, state) {
+    const out = [];
+    for (const t of BODY_TRACKERS) {
+      const to = shownBand(state, t.id);
+      if (to !== previous[t.id]) out.push({ id: t.id, from: previous[t.id], to, up: to > previous[t.id] });
+    }
+    return out;
+  }
+
+  // Raw events from the AI -> { events, ignored }. A clean event is { type, intensity (1..3), appetite }.
+  // Never throws. Unknown types, unusable intensities and events beyond BODY_MAX_EVENTS are ignored, with a reason.
+  function normalizeEvents(raw) {
+    const events = [];
+    const ignored = [];
+    for (const item of Array.isArray(raw) ? raw : []) {
+      if (!item || typeof item !== "object") { ignored.push({ reason: "not an object", raw: item }); continue; }
+      const type = typeof item.type === "string" ? item.type.trim() : "";
+      if (!BODY_EVENTS[type]) { ignored.push({ reason: "unknown type", type }); continue; }
+      let intensity = item.intensity;
+      if (typeof intensity === "string") {
+        const word = intensity.trim().toLowerCase();
+        intensity = BODY_INTENSITY_WORDS[word] !== undefined ? BODY_INTENSITY_WORDS[word] : Number(word);
+      }
+      if (typeof intensity !== "number" || !Number.isFinite(intensity) || Math.round(intensity) < 1) { ignored.push({ reason: "invalid intensity", type }); continue; }
+      intensity = Math.min(3, Math.round(intensity));
+      if (events.length >= BODY_MAX_EVENTS) { ignored.push({ reason: "too many events", type }); continue; }
+      const alias = typeof item.appetite === "string" ? BODY_APPETITE_ALIASES[item.appetite.trim()] : undefined;
+      events.push({ type, intensity, appetite: alias || BODY_EVENTS[type].defaultAppetite || null });
+    }
+    return { events, ignored };
+  }
+
+  // Applies events to `state` IN PLACE (see applyEvents, which works on a copy). Returns { applied, ignored }.
+  function applyEventsInto(state, rawEvents, clockMs) {
+    const { events, ignored } = normalizeEvents(rawEvents);
+    const hero = state.hero;
+    updateBands(state, clockMs); // time-dependent parts first (decayed mood, expired masks, circadian)
+    const amplify = felt(state, "sleepiness") > BODY_AMPLIFY_FROM || state.values.stress > BODY_AMPLIFY_FROM;
+    const repeatMs = BODY_REPEAT_HOURS * 3600000;
+
+    // 1. Mood amounts, then the caps on the positive and on the negative total of the turn.
+    const planned = events.map((ev) => {
+      const def = BODY_EVENTS[ev.type];
+      const repeated = state.recent.some((r) => r.type === ev.type && clockMs - r.atMs >= 0 && clockMs - r.atMs < repeatMs);
+      state.recent.push({ type: ev.type, atMs: clockMs }); // so a repeat in the same turn counts too
+      const factor = repeated ? BODY_REPEAT_FACTOR : 1;
+      let mood = def.mood ? def.mood[ev.intensity - 1] * factor * hero.reactivity : 0;
+      if (mood < 0 && amplify) mood *= BODY_NEGATIVE_AMPLIFY;
+      return { ev, def, factor, mood };
+    });
+    const positive = planned.reduce((a, p) => a + Math.max(0, p.mood), 0);
+    const negative = planned.reduce((a, p) => a + Math.min(0, p.mood), 0);
+    const positiveScale = positive > BODY_MOOD_TURN_CAP ? BODY_MOOD_TURN_CAP / positive : 1;
+    const negativeScale = negative < -BODY_MOOD_TURN_CAP ? -BODY_MOOD_TURN_CAP / negative : 1;
+
+    // 2. Effects, offsets, masks.
+    const moved = {}; // points moved per tracker this turn, for the per-tracker cap
+    const room = (id, wanted) => {
+      const allowed = Math.max(0, BODY_TRACKER_TURN_CAP - (moved[id] || 0));
+      const used = Math.min(Math.abs(wanted), allowed);
+      moved[id] = (moved[id] || 0) + used;
+      return Math.sign(wanted) * used;
+    };
+    const applied = [];
+    for (const p of planned) {
+      const { ev, def, factor } = p;
+      const mood = p.mood * (p.mood > 0 ? positiveScale : negativeScale);
+      const entry = { type: ev.type, intensity: ev.intensity, factor, mood, effects: {}, cue: null, mask: 0 };
+      if (mood !== 0) state.offsets.push({ type: ev.type, startMs: clockMs, amount: mood, halfLifeHours: def.halfLifeHours });
+      for (const id of Object.keys(def.effects)) {
+        if (BODY_TRACKER_BY_ID[id].kind === "urge" && !hasAppetite(state, id)) continue; // nothing to relieve
+        const delta = room(id, def.effects[id][ev.intensity - 1] * factor);
+        const before = state.values[id];
+        state.values[id] = clamp(before + delta, BODY_TRACKER_BY_ID[id].min, BODY_TRACKER_BY_ID[id].max);
+        entry.effects[id] = state.values[id] - before;
+      }
+      if (def.cue) {
+        const id = ev.appetite;
+        const amount = room(id, def.cue[ev.intensity - 1] * factor);
+        entry.cue = cue(state, id, amount) ? { appetite: id, amount } : null;
+      }
+      if (def.mask && def.mask.minutes[ev.intensity - 1] > 0) {
+        const minutes = def.mask.minutes[ev.intensity - 1];
+        for (const id of def.mask.trackers) state.masks.push({ tracker: id, startMs: clockMs, untilMs: clockMs + minutes * 60000, drop: def.mask.dropBands });
+        entry.mask = minutes;
+      }
+      applied.push(entry);
+    }
+    return { applied, ignored };
+  }
+
+  // Applies the events reported by the AI at `clockMs`. Returns a modified copy:
+  // { state, applied, ignored, crossings, journal }. Never throws on bad events.
+  function applyEvents(state, rawEvents, clockMs) {
+    const next = clone(state);
+    for (const key of ["offsets", "masks", "recent"]) if (!Array.isArray(next[key])) next[key] = [];
+    const moodBefore = next.values.mood;
+    updateBands(next, clockMs);
+    const previous = shownBands(next);
+    const { applied, ignored } = applyEventsInto(next, rawEvents, clockMs);
+    updateBands(next, clockMs);
+    const crossings = bandChanges(previous, next).map((c) => ({ ...c, atMs: clockMs, segment: null }));
+    const journal = { atMs: clockMs, moodBefore, moodAfter: next.values.mood, applied: clone(applied), ignored: clone(ignored) };
+    return { state: next, applied, ignored, crossings, journal };
   }
 
   // ---- Time integration (M2) ----
@@ -333,13 +502,9 @@ const Body = (() => {
           v.willpower = clamp(v.willpower - (drain * hours) / hero.selfControl, 0, 100);
         }
 
-        const previous = { ...next.bands };
+        const previous = shownBands(next);
         updateBands(next, stepEnd);
-        for (const tr of BODY_TRACKERS) {
-          if (next.bands[tr.id] !== previous[tr.id]) {
-            crossings.push({ id: tr.id, from: previous[tr.id], to: next.bands[tr.id], up: next.bands[tr.id] > previous[tr.id], atMs: stepEnd, segment: segIndex });
-          }
-        }
+        for (const c of bandChanges(previous, next)) crossings.push({ ...c, atMs: stepEnd, segment: segIndex });
         t = stepEnd;
         doneMinutes = (t - segStart) / 60000;
 
@@ -429,7 +594,7 @@ const Body = (() => {
     const wake = S.usualWakeHour + hero.chronotypeShiftHours;
     const awake = Math.min((h - wake + 24) % 24, S.maxHoursAwake);
 
-    const state = { version: VERSION, values: {}, hero, bands: {}, circadian: 0, cues: {} };
+    const state = { version: VERSION, values: {}, hero, bands: {}, circadian: 0, cues: {}, offsets: [], masks: [], maskDrop: {}, recent: [] };
     const startValues = {
       hunger: sinceMeal * BODY_TRACKER_BY_ID.hunger.baseDriftPerHour * hero.metabolism + jitter(),
       thirst: sinceMeal * 6 * hero.metabolism + jitter(),
@@ -463,7 +628,7 @@ const Body = (() => {
   // Out-of-range values are clamped; bad hero traits get neutral defaults; bands are kept if valid, else recomputed.
   function sanitize(raw) {
     if (!raw || typeof raw !== "object" || !raw.values || typeof raw.values !== "object") return null;
-    const state = { version: VERSION, values: {}, hero: {}, bands: {}, circadian: 0, cues: {} };
+    const state = { version: VERSION, values: {}, hero: {}, bands: {}, circadian: 0, cues: {}, offsets: [], masks: [], maskDrop: {}, recent: [] };
     if (typeof raw.circadian === "number" && Number.isFinite(raw.circadian)) {
       const limit = BODY_CIRCADIAN.a1 + BODY_CIRCADIAN.a2;
       state.circadian = clamp(raw.circadian, -limit, limit);
@@ -503,6 +668,23 @@ const Body = (() => {
       state.cues[id] = typeof c === "number" && Number.isFinite(c) ? clamp(c, 0, BODY_CUE_MAX) : 0;
       if ((BODY_APPETITE_STRENGTH[state.hero.appetites[id]] || 0) === 0) { state.values[id] = 0; state.cues[id] = 0; }
     }
+    const num2 = (v) => typeof v === "number" && Number.isFinite(v);
+    for (const o of Array.isArray(raw.offsets) ? raw.offsets.slice(0, 60) : []) {
+      if (o && BODY_EVENTS[o.type] && num2(o.startMs) && num2(o.amount) && num2(o.halfLifeHours) && o.halfLifeHours > 0) {
+        state.offsets.push({ type: o.type, startMs: o.startMs, amount: clamp(o.amount, -100, 100), halfLifeHours: o.halfLifeHours });
+      }
+    }
+    for (const m of Array.isArray(raw.masks) ? raw.masks.slice(0, 20) : []) {
+      if (m && BODY_TRACKER_BY_ID[m.tracker] && num2(m.startMs) && num2(m.untilMs) && num2(m.drop) && m.drop >= 1) {
+        state.masks.push({ tracker: m.tracker, startMs: m.startMs, untilMs: m.untilMs, drop: Math.min(4, Math.round(m.drop)) });
+      }
+    }
+    for (const r of Array.isArray(raw.recent) ? raw.recent.slice(0, 20) : []) {
+      if (r && BODY_EVENTS[r.type] && num2(r.atMs)) state.recent.push({ type: r.type, atMs: r.atMs });
+    }
+    if (raw.maskDrop && typeof raw.maskDrop === "object") {
+      for (const id of Object.keys(raw.maskDrop)) if (BODY_TRACKER_BY_ID[id] && num2(raw.maskDrop[id]) && raw.maskDrop[id] >= 1) state.maskDrop[id] = Math.min(4, Math.round(raw.maskDrop[id]));
+    }
     const rawBands = raw.bands && typeof raw.bands === "object" ? raw.bands : {};
     for (const t of BODY_TRACKERS) {
       const b = rawBands[t.id];
@@ -512,7 +694,8 @@ const Body = (() => {
   }
 
   return {
-    VERSION, init, set, add, cue, giveIn, bandIndex, updateBands, felt, circadian, signifiers, pressures, toPrompt,
+    VERSION, init, set, add, cue, giveIn, bandIndex, updateBands, felt, circadian, shownBand, signifiers, pressures, toPrompt,
+    normalizeEvents, applyEvents,
     normalizeSegments, compatible, sleepQuality, integrate, snapshot, restore, sanitize,
   };
 })();

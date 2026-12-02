@@ -99,7 +99,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate.** Green, and a scripted "obsessive hunger evening" test (resist, resist, give in) behaves as described in the design.
 
-## M4 – Events and mood
+## M4 – Events and mood (done)
 
 **Goal.** Qualitative events from the AI become capped, decaying effects; mood is derived.
 
