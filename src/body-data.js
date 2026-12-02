@@ -31,6 +31,14 @@ const BODY_TRACKERS = [
     bands: needBands(["a bit tense", "stressed", "very tense, on edge", "overwhelmed"]) },
   { id: "craving", kind: "urge", min: 0, max: 100, baseDriftPerHour: 0,
     bands: needBands(["a small urge to eat", "an urge to eat", "a strong urge to eat", "an obsessive urge to eat"]) },
+  { id: "desire", kind: "urge", min: 0, max: 100, baseDriftPerHour: 0,
+    bands: needBands(["a faint stirring of desire", "thoughts drifting toward desire", "strong desire", "consumed by desire"]) },
+  { id: "contactNeed", kind: "urge", min: 0, max: 100, baseDriftPerHour: 0,
+    bands: needBands(["a wish for company", "missing contact with people", "aching for company", "painfully lonely"]) },
+  { id: "solitudeNeed", kind: "urge", min: 0, max: 100, baseDriftPerHour: 0,
+    bands: needBands(["a wish for some quiet", "needing time alone", "craving solitude", "unable to stand people any longer"]) },
+  { id: "viceUrge", kind: "urge", min: 0, max: 100, baseDriftPerHour: 0,
+    bands: needBands(["a faint itch for the habit", "an urge to indulge the habit", "a strong urge to indulge the habit", "an obsessive urge to indulge the habit"]) },
   // A reserve: 100 = full. Displayed when it gets low (inverse scale).
   { id: "willpower", kind: "reserve", min: 0, max: 100, baseDriftPerHour: 6, inverse: true,
     bands: needBands(["a little worn down", "running low on willpower", "willpower nearly gone", "no willpower left"]) },
@@ -104,9 +112,9 @@ const BODY_SLEEP_QUALITY = {
 // spread over the segment: eat / drink (amount by portion) or toilet (bladder goes to 0).
 const BODY_ACTIVITIES = {
   idle: { minutes: [5, 60], channels: ["body"], rates: { boredom: 8, stress: -3, discomfort: -3 } },
-  sleep: { minutes: [180, 600], channels: ["body"], sleeping: true,
+  sleep: { minutes: [180, 600], channels: ["body"], sleeping: true, minSleepMinutes: 180,
     rates: { hunger: 3, thirst: 3, bladder: 3, sleepiness: -12, boredom: -10, stress: -8, discomfort: -8, willpower: 10 } },
-  nap: { minutes: [15, 90], channels: ["body"], sleeping: true,
+  nap: { minutes: [15, 90], channels: ["body"], sleeping: true, minSleepMinutes: 20,
     rates: { hunger: 3, thirst: 3, bladder: 4, sleepiness: -8, boredom: -5, stress: -5, discomfort: -5, willpower: 4 } },
   walk: { minutes: [5, 60], channels: ["body", "eyes"],
     rates: { hunger: 10, thirst: 12, sleepiness: 5, boredom: -4, stress: -3, discomfort: 6, willpower: 2 } },
@@ -150,3 +158,76 @@ const BODY_ACTIVITY_IDS = Object.keys(BODY_ACTIVITIES);
 
 // The trackers moved by the integration in M2. `craving` and `mood` are derived in later milestones.
 const BODY_INTEGRATED_TRACKERS = ["hunger", "thirst", "bladder", "sleepiness", "discomfort", "boredom", "stress", "willpower"];
+
+// ---- Appetites and temperament (M3) ----
+
+// Levels of an appetite in a character's temperament sheet, and how strongly they scale the build-up of the urge.
+const BODY_APPETITE_LEVELS = ["none", "low", "normal", "marked", "obsessive"];
+const BODY_APPETITE_STRENGTH = { none: 0, low: 0.5, normal: 1, marked: 1.6, obsessive: 2.5 };
+const BODY_VICE_KINDS = ["tobacco", "alcohol", "gambling"];
+const BODY_LOW_SELF_CONTROL = 0.95; // below this self-control, marked and obsessive levels are more likely
+const BODY_LOW_SELF_CONTROL_BOOST = 1.5; // weight multiplier for marked and obsessive levels
+
+// Resisting: while an urge is above `from` and the hero is awake, willpower drains by (urge - from) * rate per hour.
+const BODY_RESIST = { from: 50, drainPerPointHour: 0.6, pressureFrom: 60, lowWillpower: 35, holdBackUrge: 40 };
+const BODY_CUE_MAX = 50;
+const BODY_GIVE_IN_FACTOR = 0.2; // an urge keeps this fraction of its value after the hero gives in
+
+// Every appetite is an urge tracker. Rates are per hour (before strength).
+//   rise        constant build-up (awake)          drivers: trackers pushing the build-up up: weight * clamp((value-from)/span, 0, 1.2)
+//   amplifiers  weight * (tracker value / 100) added to a multiplier; `lowWillpower` adds weight * (1 - willpower/100)
+//   suppress    penalties that cut the build-up (same shape as the sleep quality penalties)
+//   sleepFactor build-up multiplier while sleeping   activityRates  absolute change per hour for some activities
+//   decay       natural fade per hour                relievedByEffect  eat: urge relief = hunger relief * factor
+//   table       probability of each level when a character is drawn (none missing = never)
+const BODY_APPETITES = {
+  craving: {
+    label: "the urge to eat", guiltIfProne: true, rise: 0, decay: 4, sleepFactor: 0, cueHalfLifeHours: 1,
+    drivers: [{ tracker: "hunger", from: 15, span: 60, weight: 12 }],
+    amplifiers: { stress: 0.3, boredom: 0.3, sleepiness: 0.2, lowWillpower: 0.4 },
+    suppress: [], activityRates: {}, relievedByEffect: { eat: 1.2 },
+    table: { low: 0.15, normal: 0.6, marked: 0.2, obsessive: 0.05 },
+  },
+  desire: {
+    label: "desire", guiltIfProne: true, rise: 3.5, decay: 0.5, sleepFactor: 0.3, cueHalfLifeHours: 1,
+    drivers: [],
+    amplifiers: { boredom: 0.2, lowWillpower: 0.3 },
+    suppress: [
+      { tracker: "sleepiness", from: 80, span: 20, weight: 0.6 },
+      { tracker: "discomfort", from: 60, span: 40, weight: 0.5 },
+      { tracker: "hunger", from: 80, span: 20, weight: 0.4 },
+      { tracker: "stress", from: 70, span: 30, weight: 0.5 },
+    ],
+    activityRates: { exercise_hard: -3, exercise_light: -1 }, relievedByEffect: {},
+    table: { none: 0.05, low: 0.25, normal: 0.45, marked: 0.2, obsessive: 0.05 },
+  },
+  contactNeed: {
+    label: "the need for company", rise: 2.5, decay: 0.5, sleepFactor: 0.2, cueHalfLifeHours: 1,
+    drivers: [],
+    amplifiers: { stress: 0.2 },
+    suppress: [],
+    activityRates: { chat_light: -14, chat_tense: -4, shop: -3, class_listen: -1 }, relievedByEffect: {},
+    table: { none: 0.02, low: 0.2, normal: 0.5, marked: 0.23, obsessive: 0.05 },
+  },
+  solitudeNeed: {
+    label: "the need to be alone", rise: 1, decay: 0.5, sleepFactor: 0, cueHalfLifeHours: 1,
+    drivers: [],
+    amplifiers: { stress: 0.3 },
+    suppress: [],
+    activityRates: { chat_light: 5, chat_tense: 9, transit: 4, shop: 4, class_listen: 3, desk_work: 1.5, idle: -6, hobby: -4, screen_leisure: -4, sleep: -3, walk: -2 },
+    relievedByEffect: {},
+    table: { none: 0.02, low: 0.2, normal: 0.5, marked: 0.23, obsessive: 0.05 },
+  },
+  viceUrge: {
+    label: "the urge to indulge the habit", guiltIfProne: true, rise: 3, decay: 0.5, sleepFactor: 0.2, cueHalfLifeHours: 1,
+    drivers: [],
+    amplifiers: { stress: 0.4, boredom: 0.4, lowWillpower: 0.4 },
+    suppress: [],
+    activityRates: {}, relievedByEffect: {},
+    table: { none: 0.6, low: 0.1, normal: 0.15, marked: 0.12, obsessive: 0.03 },
+  },
+};
+const BODY_APPETITE_IDS = Object.keys(BODY_APPETITES);
+
+// Sleep cut-offs (M3): while sleeping, the segment is cut when one of these is reached.
+const BODY_SLEEP_WAKE = { bladder: 80, hunger: 90, restedBelow: 5 };

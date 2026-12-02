@@ -11,7 +11,7 @@ const {
 } = app;
 
 const at = (h, m = 0) => Date.UTC(1995, 2, 14, h, m);
-const NEUTRAL = { hunger: 0, thirst: 0, bladder: 0, sleepiness: 0, discomfort: 0, boredom: 0, stress: 0, craving: 0, willpower: 100, mood: 0 };
+const NEUTRAL = { hunger: 0, thirst: 0, bladder: 0, sleepiness: 0, discomfort: 0, boredom: 0, stress: 0, craving: 0, desire: 0, contactNeed: 0, solitudeNeed: 0, viceUrge: 0, willpower: 100, mood: 0 };
 const PLAIN_HERO = { metabolism: 1, bladder: 1, sensitivity: 1, reactivity: 1, selfControl: 1, chronotypeShiftHours: 0, guiltProne: false };
 
 // A body with exact values and a neutral hero (all multipliers 1), bands computed fresh at `clockMs`.
@@ -19,7 +19,7 @@ function makeBody(values = {}, { clockMs = at(10), hero = {} } = {}) {
   const state = Body.sanitize({ values: { ...NEUTRAL, ...values }, hero: { ...PLAIN_HERO, ...hero } });
   return Body.updateBands(state, clockMs);
 }
-const run = (state, segments, clockMs = at(10), options = { variance: false }) => Body.integrate(state, segments, clockMs, Rng.create(1), options);
+const run = (state, segments, clockMs = at(10), options = { variance: false, interrupt: false }) => Body.integrate(state, segments, clockMs, Rng.create(1), options);
 const base = (id) => BODY_TRACKER_BY_ID[id].baseDriftPerHour;
 const near = (actual, expected, tolerance = 1e-6, label = "") => assert.ok(Math.abs(actual - expected) <= tolerance, `${label} expected ${expected}, got ${actual}`);
 

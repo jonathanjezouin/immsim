@@ -78,21 +78,24 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate.** All of the above green; the design's "arrival in the evening" scenario (§10 of the design) reproduces the expected band changes in a test.
 
-## M3 – Craving, willpower and interruptions
+## M3 – Appetites, willpower and interruptions (done)
 
-**Goal.** The obsessive-urge mechanism and the cutting of long segments.
+**Goal.** A generic appetite engine (food first, then desire, contact, solitude, vice) driven by a per-character temperament sheet, the willpower cost of resisting, and the cutting of long segments.
 
 **Work**
-- Craving derivation (`f(hunger)` + cue + amplifiers) and the willpower drain while resisting; the "can no longer hold back" fact when willpower hits 0.
-- Interruption rules in `integrate`: during `sleep` cut on bladder > 80, hunger > 90, alarm (a scheduled wake time passed in the call), or enough recovery after the minimum duration. Return the elapsed time and the cut reason.
-- `Body.consumeCraving` (giving in) and its guilt flag.
+- Data: four new urge trackers (`desire`, `contactNeed`, `solitudeNeed`, `viceUrge`) next to `craving`; `BODY_APPETITES` (rise, drivers, amplifiers, suppression, activity rates, relief, cue half-life, probability table), levels and strengths, kinds of vice.
+- Temperament sheet drawn in `Body.init` from the seeded RNG (levels per appetite, at most one obsessive, correlation with self-control, vice kind, `adult` flag); validated in `sanitize`.
+- Appetite dynamics inside `integrate` (rise, drivers, amplifiers, suppression, activity rates, decay, cues) and the willpower drain while resisting.
+- `Body.cue` (temporary bump), `Body.giveIn` (+ guilt flag), `Body.pressures` and the "Pressures:" line of `toPrompt`, including "can no longer hold back" at 0 willpower.
+- Interruptions in `integrate` while sleeping: bladder > 80, hunger > 90, alarm (`options.alarmMs`), rested (after a minimum duration). The call returns `interrupted: { reason, segment, atMs, minutesDone, minutesPlanned }`, stops there (later segments are not applied) and `elapsedMinutes` is the real elapsed time. Resolution is the sub-step (15 min), except for the alarm which cuts exactly. `options.interrupt: false` turns this off (pure integration tests).
 
 **Tests**
-- Craving rises with hunger; stress, boredom, tiredness and low willpower increase it; with all low it stays near its floor.
-- Resisting for 30 min at craving 70 drains willpower proportionally; at 0 willpower the next prompt contains the "can no longer hold back" fact and not before.
-- Resting restores willpower at the documented rate.
-- A planned 8 h sleep from a full bladder is cut at the right minute with reason `bladder`; with a wake alarm at 06:40 it is cut exactly there; the elapsed time is what the clock must advance by.
-- Giving in lowers craving at once; the guilt penalty applies only to heroes with the flag.
+- Temperament: deterministic per seed; most characters have no obsessive appetite; never more than one; probabilities roughly respected over 2000 seeds; `none` appetites stay at 0 forever; low self-control makes marked/obsessive levels more frequent; a non-adult character can never have desire.
+- Dynamics: food urge rises with hunger and with stress/boredom/tiredness/low willpower, and stays near its floor when all are low; strength scales the speed (obsessive ≫ low); contact urge rises alone and falls when chatting while solitude does the opposite; desire is suppressed by exhaustion and pain; vice urge amplified by stress.
+- Willpower: resisting at urge 70 for 30 min drains in proportion; self-control scales the drain; resting restores it; at 0 willpower the prompt contains "can no longer hold back" and not before; the prompt never contains numbers.
+- Cues bump the felt urge and fade with their half-life; giving in drops the urge at once; the guilt flag only for guilt-prone heroes.
+- Interruptions: sleep from a full bladder cut with reason `bladder` within one sub-step of the exact time; alarm at 06:40 cuts exactly there; rested cut after the minimum duration; the elapsed minutes are the real ones; later segments dropped; `interrupt: false` restores the old behaviour.
+- Properties: values stay in range over random sequences including all new trackers.
 
 **Gate.** Green, and a scripted "obsessive hunger evening" test (resist, resist, give in) behaves as described in the design.
 

@@ -1,9 +1,10 @@
-// Body / mood module (v1, milestones M1-M2): state, hero traits, signifiers, time integration. Pure logic: no DOM, no AI.
+// Body / mood module (v1, milestones M1-M3): state, hero traits and temperament, signifiers, time integration, appetites. Pure logic: no DOM, no AI.
 // Data and tuning are in body-data.js; randomness comes from a seeded Rng (rng.js).
 //
 // State shape (JSON-friendly, goes into snapshots and exports):
 //   { version, values: { <trackerId>: number }, hero: { metabolism, bladder, sensitivity, reactivity, selfControl,
-//     chronotypeShiftHours, guiltProne }, bands: { <trackerId>: bandIndex }, circadian }
+//     chronotypeShiftHours, guiltProne, adult, appetites: { <urgeTrackerId>: level }, viceKind },
+//     bands: { <trackerId>: bandIndex }, circadian, cues: { <urgeTrackerId>: number } }
 // `bands` remembers the displayed band of each tracker so that the hysteresis works between calls.
 // `circadian` is the current circadian offset of the felt sleepiness (it depends on the clock, see updateBands).
 
@@ -46,11 +47,14 @@ const Body = (() => {
     return C.a1 * Math.cos((2 * Math.PI * (h - (C.peak1 + shift))) / 24) + C.a2 * Math.cos((2 * Math.PI * (h - (C.peak2 + shift))) / 12);
   }
 
-  // The value the hero feels (and that the bands are based on): the stored value, plus the circadian offset for sleepiness.
+  // The value the hero feels (and that the bands are based on): the stored value, plus the circadian offset for
+  // sleepiness and the temporary cue for the urges.
   function felt(state, id) {
     const t = BODY_TRACKER_BY_ID[id];
-    const v = state.values[id];
-    return id === "sleepiness" ? clamp(v + (state.circadian || 0), t.min, t.max) : v;
+    let v = state.values[id];
+    if (id === "sleepiness") v += state.circadian || 0;
+    if (state.cues && state.cues[id]) v += state.cues[id];
+    return clamp(v, t.min, t.max);
   }
 
   // Recomputes the displayed band of every tracker, starting from the remembered ones. With a clock, the circadian
@@ -72,10 +76,37 @@ const Body = (() => {
     return out;
   }
 
-  // The "Hero feels" line for the narration prompt. Empty string when everything is neutral.
+  // Facts about the urges the hero is fighting, for the prompt: strong urges, low willpower, and the moment the hero
+  // can no longer hold back. Empty when there is nothing to say.
+  function pressures(state) {
+    const R = BODY_RESIST;
+    const strong = [];
+    const holdBack = [];
+    for (const id of BODY_APPETITE_IDS) {
+      if ((BODY_APPETITE_STRENGTH[state.hero.appetites[id]] || 0) === 0) continue;
+      const urge = felt(state, id);
+      if (urge >= R.pressureFrom) strong.push({ id, urge });
+      if (urge >= R.holdBackUrge) holdBack.push({ id, urge });
+    }
+    strong.sort((a, b) => b.urge - a.urge);
+    holdBack.sort((a, b) => b.urge - a.urge);
+    const facts = [];
+    for (const u of strong) facts.push(`${BODY_APPETITES[u.id].label} is strong, resisting takes real effort`);
+    if (strong.length && state.values.willpower <= R.lowWillpower) facts.push("willpower is low, so resisting is hard");
+    if (state.values.willpower <= 0.5) {
+      for (const u of holdBack) facts.push(`the hero can no longer hold back against ${BODY_APPETITES[u.id].label}`);
+    }
+    return facts;
+  }
+
+  // The state lines for the narration prompt: "Hero feels: ..." and "Pressures: ...". Empty string when all is neutral.
   function toPrompt(state) {
+    const lines = [];
     const items = signifiers(state);
-    return items.length ? "Hero feels: " + items.map((s) => s.label).join("; ") + "." : "";
+    if (items.length) lines.push("Hero feels: " + items.map((s) => s.label).join("; ") + ".");
+    const facts = pressures(state);
+    if (facts.length) lines.push("Pressures: " + facts.join("; ") + ".");
+    return lines.join("\n");
   }
 
   // ---- Values ----
@@ -96,6 +127,29 @@ const Body = (() => {
     return set(state, id, state.values[id] + delta);
   }
 
+
+  // ---- Appetites (M3) ----
+
+  const hasAppetite = (state, id) => !!BODY_APPETITES[id] && (BODY_APPETITE_STRENGTH[state.hero.appetites[id]] || 0) > 0;
+
+  // A cue (something seen, smelled, remembered) bumps the felt urge temporarily; the bump fades with the appetite's
+  // half-life during `integrate`. Returns false if the hero has no such appetite or the amount is not usable.
+  function cue(state, id, amount) {
+    if (!hasAppetite(state, id) || typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) return false;
+    state.cues[id] = Math.min(BODY_CUE_MAX, (state.cues[id] || 0) + amount);
+    state.bands[id] = bandIndex(id, felt(state, id), state.bands[id]);
+    return true;
+  }
+
+  // The hero gives in to an urge: it drops at once. `guilt` tells the mood module that a guilt-prone hero regrets it.
+  function giveIn(state, id) {
+    if (!hasAppetite(state, id)) return { ok: false, relieved: 0, guilt: false };
+    const before = state.values[id];
+    state.values[id] = before * BODY_GIVE_IN_FACTOR;
+    state.cues[id] = 0;
+    state.bands[id] = bandIndex(id, felt(state, id), state.bands[id]);
+    return { ok: true, relieved: before - state.values[id], guilt: !!state.hero.guiltProne && !!BODY_APPETITES[id].guiltIfProne };
+  }
 
   // ---- Time integration (M2) ----
 
@@ -168,13 +222,21 @@ const Body = (() => {
   //   state     the current body (not modified: a modified copy is returned)
   //   segments  raw segments (see normalizeSegments)
   //   rng       seeded Rng, used for the variance of each segment (one draw per segment); may be null
-  //   options   { variance: false } turns the variance off (tests)
-  // Returns { state, clockMs (end), elapsedMinutes, crossings, journal, warnings }.
-  //   crossings: every change of displayed band, in order: { id, from, to, up, atMs, segment }
-  // Rates are integrated in sub-steps of at most BODY_SUBSTEP_MINUTES. The circadian offset and the bands are refreshed
-  // after each sub-step.
+  //   options   { variance: false } turns the variance off (tests);
+  //             { interrupt: false } turns the cutting of sleep off (tests);
+  //             { alarmMs } a wake-up time: a sleep running past it is cut exactly there
+  // Returns { state, clockMs (end), elapsedMinutes, crossings, interrupted, journal, warnings }.
+  //   crossings:    every change of displayed band, in order: { id, from, to, up, atMs, segment }
+  //   interrupted:  null, or { reason, segment, atMs, minutesDone, minutesPlanned } when a sleep was cut (the segments
+  //                 after it are NOT applied, and `elapsedMinutes` is the real elapsed time).
+  // Rates are integrated in sub-steps of at most BODY_SUBSTEP_MINUTES (whole minutes at the end of each segment). The
+  // circadian offset, the cues and the bands are refreshed after each sub-step; a sleep is cut at the end of the sub-step
+  // where a wake-up condition is met (the alarm cuts exactly).
   function integrate(state, rawSegments, clockMs, rng, options) {
-    const useVariance = !(options && options.variance === false) && !!rng;
+    const opts = options || {};
+    const useVariance = opts.variance !== false && !!rng;
+    const interrupt = opts.interrupt !== false;
+    const alarmMs = Number.isFinite(opts.alarmMs) ? opts.alarmMs : null;
     const { segments, warnings } = normalizeSegments(rawSegments);
     const next = clone(state);
     const hero = next.hero;
@@ -188,15 +250,27 @@ const Body = (() => {
     };
     let t = clockMs;
     let elapsed = 0;
+    let interrupted = null;
 
-    segments.forEach((seg, segIndex) => {
+    outer:
+    for (let segIndex = 0; segIndex < segments.length; segIndex++) {
+      const seg = segments[segIndex];
       const profile = BODY_ACTIVITIES[seg.activity];
       const variance = useVariance ? rng.range(1 - BODY_VARIANCE, 1 + BODY_VARIANCE) : 1;
       const steps = Math.ceil(seg.minutes / BODY_SUBSTEP_MINUTES);
-      const stepMinutes = seg.minutes / steps;
+      const plannedStep = seg.minutes / steps;
       const segStart = t;
       let lastQuality = null;
+      let doneMinutes = 0;
       for (let k = 0; k < steps; k++) {
+        let stepMinutes = plannedStep;
+        let stepEnd = segStart + Math.round((k + 1) * plannedStep) * 60000;
+        let alarmHit = false;
+        if (interrupt && profile.sleeping && alarmMs !== null && alarmMs > t && alarmMs <= stepEnd) {
+          stepMinutes = (alarmMs - t) / 60000;
+          stepEnd = alarmMs;
+          alarmHit = true;
+        }
         const hours = stepMinutes / 60;
         const quality = profile.sleeping ? sleepQuality(v) : 1;
         if (profile.sleeping) lastQuality = quality;
@@ -222,7 +296,43 @@ const Body = (() => {
           const tr = BODY_TRACKER_BY_ID[id];
           v[id] = clamp(v[id], tr.min, tr.max);
         }
-        const stepEnd = segStart + Math.round(((k + 1) * stepMinutes) * 60000);
+
+        // Appetites: build-up, relief, fading cues.
+        for (const id of BODY_APPETITE_IDS) {
+          const strength = BODY_APPETITE_STRENGTH[hero.appetites[id]] || 0;
+          if (strength === 0) { v[id] = 0; next.cues[id] = 0; continue; }
+          const def = BODY_APPETITES[id];
+          let rise = def.rise;
+          for (const d of def.drivers) rise += d.weight * clamp((v[d.tracker] - d.from) / d.span, 0, 1.2);
+          let amp = 1;
+          for (const key of Object.keys(def.amplifiers)) {
+            amp += key === "lowWillpower" ? def.amplifiers[key] * (1 - v.willpower / 100) : def.amplifiers[key] * (v[key] / 100);
+          }
+          let suppression = 1;
+          for (const p of def.suppress) suppression -= p.weight * clamp((v[p.tracker] - p.from) / p.span, 0, 1);
+          let build = rise * strength * amp * Math.max(0, suppression);
+          if (profile.sleeping) build *= def.sleepFactor;
+          let activity = def.activityRates[seg.activity] || 0;
+          for (const other of seg.with) activity += BODY_SECONDARY_WEIGHT * (def.activityRates[other] || 0);
+          if (activity > 0) activity *= strength;
+          v[id] += ((build + activity) * variance - def.decay) * hours;
+          if (profile.effect && def.relievedByEffect[profile.effect]) {
+            v[id] -= BODY_PORTIONS[profile.effect][seg.portion] * fraction * def.relievedByEffect[profile.effect];
+          }
+          next.cues[id] = (next.cues[id] || 0) * Math.pow(0.5, hours / def.cueHalfLifeHours);
+          v[id] = clamp(v[id], 0, 100);
+        }
+
+        // Resisting costs willpower (not while asleep).
+        if (!profile.sleeping) {
+          let drain = 0;
+          for (const id of BODY_APPETITE_IDS) {
+            const excess = felt(next, id) - BODY_RESIST.from;
+            if (excess > 0) drain += excess * BODY_RESIST.drainPerPointHour;
+          }
+          v.willpower = clamp(v.willpower - (drain * hours) / hero.selfControl, 0, 100);
+        }
+
         const previous = { ...next.bands };
         updateBands(next, stepEnd);
         for (const tr of BODY_TRACKERS) {
@@ -231,25 +341,73 @@ const Body = (() => {
           }
         }
         t = stepEnd;
+        doneMinutes = (t - segStart) / 60000;
+
+        if (interrupt && profile.sleeping) {
+          let reason = null;
+          if (v.bladder > BODY_SLEEP_WAKE.bladder) reason = "bladder";
+          else if (v.hunger > BODY_SLEEP_WAKE.hunger) reason = "hunger";
+          else if (alarmHit) reason = "alarm";
+          else if (v.sleepiness <= BODY_SLEEP_WAKE.restedBelow && doneMinutes >= (profile.minSleepMinutes || 0)) reason = "rested";
+          if (reason && (k < steps - 1 || alarmHit)) {
+            interrupted = { reason, segment: segIndex, atMs: t, minutesDone: doneMinutes, minutesPlanned: seg.minutes };
+            elapsed += doneMinutes;
+            journal.segments.push({ activity: seg.activity, minutes: doneMinutes, plannedMinutes: seg.minutes, with: seg.with.slice(), portion: seg.portion, variance, sleepQuality: lastQuality });
+            break outer;
+          }
+        }
       }
       elapsed += seg.minutes;
-      journal.segments.push({ activity: seg.activity, minutes: seg.minutes, with: seg.with.slice(), portion: seg.portion, variance, sleepQuality: lastQuality });
-    });
+      journal.segments.push({ activity: seg.activity, minutes: seg.minutes, plannedMinutes: seg.minutes, with: seg.with.slice(), portion: seg.portion, variance, sleepQuality: lastQuality });
+    }
 
     journal.endMs = t;
+    journal.interrupted = interrupted;
     journal.after = { values: clone(next.values), felt: { sleepiness: felt(next, "sleepiness") } };
     journal.rngAfter = rng ? rng.getState() : null;
     journal.warnings = warnings.slice();
-    return { state: next, clockMs: t, elapsedMinutes: elapsed, crossings, journal, warnings };
+    return { state: next, clockMs: t, elapsedMinutes: elapsed, crossings, interrupted, journal, warnings };
   }
 
   // ---- Creation ----
 
-  function drawHero(rng) {
+  // Draws the level of every appetite. Most characters are low or normal, few marked, very few obsessive, at most one
+  // obsessive; some have none. Low self-control makes marked / obsessive levels more likely.
+  function drawAppetites(rng, hero) {
+    const appetites = {};
+    for (const id of BODY_APPETITE_IDS) {
+      const table = BODY_APPETITES[id].table;
+      const lowControl = hero.selfControl < BODY_LOW_SELF_CONTROL;
+      const weights = BODY_APPETITE_LEVELS.map((level) => {
+        const w = table[level] || 0;
+        return lowControl && (level === "marked" || level === "obsessive") ? w * BODY_LOW_SELF_CONTROL_BOOST : w;
+      });
+      const total = weights.reduce((a, b) => a + b, 0);
+      let r = rng.next() * total;
+      let chosen = BODY_APPETITE_LEVELS[weights.findIndex((w) => w > 0)];
+      for (let i = 0; i < weights.length; i++) {
+        if (weights[i] > 0 && r < weights[i]) { chosen = BODY_APPETITE_LEVELS[i]; break; }
+        r -= weights[i];
+      }
+      appetites[id] = chosen;
+    }
+    if (!hero.adult) appetites.desire = "none";
+    let seenObsessive = false;
+    for (const id of BODY_APPETITE_IDS) {
+      if (appetites[id] !== "obsessive") continue;
+      if (seenObsessive) appetites[id] = "marked"; else seenObsessive = true;
+    }
+    return appetites;
+  }
+
+  function drawHero(rng, adult) {
     const hero = {};
     for (const key of BODY_HERO_MULTIPLIERS) hero[key] = rng.range(1 - BODY_HERO_SPREAD, 1 + BODY_HERO_SPREAD);
     hero.chronotypeShiftHours = rng.range(-BODY_CHRONOTYPE_MAX_SHIFT_HOURS, BODY_CHRONOTYPE_MAX_SHIFT_HOURS);
     hero.guiltProne = rng.chance(BODY_GUILT_PRONE_CHANCE);
+    hero.adult = adult !== false;
+    hero.appetites = drawAppetites(rng, hero);
+    hero.viceKind = hero.appetites.viceUrge === "none" ? null : rng.pick(BODY_VICE_KINDS);
     return hero;
   }
 
@@ -259,9 +417,9 @@ const Body = (() => {
   }
 
   // A new body for a hero starting at `clockMs`: traits drawn from `rng`, starting values plausible for the hour.
-  function init(rng, { clockMs } = {}) {
+  function init(rng, { clockMs, adult } = {}) {
     const S = BODY_START;
-    const hero = drawHero(rng);
+    const hero = drawHero(rng, adult);
     const h = Number.isFinite(clockMs) ? hourOfDay(clockMs) : 9;
     const jitter = () => rng.range(-S.jitter, S.jitter);
 
@@ -271,7 +429,7 @@ const Body = (() => {
     const wake = S.usualWakeHour + hero.chronotypeShiftHours;
     const awake = Math.min((h - wake + 24) % 24, S.maxHoursAwake);
 
-    const state = { version: VERSION, values: {}, hero, bands: {}, circadian: 0 };
+    const state = { version: VERSION, values: {}, hero, bands: {}, circadian: 0, cues: {} };
     const startValues = {
       hunger: sinceMeal * BODY_TRACKER_BY_ID.hunger.baseDriftPerHour * hero.metabolism + jitter(),
       thirst: sinceMeal * 6 * hero.metabolism + jitter(),
@@ -284,8 +442,14 @@ const Body = (() => {
       willpower: 80 + jitter() * 2,
       mood: jitter(),
     };
-    startValues.craving = startValues.hunger * 0.3 + jitter();
+    const strength = (id) => BODY_APPETITE_STRENGTH[hero.appetites[id]] || 0;
+    startValues.craving = (startValues.hunger * 0.3 + jitter()) * strength("craving");
+    startValues.desire = (10 + jitter()) * strength("desire");
+    startValues.contactNeed = (8 + jitter()) * strength("contactNeed");
+    startValues.solitudeNeed = (5 + jitter()) * strength("solitudeNeed");
+    startValues.viceUrge = (8 + jitter()) * strength("viceUrge");
     for (const t of BODY_TRACKERS) state.values[t.id] = clamp(startValues[t.id], t.min, t.max);
+    for (const id of BODY_APPETITE_IDS) state.cues[id] = 0;
     return updateBands(state, Number.isFinite(clockMs) ? clockMs : undefined);
   }
 
@@ -299,14 +463,17 @@ const Body = (() => {
   // Out-of-range values are clamped; bad hero traits get neutral defaults; bands are kept if valid, else recomputed.
   function sanitize(raw) {
     if (!raw || typeof raw !== "object" || !raw.values || typeof raw.values !== "object") return null;
-    const state = { version: VERSION, values: {}, hero: {}, bands: {}, circadian: 0 };
+    const state = { version: VERSION, values: {}, hero: {}, bands: {}, circadian: 0, cues: {} };
     if (typeof raw.circadian === "number" && Number.isFinite(raw.circadian)) {
       const limit = BODY_CIRCADIAN.a1 + BODY_CIRCADIAN.a2;
       state.circadian = clamp(raw.circadian, -limit, limit);
     }
     for (const t of BODY_TRACKERS) {
       const v = raw.values[t.id];
-      if (typeof v !== "number" || !Number.isFinite(v)) return null;
+      if (typeof v !== "number" || !Number.isFinite(v)) {
+        if (t.kind === "urge" && v === undefined) { state.values[t.id] = 0; continue; } // urges added after a save: start at 0
+        return null;
+      }
       state.values[t.id] = clamp(v, t.min, t.max);
     }
     const rawHero = raw.hero && typeof raw.hero === "object" ? raw.hero : {};
@@ -316,6 +483,26 @@ const Body = (() => {
     }
     state.hero.chronotypeShiftHours = num(rawHero.chronotypeShiftHours, 0, -BODY_CHRONOTYPE_MAX_SHIFT_HOURS, BODY_CHRONOTYPE_MAX_SHIFT_HOURS);
     state.hero.guiltProne = rawHero.guiltProne === true;
+    state.hero.adult = rawHero.adult !== false;
+    // Missing or invalid appetite levels become "none" (a surprise urge is worse than a missing one); food is never none.
+    const rawAppetites = rawHero.appetites && typeof rawHero.appetites === "object" ? rawHero.appetites : {};
+    state.hero.appetites = {};
+    for (const id of BODY_APPETITE_IDS) {
+      const level = BODY_APPETITE_LEVELS.includes(rawAppetites[id]) ? rawAppetites[id] : id === "craving" ? "normal" : "none";
+      state.hero.appetites[id] = id === "craving" && level === "none" ? "low" : level;
+    }
+    let obsessive = false; // at most one obsessive appetite
+    for (const id of BODY_APPETITE_IDS) {
+      if (state.hero.appetites[id] !== "obsessive") continue;
+      if (obsessive) state.hero.appetites[id] = "marked"; else obsessive = true;
+    }
+    if (!state.hero.adult) state.hero.appetites.desire = "none";
+    state.hero.viceKind = BODY_VICE_KINDS.includes(rawHero.viceKind) && state.hero.appetites.viceUrge !== "none" ? rawHero.viceKind : null;
+    for (const id of BODY_APPETITE_IDS) {
+      const c = raw.cues && raw.cues[id];
+      state.cues[id] = typeof c === "number" && Number.isFinite(c) ? clamp(c, 0, BODY_CUE_MAX) : 0;
+      if ((BODY_APPETITE_STRENGTH[state.hero.appetites[id]] || 0) === 0) { state.values[id] = 0; state.cues[id] = 0; }
+    }
     const rawBands = raw.bands && typeof raw.bands === "object" ? raw.bands : {};
     for (const t of BODY_TRACKERS) {
       const b = rawBands[t.id];
@@ -325,7 +512,7 @@ const Body = (() => {
   }
 
   return {
-    VERSION, init, set, add, bandIndex, updateBands, felt, circadian, signifiers, toPrompt,
+    VERSION, init, set, add, cue, giveIn, bandIndex, updateBands, felt, circadian, signifiers, pressures, toPrompt,
     normalizeSegments, compatible, sleepQuality, integrate, snapshot, restore, sanitize,
   };
 })();

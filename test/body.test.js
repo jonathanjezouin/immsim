@@ -23,8 +23,8 @@ const valueAtScale = (t, x) => (t.inverse ? t.max - x : x);
 
 // ---- Data sanity ----
 
-test("the ten trackers exist, with ascending bands starting with the lowest", () => {
-  assert.deepEqual(plain(BODY_TRACKER_IDS), ["hunger", "thirst", "bladder", "sleepiness", "discomfort", "boredom", "stress", "craving", "willpower", "mood"]);
+test("the fourteen trackers exist, with ascending bands starting with the lowest", () => {
+  assert.deepEqual(plain(BODY_TRACKER_IDS), ["hunger", "thirst", "bladder", "sleepiness", "discomfort", "boredom", "stress", "craving", "desire", "contactNeed", "solitudeNeed", "viceUrge", "willpower", "mood"]);
   for (const t of BODY_TRACKERS) {
     assert.ok(t.min < t.max, t.id);
     assert.ok(t.bands.length >= 5, t.id);

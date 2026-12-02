@@ -77,8 +77,8 @@ Today there is exactly one app-managed module (time). **Everything else lives in
 | `src/bible.js` | Bible sections definition. |
 | `src/prompts.js` | All prompts and reply parsing. |
 | `src/rng.js` | Seeded random number generator (not wired into the app yet, see `docs/PLAN-v1-body-mood.md`). |
-| `src/body-data.js` | Body/mood data: trackers, signifier bands and phrases, hero traits (not wired yet). |
-| `src/body.js` | Body/mood state, hero traits, signifiers, activity integration over time (not wired yet). |
+| `src/body-data.js` | Body/mood data: trackers, signifier bands and phrases, activities, appetites and temperament tables (not wired yet). |
+| `src/body.js` | Body/mood state, hero traits and temperament, signifiers, integration over time, appetites, sleep interruptions (not wired yet). |
 | `src/game.js` | State, turn pipeline, undo, edit/auto-completion, import/export. |
 | `src/ui.js` | Rendering and events. |
 | `dev/mock-ai.js` | Local testing only: fake `ai` global. Not used on Perchance. |
@@ -116,3 +116,4 @@ Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside
 - Added a Node test harness (milestone M0 of `docs/PLAN-v1-body-mood.md`): fake AI plugin, vm loader, baseline tests of the existing code. No change to the app.
 - M1 of the body/mood plan: `rng.js`, `body-data.js`, `body.js` and their tests. Not loaded by `app.html` yet (done in M6), so the app is unchanged.
 - M2 of the body/mood plan: activity catalogue (24 activities), circadian rhythm for the felt sleepiness, `Body.integrate` (sub-steps of 15 min, seeded variance, threshold crossings, journal). Still not loaded by the app.
+- M3 of the body/mood plan, with a design change: the craving is now a generic **appetite engine** (food, sexual desire, contact, solitude, vice) driven by a per-character **temperament sheet** drawn by the app (levels none..obsessive, at most one obsessive, rare). Sexual desire is internal intensity only and **adults only**; target, consent and explicit scenes are left to the NPC / clothing modules. Willpower drains while resisting; "can no longer hold back" is sent as a fact at zero willpower; sleep is cut by bladder, hunger, alarm or being rested.

@@ -30,6 +30,10 @@ Convention: `0..100`. For **needs**, 0 = satisfied and 100 = critical. For **res
 | `boredom` | accumulator | 0..100 | +10 /h in low-stimulus activities | interesting activity |
 | `stress` | accumulator | 0..100 | 0; rises with events and pressure | calm activity, relief events, decays slowly |
 | `craving` | urge | 0..100 | derived (§2.3) | giving in, distraction, time |
+| `desire` | urge (appetite) | 0..100 | accumulates slowly (see §2.3) | satisfaction (adults only) |
+| `contactNeed` | urge (appetite) | 0..100 | accumulates when alone | warm social contact |
+| `solitudeNeed` | urge (appetite) | 0..100 | accumulates among people | time alone |
+| `viceUrge` | urge (appetite) | 0..100 | accumulates, amplified by stress and boredom | indulging the habit |
 | `willpower` | reserve | 0..100 | +6 /h at rest | spent by resisting craving, enduring discomfort, boredom, stress |
 | `mood` | signed | −100..+100 | derived (§2.4) | – |
 
@@ -44,14 +48,38 @@ At init the app draws a few per-hero multipliers (±20 %), so heroes differ with
 - While asleep: homeostatic −12 /h, scaled by **sleep quality** (reduced by discomfort, bladder > 60, stress > 60, hunger > 70).
 - **Wake-up triggers** while asleep: scheduled alarm, bladder > 80, hunger > 90, sleepiness fully recovered after at least a minimum duration. The app cuts the sleep segment there (§5).
 
-### 2.3 Craving (obsessive urge to eat)
+### 2.3 Appetites (cravings, desire, needs for people) and temperament
 
-`craving = f(hunger) + cue + amplifier`
-- `f(hunger)`: grows with hunger, with a floor (a habit/desire part) even when not hungry.
-- `cue`: set by the AI as an event (`temptation`, see §6) or by the scene (food in sight).
-- `amplifier`: + when `stress`, `boredom` or `sleepiness` are high; + when `willpower` is low.
+An **appetite** is an urge that builds up by itself, can be triggered by cues, costs willpower to resist and is relieved by satisfying it. The craving to eat is only the first instance. v1 has five appetites, each stored as an urge tracker (0..100):
 
-While craving > 50 and the hero is not eating, every minute drains `willpower` in proportion to `craving`. When `willpower` hits 0, the app injects "the hero can no longer hold back" as a fact for the next narration. Giving in lowers craving at once but leaves a small `mood` penalty (guilt) for some heroes (a flag in the hero multipliers).
+| Appetite | Tracker | Builds up | Relieved by | Notes |
+|---|---|---|---|---|
+| food | `craving` | with hunger (and stress/boredom/tiredness) | eating | the original "obsessive urge to eat" |
+| sexual desire | `desire` | slowly with time awake | satisfaction | **adults only** (see below); suppressed by exhaustion, pain, acute stress, hunger |
+| contact | `contactNeed` | when alone | friendly or warm company | |
+| solitude | `solitudeNeed` | among people (work, transit, shops, tense talks) | quiet time alone | |
+| vice | `viceUrge` | with time, amplified by stress and boredom | indulging the habit | optional per character (tobacco, alcohol, gambling…) |
+
+**Temperament sheet (per character, drawn by the app).** Not everybody has the same urges, and obsessions are not mandatory:
+- Each appetite has a **level** per character: `none`, `low`, `normal`, `marked`, `obsessive`, with strengths 0 / 0.5 / 1 / 1.6 / 2.5 that scale how fast the urge builds up and how hard it is to resist. A `none` urge stays at 0.
+- Levels are drawn from per-appetite probability tables: most characters are `low` or `normal`, a few `marked`, very few `obsessive`; some have `none` (always possible for desire, contact, solitude and vice; never for food). **At most one obsessive appetite per character.** Low self-control raises the odds of marked/obsessive levels.
+- The vice appetite also draws a kind (tobacco, alcohol, gambling) when its level is not `none`.
+- **Visibility:** the player never sees the sheet, only the feelings (signifiers) and the pressures sent to the AI. The debug mode shows it. The sheet is fixed during a game in v1 (slow evolution of habits and dependencies is a later idea).
+- The AI receives the **consequences** as facts ("the urge to eat is strong; resisting takes real effort"), never as role-play instructions, and does not choose temperaments.
+- The same sheet and engine will apply to NPCs (their tracked state depends on their level: extra, acquaintance, close).
+
+**Dynamics** (per sub-step, awake unless stated):
+`urge += ( (rise + Σ drivers) × strength × amplifiers × suppression + activity rate − decay ) × hours`
+- `rise`: constant build-up; `drivers`: a tracker pushing it up (food: hunger).
+- `amplifiers`: + with `stress`, `boredom`, `sleepiness` (per appetite weights) and when `willpower` is low (food, desire, vice).
+- `suppression`: for desire only, exhaustion, pain, hunger and acute stress reduce the build-up.
+- `activity rate`: absolute change per hour for some activities (chatting relieves the need for contact and raises the need for solitude, etc.). Sleeping slows the build-up.
+- **Cues** (an event, or something seen or smelled) add a temporary bump that fades with a half-life of about an hour.
+- Effects: eating relieves the food urge; `Body.giveIn(appetite)` is the generic "gives in" (urge drops at once, and heroes with `guiltProne` get a flag for a mood penalty applied in the mood milestone).
+
+**Resisting.** While an urge is above 50 and the hero is awake, resisting drains `willpower` by 0.6 points per hour for each point the urge is above that line (scaled by self-control); at urge 70 that is 12 /h against a rest recovery of 6 /h. Urges are never negative and a `none` appetite stays at 0. When `willpower` reaches 0, the next prompt says "the hero can no longer hold back" for the urges that are still strong. Pressures are sent as a separate line: "Pressures: the urge to eat is strong; willpower is low, so resisting is hard."
+
+**Sexual desire.** Internal intensity only in v1: who it is directed at, consent, norms of the setting and the other person's own state belong to the NPC / relationship module and the explicit-intimacy rules, designed with the clothing and exposure system. The tracker exists only for **adult** characters (`adult` flag on the sheet): a non-adult character has level `none` that cannot be changed.
 
 ### 2.4 Mood
 
@@ -216,3 +244,6 @@ Follows SPEC §4: the body module has `init(setup)`, `apply(report)`, `toPrompt(
 - **[OPEN] Morale** (slow baseline of mood) and what feeds it across days.
 - **[OPEN] Time skips** over several days: which trackers are integrated and which are frozen.
 - **[OPEN] Partial results**: what the app does if the AI reports an activity incompatible with the state (e.g. `exercise_hard` while collapsing): log and apply anyway in v1, or ask the AI to narrate the failure (action limitations, SPEC §9).
+- **[OPEN] Evolution of temperament** (a habit that settles, a dependence that appears, a desire that fades): fixed in v1; it is the "changing skin" mechanism for later.
+- **[OPEN] Sexual desire and relationships:** target of the desire, consent and norms, NPC state, and the tone/rules for explicit scenes are to be designed with the NPC module and the clothing/exposure system.
+- **[OPEN] NPC temperament:** same sheet and engine; which NPC levels carry tracked urges.
