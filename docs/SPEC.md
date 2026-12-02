@@ -76,6 +76,9 @@ Today there is exactly one app-managed module (time). **Everything else lives in
 | `src/clock.js` | Time module. |
 | `src/bible.js` | Bible sections definition. |
 | `src/prompts.js` | All prompts and reply parsing. |
+| `src/rng.js` | Seeded random number generator (not wired into the app yet, see `docs/PLAN-v1-body-mood.md`). |
+| `src/body-data.js` | Body/mood data: trackers, signifier bands and phrases, hero traits (not wired yet). |
+| `src/body.js` | Body/mood state, hero traits, signifiers (not wired yet). |
 | `src/game.js` | State, turn pipeline, undo, edit/auto-completion, import/export. |
 | `src/ui.js` | Rendering and events. |
 | `dev/mock-ai.js` | Local testing only: fake `ai` global. Not used on Perchance. |
@@ -111,3 +114,4 @@ Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside
 - Dice and action limitations are postponed. The user's action is narrated as written.
 - First version built (v0.1): time module, Bible with 4 sections, narration/update pipeline, edit + auto-completion with undo, import/export, mobile layout. Tested locally with a mock AI only; not yet tried with the real Perchance AI.
 - Added a Node test harness (milestone M0 of `docs/PLAN-v1-body-mood.md`): fake AI plugin, vm loader, baseline tests of the existing code. No change to the app.
+- M1 of the body/mood plan: `rng.js`, `body-data.js`, `body.js` and their tests. Not loaded by `app.html` yet (done in M6), so the app is unchanged.

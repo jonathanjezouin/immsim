@@ -14,7 +14,9 @@ const SRC_DIR = path.join(__dirname, "..", "..", "src");
 const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "prompts.js", "game.js"];
 
 const EXPORTED_NAMES = [
-  "AIClient", "Clock",
+  "AIClient", "Clock", "Rng",
+  "BODY_HYSTERESIS", "BODY_TRACKERS", "BODY_TRACKER_IDS", "BODY_TRACKER_BY_ID", "BODY_HERO_SPREAD", "BODY_HERO_MULTIPLIERS",
+  "BODY_CHRONOTYPE_MAX_SHIFT_HOURS", "BODY_START", "Body",
   "BIBLE_SECTIONS", "BIBLE_SECTION_IDS", "emptyBible", "sanitizeBible", "bibleToPrompt",
   "MAX_HISTORY_TURNS", "STATE_DELIMITER", "buildNarrationPrompt", "buildAnalysisPrompt", "buildBibleUpdatePrompt",
   "buildContinuePrompt", "visibleNarration", "parseNarrationReply", "extractJson", "normalizeFooter", "cleanBibleText",

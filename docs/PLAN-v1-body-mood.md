@@ -27,7 +27,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 ---
 
-## M0 – Test harness and baseline
+## M0 – Test harness and baseline (done)
 
 **Goal.** Be able to run the existing code in Node, with a green baseline before any change.
 
@@ -38,7 +38,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate.** `node --test test/` is green on the unchanged code base; no behaviour change in the app.
 
-## M1 – RNG, tracker model and signifiers
+## M1 – RNG, tracker model and signifiers (done)
 
 **Goal.** A body state object that can be created, serialised, and read as signifiers.
 

@@ -67,7 +67,7 @@ Five bands per tracker with a 5-point **hysteresis** so labels do not flicker:
 
 `0–20` none (nothing is displayed) · `20–40` slight · `40–60` clear · `60–80` strong · `80–100` critical
 
-Each tracker has one phrase per band, in the first person of the hero (examples, to be written for each tracker):
+Mood has its own table with bands in both directions around a neutral zone (`miserable` / `in a low mood` / `a bit flat` / neutral / `in a good mood` / `elated`). Willpower is a reserve and is displayed when it gets **low**. Each tracker has one phrase per band, in the first person of the hero (examples, to be written for each tracker):
 
 - hunger: *a slight emptiness* / *hungry* / *a hunger that occupies the mind* / *gnawing hunger*
 - sleepiness: *a bit tired* / *heavy eyelids* / *struggling to stay awake* / *about to collapse*
