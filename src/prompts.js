@@ -29,7 +29,8 @@ function formatContext({ description, bible, clockMs, turns }) {
 
 const SECTION_IDS_TEXT = BIBLE_SECTION_IDS.join(", ");
 
-function buildNarrationPrompt({ description, bible, clockMs, turns, action, isInit }) {
+// `body` (optional) = { block, jsonFields, formatLines } from BodyProtocol: adds the body state and its footer fields.
+function buildNarrationPrompt({ description, bible, clockMs, turns, action, isInit, body = null }) {
   const lines = [
     "TASK: NARRATION",
     "You are the narrator and game master of a first-person immersive simulation. The player controls the hero; you simulate everything else.",
@@ -51,6 +52,7 @@ function buildNarrationPrompt({ description, bible, clockMs, turns, action, isIn
     formatContext({ description, bible, clockMs, turns }),
     "",
   ];
+  if (body) lines.push(body.block, "");
   if (!isInit) {
     lines.push("# Hero's action (final, narrate it as written)", action, "");
   }
@@ -60,38 +62,41 @@ function buildNarrationPrompt({ description, bible, clockMs, turns, action, isIn
   );
   if (isInit) {
     lines.push(
-      'JSON: {"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]}",
+      'JSON: {"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]" + (body ? body.jsonFields : "") + "}",
       "- startDateTime: when the story starts, in the real calendar, consistent with the setup description (pick something fitting if the description gives no date).",
       "- durationMinutes: how many minutes elapsed in the story during your paragraph.",
       '- update: for this first turn, list ALL the sections: "' + SECTION_IDS_TEXT.replace(/, /g, '", "') + '".',
     );
   } else {
     lines.push(
-      'JSON: {"durationMinutes": <whole number>, "update": [<section ids>]}',
+      'JSON: {"durationMinutes": <whole number>, "update": [<section ids>]' + (body ? body.jsonFields : "") + "}",
       "- durationMinutes: how many minutes REALLY elapsed in the story during the action and its consequences, as narrated in your paragraph.",
       "- update: the ids of the world state sections that your paragraph changes or must change, chosen among: " + SECTION_IDS_TEXT + ". Use [] if none.",
     );
   }
+  if (body) lines.push(...body.formatLines);
   return lines.join("\n");
 }
 
 // Used when the narration was edited by hand, or when the narration reply had no usable STATE line.
-function buildAnalysisPrompt({ description, bible, clockMs, turns, turn }) {
+function buildAnalysisPrompt({ description, bible, clockMs, turns, turn, body = null }) {
   const lines = [
     "TASK: ANALYSIS",
     "Below is one narrated turn of a first-person simulation. Read it and report what it implies. Do not write anything except the JSON line.",
     "",
     formatContext({ description, bible, clockMs, turns }),
     "",
+    ...(body ? [body.block, ""] : []),
     turn.isInit ? "# Turn to analyse: the opening scene" : "# Turn to analyse",
   ];
   if (!turn.isInit) lines.push(`Hero's action: ${turn.action}`);
   lines.push(`Narration: ${turn.narration}`, "", "# Output format");
   if (turn.isInit) {
-    lines.push('{"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]}");
+    lines.push('{"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]" + (body ? body.jsonFields : "") + "}");
   } else {
-    lines.push('{"durationMinutes": <whole number>, "update": [<section ids>]}');
+    lines.push('{"durationMinutes": <whole number>, "update": [<section ids>]' + (body ? body.jsonFields : "") + "}");
   }
+  if (body) lines.push(...body.formatLines);
   lines.push(
     "- durationMinutes: how many minutes REALLY elapsed in the story during this turn.",
     "- update: ids of the world state sections that this turn changes, chosen among: " + SECTION_IDS_TEXT + ". Use [] if none." +

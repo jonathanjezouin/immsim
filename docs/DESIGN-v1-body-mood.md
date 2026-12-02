@@ -187,6 +187,7 @@ Rules sent with it: do not add or change numbers, do not mention the labels lite
 - `minutes` must sum to the turn duration (the former `duration`). If segments are missing, one `idle` segment of the reported duration is used.
 - `events`: at most 3 per turn, intensity 1..3 (light, noticeable, strong).
 - Unknown activity → `{"activity": "other", "like": "walk", "minutes": 20}`.
+- **Reconciliation** (`BodyProtocol.parseReport`): no segments → one `idle` segment of the whole duration; segments that do not add up → the last one is adjusted when the gap is small (max of 2 minutes and 15 %), otherwise they are replaced by one `idle` segment (a wrong activity is worse than a vague one); no duration → the sum of the segments; duration 0 → no segment. Intensity words and unknown ids are handled as in §6; everything ignored is listed as a warning.
 - If the footer is unusable, the fallback analysis call of SPEC §3 also returns these fields; otherwise the turn applies a single `idle` segment of 1 minute and no event.
 
 ## 6. Event catalogue (v1)

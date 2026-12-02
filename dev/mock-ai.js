@@ -14,13 +14,28 @@
     return (j === -1 ? text.slice(from) : text.slice(from, j)).trim();
   }
 
+  // Body / mood fields of the footer (M5): what the hero did, split in activities, and a few notable events.
+  function bodyFields(action, minutes) {
+    let activity = "idle";
+    let extra = {};
+    if (/walk|run|go |head|cross/i.test(action)) activity = "walk";
+    else if (/sleep|nap|lie down/i.test(action)) activity = "sleep";
+    else if (/eat|sandwich|bread|food/i.test(action)) { activity = "eat_snack"; extra = { portion: "small" }; }
+    else if (/drink|water|coffee/i.test(action)) { activity = "drink"; extra = { amount: "small" }; }
+    else if (/talk|ask|chat/i.test(action)) activity = "chat_light";
+    const events = [];
+    if (/laugh|joke/i.test(action)) events.push({ type: "laugh", intensity: 1 });
+    if (/afraid|scare|run away/i.test(action)) events.push({ type: "scare", intensity: 2 });
+    return { segments: [Object.assign({ activity, minutes }, extra)], events };
+  }
+
   function narration(prompt) {
     const isInit = /very first turn/.test(prompt);
     if (isInit) {
       const text =
         "I wake up with a start, my neck stiff against the cold window of a parked car. Rain drums on the roof and the harbour lights smear across the glass. " +
         "Somewhere nearby a foghorn sounds twice, and a man in a yellow coat glances at me from the pier before looking away.";
-      return text + "\n### STATE\n" + JSON.stringify({ startDateTime: "1962-11-09T21:40", durationMinutes: 3, update: ["hero", "characters", "locations", "plot"] });
+      return text + "\n### STATE\n" + JSON.stringify(Object.assign({ startDateTime: "1962-11-09T21:40", durationMinutes: 3, update: ["hero", "characters", "locations", "plot"] }, bodyFields("", 3)));
     }
     const action = between(prompt, "# Hero's action (final, narrate it as written)\n", "\n\n");
     const replies = [
@@ -31,14 +46,14 @@
     const reply = replies[(action.length + prompt.length) % replies.length];
     const minutes = Math.max(1, Math.round(action.split(/\s+/).length * 3));
     const update = /look|check|carry/i.test(action) ? ["hero"] : ["hero", "characters"];
-    return action + " " + reply + "\n### STATE\n" + JSON.stringify({ durationMinutes: minutes, update });
+    return action + " " + reply + "\n### STATE\n" + JSON.stringify(Object.assign({ durationMinutes: minutes, update }, bodyFields(action, minutes)));
   }
 
   function reply(prompt) {
     if (/^TASK: NARRATION/.test(prompt)) return narration(prompt);
     if (/^TASK: ANALYSIS/.test(prompt)) {
       const wantsStart = /startDateTime/.test(prompt);
-      return JSON.stringify(Object.assign(wantsStart ? { startDateTime: "1962-11-09T21:40" } : {}, { durationMinutes: 12, update: ["hero", "plot"] }));
+      return JSON.stringify(Object.assign(wantsStart ? { startDateTime: "1962-11-09T21:40" } : {}, { durationMinutes: 12, update: ["hero", "plot"] }, bodyFields("", 12)));
     }
     if (/^TASK: BIBLE_UPDATE/.test(prompt)) {
       const id = between(prompt, "SECTION: ", "\n");

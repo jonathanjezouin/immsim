@@ -119,7 +119,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate.** Green; the property test "no sequence of events/segments leaves a tracker outside its range" passes over 1000 random sequences.
 
-## M5 – AI protocol
+## M5 – AI protocol (done)
 
 **Goal.** The prompt and footer carry segments and events; failures degrade safely.
 
