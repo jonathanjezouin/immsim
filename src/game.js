@@ -13,8 +13,8 @@
 // be cut short).
 
 const EXPORT_FORMAT = "immsim";
-const EXPORT_VERSION = 2;
-const IMPORTABLE_VERSIONS = [1, 2]; // version 1 has no body state
+const EXPORT_VERSION = 3;
+const IMPORTABLE_VERSIONS = [1, 2, 3]; // version 1 has no body state, version 2 has no place
 
 const game = {
   phase: "setup", // "setup" until the first turn exists, then "playing"
@@ -22,6 +22,7 @@ const game = {
   clockMs: null, // in-story time (see clock.js)
   bible: emptyBible(),
   body: null, // body / mood state (Body), created by the first turn
+  place: null, // where the hero is: { kind, name } (Place), declared by the AI every turn
   seed: null, // seed of the random generator of this game
   rng: null, // the generator itself (Rng); its state is part of every snapshot
   bodyInfo: null, // { crossings, interrupted } of the last turn: "since last turn" for the next prompt
@@ -46,6 +47,7 @@ const Game = (() => {
       body: game.body ? Body.snapshot(game.body) : null,
       rng: game.rng ? game.rng.getState() : null,
       bodyInfo: clone(game.bodyInfo),
+      place: clone(game.place),
     };
   }
   function restore(snap) {
@@ -55,6 +57,7 @@ const Game = (() => {
     const rng = snap.rng ? Rng.restore(snap.rng) : null;
     if (rng) game.rng = rng;
     game.bodyInfo = clone(snap.bodyInfo);
+    game.place = snap.place ? Place.normalize(snap.place) : null;
   }
 
   function randomSeed() { return Math.floor(Math.random() * 4294967296); }
@@ -71,9 +74,9 @@ const Game = (() => {
   function bodyPart(isInit) {
     if (!isInit) ensureBody();
     return {
-      block: BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}),
-      jsonFields: BodyProtocol.jsonFields,
-      formatLines: BodyProtocol.formatLines,
+      block: BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}) + "\n\n" + Place.block(isInit ? null : game.place),
+      jsonFields: BodyProtocol.jsonFields + Place.jsonFields,
+      formatLines: BodyProtocol.formatLines.concat(Place.formatLines),
       initJsonFields: BodyProtocol.initJsonFields,
       initFormatLines: BodyProtocol.initFormatLines,
     };
@@ -132,6 +135,9 @@ const Game = (() => {
       ensureBody();
     }
     applyBody(turn, footer);
+    const place = Place.normalize(footer.raw && footer.raw.place); // an unusable place keeps the previous one
+    if (place) game.place = place;
+    turn.place = game.place ? clone(game.place) : null;
     turn.updated = footer.update.slice();
     notify();
     await updateBible(turn);
@@ -162,7 +168,7 @@ const Game = (() => {
   // Runs one turn. Returns true on success; on failure the state is rolled back and an error notice is set.
   async function runTurn({ action, isInit }) {
     const before = snapshot();
-    const turn = { action, isInit, narration: "", durationMinutes: 0, updated: [], before, dirty: false, report: null, journal: null, interrupted: null, footer: null, footerSource: null };
+    const turn = { action, isInit, narration: "", durationMinutes: 0, updated: [], before, dirty: false, report: null, journal: null, interrupted: null, footer: null, footerSource: null, place: null };
     game.turns.push(turn);
     game.phase = "playing";
     setNotice(null);
@@ -318,7 +324,7 @@ const Game = (() => {
   function newGame() {
     AIClient.stopAll();
     Object.assign(game, {
-      phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, seed: null, rng: null, bodyInfo: null,
+      phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -335,11 +341,12 @@ const Game = (() => {
         seed: game.seed,
         rng: game.rng ? game.rng.getState() : null,
         body: game.body ? Body.snapshot(game.body) : null,
+        place: game.place,
         bodyInfo: game.bodyInfo,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
-          footer: t.footer, footerSource: t.footerSource,
+          footer: t.footer, footerSource: t.footerSource, place: t.place,
         })),
       },
       null,
@@ -396,6 +403,7 @@ const Game = (() => {
         before.rng = { s: b.rng.s };
       }
       before.bodyInfo = sanitizeBodyInfo(b && b.bodyInfo);
+      before.place = Place.normalize(b && b.place);
       const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
       return {
         action: t.action,
@@ -410,6 +418,7 @@ const Game = (() => {
         interrupted: object(t.interrupted),
         footer: object(t.footer),
         footerSource: ["narration", "analysis", "default"].includes(t.footerSource) ? t.footerSource : null,
+        place: Place.normalize(t.place),
       };
     });
     AIClient.stopAll();
@@ -419,6 +428,7 @@ const Game = (() => {
       clockMs: data.clockMs,
       bible: sanitizeBible(data.bible),
       body,
+      place: Place.normalize(data.place),
       seed,
       rng: rng || (seed !== null ? Rng.create(seed) : null),
       bodyInfo: sanitizeBodyInfo(data.bodyInfo),

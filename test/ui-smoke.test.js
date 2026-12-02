@@ -40,6 +40,7 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     assert.equal(await page.evaluate(() => game.turns.length), 4);
     assert.equal(await page.$$eval(".turn", (n) => n.length), 4);
     assert.equal(await page.evaluate(() => !!game.body && game.body.hero.adult), true); // the mock says the hero is an adult
+    assert.match(await page.textContent("#clockPlace"), /harbour front/); // the place declared by the first turn is shown under the clock
 
     // Chips follow the state: calm = none, then hunger and stress appear, with the phrase on tap, then disappear.
     await page.evaluate(() => { game.body.circadian = 0; /* the body clock would add tiredness at night */ for (const t of BODY_TRACKERS) Body.set(game.body, t.id, t.id === "willpower" ? 100 : 0); Game.hooks.onChange(); });
@@ -78,7 +79,7 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
 
     // Export, new game, import: the chips come back (the debug state is not part of the export).
     const json = await page.evaluate(() => Game.exportJson());
-    assert.equal(JSON.parse(json).version, 2);
+    assert.equal(JSON.parse(json).version, 3);
     assert.doesNotMatch(json, /debugNumbers/);
     await page.evaluate(() => Game.newGame());
     assert.deepEqual(await chipIds(), []);

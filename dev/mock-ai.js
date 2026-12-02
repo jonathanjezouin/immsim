@@ -35,7 +35,7 @@
       const text =
         "I wake up with a start, my neck stiff against the cold window of a parked car. Rain drums on the roof and the harbour lights smear across the glass. " +
         "Somewhere nearby a foghorn sounds twice, and a man in a yellow coat glances at me from the pier before looking away.";
-      return text + "\n### STATE\n" + JSON.stringify(Object.assign({ startDateTime: "1962-11-09T21:40", durationMinutes: 3, update: ["hero", "characters", "locations", "plot"], adult: true }, bodyFields("", 3)));
+      return text + "\n### STATE\n" + JSON.stringify(Object.assign({ startDateTime: "1962-11-09T21:40", durationMinutes: 3, update: ["hero", "characters", "locations", "plot"], adult: true, place: { kind: "street", name: "the harbour front" } }, bodyFields("", 3)));
     }
     const action = between(prompt, "# Hero's action (final, narrate it as written)\n", "\n\n");
     const replies = [

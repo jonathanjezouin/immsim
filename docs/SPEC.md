@@ -76,6 +76,7 @@ Two app-managed modules exist: time and the **body / mood** state (`docs/DESIGN-
 | `src/clock.js` | Time module. |
 | `src/bible.js` | Bible sections definition. |
 | `src/prompts.js` | All prompts and reply parsing. |
+| `src/place.js` | Where the hero is (kind + name), declared by the AI in the footer and kept by the app (prerequisite of the clothing module). |
 | `src/rng.js` | Seeded random number generator (every random draw of the simulation goes through it). |
 | `src/body-data.js` | Body/mood data: trackers, signifier bands and phrases, activities, appetites and temperament tables. |
 | `src/body.js` | Body/mood state, hero traits and temperament, signifiers, integration over time, appetites, sleep interruptions. |
@@ -128,3 +129,4 @@ Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside
 - M8 prepared (`docs/M8-validation.md`): a script of 27 actions (`dev/m8-script.json`) with expectations, `dev/m8-report.js` that scores an exported game (usable footers, fallbacks, unknown ids, activity and event hits, number leaks, adult flag, start date) against the gates of the plan, and the decision table. Turns now keep what the AI actually returned (`footer`, `footerSource`) in the export for this purpose. The run on the real AI is not done yet.
 - M9 of the body/mood plan: tuning on simulated days (`dev/simulate-day.js`, regression tests in `test/body-day.test.js`, reasons in `docs/TUNING-v1.md`). Found and fixed by it: sleep that ended too early (recovery rate, waking rule based on the felt sleepiness so that the body clock holds a night sleeper), thirst never quenched by meals, hunger saturating too fast (plateau), desire building too fast, no way to relieve a desire or vice (new event `indulgence`). Not yet re-tuned with the real AI.
 - A stand-in relief for taking clothes off (`ease` on `undress`) was added in M9 and removed again: it belongs to the clothing module (`docs/DESIGN-clothing.md`).
+- Clothing P1/C0: the hero's **place** (`{ kind, name }`, kinds home / work / street / transit / shop / venue / outdoors / other) is declared in the footer of every turn, kept by the app, shown under the clock, restored by undo and exported (export version 3; versions 1 and 2 still import).

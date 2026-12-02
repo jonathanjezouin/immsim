@@ -258,7 +258,7 @@ test("export then import restores the body, the generator and the journal, and p
   await original.Game.submit("I go shopping.");
   const json = original.Game.exportJson();
   const data = JSON.parse(json);
-  assert.equal(data.version, 2);
+  assert.equal(data.version, 3);
   assert.equal(data.seed, 7);
   assert.ok(data.body && data.rng && data.turns[1].report && data.turns[1].journal);
 

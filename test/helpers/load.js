@@ -11,10 +11,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const SRC_DIR = path.join(__dirname, "..", "..", "src");
-const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "rng.js", "body-data.js", "body.js", "body-protocol.js", "body-view.js", "prompts.js", "game.js"];
+const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "place.js", "rng.js", "body-data.js", "body.js", "body-protocol.js", "body-view.js", "prompts.js", "game.js"];
 
 const EXPORTED_NAMES = [
-  "AIClient", "Clock", "Rng",
+  "AIClient", "Clock", "Rng", "Place", "PLACE_KINDS",
   "BODY_HYSTERESIS", "BODY_TRACKERS", "BODY_TRACKER_IDS", "BODY_TRACKER_BY_ID", "BODY_HERO_SPREAD", "BODY_HERO_MULTIPLIERS",
   "BODY_CHRONOTYPE_MAX_SHIFT_HOURS", "BODY_START", "BODY_SUBSTEP_MINUTES", "BODY_VARIANCE", "BODY_SECONDARY_WEIGHT",
   "BODY_MAX_SEGMENTS", "BODY_MAX_SECONDARY", "BODY_PORTIONS", "BODY_CIRCADIAN", "BODY_ACTIVITIES", "BODY_ACTIVITY_IDS",

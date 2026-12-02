@@ -26,7 +26,7 @@ const UI = (() => {
   function init() {
     for (const id of ["clock", "clockDay", "clockTime", "trackers", "shortcuts", "story", "statusBar", "input", "sendBtn", "regenBtn",
       "deleteBtn", "stopBtn", "menu", "menuBtn", "bibleBtn", "biblePanel", "bibleBody", "bibleCloseBtn", "exportBtn", "importBtn",
-      "importFile", "newGameBtn", "trackerDetail", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
+      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
 
     Game.hooks.onChange = render;
     Game.hooks.onStream = updateStreaming;
@@ -100,6 +100,8 @@ const UI = (() => {
     const last = Game.lastTurn();
     const pending = game.busy || (last && last.dirty);
     el.clock.classList.toggle("pending", !!pending);
+    el.clockPlace.hidden = !game.place;
+    el.clockPlace.textContent = game.place ? "📍 " + (game.place.name || game.place.kind) : "";
     if (game.clockMs == null) {
       el.clockDay.textContent = "No time yet";
       el.clockTime.textContent = "--:--";

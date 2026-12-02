@@ -41,6 +41,7 @@
   #clock { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
   #clockDay { font-size: 0.78rem; color: var(--text-dim); white-space: nowrap; }
   #clockTime { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #clockPlace { font-size: 0.75rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
   #clock.pending #clockTime, #clock.pending #clockDay { opacity: 0.45; }
   .spacer { flex: 1; }
   #trackers { display: flex; gap: 6px; overflow-x: auto; margin: 5px -3px 0; padding: 3px; scrollbar-width: none; }
@@ -114,6 +115,7 @@
       <div id="clock" title="In-story time">
         <span id="clockDay">No time yet</span>
         <span id="clockTime">--:--</span>
+        <span id="clockPlace" hidden></span>
       </div>
       <div class="spacer"></div>
       <button id="bibleBtn" class="iconBtn" title="World state (Story Bible)">📖</button>
@@ -168,6 +170,7 @@
 <script src="src/ai.js"></script>
 <script src="src/clock.js"></script>
 <script src="src/bible.js"></script>
+<script src="src/place.js"></script>
 <script src="src/rng.js"></script>
 <script src="src/body-data.js"></script>
 <script src="src/body.js"></script>
