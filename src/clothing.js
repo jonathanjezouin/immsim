@@ -156,15 +156,20 @@ const Clothing = (() => {
     }
     const price = Math.max(1, Math.round(t.price * CLOTHING_TIERS[tier].price * (CLOTHING_FABRICS[fabric].price / CLOTHING_FABRICS[t.fabrics[0]].price) * (origin === "second_hand" ? 0.35 : 1) * rng.range(0.85, 1.15)));
     return {
-      id: ctx.id, type: typeId, tier, fabric, colour, size, wearHours, durability, cleanliness: 100,
+      id: ctx.id, type: typeId, tier, fabric, colour, size, wearHours, durability, adj: defaultAdjustments(typeId), cleanliness: 100,
       wrinkle: t.iron ? Math.round(rng.range(0, 25)) : 0, defects, breakIn: t.breakIn > 0 ? clamp(wearHours / t.breakIn, 0, 1) : 1, origin, price, loc: null,
     };
+  }
+
+  function defaultAdjustments(typeId) {
+    const spec = CLOTHING_ADJUSTS[typeId] || {};
+    return Object.fromEntries(Object.keys(spec).map((k) => [k, spec[k][0]]));
   }
 
   // ---- Wardrobes ----
 
   function homeContainers() {
-    return Object.fromEntries(CLOTHING_HOME_CONTAINERS.map((c) => [c.id, { ...c, place: "home", items: [] }]));
+    return Object.fromEntries(CLOTHING_HOME_CONTAINERS.map((c) => [c.id, { ...c, place: c.place || "home", items: [] }]));
   }
 
   function addToContainer(state, item, preferred) {

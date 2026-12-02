@@ -214,6 +214,8 @@ const CLOTHING_HOME_CONTAINERS = [
   { id: "c_basket", name: "laundry basket", type: "pile", capacity: 40, access: 2 },
   { id: "c_chair", name: "chair", type: "pile", capacity: 8, access: 0 },
   { id: "c_floor", name: "floor", type: "floor", capacity: 99, access: 1 },
+  // Carried with the hero (usable only while a bag is worn): reachable in every place.
+  { id: "c_bag", name: "bag", type: "bag", capacity: 5, access: 1, place: "carried" },
 ];
 const CLOTHING_HANG_FAMILIES = ["jacket", "outer", "dress", "gown"]; // hung when clean (plus shirts, blouses and suit trousers by type)
 const CLOTHING_HANG_TYPES = ["shirt", "blouse", "suit_trousers", "skirt"];
@@ -226,3 +228,36 @@ const CLOTHING_REPEAT_DECAY = { underTop: 0.95, underBottom: 0.9, socks: 0.95, t
 // Basic families never come in the top tier (nobody buys luxury socks): a drawn tier above the cap is lowered to it.
 const CLOTHING_TIER_CAP = { underTop: "premium", underBottom: "premium", socks: "premium", nightwear: "premium" };
 const CLOTHING_TIER_ORDER = ["unbranded", "budget", "mid", "premium", "luxury"];
+
+// ---- Wearing, moving and exposure (C2) ----
+
+// Adjustments of a worn garment: { type: { key: [default, other value] } }.
+const CLOTHING_ADJUSTS = {
+  shirt: { tucked: [true, false], buttons: ["closed", "open"], sleeves: ["down", "rolled"] },
+  blouse: { tucked: [false, true], buttons: ["closed", "open"], sleeves: ["down", "rolled"] },
+  work_shirt: { tucked: [true, false], buttons: ["closed", "open"], sleeves: ["down", "rolled"] },
+  tshirt: { tucked: [false, true] },
+  polo: { tucked: [false, true], buttons: ["closed", "open"] },
+  jumper: { sleeves: ["down", "rolled"] },
+  cardigan: { buttons: ["closed", "open"], sleeves: ["down", "rolled"] },
+  hoodie: { sleeves: ["down", "rolled"] },
+  sweatshirt: { sleeves: ["down", "rolled"] },
+  blazer: { buttons: ["closed", "open"] },
+  coat: { buttons: ["closed", "open"] },
+  raincoat: { buttons: ["closed", "open"] },
+  parka: { buttons: ["closed", "open"] },
+};
+// What an adjustment does to the zones covered by the garment: `partly` = the zone is only partly covered,
+// `bare` = the garment no longer covers it.
+const CLOTHING_ADJUST_EFFECTS = {
+  buttons: { open: { partly: ["chest", "belly"] } },
+  sleeves: { rolled: { bare: ["forearms"] } },
+};
+// Zones seen through (light fabric) by type.
+const CLOTHING_SHEER = { tights: ["feet", "ankles", "calves", "knees", "thighs", "hips"] };
+
+// Time (minutes) to move things: base + per access cost of both containers + per item lying on top in a pile or drawer.
+const CLOTHING_MOVE = { base: 0.1, perAccess: 0.15, perItemOnTop: 0.1, max: 4, fitFactor: { snug: 1.25, "too small": 1.8 }, removeShare: 0.5, removeMin: 0.3, adjust: 0.2 };
+const CLOTHING_STACK_TYPES = ["pile", "drawer"]; // containers where things lie on top of each other
+const CLOTHING_CLOTHES_FAMILIES_EXCLUDED = ["jewellery"]; // not taken off by "undress clothes": jewellery and the bag stay (a belt, a tie, a scarf do come off)
+const CLOTHING_KEY_ZONES = { torso: ["chest", "belly", "back"], pelvis: ["hips", "buttocks", "groin"], legs: ["thighs"] };
