@@ -481,7 +481,7 @@ const Body = (() => {
           v.thirst -= relief;
           v.bladder += relief * BODY_DRINK_BLADDER_FACTOR;
         } else if (profile.effect === "toilet") v.bladder *= 1 - 1 / (steps - k); // reaches 0 on the last sub-step
-        else if (profile.effect === "ease") v.discomfort -= v.discomfort * BODY_EASE_FACTOR * fraction;
+
         for (const id of BODY_INTEGRATED_TRACKERS) {
           const tr = BODY_TRACKER_BY_ID[id];
           v[id] = clamp(v[id], tr.min, tr.max);

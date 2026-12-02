@@ -23,12 +23,15 @@ How the numbers were checked: `node dev/simulate-day.js <office|student|lazy|fas
 | Boredom of classes and study | class 14 → 11; study 8 → 7 /h | A day of classes reached 100 by the afternoon. |
 | Hunger plateau | build-up halves linearly from 60 to 100 (`slowAbove`) | A fasting day reached the maximum after 8 hours; it now takes about 12. |
 | Desire build-up | 3.5 → 1.5 /h (normal level) | A normal level of desire reached "thoughts drifting toward desire" within one working day, with no outlet. |
-| `undress` eases discomfort | none → removes 40 % of the accumulated discomfort | The micro-pleasure of taking the shoes off: the longer the day in tight shoes, the bigger the relief (proportional). |
 | New event `indulgence` | did not exist | **Gap found by the simulation:** nothing could relieve the desire or the vice (only `giveIn`, which the AI cannot call). `indulgence` (intensity 1–3, `appetite`) relieves 40 / 70 / 90 % of the urge, gives a pleasure, and a guilt-prone hero regrets it a little. |
 
 ## Left as it was (checked and judged fine)
 
 Hunger +8 /h (hungry at about 5 h), thirst +10 /h, bladder +7 /h (with drinks, 4 visits a day), base sleepiness +4.5 /h, craving dynamics (normal ≈ no urge, marked ≈ 25, obsessive ≈ 46 at supper), contact and solitude, mood pressure of needs (0.4 per point above 50, capped at 50).
+
+## Removed after review
+
+A first version of this pass gave `undress` an `ease` effect (removing 40 % of the accumulated discomfort, to model the relief of taking tight shoes off). It was **removed**: `undress` does not know which garment is taken off, so it was a stand-in. The relief belongs to the clothing module (each garment carries its own share of discomfort; removing it removes exactly that share, with the pleasure that goes with it). See `DESIGN-clothing.md`.
 
 ## Known limits and ideas for later
 

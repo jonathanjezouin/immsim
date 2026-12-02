@@ -32,7 +32,7 @@ test("the catalogue has the 24 documented activities with consistent data", () =
     assert.ok(a.minutes[0] > 0 && a.minutes[1] >= a.minutes[0], id);
     assert.ok(a.channels.length >= 1, id);
     for (const tracker of Object.keys(a.rates)) assert.ok(BODY_INTEGRATED_TRACKERS.includes(tracker), `${id} rate for ${tracker}`);
-    if (a.effect) assert.ok(["eat", "drink", "toilet", "ease"].includes(a.effect), id);
+    if (a.effect) assert.ok(["eat", "drink", "toilet"].includes(a.effect), id);
   }
   assert.ok(BODY_ACTIVITIES.sleep.sleeping && BODY_ACTIVITIES.nap.sleeping);
 });

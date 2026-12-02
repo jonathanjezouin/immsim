@@ -87,7 +87,6 @@ const BODY_PORTIONS = {
   drink: { small: 15, medium: 35, large: 60 }, // thirst relief
 };
 const BODY_DEFAULT_PORTION = "medium";
-const BODY_EASE_FACTOR = 0.4; // taking off tight clothes or shoes (`ease`) removes this fraction of the discomfort accumulated so far
 const BODY_EAT_THIRST_FACTOR = 0.3; // eating also quenches thirst by this fraction of the hunger relief (meals come with drinks)
 const BODY_DRINK_BLADDER_FACTOR = 0.25; // drinking raises the bladder by this fraction of the thirst relief
 
@@ -111,7 +110,7 @@ const BODY_SLEEP_QUALITY = {
 // uses its base drift (BODY_TRACKERS). `channels` say what the activity occupies: two activities can be done together
 // only if their channels do not overlap. `minutes` is the typical duration range (guidance for the AI; the app does not
 // enforce it). `sleeping` activities recover sleepiness according to the sleep quality. `effect` is an instant effect
-// spread over the segment: eat / drink (amount by portion) toilet (bladder goes to 0) or ease (a fraction of the accumulated discomfort goes away).
+// spread over the segment: eat / drink (amount by portion) or toilet (bladder goes to 0).
 const BODY_ACTIVITIES = {
   idle: { minutes: [5, 60], channels: ["body"], rates: { boredom: 8, stress: -3, discomfort: -3 } },
   sleep: { minutes: [180, 600], channels: ["body"], sleeping: true, minSleepMinutes: 180,
@@ -141,7 +140,7 @@ const BODY_ACTIVITIES = {
   shower: { minutes: [8, 30], channels: ["body"],
     rates: { sleepiness: -3, boredom: -4, stress: -8, discomfort: -10, willpower: 2 } },
   dress: { minutes: [2, 20], channels: ["hands", "body"], rates: { stress: 1 } },
-  undress: { minutes: [2, 20], channels: ["hands", "body"], effect: "ease", rates: { stress: 1 } },
+  undress: { minutes: [2, 20], channels: ["hands", "body"], rates: { stress: 1 } },
   shop: { minutes: [15, 90], channels: ["body", "eyes"],
     rates: { hunger: 9, thirst: 9, sleepiness: 4, boredom: -3, stress: 4, discomfort: 6, willpower: -3 } },
   chat_light: { minutes: [5, 120], channels: ["attention", "voice"], rates: { boredom: -10, stress: -5, willpower: 1 } },
