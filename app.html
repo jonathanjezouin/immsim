@@ -42,7 +42,18 @@
   #clockDay { font-size: 0.78rem; color: var(--text-dim); white-space: nowrap; }
   #clockTime { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   #clock.pending #clockTime, #clock.pending #clockDay { opacity: 0.45; }
-  #trackers { flex: 1; display: flex; gap: 6px; overflow-x: auto; min-width: 0; }
+  .spacer { flex: 1; }
+  #trackers { display: flex; gap: 6px; overflow-x: auto; margin: 5px -3px 0; padding: 3px; scrollbar-width: none; }
+  #trackers:empty { display: none; }
+  #trackers::-webkit-scrollbar { display: none; }
+  .bchip { flex: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; white-space: nowrap; }
+  .bchip.t-mild { border-color: var(--text-dim); }
+  .bchip.t-medium { border-color: var(--warning); }
+  .bchip.t-strong { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 22%, var(--surface-2)); }
+  .bchip.t-critical { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 25%, var(--surface-2)); }
+  .bchip.t-good { border-color: #4fae7b; background: color-mix(in srgb, #4fae7b 20%, var(--surface-2)); }
+  .bchip.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #trackerDetail { margin-top: 6px; font-size: 0.85rem; color: var(--text-dim); }
   .iconBtn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; width: 40px; height: 40px; font-size: 1.1rem; flex: none; }
   #shortcuts { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; padding-bottom: 2px; scrollbar-width: none; }
   #shortcuts::-webkit-scrollbar { display: none; }
@@ -65,6 +76,7 @@
   #statusBar:empty { display: none; }
   #statusBar.error { color: var(--danger); }
   #statusBar.warning { color: var(--warning); }
+  #statusBar.info { color: var(--accent); }
   .spinner { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #statusBar button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 2px 10px; font-size: 0.82rem; }
@@ -89,6 +101,11 @@
   .bibleSection .hint { font-size: 0.78rem; color: var(--text-dim); margin-bottom: 6px; }
   .bibleSection textarea { width: 100%; min-height: 110px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.9rem; line-height: 1.4; resize: vertical; }
   .bibleNote { font-size: 0.78rem; color: var(--text-dim); }
+  #debugPanel { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
+  #debugPanel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  #debugPanel h2 { margin: 0; font-size: 1.05rem; }
+  #debugPanel label { font-size: 0.82rem; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
+  #debugText { flex: 1; overflow: auto; margin: 0; padding: 12px 14px 24px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.74rem; line-height: 1.45; white-space: pre; }
 </style>
 
 <div id="app">
@@ -98,10 +115,12 @@
         <span id="clockDay">No time yet</span>
         <span id="clockTime">--:--</span>
       </div>
-      <div id="trackers"></div>
+      <div class="spacer"></div>
       <button id="bibleBtn" class="iconBtn" title="World state (Story Bible)">📖</button>
       <button id="menuBtn" class="iconBtn" title="Menu">⋯</button>
     </div>
+    <div id="trackers"></div>
+    <div id="trackerDetail" hidden></div>
     <div id="shortcuts"></div>
   </header>
 
@@ -124,6 +143,7 @@
 <div id="menu" hidden>
   <button id="exportBtn">💾 Export game (JSON)</button>
   <button id="importBtn">📂 Import game (JSON)</button>
+  <button id="debugBtn">🔧 Debug view</button>
   <button id="newGameBtn">✨ New game</button>
 </div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
@@ -136,6 +156,15 @@
   <div id="bibleBody"></div>
 </div>
 
+<div id="debugPanel" hidden>
+  <header>
+    <h2>Debug: body and mood</h2>
+    <label><input type="checkbox" id="debugNumbers"> numbers on the top bar</label>
+    <button id="debugCloseBtn" class="iconBtn" title="Close">✕</button>
+  </header>
+  <pre id="debugText"></pre>
+</div>
+
 <script src="src/ai.js"></script>
 <script src="src/clock.js"></script>
 <script src="src/bible.js"></script>
@@ -143,6 +172,7 @@
 <script src="src/body-data.js"></script>
 <script src="src/body.js"></script>
 <script src="src/body-protocol.js"></script>
+<script src="src/body-view.js"></script>
 <script src="src/prompts.js"></script>
 <script src="src/game.js"></script>
 <script src="src/ui.js"></script>

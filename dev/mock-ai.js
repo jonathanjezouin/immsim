@@ -35,7 +35,7 @@
       const text =
         "I wake up with a start, my neck stiff against the cold window of a parked car. Rain drums on the roof and the harbour lights smear across the glass. " +
         "Somewhere nearby a foghorn sounds twice, and a man in a yellow coat glances at me from the pier before looking away.";
-      return text + "\n### STATE\n" + JSON.stringify(Object.assign({ startDateTime: "1962-11-09T21:40", durationMinutes: 3, update: ["hero", "characters", "locations", "plot"] }, bodyFields("", 3)));
+      return text + "\n### STATE\n" + JSON.stringify(Object.assign({ startDateTime: "1962-11-09T21:40", durationMinutes: 3, update: ["hero", "characters", "locations", "plot"], adult: true }, bodyFields("", 3)));
     }
     const action = between(prompt, "# Hero's action (final, narrate it as written)\n", "\n\n");
     const replies = [
@@ -53,7 +53,7 @@
     if (/^TASK: NARRATION/.test(prompt)) return narration(prompt);
     if (/^TASK: ANALYSIS/.test(prompt)) {
       const wantsStart = /startDateTime/.test(prompt);
-      return JSON.stringify(Object.assign(wantsStart ? { startDateTime: "1962-11-09T21:40" } : {}, { durationMinutes: 12, update: ["hero", "plot"] }, bodyFields("", 12)));
+      return JSON.stringify(Object.assign(wantsStart ? { startDateTime: "1962-11-09T21:40", adult: true } : {}, { durationMinutes: 12, update: ["hero", "plot"] }, bodyFields("", 12)));
     }
     if (/^TASK: BIBLE_UPDATE/.test(prompt)) {
       const id = between(prompt, "SECTION: ", "\n");

@@ -11,6 +11,9 @@ const UI = (() => {
 
   const el = {};
   let bibleOpen = false;
+  let debugOpen = false;
+  let debugNumbers = false; // numbers on the chips (debug only, never saved)
+  let selectedChip = null; // the tracker whose phrase is shown under the top bar
 
   function $(id) { return document.getElementById(id); }
   function make(tag, className, text) {
@@ -23,7 +26,7 @@ const UI = (() => {
   function init() {
     for (const id of ["clock", "clockDay", "clockTime", "trackers", "shortcuts", "story", "statusBar", "input", "sendBtn", "regenBtn",
       "deleteBtn", "stopBtn", "menu", "menuBtn", "bibleBtn", "biblePanel", "bibleBody", "bibleCloseBtn", "exportBtn", "importBtn",
-      "importFile", "newGameBtn"]) el[id] = $(id);
+      "importFile", "newGameBtn", "trackerDetail", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
 
     Game.hooks.onChange = render;
     Game.hooks.onStream = updateStreaming;
@@ -48,6 +51,10 @@ const UI = (() => {
     el.bibleBtn.addEventListener("click", () => { bibleOpen = true; renderBible(); el.biblePanel.hidden = false; });
     el.bibleCloseBtn.addEventListener("click", () => { bibleOpen = false; el.biblePanel.hidden = true; });
 
+    el.debugBtn.addEventListener("click", () => { el.menu.hidden = true; debugOpen = true; renderDebug(); el.debugPanel.hidden = false; });
+    el.debugCloseBtn.addEventListener("click", () => { debugOpen = false; el.debugPanel.hidden = true; });
+    el.debugNumbers.addEventListener("change", () => { debugNumbers = el.debugNumbers.checked; renderTrackers(); });
+
     renderShortcuts();
     render();
   }
@@ -56,10 +63,37 @@ const UI = (() => {
 
   function render() {
     renderClock();
+    renderTrackers();
     renderStory();
     renderComposer();
     renderShortcutsVisibility();
     if (bibleOpen && !el.biblePanel.contains(document.activeElement)) renderBible();
+    if (debugOpen) renderDebug();
+  }
+
+  // The chips of the top bar: only what the hero feels (signifiers), never numbers (unless the debug option is on).
+  function renderTrackers() {
+    const chips = BodyView.chips(game.body, game.bodyInfo, { numbers: debugNumbers });
+    el.trackers.textContent = "";
+    for (const chip of chips) {
+      const text = `${chip.icon} ${chip.name}${debugNumbers ? " " + chip.value : ""}${BodyView.arrow(chip.trend)}`;
+      const b = make("button", "bchip" + (chip.tone ? " t-" + chip.tone : "") + (selectedChip === chip.id ? " selected" : ""), text);
+      b.dataset.tracker = chip.id;
+      b.title = chip.label;
+      b.addEventListener("click", () => { selectedChip = selectedChip === chip.id ? null : chip.id; renderTrackers(); });
+      el.trackers.append(b);
+    }
+    const shown = chips.find((c) => c.id === selectedChip);
+    if (!shown) selectedChip = null;
+    el.trackerDetail.hidden = !shown;
+    el.trackerDetail.textContent = shown ? BodyView.chipDetail(shown) : "";
+  }
+
+  function renderDebug() {
+    el.debugText.textContent = BodyView.debugText({
+      body: game.body, bodyInfo: game.bodyInfo, seed: game.seed, rngState: game.rng ? game.rng.getState() : null,
+      clockMs: game.clockMs, lastTurn: Game.lastTurn(),
+    });
   }
 
   function renderClock() {

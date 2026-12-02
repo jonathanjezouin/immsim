@@ -11,7 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const SRC_DIR = path.join(__dirname, "..", "..", "src");
-const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "rng.js", "body-data.js", "body.js", "body-protocol.js", "prompts.js", "game.js"];
+const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "rng.js", "body-data.js", "body.js", "body-protocol.js", "body-view.js", "prompts.js", "game.js"];
 
 const EXPORTED_NAMES = [
   "AIClient", "Clock", "Rng",
@@ -22,7 +22,7 @@ const EXPORTED_NAMES = [
   "BODY_APPETITE_LEVELS", "BODY_APPETITE_STRENGTH", "BODY_APPETITE_IDS", "BODY_APPETITES", "BODY_VICE_KINDS", "BODY_RESIST",
   "BODY_CUE_MAX", "BODY_GIVE_IN_FACTOR", "BODY_SLEEP_WAKE", "BODY_LOW_SELF_CONTROL",
   "BODY_MAX_EVENTS", "BODY_MOOD_TURN_CAP", "BODY_TRACKER_TURN_CAP", "BODY_REPEAT_HOURS", "BODY_REPEAT_FACTOR", "BODY_NEGATIVE_AMPLIFY",
-  "BODY_AMPLIFY_FROM", "BODY_MOOD", "BODY_EVENTS", "BODY_EVENT_IDS", "BODY_EVENT_MEANINGS", "Body", "BodyProtocol",
+  "BODY_AMPLIFY_FROM", "BODY_MOOD", "BODY_EVENTS", "BODY_EVENT_IDS", "BODY_EVENT_MEANINGS", "Body", "BodyProtocol", "BodyView",
   "BIBLE_SECTIONS", "BIBLE_SECTION_IDS", "emptyBible", "sanitizeBible", "bibleToPrompt",
   "MAX_HISTORY_TURNS", "STATE_DELIMITER", "buildNarrationPrompt", "buildAnalysisPrompt", "buildBibleUpdatePrompt",
   "buildContinuePrompt", "visibleNarration", "parseNarrationReply", "extractJson", "normalizeFooter", "cleanBibleText",

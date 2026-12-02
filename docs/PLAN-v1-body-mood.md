@@ -157,7 +157,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate.** Green; the app still starts and plays a turn with the mock AI in a browser (Playwright smoke test below).
 
-## M7 – UI: signifier chips and debug mode
+## M7 – UI: signifier chips and debug mode (done)
 
 **Goal.** The player sees signifiers; the author sees numbers.
 

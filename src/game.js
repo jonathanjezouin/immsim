@@ -28,7 +28,7 @@ const game = {
   turns: [], // { action, isInit, narration, durationMinutes (real elapsed), updated, before, dirty, report, journal, interrupted }
   busy: false,
   status: "", // what the app is doing while busy
-  notice: null, // { type: "error" | "warning", text }
+  notice: null, // { type: "error" | "warning" | "info", text }
 };
 
 const Game = (() => {
@@ -117,6 +117,8 @@ const Game = (() => {
     turn.interrupted = result.interrupted;
     turn.report = { durationMinutes: report.durationMinutes, segments: report.segments, events: report.events, warnings: report.warnings, fallback: report.fallback };
     turn.journal = { integrate: result.journal, events: events.journal };
+    const info = BodyView.turnNotice(game.bodyInfo);
+    if (info && !game.notice) setNotice("info", info);
   }
 
   async function applyEffects(turn, footer) {
