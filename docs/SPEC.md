@@ -72,7 +72,7 @@ Today there is exactly one app-managed module (time). **Everything else lives in
 |---|---|
 | `main.pjs` | Perchance panel: `$meta` and the `ai` plugin import only. |
 | `app.html` | Markup and CSS, loads the scripts below in order. |
-| `src/ai.js` | `AIClient`: wraps the Perchance `ai` plugin (stop support). |
+| `src/ai.js` | `AIClient`: wraps the Perchance `ai` plugin, reached as `root.ai` from external files (stop support). |
 | `src/clock.js` | Time module. |
 | `src/bible.js` | Bible sections definition. |
 | `src/prompts.js` | All prompts and reply parsing. |
@@ -80,7 +80,7 @@ Today there is exactly one app-managed module (time). **Everything else lives in
 | `src/ui.js` | Rendering and events. |
 | `dev/mock-ai.js` | Local testing only: fake `ai` global. Not used on Perchance. |
 
-Perchance caveat: the HTML panel interprets square brackets and braces in its markup, so `app.html` markup avoids them; all code is in `src/*.js`, which Perchance serves as plain files.
+Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside `src/*.js`: use `root.ai`. The HTML panel interprets square brackets and braces in its markup, so `app.html` markup avoids them; all code is in `src/*.js`, which Perchance serves as plain files.
 
 ## 8. Import / export
 

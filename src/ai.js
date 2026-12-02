@@ -1,8 +1,16 @@
-// Thin wrapper around the Perchance ai-text-plugin (the global `ai` defined in main.pjs).
+// Thin wrapper around the Perchance ai-text-plugin (`ai`, imported in main.pjs and reached through `root.ai`).
 // The rest of the code only talks to AIClient, so the plugin can be mocked locally (see dev/mock-ai.js).
 
 const AIClient = (() => {
   const active = new Set(); // one entry per in-flight call: { stop() }
+
+  // On Perchance, names defined in main.pjs are NOT global variables inside external files such as this one:
+  // they are reached through `root` (e.g. root.ai). The local mock defines window.ai instead.
+  function getPlugin() {
+    if (typeof root !== "undefined" && root && root.ai) return root.ai;
+    if (typeof window !== "undefined" && typeof window.ai === "function") return window.ai;
+    throw new Error("The AI plugin is not available (expected root.ai, defined by main.pjs).");
+  }
 
   // Resolves with the generated text (without `startWith`). Rejects if the plugin throws.
   // Stopping a call keeps the partial text if `keepPartial` is true (narration), and rejects otherwise (JSON / bible updates).
@@ -31,7 +39,7 @@ const AIClient = (() => {
       }
       active.add(handle);
       try {
-        stream = ai({
+        stream = getPlugin()({
           instruction,
           startWith,
           stopSequences,
