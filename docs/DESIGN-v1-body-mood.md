@@ -243,7 +243,8 @@ Follows SPEC §4: the body module has `init(setup)`, `apply(report)`, `toPrompt(
 
 - **[OPEN] Duration authority.** Today the AI reports the duration after narrating. Alternative: the app proposes the typical duration before narration for known activities (fixed durations for dressing, showering) and the AI keeps the duration for narrated scenes. The app's catalogue already holds typical ranges to support either.
 - **[OPEN] Reliability of AI classification** on the real Perchance model (picking activity ids and event types). To test early with real calls; fallback is a separate classification call.
-- **[OPEN] Initial state** at game start: derived from the brief, or drawn by the app with the hero multipliers.
+- **[DECIDED in M6] Adult flag:** the AI states `adult` in the first footer; anything other than `true` means not an adult (no desire appetite). Initial state at game start is drawn by the app from the start time and the seed.
+- **[OPEN] Initial state** at game start (refinement): derived from the brief, or drawn by the app with the hero multipliers.
 - **[OPEN] Random and scheduled world events** (phone rings, noise, appointments): where they live and who triggers them.
 - **[OPEN] Morale** (slow baseline of mood) and what feeds it across days.
 - **[OPEN] Time skips** over several days: which trackers are integrated and which are frozen.

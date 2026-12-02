@@ -62,7 +62,7 @@ function buildNarrationPrompt({ description, bible, clockMs, turns, action, isIn
   );
   if (isInit) {
     lines.push(
-      'JSON: {"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]" + (body ? body.jsonFields : "") + "}",
+      'JSON: {"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]" + (body ? body.jsonFields + (body.initJsonFields || "") : "") + "}",
       "- startDateTime: when the story starts, in the real calendar, consistent with the setup description (pick something fitting if the description gives no date).",
       "- durationMinutes: how many minutes elapsed in the story during your paragraph.",
       '- update: for this first turn, list ALL the sections: "' + SECTION_IDS_TEXT.replace(/, /g, '", "') + '".',
@@ -74,7 +74,7 @@ function buildNarrationPrompt({ description, bible, clockMs, turns, action, isIn
       "- update: the ids of the world state sections that your paragraph changes or must change, chosen among: " + SECTION_IDS_TEXT + ". Use [] if none.",
     );
   }
-  if (body) lines.push(...body.formatLines);
+  if (body) lines.push(...body.formatLines, ...(isInit ? body.initFormatLines || [] : []));
   return lines.join("\n");
 }
 
@@ -92,11 +92,11 @@ function buildAnalysisPrompt({ description, bible, clockMs, turns, turn, body = 
   if (!turn.isInit) lines.push(`Hero's action: ${turn.action}`);
   lines.push(`Narration: ${turn.narration}`, "", "# Output format");
   if (turn.isInit) {
-    lines.push('{"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]" + (body ? body.jsonFields : "") + "}");
+    lines.push('{"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]" + (body ? body.jsonFields + (body.initJsonFields || "") : "") + "}");
   } else {
     lines.push('{"durationMinutes": <whole number>, "update": [<section ids>]' + (body ? body.jsonFields : "") + "}");
   }
-  if (body) lines.push(...body.formatLines);
+  if (body) lines.push(...body.formatLines, ...(turn.isInit ? body.initFormatLines || [] : []));
   lines.push(
     "- durationMinutes: how many minutes REALLY elapsed in the story during this turn.",
     "- update: ids of the world state sections that this turn changes, chosen among: " + SECTION_IDS_TEXT + ". Use [] if none." +

@@ -67,10 +67,15 @@ const BodyProtocol = (() => {
   function block(state, info) {
     const { crossings, interrupted } = info || {};
     const lines = ["# Hero's body and mood (computed by the app: facts to respect)"];
-    const feels = Body.toPrompt(state);
-    lines.push(feels || "Hero feels: nothing in particular.");
-    const since = [crossingsToPrompt(crossings), interruptionToPrompt(interrupted)].filter(Boolean);
-    if (since.length) lines.push(...since);
+    if (!state) {
+      // The opening scene: the body is created by the app right after it.
+      lines.push("The hero's body state is created by the app after this opening scene: describe the hero's condition naturally and keep it plausible for the time of day.");
+    } else {
+      const feels = Body.toPrompt(state);
+      lines.push(feels || "Hero feels: nothing in particular.");
+      const since = [crossingsToPrompt(crossings), interruptionToPrompt(interrupted)].filter(Boolean);
+      if (since.length) lines.push(...since);
+    }
     lines.push(
       "",
       "Rules for the body:",
@@ -89,6 +94,13 @@ const BodyProtocol = (() => {
   const formatLines = [
     "- segments: what the hero actually did during the turn, in order (1 to " + BODY_MAX_SEGMENTS + " segments). Their minutes must add up to durationMinutes. For eating or drinking add \"portion\": \"small\", \"medium\" or \"large\". Add \"with\": [ids] for something done at the same time (talking while walking). If no id fits, use \"other\" with \"like\": the closest id.",
     "- events: the notable emotional or physical happenings of your paragraph, 0 to " + BODY_MAX_EVENTS + " (intensity 1 = light, 2 = noticeable, 3 = strong). Use [] if nothing notable.",
+  ];
+
+  // First turn only: the app needs to know whether the hero is an adult (some appetites exist only for adults).
+  // When the AI does not say so clearly, the hero is NOT considered an adult.
+  const initJsonFields = ', "adult": <true or false>';
+  const initFormatLines = [
+    '- adult: true only if the setup description or your opening scene makes it clear that the hero is an adult (18 or older); otherwise false.',
   ];
 
   // ---- Parsing the reply ----
@@ -149,5 +161,5 @@ const BodyProtocol = (() => {
     return parseReport(footerRaw) || parseReport(analysisRaw) || safeReport();
   }
 
-  return { block, jsonFields, formatLines, crossingsToPrompt, interruptionToPrompt, parseReport, resolveReport, safeReport };
+  return { block, jsonFields, formatLines, initJsonFields, initFormatLines, crossingsToPrompt, interruptionToPrompt, parseReport, resolveReport, safeReport };
 })();

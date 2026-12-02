@@ -136,7 +136,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate.** Green; legacy replies (footer without segments/events) still work.
 
-## M6 – Game integration, undo, persistence, journal
+## M6 – Game integration, undo, persistence, journal (done)
 
 **Goal.** The body state is part of the game and survives the existing flows.
 

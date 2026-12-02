@@ -11,7 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const SRC_DIR = path.join(__dirname, "..", "..", "src");
-const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "prompts.js", "game.js"];
+const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "rng.js", "body-data.js", "body.js", "body-protocol.js", "prompts.js", "game.js"];
 
 const EXPORTED_NAMES = [
   "AIClient", "Clock", "Rng",

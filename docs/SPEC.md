@@ -35,7 +35,7 @@ Reference implementation (inspiration only, not to be extended): `archive/percha
 
 ## 4. State and modules
 
-Today there is exactly one app-managed module (time). **Everything else lives in the Story Bible** (free-text sheets updated by the AI): Hero, Characters, Locations, Plot **[PROPOSED sections, to refine]**.
+Two app-managed modules exist: time and the **body / mood** state (`docs/DESIGN-v1-body-mood.md`). **Everything else lives in the Story Bible** (free-text sheets updated by the AI): Hero, Characters, Locations, Plot **[PROPOSED sections, to refine]**.
 
 - **[DECIDED]** Trackers move out of the Bible into app-managed JS objects progressively, one at a time; each migrated tracker is removed from the Bible. The app also feeds its state back into the next prompt.
 - **[PROPOSED]** A module has four roles: `init`, `apply` (validated delta from the AI), `toPrompt`, `render`.
@@ -76,10 +76,10 @@ Today there is exactly one app-managed module (time). **Everything else lives in
 | `src/clock.js` | Time module. |
 | `src/bible.js` | Bible sections definition. |
 | `src/prompts.js` | All prompts and reply parsing. |
-| `src/rng.js` | Seeded random number generator (not wired into the app yet, see `docs/PLAN-v1-body-mood.md`). |
-| `src/body-data.js` | Body/mood data: trackers, signifier bands and phrases, activities, appetites and temperament tables (not wired yet). |
-| `src/body.js` | Body/mood state, hero traits and temperament, signifiers, integration over time, appetites, sleep interruptions (not wired yet). |
-| `src/body-protocol.js` | Body/mood protocol with the AI: prompt block, footer fields, report parsing (not wired yet). |
+| `src/rng.js` | Seeded random number generator (every random draw of the simulation goes through it). |
+| `src/body-data.js` | Body/mood data: trackers, signifier bands and phrases, activities, appetites and temperament tables. |
+| `src/body.js` | Body/mood state, hero traits and temperament, signifiers, integration over time, appetites, sleep interruptions. |
+| `src/body-protocol.js` | Body/mood protocol with the AI: prompt block, footer fields, report parsing. |
 | `src/game.js` | State, turn pipeline, undo, edit/auto-completion, import/export. |
 | `src/ui.js` | Rendering and events. |
 | `dev/mock-ai.js` | Local testing only: fake `ai` global. Not used on Perchance. |
@@ -96,7 +96,7 @@ Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside
 ## 8. Import / export
 
 - **[DECIDED]** One JSON file containing the whole game.
-- **[PROPOSED]** Content: `format: "immsim"`, `version: 1`, setup description, clock, Bible, and all turns (action, narration, duration, sections updated, pre-turn snapshot). Invalid files are rejected with a message and do not touch the current game.
+- **[PROPOSED]** Content: `format: "immsim"`, `version: 2`, setup description, clock, Bible, seed, random state, body state, "since last turn" info, and all turns (action, narration, real duration, sections updated, pre-turn snapshot with clock, Bible, body and random state, report, journal, interruption). Version 1 files (no body) still import: the body is created from the clock, and its hero is not considered an adult. Invalid files (including a corrupt body or random state) are rejected with a message and do not touch the current game.
 
 ## 9. Ideas for later (not designed yet)
 
@@ -120,3 +120,4 @@ Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside
 - M3 of the body/mood plan, with a design change: the craving is now a generic **appetite engine** (food, sexual desire, contact, solitude, vice) driven by a per-character **temperament sheet** drawn by the app (levels none..obsessive, at most one obsessive, rare). Sexual desire is internal intensity only and **adults only**; target, consent and explicit scenes are left to the NPC / clothing modules. Willpower drains while resisting; "can no longer hold back" is sent as a fact at zero willpower; sleep is cut by bladder, hunger, alarm or being rested.
 - M4 of the body/mood plan: 20-event catalogue, `Body.applyEvents` (max 3 events, caps, decay by half-life, repeat dampening, fatigue/stress amplification, hero reactivity, perception masks), derived mood (offsets minus need pressure). The app side of the AI protocol (M5) is next.
 - M5 of the body/mood plan: `BodyProtocol` (prompt block with the felt state, pressures, changes since last turn and the id vocabulary; JSON footer fields `segments` and `events`; tolerant parsing with reconciliation and a safe default), optional `body` argument of the narration and analysis prompts (prompts are unchanged without it), mock AI emitting the new fields. `normalizeFooter` is unchanged: the game keeps working with legacy footers until M6 wires the body in.
+- M6 of the body/mood plan: the body state is part of the game. The first turn creates the body (and the seed/random state of the game) from the start time; every later turn integrates the segments and events reported in the footer, and the clock advances by the REAL elapsed time (a sleep can be cut short; the next prompt says why). Snapshots, regenerate, delete, edit and auto-completion restore body and random state, so replays are exact. The hero is an adult only if the AI says so in the first footer (default: not an adult, hence no desire). Export version 2; version 1 still imports. The body is not displayed yet (M7).
