@@ -1,0 +1,3449 @@
+<script src="src/pftexteditor.bundle.js"></script>
+<script>
+window.createTextEditor = function(opts) {
+  try {
+    if (window.editorFactoryImpl) return window.editorFactoryImpl(opts || {});
+  } catch (e) {}
+  try {
+    var ta = document.createElement("textarea");
+    ta.value = (opts && opts.value) || "";
+    ta.placeholder = (opts && opts.placeholder) || "";
+    ta.appendText = function(t) { ta.value += t; };
+    ta.setTextStyleRules = function(rules) {};
+    ta.updateTextStyleRules = ta.setTextStyleRules;
+    return ta;
+  } catch (e) {}
+  return null;
+};
+</script>
+<script>
+  window.musicRepeatMode = "repeat";
+  window.musicAutoPlayNext = false;
+
+  window.lastExternalUpdateSeenByStoryId = window.lastExternalUpdateSeenByStoryId || {};
+  window.externalUpdatePromptOpen = !!window.externalUpdatePromptOpen;
+
+  window.defaultMusicTracks = [
+    {url:"https://user.uploads.dev/file/729d51bd7f3d73e53f39e40abed63b46.mp3", title:"Celtic Autumn Harvest", emoji:"🍀"},
+    {url:"https://user.uploads.dev/file/e376c269e716e1643f79a0f8e60953e1.mp3", title:"Retro Synthwave", emoji:"🛼"},
+    {url:"https://user.uploads.dev/file/1e1da2252b897499207306428851ae22.mp3", title:"Soft Gentle Piano", emoji:"🎹"},
+    {url:"https://user.uploads.dev/file/a478e09e8bd083f2f0f4926c11b26f74.mp3", title:"Cozy Quiet Tavern, Guitar", emoji:"☕"},
+    {url:"https://user.uploads.dev/file/6182d658570e7ed2f73279d3f9181ecb.mp3", title:"Immersive Epic Fantasy", emoji:"⚔️"},
+    {url:"https://user.uploads.dev/file/41715fa7a7d1073b1cee22434e8e737f.mp3", title:"Soft Elegant Piano", emoji:"🎹"},
+    {url:"https://user.uploads.dev/file/ed7af5c07ce4377c20d07aeda39d968b.mp3", title:"Summer Vibes, River", emoji:"🏞️"},
+    {url:"https://user.uploads.dev/file/9e07a06b6549837087c5e7b61a5f01fd.mp3", title:"Preparing for the Quest", emoji:"📜"},
+    {url:"https://user.uploads.dev/file/b8b0cc48d8fb1e6ee1a314250d3e2307.mp3", title:"Forest Adventure, Ambient", emoji:"🌲"},
+    {url:"https://user.uploads.dev/file/5eacd0122359eaa89d1b282d1e24bf59.mp3", title:"Rainy Day, Piano", emoji:"☕️"},
+    {url:"https://user.uploads.dev/file/abf990528e3427eebf79885a5fcbf32a.mp3", title:"Morning Vibes, Lofi", emoji:"🧘‍♀️"},
+    {url:"https://user.uploads.dev/file/1979704506beb8cc5b8fd144c0d9ace7.mp3", title:"80's Lofi Hiphop", emoji:"🌃"},
+    {url:"https://user.uploads.dev/file/24d46ec59d00c174a321b3b3a77f3c89.mp3", title:"Epic Cinematic Awe", emoji:"🍿"},
+    {url:"https://user.uploads.dev/file/fd7672362acd646710b111845b585f27.mp3", title:"Eastern Fantasy Vibes", emoji:"⛩️"},
+    {url:"https://user.uploads.dev/file/50a953934d550f9487c249a7b0b80bbd.mp3", title:"Cozy Fairytail Fantasy", emoji:"🧚‍♀️"},
+    {url:"https://user.uploads.dev/file/acfdbc7c843c29cf286caa3d244a3ee0.mp3", title:"Ambient Tranquil Fantasy", emoji:"🪷"},
+    {url:"https://user.uploads.dev/file/6252394fcf3c193823018f370d218fda.mp3", title:"Fantasy Exploration (Calm)", emoji:"🗺️"},
+    {url:"https://user.uploads.dev/file/31dc821b63f0db13a7b3ede3d891c5b2.mp3", title:"Ambient Ethereal Vocals", emoji:"🌫️"},
+    {url:"https://user.uploads.dev/file/ab8afcfb0aa8883463fc7386efd87472.mp3", title:"Ambient Hogwarts Vibe", emoji:"🧹"},
+    {url:"https://user.uploads.dev/file/ef26fe8e4895ebe4125b554b287e7e14.mp3", title:"Calm Dark Academia Piano", emoji:"🤎"},
+    {url:"https://user.uploads.dev/file/214833b84e77432e311c2e47ac2ba440.mp3", title:"Calming Japanese Instrumental", emoji:"🎐"},
+    {url:"https://user.uploads.dev/file/8ae7e6dec7ff288ff4f4d25b9911544c.mp3", title:"Celtic Harp", emoji:"𝄞"},
+    {url:"https://user.uploads.dev/file/469c4fd6a3e83465d6283e0483da5000.mp3", title:"Cozy Hobbit Living Room", emoji:"🧒"},
+    {url:"https://user.uploads.dev/file/b91c4b0fd0016138e7c721062a284c43.mp3", title:"Dark Academia Train Ride", emoji:"🚂"},
+    {url:"https://user.uploads.dev/file/1855082aa8fab9675e0341b39a424e3d.mp3", title:"Gentle Fantasy Anime Vibe", emoji:"👒"},
+    {url:"https://user.uploads.dev/file/3b940c4fa4201074a7b112495cf5a14b.mp3", title:"Gentle Inspiring Piano", emoji:"🍂"},
+    {url:"https://user.uploads.dev/file/7c6df2b832f50bacf1777520acb1ded3.mp3", title:"Japanese Instrumentals", emoji:"🍵"},
+    {url:"https://user.uploads.dev/file/ee667bb34fa81e92339b0037dcc5ccc7.mp3", title:"Japanese Road Trip", emoji:"🗼"},
+    {url:"https://user.uploads.dev/file/e2f34e6fb2c53c91d5ebef6183288d4d.mp3", title:"Japanese Upbeat Wistful", emoji:"🩹"},
+    {url:"https://user.uploads.dev/file/4a376965fe387eea741349869e26cd96.mp3", title:"Kawaii Vocals", emoji:"🧋"},
+    {url:"https://user.uploads.dev/file/0486809b5b02408acb3d2ad36942fc1a.mp3", title:"Medieval Folk", emoji:"📜"},
+    {url:"https://user.uploads.dev/file/aac989d61ca39bd66553ddc13fd93ec8.mp3", title:"Difficult Journey Orchestral", emoji:"🏔️"},
+    {url:"https://user.uploads.dev/file/073662830cd824d640f28de796e9e465.mp3", title:"Relaxing Celtic", emoji:"💚"},
+    {url:"https://user.uploads.dev/file/753e04549c0d30e10447b981afcfb0fd.mp3", title:"Relaxing Iconic Piano", emoji:"🥇"},
+    {url:"https://user.uploads.dev/file/a3378e7e12e1ce7cf3a464056e79ef86.mp3", title:"Soft Hymnal Instrumental", emoji:"🎼"},
+    {url:"https://user.uploads.dev/file/bbfda1aa43149980d104bbc84d9f4da6.mp3", title:"Scottish Highlands (Bagpipes)", emoji:"🏴"},
+    {url:"https://user.uploads.dev/file/f463c6e7c8b6e6abae2acdf423a72f90.mp3", title:"Serene Sci-Fi", emoji:"🪐"},
+    {url:"https://user.uploads.dev/file/5ca2c3e11243c1dec20b274ce6d8d2ec.mp3", title:"Soft Sci-Fi", emoji:"☄️"},
+    {url:"https://user.uploads.dev/file/5d11408fd625df97743095488c2284a5.mp3", title:"Soothing Elven Vocals", emoji:"🧝‍♀️"},
+    {url:"https://user.uploads.dev/file/c8100c5ba725441c747a0483bbf3f3fe.mp3", title:"Tokyo Vibes", emoji:"🗼"},
+    {url:"https://user.uploads.dev/file/0bf90087944ff9b441089fc0d54ad03a.mp3", title:"Very Gentle Ethereal", emoji:"😌"},
+    {url:"https://user.uploads.dev/file/2f3b33d14df71a83c371cc51441e9ac7.mp3", title:"Wistful Peaceful Forest", emoji:"🍃"},
+    {url:"https://user.uploads.dev/file/7f06357b5112c77e1139d38778dacb86.mp3", title:"Wistful Piano", emoji:"🕊"},
+    {url:"https://user.uploads.dev/file/ca38400ca13388c03fb689b0ab528dbf.mp3", title:"Wistful Sci-Fi", emoji:"🌌"},
+  ];
+  
+  window.defaultBackgroundVisuals = [
+    {url:"https://user.uploads.dev/file/a7732352677934ad3ac0e98e577efb56.mp4", title:"Afternoon Marketplace", emoji:"🧺"},
+    {url:"https://user.uploads.dev/file/404076e6bb950071724c709956a1ca7c.mp4", title:"Solarpunk City", emoji:"🏙"},
+    {url:"https://user.uploads.dev/file/aefae58a512bbf5fa05547eabf6c9582.mp4", title:"Ocean View", emoji:"🌅"},
+    {url:"https://user.uploads.dev/file/e56f5778f83d80dc966ca91a3d050ea4.mp4", title:"Cute Farmhouse", emoji:"🌾"},
+    {url:"https://user.uploads.dev/file/37a72fc18e9b95c5b8580b8297a2ea81.mp4", title:"Cosy Room", emoji:"🧸"},
+    {url:"https://user.uploads.dev/file/0ec7852db236b07de5f71798103d1ba7.mp4", title:"Dormitory", emoji:"🛏️"},
+    {url:"https://user.uploads.dev/file/48b3222ec4e8907dcc3eae2484d2d456.mp4", title:"Sunlit Cabin", emoji:"☀️"},
+    {url:"https://user.uploads.dev/file/3fbf15f79e54fde4072aa9698fa3de42.webm", title:"Floating on Back", emoji:"🏊"},
+    {url:"https://user.uploads.dev/file/a32ddbf40f956968436f9f613ef3fd06.mp4", title:"Abandoned City", emoji:"🏚"},
+    {url:"https://user.uploads.dev/file/48dd46475cf498a29b4b84f0b2e998f2.mp4", title:"Abandoned Station", emoji:"🚊"},
+    {url:"https://user.uploads.dev/file/fee29b9182cdf73e84d90227df424823.mp4", title:"Forest Campsite", emoji:"🏕️"},
+    {url:"https://user.uploads.dev/file/59d5fef2a68606ceec850252d5dfeb3d.webm", title:"Sinking Ruins Forest", emoji:"🏛️"},
+    {url:"https://user.uploads.dev/file/aa7e072933e66c92f485aba23520ae17.mp4", title:"Cute Snowy Forest", emoji:"❄️"},
+    {url:"https://user.uploads.dev/file/b1c9793539f3dfac5718856bf684aadc.mp4", title:"Zelda", emoji:"🗡️"},
+    {url:"https://user.uploads.dev/file/87a33181d41894c7a92ac24fca3ea3fd.mp4", title:"Wilderness Snow", emoji:"🏔️"},
+    {url:"https://user.uploads.dev/file/f4c8f17b576b4b2227c3f5291a9bee90.mp4", title:"Japanese Autumn", emoji:"🍂"},
+    {url:"https://user.uploads.dev/file/4e059e5ceaf5d9d8b7cce44f5a7b5f23.webm", title:"Grassy Hillside Village", emoji:"🌾"},
+    {url:"https://user.uploads.dev/file/d313697907717f2320f4bb715c6aa98e.webm", title:"Cyberpunk City", emoji:"🌃"},
+    {url:"https://user.uploads.dev/file/54c47d79c55f56f02d63aeaef61bc42e.mp4", title:"Sleepy Cyberpunk", emoji:"🌃"},
+    {url:"https://user.uploads.dev/file/f2d05fd62257734d6d4a2bf6088b1785.mp4", title:"Cyberpunk Cafe", emoji:"🌃"},
+    {url:"https://user.uploads.dev/file/21a9add7735340351ae6094a5ab1bb05.mp4", title:"Dusk Silhouette", emoji:"🌆"},
+    {url:"https://user.uploads.dev/file/349b18e56ff9ac3d22142b232acc6f8e.webm", title:"Neon Alleyway", emoji:"🌆"},
+    {url:"https://user.uploads.dev/file/cca1e8143714e517e79eaf19739df9fd.mp4", title:"Fuji Village", emoji:"🗻"},
+    {url:"https://user.uploads.dev/file/80a1975a069a6cb7b0b3a058bb7a8d6c.mp4", title:"Portal Gate", emoji:"⛩️"},
+    {url:"https://user.uploads.dev/file/c0a6f1d8573ba6072a635803bc1b4cd5.mp4", title:"Moonlit Campfire", emoji:"🫕"},
+    {url:"https://user.uploads.dev/file/7f7315e9f5ab49da3376ed7f7dde37ac.mp4", title:"Port Town Sunset", emoji:"⛵"},
+    {url:"https://user.uploads.dev/file/b811b143b384b3202752ad3c64481373.mp4", title:"Relaxing Minecraft", emoji:"⛏️"},
+    {url:"https://user.uploads.dev/file/67b96adb450fd346e5361fe30ab64be2.mp4", title:"Hollowknight", emoji:"⚔️"},
+    {url:"https://user.uploads.dev/file/accbe50140041e89ebffb1649fe7f641.mp4", title:"Elden Ring", emoji:"⚔️"},
+    {url:"https://user.uploads.dev/file/630d2e847b0cba30158073ef8db12d6c.mp4", title:"Pixel Village", emoji:"🏰"},
+    {url:"https://user.uploads.dev/file/3b30b3f9fe2d1407a14632b5c1e0a8fb.webm", title:"Sunset Abandoned Train", emoji:"🚋"},
+    {url:"https://user.uploads.dev/file/620c8e271c512a5860d1e0be4fc4ef35.mp4", title:"Cave Overlooking Mist", emoji:"⛰️"},
+    {url:"https://user.uploads.dev/file/8eb17b6322e41e41a3e815971d49c9b1.mp4", title:"Snowy Viking Village", emoji:"🌫"},
+    {url:"https://user.uploads.dev/file/36f2b749944860ea1f599ee51f40f870.gif", title:"Pixel Arctic City", emoji:"🌨️"},
+    {url:"https://user.uploads.dev/file/dc84e16a698aff6369d4ff63a435db2c.gif", title:"Pixel City Sunset", emoji:"🌇"},
+    {url:"https://user.uploads.dev/file/757acf58dbda3d2a4c8429c2225b4b08.gif", title:"Snowy Pixel Temple", emoji:"🏯"},
+    {url:"https://user.uploads.dev/file/ad0697cd555be8f750e4a9d0b0fe50a9.gif", title:"Pixel Seaside Forest", emoji:"🏞️"},
+    {url:"https://user.uploads.dev/file/df08b0d8ab1f262f929c0706774ebf0e.webm", title:"Appa Sunset Ride", emoji:"🐂"},
+    {url:"https://user.uploads.dev/file/a2089479d88005221cc46d22ee560e12.webm", title:"Haku Dragon", emoji:"🐉"},
+    {url:"https://user.uploads.dev/file/1b83cab0ef5f0120b2a2a9dd0f84b617.webm", title:"AoT Ocean", emoji:"🌊"},
+    {url:"https://user.uploads.dev/file/34a83ecfa8ec3bf1959daf36519aaa2b.webm", title:"Japanese Living Room", emoji:"🍵"},
+    {url:"https://user.uploads.dev/file/c1392fbd65273e70c02a5490a62bd331.webm", title:"Autumn Samurai", emoji:"🍂"},
+    {url:"https://user.uploads.dev/file/4869c86ed749ccc5797f8712c99e9b6b.webm", title:"Rune Mountain Path", emoji:"⛰︎"},
+    {url:"https://user.uploads.dev/file/e92d4ab750986076bb7bc075c73415e5.mp4", title:"Dungeon Entrance", emoji:"🕸️"},
+    {url:"https://user.uploads.dev/file/d30e93d6bc6110c5f1314dfaec7d943f.webm", title:"Small Forest Cabin", emoji:"🌲"},
+    {url:"https://user.uploads.dev/file/b8b6fb4750ddfebde17ac9a93c3bb866.mp4", title:"Up Late, Rainy Night", emoji:"🪟"},
+    {url:"https://user.uploads.dev/file/45bd7cc56bee0839bb0029db92547ead.mp4", title:"Sunken Giant Statue", emoji:"🗿"},
+    {url:"https://user.uploads.dev/file/01cf8c7478fcbae8aaa20ec800325174.mp4", title:"Mountain Meadow Cottage", emoji:"👒"},
+    {url:"https://user.uploads.dev/file/b248270bbc2c80953e8a1d9269c919ea.mp4", title:"Anime Rain Puddle", emoji:"💧"},
+  ];
+
+  window.generatingBibleSection = {}; // Object to track generation per section
+  window.currentAutoBibleGeneration = [];
+  window.storyStatsCache = null;
+  window.storyStatsDirty = true;
+  window.bibleCachePrompt = null;
+  window.bibleCacheText = null;
+  window.bibleCacheDirty = true;
+  window.lastActionWithShortcut = false;
+  window.lastBibleGenerationData = window.lastBibleGenerationData || {};
+  window.currentCustomMusic = window.currentCustomMusic || [];
+  window.currentCustomBackgrounds = window.currentCustomBackgrounds || [];
+  window.appCustomMusic = window.appCustomMusic || [];
+  window.appCustomBackgrounds = window.appCustomBackgrounds || [];
+  window.currentBackgroundMusic = window.currentBackgroundMusic || "";
+  window.currentBackgroundVisual = window.currentBackgroundVisual || "";
+  window.hideDefaultMusic = !!window.hideDefaultMusic;
+  window.hideDefaultBackgrounds = !!window.hideDefaultBackgrounds;
+  window.currentStoryThemeSettingsByScheme = window.currentStoryThemeSettingsByScheme || null;
+  window.themeSettingsByScheme = window.themeSettingsByScheme || null;
+  window.themeAdvancedVisible = !!window.themeAdvancedVisible;
+  window.themeAdvancedReady = !!window.themeAdvancedReady;
+  window.currentStoryNotebookData = window.currentStoryNotebookData || normalizeNotebookData(null);
+  window.appNotebookData = window.appNotebookData || normalizeNotebookData(null);
+  if(!["app", "bible", "story"].includes(window.notepadScope)) window.notepadScope = "story";
+  window.lastNotebookScope = (window.notepadScope === "app") ? "app" : "story";
+  try {
+    let savedNotepadWidth = Number(localStorage.notepadWidth || 0);
+    if(savedNotepadWidth) document.documentElement.style.setProperty("--notepad-width", `${Math.round(savedNotepadWidth)}px`);
+  } catch(e) { console.error(e); }
+
+  let alreadyResolvedUserActivation = false;
+  let userActivationResolver;
+  let userActivationPromise = new Promise(r => userActivationResolver = r);
+  window.addEventListener("click", function() {
+    if(!alreadyResolvedUserActivation) {
+      alreadyResolvedUserActivation = true;
+      userActivationResolver();
+    }
+  });
+  
+  themeSettingsDefault = {
+    storyTextColor:"",
+    storyBackgroundColor:"",
+    storyFontFamily:"",
+    italicColor:"",
+    italicItalic:true,
+    quoteColor:"",
+    quoteItalic:false,
+    advancedRules:[],
+  };
+  populateGenres(document.getElementById("storyGenreSelectEl"));
+  populateGenres(document.getElementById("storySubGenreSelectEl"));
+</script>
+
+<script>window.pageLoadStartTime=Date.now();</script>
+<script>window.onForcedColorSchemeChangeHandlers = new Set();</script> 
+
+[favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
+
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v1.1.0</div>
+
+<div id="topStuffEl">
+<h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
+<p id="subtitleEl" style="font-size:85%; opacity:0.8; padding:0 0.5rem;">Start your adventure below by either entering what you want the story to be about, or select begin story to have it create one for you.</p>
+</div>
+<div id="shareIntroCtn" class="settingsModule" hidden style="width:100%; max-width:700px; box-sizing:border-box; margin:0.5rem auto 0; text-align:left; padding:0.4rem 0.6rem;"></div>
+<script>
+if(localStorage.welcomeComplete) {
+  topStuffEl.style.display = "none";
+}
+</script>
+
+<!-- STORIES DRAWER (overlay side panel) -->
+<div id="storiesDrawerOverlay" onpointerdown="closeStoriesPanel()" aria-hidden="true"></div>
+<div id="storiesDrawer" role="dialog" aria-label="Stories">
+<div class="storiesDrawerHeader">
+  <div style="display:flex; align-items:center; gap:0.5rem;">
+    <div style="font-weight:bold;">📚 Stories</div>
+    <button class="btn" onclick="createNewStory()" title="New story" style="font-size:80%;">➕ New</button>
+  </div>
+  <button onclick="closeStoriesPanel()" title="Close" style="font-size:90%;">✕</button>
+</div>
+<div class="storiesDrawerSearch">
+  <input id="storiesSearchInputEl" type="search" placeholder="Search stories..." oninput="setStoriesSearchQuery(this.value)" style="width:100%;background-color:var(--bg-overlay);">
+  <button id="storiesSearchClearBtn" onclick="clearStoriesSearch()" title="Clear search" style="font-size:80%;" hidden>✕</button>
+</div>
+<div id="storiesListCtn" class="storiesListCtn"></div>
+<div class="storiesDrawerFooter">
+  <div id="storiesFooterNotices" style="font-size:75%; opacity:0.8;"></div>  
+  <div id="storiesFooterStoryData" style="font-size:0.65rem;color:var(--text-dim);"></div>
+  <div class="storiesDrawerFooterActions">
+    <button onclick="openExportModal()" title="Export your stories">export</button>
+    <button onclick="importStoriesFromUser()" title="Import stories">import</button>
+    <button class="btn-danger" style="flex:0 0 auto;" onclick="deleteAllStoriesData()" title="Delete all data">🗑️</button>
+  </div>
+</div>
+</div>
+<div id="storyMenuEl" class="storyMenuEl" hidden></div>
+<!-- NOTEPAD PANEL -->
+<div id="notepadPanel" hidden>
+  <div id="notepadResizeHandle" title="Resize"></div>
+  <div class="notepadHeader">
+    <button class="btn-icon" id="closeNotepadBtn" onclick="closeNotepadPanel()" title="Close" style="width:37px; height:37px;">[icon("far-circle-xmark")]</button>
+    <span id="notepadBibleTitleEl" hidden>📖 Story's Bible</span>
+    <select id="notepadScopeSelectEl" onchange="setNotepadScope(this.value)">
+      <option value="story">Current Story's Notebook</option>
+      <option value="app">General Notebook</option>
+    </select>
+  </div>
+  <div class="notepadTabsRow">
+    <select id="notepadTabsSelectEl" onchange="onNotepadTabsSelectChange(this.value)"></select>
+    <button class="btn-icon" id="notepadTabsMenuBtn" onclick="toggleNotepadTabMenu()" title="Tab options" style="width:37px; height:37px;">[icon("ellipsis-vertical")]</button>
+  </div>
+  <div id="notepadBibleCtn" hidden>
+    <span id="storyBibleLoader" hidden>[icon("spinner spin-pulse")]</span>
+    <button id="storyBibleStopBtn" hidden onclick="if(window.currentBibleGeneration) window.currentBibleGeneration.stop();">[icon("circle-stop","color:var(--danger);")] Stop</button>
+    <button id="storyBibleRegenBtn" onclick="regenerateBibleSection()">[icon("arrows-rotate","color:var(--info)")] Regenerate</button>
+    <button id="storyBibleGenerateBtn" onclick="generateBibleSection()">✨ Auto-Generate</button>
+    <button class="btn-icon" id="storyBibleDeleteBtn" onclick="{notepadEditorEl.value=''}; saveNotepadEditorToActiveTab(); storyBibleRegenBtn.hidden=true; storyBibleGenerateBtn.hidden=false;">[icon("trash","color:var(--danger);")]</button>
+    <label style="font-size:0.75rem; line-height:1.2;"><input id="storyBibleAutoUpdateCheckBox" type="checkbox" oninput="let key = 'storyBibleAutoCheckbox_' + (notepadTabsSelectEl?.selectedOptions?.[0]?.text || '').replace(/[<>\s\/]/g,''); localStorage[key] = this.checked ? '1' : '';"></br>Auto Update</label>
+  </div>
+  <div id="notepadEditorCtn"></div>
+  <div id="notepadTabMenu" class="notepadTabMenu" hidden>
+    <button onclick="renameActiveNotepadTab()">🏷️ rename page</button>
+    <hr class="storyToolsDivider">
+    <button onclick="deleteActiveNotepadTab()">🗑️ delete page</button>
+  </div></div>
+<div id="notepadOverlay" hidden></div>
+<!-- MODALS -->
+<div id="welcomeModalEl" class="modalOverlay" hidden>
+  <div class="modalBox">
+    <div class="modalHeader">
+      <div style="font-weight:bold;">Welcome to Purple's RPG Stories</div>
+    </div>
+    <div class="modalSection" style="text-align:left; line-height:1.5;">
+      <p>This is your first time running a new story.</p></br>
+      <p>This Generator cleans up dashes (-/—) from the text, <b>including</b> imported stores.</p></br>
+      <p>Please adjust the story settings below to change this and other settings before starting.</p></br>
+      <p>You can use the Story bible to store persistent data like Characters, locations, etc. If you do, remove them from the "overviw" so it reduces load and duplication on the AI.</p>
+    </div>
+    <button id="storySettingsBtn" onclick="openStorySettingsModal()">Open Story Settings</button>
+    <div class="modalActions" style="margin-top:1.0rem;">      
+      <button onclick="welcomeModalEl.hidden=true" style="background:var(--danger);">Cancel</button>
+      <button id="storyWelcomeContinueBtn" onclick="continueStory({welcomeComplete:true}); welcomeModalEl.hidden=true" style="background:var(--success);">Continue</button>
+    </div>
+  </div></div>
+<div id="exportModalEl" class="modalOverlay" hidden>
+  <div class="modalBox">
+    <div class="modalHeader">
+      <div style="font-weight:bold;">Export stories</div>
+      <button class="modalCloseBtn" onclick="closeExportModal()" title="Close">✕</button>
+    </div>
+    <div id="exportFormSection">
+      <label style="display:block; margin-bottom:0.35rem;">
+        <select id="exportFormatSelectEl" style="width:100%; margin-top:0.25rem;">
+          <option value="native" selected>📦 default format</option>
+          <option value="folders">📁 zip of folders</option>
+        </select>
+      </label>
+      <label style="display:block; margin-bottom:0.35rem;">
+        <select id="exportDeliverySelectEl" style="width:100%; margin-top:0.25rem;">
+          <option value="download" selected>⬇️ download to your device</option>
+          <option value="temp">🔗 save to temporary URL (3 days)</option>
+        </select>
+      </label>
+      <label style="display:block; margin-top:0.35rem; display:flex; justify-content:flex-start; width:100%; align-items:center;"><input class="no-full-width" id="exportEncryptCheckboxEl" type="checkbox" onchange="setExportPasswordVisibility(this.checked)" style="margin-right:3px;"> 🔒 encrypt <span style="margin-left:0.5rem; opacity:0.6; font-size:70%;">(recommended for URL export)</span></label>
+      <input id="exportEncryptPasswordEl" hidden placeholder="password" type="text" style="width:100%; margin-top:0.35rem;">
+      <input id="exportEncryptPasswordConfirmEl" hidden placeholder="confirm password" type="text" style="width:100%; margin-top:0.35rem;">
+      <div class="modalActions" style="margin-top:0.35rem;">
+        <button onclick="closeExportModal()">Cancel</button>
+        <button id="exportRunBtn" onclick="runExportFromModal()">💾 export</button>
+      </div>
+    </div>
+    <div id="exportResultSection" hidden>
+      <div class="modalSection">
+        <div class="modalSectionTitle">Temporary URL</div>
+        <div class="modalRow exportUrlRow">
+          <input id="exportTempUrlInputEl" readonly placeholder="temporary URL will appear here" style="width:100%;">
+          <button id="exportTempUrlCopyBtn" onclick="copyExportTempUrl()" title="Copy">📋</button>
+        </div>
+      </div>
+      <div class="modalActions">
+        <button onclick="closeExportModal()">Done</button>
+      </div>
+    </div>
+  </div></div>
+<div id="shareModalEl" class="modalOverlay" hidden>
+  <div class="modalBox" style="max-width:min(95vw, 560px);">
+    <div class="modalHeader">
+      <div style="font-weight:bold;">Share story</div>
+      <button class="modalCloseBtn" onclick="closeShareModal()" title="Close">✕</button>
+    </div>
+    <div id="shareFormSection">
+      <div class="modalSection">
+        <div class="modalSectionTitle">Include</div>
+        <label class="modalField" style="font-size:85%;"><input id="shareIncludeNotesEl" type="checkbox" checked style="margin-right:6px;"> include this story's notebook</label>
+      </div>
+      <div class="modalSection">
+        <div class="modalSectionTitle">Intro message</div>
+        <textarea id="shareIntroMessageEl" placeholder="Optional note for readers (AI cannot see this)" style="width:100%; min-height:4rem; resize:vertical;"></textarea>
+      </div>
+      <div class="modalActions">
+        <button onclick="closeShareModal()">Cancel</button>
+        <button id="shareGenerateBtn" onclick="runShareFromModal()">🔗 generate link</button>
+      </div>
+    </div>
+    <div id="shareResultSection" class="modalSection" hidden>
+      <div class="modalSectionTitle">Share link</div>
+      <div class="modalRow exportUrlRow">
+        <input id="shareStoryLinkInputEl" readonly placeholder="Share link will appear here" style="width:100%;">
+        <button id="shareLinkCopyBtn" onclick="copyShareLink()" title="Copy">📋</button>
+      </div>
+      <div style="font-size:70%; opacity:0.7; margin-top:0.25rem;">(this link contains a snapshot of the story data at the time the link was generated)</div>
+    </div>
+  </div></div>
+<div id="importModalEl" class="modalOverlay" hidden>
+  <div class="modalBox" style="max-width:min(95vw, 560px);">
+    <div class="modalHeader">
+      <div style="font-weight:bold;">Import stories</div>
+      <button class="modalCloseBtn" onclick="closeImportModal()" title="Close">✕</button>
+    </div>
+    <div class="modalSection">
+      <div class="modalSectionTitle">From file</div>
+      <div class="modalRow">
+        <button onclick="triggerImportFilePicker()">📁 choose file</button>
+        <div id="importDropZone" class="importDropZone">Drag &amp; drop file here</div>
+      </div>
+    </div>
+    <div class="modalSection">
+      <div class="modalSectionTitle">From URL</div>
+      <div class="modalRow importUrlRow">
+        <input id="importUrlInputEl" placeholder="https://perchance.org/...#data=... or https://user.uploads.dev/file/..." style="width:100%;">
+        <button onclick="importStoriesFromUrl()">⬇️ load</button>
+      </div>
+    </div>
+  </div></div>
+<div id="musicModalEl" class="modalOverlay" hidden>
+  <div class="modalBox" style="max-width:min(95vw, 600px);">
+    <div class="modalHeader">
+      <div style="font-weight:bold;">Add custom music</div>
+      <button class="modalCloseBtn" onclick="closeMusicModal()" title="Close">✕</button>
+    </div>
+    <div class="modalSection" style="padding-top:0.5rem;">
+      <div class="modalRow mediaInputRow">
+        <input id="newMusicTitleEl" class="mediaTitleInput" placeholder="Title">
+        <div class="mediaUrlRow">
+          <input id="newMusicUrlEl" class="mediaUrlInput" placeholder="https://user.uploads.dev/file/song.mp3">
+          <button id="uploadMusicBtn" class="mediaUploadBtn" onclick="uploadCustomMusicFile()" title="Upload music">📁</button>
+          <button onclick="addCustomMusic()">➕ Add</button>
+        </div>
+      </div>
+      <div class="modalRow" style="justify-content:flex-end;">
+        <label id="hideDefaultMusicRow" style="font-size:80%; opacity:0.8; display:flex; margin-top:3px;" hidden><input id="hideDefaultMusicCheckboxEl" type="checkbox" onchange="toggleHideDefaultMusic(this.checked)" style="margin-right:3px;"> hide default music</label>
+      </div>
+    </div>
+    <div id="customMusicListSection" class="modalSection">
+      <div id="customMusicListEl"></div>
+    </div>
+  </div></div>
+<div id="backgroundModalEl" class="modalOverlay" hidden>
+  <div class="modalBox" style="max-width:min(95vw, 600px);">
+    <div class="modalHeader">
+      <div style="font-weight:bold;">Add custom background</div>
+      <button class="modalCloseBtn" onclick="closeBackgroundModal()" title="Close">✕</button>
+    </div>
+    <div class="modalSection" style="padding-top:0.5rem;">
+      <div class="modalRow mediaInputRow">
+        <input id="newBackgroundTitleEl" class="mediaTitleInput" placeholder="Title">
+        <div class="mediaUrlRow">
+          <input id="newBackgroundUrlEl" class="mediaUrlInput" placeholder="https://user.uploads.dev/file/song.mp3">
+          <button id="uploadBackgroundBtn" class="mediaUploadBtn" onclick="uploadCustomBackgroundFile()" title="Upload background">📁</button>
+          <button onclick="addCustomBackground()">➕ Add</button>
+        </div>
+      </div>
+      <div class="modalRow" style="justify-content:flex-end;">
+        <label id="hideDefaultBackgroundsRow" style="font-size:80%; opacity:0.8; display:flex; margin-top:3px;" hidden><input id="hideDefaultBackgroundsCheckboxEl" type="checkbox" onchange="toggleHideDefaultBackgrounds(this.checked)" style="margin-right:3px;"> hide default backgrounds</label>
+      </div>
+    </div>
+    <div id="customBackgroundListSection" class="modalSection">
+      <div id="customBackgroundListEl"></div>
+    </div>
+  </div></div>
+<div id="themeModalEl" class="modalOverlay" hidden>
+  <div class="modalBox" style="max-width:min(95vw, 560px);">
+    <div class="modalHeader">
+      <div class="themeModalTitleRow">
+        <div style="font-weight:bold;">Theme Settings</div>
+        <select class="no-full-width" id="themeSchemeSelectEl" class="themeSchemeSelectEl">
+          <option value="light">🌄 light</option>
+          <option value="dark">🌃 dark</option>
+        </select>
+      </div>
+      <button class="modalCloseBtn" onclick="closeThemeModal()" title="Close">✕</button>
+    </div>
+    <div class="modalRow modalSectionRow">
+      <div class="modalSection" style="flex:1; margin-bottom:0;">
+        <div class="modalSectionTitle">Page Background</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex-wrap:wrap;">
+            <select id="backgroundVisualSelectEl" style="flex:1;" onchange="onBackgroundSelectChange(true)"></select>
+            <button onclick="openMediaModal('background')" title="Add custom background">➕</button>
+          </div>
+        </div>
+      </div>
+      <div class="modalSection" style="min-width:150px; margin-bottom:0;">
+        <div class="modalSectionTitle">Story BG</div>
+        <div class="modalRow themeInlineRow">
+          <div class="themeColorModule" title="Tap the color picker to choose a color for quoted text. Check the 'auto' checkbox to use the default value.">
+            <label class="modalField"><input id="themeBackgroundColorEl" type="color"></label>
+            <label class="modalField themeAutoToggle"><input id="themeBackgroundAutoEl" type="checkbox"> auto</label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modalSection">
+      <div class="modalSectionTitle">Story text</div>
+      <div class="modalRow">
+        <div class="themeColorModule" title="Tap the color picker to choose a color for the story text. Check the 'auto' checkbox to use the default value.">
+          <label class="modalField themeTextColorField"><input id="themeTextColorEl" type="color"></label>
+          <label class="modalField themeAutoToggle"><input id="themeTextAutoEl" type="checkbox"> auto</label>
+        </div>
+        <div class="modalField fontField">
+          <div class="fontFieldInputRow">
+            <input id="themeFontFamilyEl" placeholder="fonts.google.com/specimen/Roboto">
+            <div id="fontHelpCtn" class="fontHelpCtn">
+              <button id="fontHelpBtn" class="fontHelpBtn" title="Google Fonts">❓</button>
+              <div id="fontHelpTooltip" class="fontHelpTooltip" hidden>
+                <div style="font-size:85%;">Paste the full URL from <a href="https://fonts.google.com/" target="_blank" rel="noopener">Google Fonts</a>, e.g. <span style="white-space:nowrap;">fonts.google.com/specimen/Roboto</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modalRow modalSectionRow">
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">User Input/Action Text (Starts with >)</div>
+        <div class="modalRow themeInlineRow">
+          <div class="themeColorModule" title="Tap the color picker to choose a color for the Background color. Check the 'auto' checkbox to use the default value.">
+            <label class="modalField">BG Color<input id="themeUserBgColorEl" type="color"></label>
+            <label class="modalField themeAutoToggle"><input id="themeUserBgAutoEl" type="checkbox"> Auto</label>
+          </div>
+          <div class="themeColorModule" title="Tap the color picker to choose a color for . Check the 'auto' checkbox to use the default value.">
+            <label class="modalField">Text Color<input id="themeUserTextColorEl" type="color"></label>
+            <label class="modalField themeAutoToggle"><input id="themeUserTextAutoEl" type="checkbox"> Auto</label>
+          </div>
+          <label class="modalField"><input id="themeUserIsItalicEl" type="checkbox"> Italic</label>          
+            <label class="modalField"><input id="themeUserIsBoldEl" type="checkbox"> Bold</label>
+        </div>
+      </div>
+    </div>
+    <div class="modalRow modalSectionRow">
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Asterisked text</div>
+        <div class="modalRow themeInlineRow">
+          <div class="themeColorModule" title="Tap the color picker to choose a color for asterisked text. Check the 'auto' checkbox to use the default value.">
+            <label class="modalField"><input id="themeAsteriskColorEl" type="color"></label>
+            <label class="modalField themeAutoToggle"><input id="themeAsteriskAutoEl" type="checkbox"> auto</label>
+          </div>
+          <label class="modalField"><input id="themeAsteriskIsItalicEl" type="checkbox"> Italic</label>          
+            <label class="modalField"><input id="themeAsteriskIsBoldEl" type="checkbox"> Bold</label>
+        </div>
+      </div>
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Quoted text</div>
+        <div class="modalRow themeInlineRow">
+          <div class="themeColorModule" title="Tap the color picker to choose a color for quoted text. Check the 'auto' checkbox to use the default value.">
+            <label class="modalField"><input id="themeQuoteColorEl" type="color"></label>
+            <label class="modalField themeAutoToggle"><input id="themeQuoteAutoEl" type="checkbox"> auto</label>
+          </div>          
+            <label class="modalField"><input id="themeQuoteIsItalicEl" type="checkbox"> Italic</label>
+            <label class="modalField"><input id="themeQuoteIsBoldEl" type="checkbox"> Bold</label>
+        </div>
+      </div>
+    </div>
+    <div id="themeAdvancedSection" class="modalSection" hidden>
+      <div class="modalSectionTitle">
+        Custom style rules
+        <button id="themeRulesHelpBtn" class="themeRulesHelpBtn" title="Help">❓</button>
+      </div>
+      <div id="themeAdvancedRulesCtn"></div>
+    </div>
+    <div class="modalSection">
+      <div class="modalSectionTitle">Save theme</div>
+      <div class="modalRow">
+        <label class="modalField">
+          <select id="themeScopeSelectEl">
+            <option value="story">this story only</option>
+            <option value="app">default for all stories</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="modalActions">
+      <button onclick="resetThemeSettingsToDefault()" style="margin-right:0.5rem;">↺ reset</button>
+      <button id="themeAdvancedToggleBtn" onclick="toggleThemeAdvancedSection()" style="margin-right:auto;">⚙️ advanced</button>
+      <button hidden onclick="closeThemeModal({skipConfirm:true})">Cancel</button>
+      <button onclick="saveThemeSettingsFromModal()">💾 save</button>
+    </div>
+  </div></div>
+<div id="storySettingsModalEl" class="modalOverlay" hidden>
+  <div class="modalBox" style="max-width:min(95vw, 560px);">
+    <div class="modalHeader">
+      <div class="storySettingsModalTitleRow">
+        <div style="font-weight:bold;">Story Settings</div>
+      </div>
+      <button class="modalCloseBtn" onclick="closeStorySettingsModal()" title="Close">✕</button> <!--Story Settings-->
+    </div>
+    <div class="modalRow modalSectionRow"> <!--Perspective / Difficulty-->
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Perspective</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex:1; flex-wrap:wrap;">
+            <select id="storyPerspectiveSelectEl" style="flex:1; width:100%;" onchange="localStorage.storyPerspective=this.value;">
+              <option value="first">First Person (I, me, my)</option>
+              <option value="second" selected>Second Person (you, your)</option>
+              <option value="third">Third Person (he, she, they)</option>          
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Difficulty</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex:1; flex-wrap:wrap;">
+            <select id="difficultyModeEl" style="flex:1;" onchange="localStorage.difficultyMode=this.value;">
+              <option value="">🌱 Default</option>
+              <option value="realistic">⚖️ Realistic</option>
+              <option value="hard">🪖 Hard</option>
+              <option value="impossible">☠️ Ultra Hard </option>
+              <option value="free">🪁 Free form</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modalRow modalSectionRow"> <!--Writing Style / Length-->
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Writing Style</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex:1; flex-wrap:wrap;">
+            <select id="storyWritingStyleSelectEl" style="flex:1; width:100%;" onchange="localStorage.storyWritingStyleSelect=this.value; storyCustomWritingStyleCtn.hidden=(this.value==='custom' ? false : true)">
+              <option value="default" selected>Novel Style (Default)</option>
+              <option value="custom">Custom</option>
+              <option value="descriptive">Descriptive</option>
+              <option value="epistolary">Epistolary</option>
+              <option value="gothic">Gothic</option>
+              <option value="journalistic">Journalistic</option>
+              <option value="existing">Local (Learned)</option>
+              <option value="minimalist">Minimalistic</option>
+              <option value="modernist">Modernist</option>
+              <option value="naturalist">Naturalist</option>
+              <option value="poetic">Poetic</option>
+              <option value_l="realist">Realist</option>
+              <option value="romantic">Romantic</option>
+              <option value="satirical">Satirical</option>
+              <option value="stream_of_consciousness">Stream of Consciousness</option>
+              <option value="wonderous">Wonderous</option>
+            </select>
+            <div id="storyStyleHelpCtn" class="storyStyleHelpCtn">
+              <button id="storyStyleHelpBtn" class="storyStyleHelpBtn" title="Writing Styles">❓</button>
+              <div id="storyStyleHelpTooltip" class="storyStyleHelpTooltip" hidden>
+                <div style="text-align: left;">
+                  <strong>Novel Style (Default):</strong> Clear, balanced, engaging storytelling.<br>
+                  <strong>Descriptive:</strong> Rich, sensory details. Vivid settings and characters.<br>
+                  <strong>Epistolary:</strong> Told through letters, diaries, emails; coherent overall.<br>
+                  <strong>Gothic:</strong> Dramatic, moody, suspenseful, dark atmosphere.<br>
+                  <strong>Journalistic:</strong> Objective, factual, concise, newspaper-like.<br>
+                  <strong>Minimalist:</strong> Short, direct sentences. Sparse and clean prose.<br>
+                  <strong>Modernist:</strong> Inner experience, fragmented form, alienation themes.<br>
+                  <strong>Naturalist:</strong> Deterministic, environment-driven characters, grim tone.<br>
+                  <strong>Poetic:</strong> Evocative imagery, metaphor, lyrical and flowing.<br>
+                  <strong>Realist:</strong> True-to-life, straightforward depiction of everyday reality.<br>
+                  <strong>Romantic:</strong> Passionate, emotional, awe of nature.<br>
+                  <strong>Satirical:</strong> Ironic, witty, exaggerated, subversive tone.<br>
+                  <strong>Stream of Consciousness:</strong> Continuous train of thought, raw and unfiltered.<br>
+                  <strong>Wonderous:</strong> Awe-inspiring, imaginative, optimistic tone.<br>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Writing Length</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex:1; flex-wrap:wrap;">
+            <select id="storyWritingLengthEl" style="flex:1;" onchange="localStorage.storyWritingLength=this.value;">
+              <option value="1" selected>1 Paragraph</option>
+              <option value="2">2 Paragraphs</option>
+              <option value="3">3 Paragraphs</option>
+              <option value="4">4 Paragraphs</option>
+              <option value="5">5 Paragraphs</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="storyCustomWritingStyleCtn" class="modalSection" hidden> <!--Custom Writing Syle-->
+      <div class="modalSectionTitle">Custom Writing Style</div>
+      <div class="modalRow">
+        <div class="modalField">
+          <div class="fontFieldInputRow">
+            <input id="storyWritingStyleResponseInputEl" placeholder="e.g. 'maximum 3 sentences'">
+          </div>
+        </div>
+      </div>
+      <div class="modalRow">
+        <div class="modalField">
+          <div class="fontFieldInputRow">
+            <input id="storyWritingStyleCustomInputEl" placeholder="e.g. 'unpredictable, absurd, surprising'">
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modalRow modalSectionRow"> <!--Story Genre-->
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Genre</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex:1; flex-wrap:wrap;">
+            <select id="storyGenreSelectEl" style="flex:1; width:100%;" onchange="localStorage.storyGenreSelect=this.value; storyGenreInputEl.hidden = (this.value !== 'custom'); storyCustomGenreCtn.hidden = !(this.value === 'custom' || storySubGenreSelectEl.value === 'custom');">  
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Sub-Genre</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex:1; flex-wrap:wrap;">
+            <select id="storySubGenreSelectEl" style="flex:1; width:100%;" onchange="localStorage.storySubGenreSelect=this.value; storySubGenreInputEl.hidden = (this.value !== 'custom'); storyCustomGenreCtn.hidden = !(this.value === 'custom' || storyGenreSelectEl.value === 'custom');">
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="storyCustomGenreCtn" class="modalSection" hidden> <!--Custom Genre-->
+      <div class="modalSectionTitle">Custom Genre</div>
+      <div class="modalRow">
+        <div class="modalField">
+          <div class="fontFieldInputRow">
+            <input id="storyGenreInputEl" placeholder="e.g. 'Brief description of custom genre'" hidden>
+          </div>
+        </div>
+      </div>
+      <div class="modalRow">
+        <div class="modalField">
+          <div class="fontFieldInputRow">
+            <input id="storySubGenreInputEl" placeholder="e.g. 'Brief description of custom sub-genre'" hidden>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modalRow modalSectionRow"> <!--Game Mode / Dice Roll-->
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Game Mode</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex:1; flex-wrap:wrap;">
+            <select id="storyGameModeSelectEl" style="flex:1; width:100%;" onchange="localStorage.gameMode=this.value; updateButtonsDisplay();">
+              <option value="" selected>📖 Story</option>
+              <option value="game">🎲 Game</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle" >Dice Roll</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem;  align-items:center;">
+            <label><input id="storyDiceCheckbox" oninput="localStorage.storyDiceEnabled=this.checked ? '1' : ''; diceRollBtn.hidden = this.checked ? false : true;" type="checkbox"> Enable Dice Rolls</label>
+          </div>
+        </div>
+        <div  style="text-align:left; font-size:80%;">Adds a challenge to the story/game.</div>
+      </div>
+    </div>
+    <div class="modalRow modalSectionRow"> <!--Naming Scheme / Formatting-->
+      <div class="modalSection modalSectionHalf">
+        <div class="modalSectionTitle">Naming Conventions</div>
+        <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem; flex:1; flex-wrap:wrap;">
+            <select id="storyNamingConventionSelectEl" style="flex:1; width:100%;" onchange="localStorage.storyNamingConventionSelect=this.value;">
+              <option value="">Default</option>
+              <option value="aztec">Aztec</option>
+              <option value="celtic">Celtic</option>
+              <option value="chinese">Chinese</option>
+              <option value="dutch">Dutch</option>
+              <option value="egyptian">Egyptian</option>
+              <option value="english">English</option>
+              <option value="french">French</option>
+              <option value="german">German</option>
+              <option value="greek">Greek</option>
+              <option value="indian">Indian</option>
+              <option value="irish">Irish</option>
+              <option value="italian">Italian</option>
+              <option value="japanese">Japanese</option>
+              <option value="korean">Korean</option>
+              <option value="mayan">Mayan</option>
+              <option value="norse">Norse</option>
+              <option value="polish">Polish</option>
+              <option value="portuguese">Portuguese</option>
+              <option value="roman">Roman</option>
+              <option value="scottish">Scottish</option>
+              <option value="spanish">Spanish</option>
+              <option value="swedish">Swedish</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modalSection modalSectionHalf"> <!--Formatting-->
+        <div class="modalSectionTitle">Formatting</div>
+          <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem;  align-items:center;">
+            <label><input id="storyDashesCheckbox" oninput="localStorage.storyDashesEnabled=this.checked ? '1' : '';" type="checkbox"> Allow —/– dashes</label>  
+          </div>
+        </div>
+        <div  style="text-align:left; font-size:80%;">This will allow Em/En dashes in the story.</div>
+      </div>
+    </div>
+    <div class="modalHeader"> <!--Global Setting-->
+      <div class="storySettingsModalTitleRow">
+        <div style="font-weight:bold;">
+          Global Settings <span id="welcomeResetEl" hidden style="font-size:0.7rem; font-weight:normal; margin-left:10px; cursor:pointer; text-decoration:underline;" onclick="delete localStorage.welcomeComplete; this.hidden=true">(reset welcome prompt)</span>
+        </div>
+      </div>
+    </div>
+    <div class="modalRow modalSectionRow"> <!--Naming Scheme / Formatting-->
+      <div class="modalSection modalSectionHalf"> <!--Save File Timestamp-->
+        <div class="modalSectionTitle">Save File Timestamp</div>
+          <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem;  align-items:center;">
+            <label><input id="saveFileTimestampEl" oninput="localStorage.saveFileTimestamp=this.checked ? '1' : '';" type="checkbox"> Disable Timestamp</label>  
+          </div>
+        </div>
+        <div  style="text-align:left; font-size:80%;">Removes timestamp from save files</div>
+      </div>
+      <div class="modalSection modalSectionHalf"> <!--Save File Suffix-->
+        <div class="modalSectionTitle">Save File Suffix</div>
+          <div class="modalRow themeInlineRow">
+          <div class="modalRow" style="align-items:center; gap:0.35rem;  align-items:center; margin-top:0;">
+            <input id="saveFileSuffixEl" oninput="localStorage.saveFileSuffix=this.value" placeholder="pfstory (default)">
+          </div>
+        </div>
+        <div  style="text-align:left; font-size:80%;">Example: StoryName.pfstory.json</div>
+      </div>
+    </div>
+  </div></div>
+
+<script>
+  if(typeof storyMenuEl !== "undefined") {
+    storyMenuEl.addEventListener("click", e => {
+      e.stopPropagation();
+      let btn = e.target.closest("button[data-action]");
+      if(!btn) return;
+      let action = btn.dataset.action;
+      let id = Number(btn.dataset.id);
+      let folderPath = btn.dataset.folder || "";
+      if(action === "new-story") createNewStory();
+      else if(action === "rename-story") renameStory(id);
+      else if(action === "duplicate-story") duplicateStory(id);
+      else if(action === "delete-story") deleteStory(id);
+      else if(action === "download-story") downloadStory(id);
+      else if(action === "share-story") openShareModal({storyId: id});
+      else if(action === "toggle-pin") togglePinStory(id);
+      else if(action === "set-folder") setStoryFolderPath(id);
+      else if(action === "rename-folder") renameFolder(folderPath);
+      else if(action === "choose-folder-emoji") chooseFolderEmoji(folderPath);
+      else if(action === "delete-folder") deleteFolder(folderPath);
+      else if(action === "download-folder") downloadFolder(folderPath);
+      closeStoryMenu();
+    });
+  }
+  if(typeof storiesListCtn !== "undefined") {
+    storiesListCtn.addEventListener("click", function(e) {
+      let actionEl = e.target.closest("[data-action]");
+      if(!actionEl || !storiesListCtn.contains(actionEl)) return;
+      let action = actionEl.dataset.action;
+      let id = Number(actionEl.dataset.id);
+      let folderPath = actionEl.dataset.folder || "";
+      if(action === "open-story") switchToStory(id);
+      else if(action === "open-folder") setCurrentFolderPath(folderPath);
+      else if(action === "story-menu") openStoryRowMenu({currentTarget: actionEl, stopPropagation: () => e.stopPropagation()}, id);
+      else if(action === "folder-menu") openFolderRowMenu({currentTarget: actionEl, stopPropagation: () => e.stopPropagation()}, folderPath);
+    });
+  }
+  function setupModalOverlayDismiss(modalEl, closeFn) {
+    if(!modalEl) return;
+    modalEl.addEventListener("pointerdown", e => {
+      if(e.target === modalEl) closeFn();
+    });
+  }
+  setupModalOverlayDismiss(typeof musicModalEl !== "undefined" ? musicModalEl : null, closeMusicModal);
+  setupModalOverlayDismiss(typeof backgroundModalEl !== "undefined" ? backgroundModalEl : null, closeBackgroundModal);
+  setupModalOverlayDismiss(typeof themeModalEl !== "undefined" ? themeModalEl : null, closeThemeModal);
+  setupModalOverlayDismiss(typeof storySettingsModalEl !== "undefinded" ? storySettingsModalEl : null, closeStorySettingsModal);
+  setupModalOverlayDismiss(typeof importModalEl !== "undefined" ? importModalEl : null, closeImportModal);
+  setupModalOverlayDismiss(typeof exportModalEl !== "undefined" ? exportModalEl : null, closeExportModal);
+  setupModalOverlayDismiss(typeof shareModalEl !== "undefined" ? shareModalEl : null, closeShareModal);
+  if(typeof notepadOverlay !== "undefined") {
+    notepadOverlay.addEventListener("pointerdown", e => {
+      if(e.target === notepadOverlay) closeNotepadPanel();
+    });
+  }
+  window.addEventListener("resize", () => {
+    if(typeof notepadPanel !== "undefined" && !notepadPanel.hidden) updateNotepadOverlayMode();
+  });
+  if(typeof fontHelpBtn !== "undefined") {
+    fontHelpBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      fontHelpTooltip.hidden = !fontHelpTooltip.hidden;
+    });
+    document.addEventListener("click", e => {
+      if(fontHelpTooltip.hidden) return;
+      if(fontHelpCtn.contains(e.target)) return;
+      fontHelpTooltip.hidden = true;
+    });
+  }
+  if(typeof themeRulesHelpBtn !== "undefined") {
+    themeRulesHelpBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      alert("Left input: text to match, or a regex (e.g. /Alice/gi). Right input: CSS text styling rules.");
+    });
+  }
+  if(typeof themeAdvancedRulesCtn !== "undefined") {
+    themeAdvancedRulesCtn.addEventListener("input", e => {
+      if(e.target.classList.contains("themePatternInput") || e.target.classList.contains("themeCssInput")) {
+        ensureThemeAdvancedRowCount();
+      }
+    });
+    themeAdvancedRulesCtn.addEventListener("click", e => {
+      let aiBtn = e.target.closest(".themeRuleAiBtn");
+      if(aiBtn) {
+        e.stopPropagation();
+        let row = aiBtn.closest(".themeAdvancedRow");
+        if(!window.themeAdvancedReady) return;
+        if(row) generateThemeRuleWithAi(row, aiBtn);
+      }
+    });
+  }
+  if(typeof importDropZone !== "undefined") {
+    importDropZone.addEventListener("click", () => triggerImportFilePicker());
+    importDropZone.addEventListener("dragover", e => {
+      e.preventDefault();
+      importDropZone.classList.add("dragOver");
+    });
+    importDropZone.addEventListener("dragleave", () => importDropZone.classList.remove("dragOver"));
+    importDropZone.addEventListener("drop", async e => {
+      e.preventDefault();
+      importDropZone.classList.remove("dragOver");
+      let file = e.dataTransfer?.files?.[0];
+      if(!file) return;
+      try {
+        await importStoriesFromBlob(file);
+        closeImportModal();
+      } catch(err) {
+        console.error(err);
+        alert(`Import failed: ${err?.message || err}`);
+      }
+    });
+  }
+  if(typeof storyStyleHelpBtn !== "undefined") {
+    storyStyleHelpBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      storyStyleHelpTooltip.hidden = !storyStyleHelpTooltip.hidden;
+    });
+    document.addEventListener("click", e => {
+      if(storyStyleHelpTooltip.hidden) return;
+      if(storyStyleHelpCtn.contains(e.target)) return;
+      storyStyleHelpTooltip.hidden = true;
+    });
+  }
+  function setupCustomMediaListHandlers(listEl, listType) {
+    if(!listEl) return;
+    listEl.addEventListener("input", e => {
+      let row = e.target.closest(".mediaListRow");
+      if(!row || !listEl.contains(row)) return;
+      let scope = row.dataset.scope;
+      let index = Number(row.dataset.index);
+      if(e.target.classList.contains("mediaEmojiEdit")) {
+        updateCustomMediaField(scope, listType, index, "emoji", e.target.value.trim());
+      } else if(e.target.classList.contains("mediaTitleEdit")) {
+        updateCustomMediaField(scope, listType, index, "title", e.target.value.trim());
+      }
+    });
+    listEl.addEventListener("change", e => {
+      if(!e.target.classList.contains("mediaScopeSelect")) return;
+      let row = e.target.closest(".mediaListRow");
+      if(!row || !listEl.contains(row)) return;
+      let scope = row.dataset.scope;
+      let index = Number(row.dataset.index);
+      moveCustomMediaScope(listType, scope, index, e.target.value);
+    });
+    listEl.addEventListener("click", e => {
+      if(!e.target.classList.contains("mediaRemoveBtn")) return;
+      let row = e.target.closest(".mediaListRow");
+      if(!row || !listEl.contains(row)) return;
+      let scope = row.dataset.scope;
+      let index = Number(row.dataset.index);
+      if(listType === "music") removeCustomMusic(index, scope);
+      else removeCustomBackground(index, scope);
+    });
+  }
+  setupCustomMediaListHandlers(typeof customMusicListEl !== "undefined" ? customMusicListEl : null, "music");
+  setupCustomMediaListHandlers(typeof customBackgroundListEl !== "undefined" ? customBackgroundListEl : null, "background");
+  window.addEventListener("click", function(e) {
+    if(typeof storyMenuEl === "undefined") return;
+    if(storyMenuEl.hidden) return;
+    if(storyMenuEl.contains(e.target)) return;
+    if(e.target && e.target.classList && e.target.classList.contains("storyMenuBtn")) return;
+    closeStoryMenu();
+  });
+  window.addEventListener("click", function(e) {
+    if(typeof storyToolsMenu === "undefined" || typeof storyToolsBtn === "undefined") return;
+    if(storyToolsMenu.hidden) return;
+    if(storyToolsMenu.contains(e.target) || storyToolsBtn.contains(e.target)) return;
+    closeStoryToolsMenu();
+  });
+  window.addEventListener("click", function(e) {
+    if(typeof notepadTabMenu === "undefined" || typeof notepadTabsMenuBtn === "undefined") return;
+    if(notepadTabMenu.hidden) return;
+    if(notepadTabMenu.contains(e.target) || notepadTabsMenuBtn.contains(e.target)) return;
+    notepadTabMenu.hidden = true;
+  });
+  window.addEventListener("keydown", function(e) {
+    if(e.key === "Escape") {
+      closeStoryMenu();
+      if(typeof exportModalEl !== "undefined") exportModalEl.hidden = true;
+      if(typeof musicModalEl !== "undefined") musicModalEl.hidden = true;
+      if(typeof backgroundModalEl !== "undefined") backgroundModalEl.hidden = true;
+      if(typeof themeModalEl !== "undefined") themeModalEl.hidden = true;
+      if(typeof storyToolsMenu !== "undefined") storyToolsMenu.hidden = true;
+      if(typeof notepadPanel !== "undefined" && !notepadPanel.hidden) closeNotepadPanel();
+    }
+  });</script>
+
+<div id="mainCtn" style="text-align:left; display:flex; flex-direction:column; width:95%; max-width:700px; margin:0 auto; justify-content:center; align-items:center; margin-top:0.5rem;">
+<!-- Story header bar -->
+<div id="storyHeaderBar">
+  <div class="header-left">
+    <button class="btn-alt" id="openStoriesPanelBtn" onclick="toggleStoriesPanel();" style="font-size:0.9rem;">[icon("bars","font-size:1.0rem")] Stories</button>
+  </div>
+  <div id="storyTitleCtn">
+    <span id="currentStoryFolderPrefixEl" style="opacity:0.65;"></span>
+    <span id="currentStoryTitleEl" style="font-weight:bold; max-width:180px; display:inline-block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Untitled story</span>
+    <button id="currentStoryMenuBtn" class="btn-alt btn-icon" onclick="openCurrentStoryMenu(event)">[icon("ellipsis","font-size:1.0rem")]</button>
+  </div>
+  <div class="header-right">
+    <button class="btn-alt" id="openBibleBtn" onclick="toggleBiblePanel()" style="font-size:0.90rem;">[icon("book","font-size:1.0rem")] Story's Bible</button>
+  </div>
+</div>
+<script>try { if(typeof openBibleBtn !== "undefined") window.openNotepadBtn = openBibleBtn; } catch(e) {}</script>
+<div style="height:0px;position:relative;width:100%;text-align:right;"><span id="storyOverviewLengthNoticeEl" hidden style="font-size:70%;background:#202020;color:#cb6900;padding:0.2rem;border-radius:3px;width:max-content;bottom: 0;position: absolute;right: 0;">⚠️ long overview = reduced memory</span></div>
+<textarea id="storyOverviewEl" oninput="checkOverlyLongFixedTokens(); requestSaveCurrentStory({debounceMs:700});" placeholder="(Optional) Who are you in this adventure, and what should the adventure be about? Write some keywords, or an overview, or starter for the story - you can optionally include characters, plot, desired writing style, world lore, rules/mechanics, genre, etc."></textarea> 
+<script>
+  let { countTokens, idealMaxContextTokens } = ai({getMetaObject:true});
+  let checkOverlyLongFixedTokens_debounce = null;
+  function checkOverlyLongFixedTokens() {
+    clearTimeout(checkOverlyLongFixedTokens_debounce);
+    checkOverlyLongFixedTokens_debounce = setTimeout(() => {
+      storyOverviewLengthNoticeEl.hidden = (countTokens(storyOverviewEl.value) < idealMaxContextTokens*0.5);
+    }, 600);
+  }
+  setTimeout(checkOverlyLongFixedTokens, 3000);
+</script>
+
+<div id="toggleOverviewVisibilityEl" hidden style="pointer-events:none; height:0px; position:relative; width:100%; z-index:2;">
+</div>
+
+<button class="btn" id="storyBeginBtn" onclick="continueStory({storyBegin:true});">Begin Story</button>
+<div id="storyBeginOptionsCtn">
+  <div style="font-size:80%; opacity:0.7; margin:0.5rem; text-align:center;">or</div>
+  <button class="btn-alt" onclick="storyBeginBtn.hidden=true; storyGenerationAreaEl.hidden=false; genInfoCtn.hidden=true; storyBeginOptionsCtn.hidden=true; updateBackgroundVisual(false); updateStoryHeaderVisibility();">open full editor</button>
+</div>
+
+<div id="storyGenerationAreaEl" hidden>
+  <div style="width:100%; position:relative;">
+    <button id="themeBtn" onclick="openThemeModal()" style="position:absolute; left:0rem; top:-0.5rem; z-index:3">[icon("palette", "font-size:1.0rem")] Theme</button>
+    <button id="toggleOverviewVisibilityBtn" onclick="toggleOverviewVisibility()" style="position:absolute; left:50%; transform:translateX(-50%); top:-0.5rem; z-index:3">show overview</button>
+    <button id="openNotebookBtn" onclick="toggleNotebookPanel()" style="position:absolute; top:-0.5rem; right:4.2rem; z-index:3">[icon("table-list","font-size:1.0rem")]<span class="notebookFullLbl"> Notebook</span><span class="notebookShortLbl"> Notes</span></button>
+    <button id="storyToolsBtn" onclick="toggleStoryToolsMenu()" style="position:absolute; top:-0.5rem; right:0rem;  z-index:3">[icon("ellipsis-vertical","font-size:1.0rem")] Tools</button>
+    <div id="storyToolsMenu" class="storyToolsMenu" hidden>
+      <button onclick="copyStoryTextToClipboard(this)">📋 copy story</button>
+      <button onclick="copyStoryTextToClipboardWithoutSummaries(this)">📋 copy story (no summaries)</button>
+      <!-- <button onclick="openNotepadForStory()">📝 open notepad</button> -->
+      <button onclick="openAudiobookTool()">🎧 make audiobook</button>
+      <button onclick="openImageTool()">🖼️ make images</button>
+      <hr class="storyToolsDivider">
+      <button id="storyToolsDeleteBtn" data-mode="delete" onclick="handleStoryToolsDelete()">🗑️ delete story text</button>
+    </div>
+    
+    <div style="display:flex; flex-direction:column; justify-content:center; align-items:center; width:100%;">
+      <div id="storySoFarEl_placeholder"></div> 
+    </div>
+    <script>
+      window.storySoFarEl = createTextEditor({
+        textStyleRules: getStoryTextStyleRules(),
+      });
+      storySoFarEl.id="storySoFarEl";
+
+      // back-compat for lack of light-dark() browser support:
+      function updateTextStyleRuleColors() {
+        let scheme = document.documentElement.style.colorScheme !== "light" ? "dark" : "light";
+        let defaultText = (scheme === "light") ? "black" : "#bebebe";
+        let s = getEffectiveThemeSettings();
+        let textColor = s.storyTextColor || defaultText;
+        document.querySelector(':root').style.setProperty(`--text-style-rule-quote-color`, textColor);
+      }
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateTextStyleRuleColors);
+      updateTextStyleRuleColors();
+      window.onForcedColorSchemeChangeHandlers.add(updateTextStyleRuleColors);
+
+      window.onForcedColorSchemeChangeHandlers.add(function({colorScheme}) {
+        applyThemeSettings();
+      });
+      
+      storySoFarEl_placeholder.replaceWith(storySoFarEl);
+      storySoFarEl.style.cssText = `display:block; padding-bottom:1.5rem; padding-right: 0.5rem; width:100%; max-width:98vw; min-height:400px; max-height:80vh; height:${window.innerHeight*0.3}px; margin-top:1.75rem;`;
+      applyThemeSettings();
+      
+      storySoFarEl.placeholder = `The story will appear here when you click the generate button below. You can edit it as needed.`;
+      
+      storySoFarEl.addEventListener("input", function() {
+        if(typeof storyToolsDeleteBtn !== "undefined") {
+          storyToolsDeleteBtn.dataset.mode = "delete";
+          storyToolsDeleteBtn.textContent = "🗑️ delete story text";
+        }
+        window.storyTextBeforeLastGeneration = null; // otherwise regen button clears edits that user has made since last generation
+        scheduleAutoNameCheck();
+        
+        clearTimeout(window.storySoFarSaveOnInputDebounceTimeout);
+        window.storySoFarSaveOnInputDebounceTimeout = setTimeout(() => {
+          if(window.loadingStoryInProgress) return;
+          requestSaveCurrentStory({debounceMs:800});
+        }, 900);
+      });
+    </script>
+    <div id="loaderEl" style="position:absolute; bottom:1.3rem; right:0.25rem;"></div>
+    <div style="min-height:0.5rem; width:100%; bottom:0;">
+      <div id="bottomButtonsCtn" style="display:flex;align-items:center;gap:0.5rem;font-size:12px;width:100%;justify-content:center;position:relative;padding-bottom:0.35rem;">
+
+        <div id="rateLastMessageCtn" style="display:none; position:relative; height:min-content;">
+          <div id="ratingReasonCtn" style="display:none; position:absolute; text-align:center; width:100%; top:0; height:0px;">
+            <div style="position:absolute; bottom:0.25rem; text-align:center; width:max-content;">
+              <input id="ratingReasonEl" list="recentRatingReasonsDataList" placeholder="(Optional) Reason" style="width:150px;">
+              <datalist id="recentRatingReasonsDataList"></datalist>
+            </div>
+          </div>
+          <button class="btn btn-icon" id="rateLastMessageBadBtn" disabled onclick="rateLastMessage('bad');" style="filter:hue-rotate(300deg);">[icon("thumbs-down","font-size:1.0rem")]</button>
+          <button class="btn btn-icon" id="rateLastMessageGoodBtn" disabled onclick="rateLastMessage('good');" style="margin-left:0.25rem; filter:hue-rotate(35deg) saturate(0.9);">[icon("thumbs-up","font-size:1.0rem")]</button>
+        </div>
+
+        <button class="btn" id="regenLastBtn" title="Regenerate last paragraph" onclick="regenerateLast();"> Regen Last</button>
+
+        <div id="deleteLastCtn" style="position:relative; height:min-content; display:inline-block;">
+          <div id="undoDeleteLastParagraphCtn" style="display:none; position:absolute; text-align:center; width:100%; font-size:80%; top:0; height:0px;">
+            <div style="position:absolute; bottom:0.25rem; text-align:center; width:100%;">
+              <button class="btn" style="width:max-content; margin-bottom:0.25rem; min-height:1.7rem; font-size:120%;" onclick="undoDeleteLastParagraph();">↩️ undo</button>
+            </div>
+          </div>
+          <button class="btn" id="deleteLastBtn" title="Delete last paragraph" onclick="deleteLastParagraph()"> Delete Last</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    updateLastParagraphButtonsDisplayIfNeeded();
+  </script>
+  <script>
+    storySoFarEl.addEventListener('click', function(e) { // if they're almost scrolled to the bottom, and they click near the bottom, scroll down the last tiny bit
+      let lowerFifth = this.offsetHeight * 8 / 10;
+      let closeToBottom = this.scrollHeight - this.scrollTop - this.clientHeight < 40; // <-- if scrolled this many px from bottom
+      if(e.offsetY > lowerFifth && closeToBottom) {
+        this.scrollTop = this.scrollHeight;
+      }
+    });
+  </script>
+
+  <div style="width:100%; display:flex; margin-top:0.25rem;">
+    <textarea id="whatHappensNextEl" oninput="handleWhatHappensNextInput()" onkeydown="if(event.key==='Enter') { event.preventDefault(); generateBtn.click(); }" placeholder="What should happen next? (optional)" style="display:block; width:100%; font-size:0.8rem; height:3rem; resize:vertical;"></textarea> 
+    <button class="btn" id="deleteWhatHappensNextBtn" onclick="if (!toggleSendStoryInputCheckbox.checkbox) {whatHappensNextEl.value='';}handleWhatHappensNextInput(); requestSaveCurrentStory({immediate:true}); this.hidden=true;" title="Delete the current 'what will you do next' text." style="margin-left:0.25rem;">[icon("trash","color:var(--danger);")]</button>
+    <script>setTimeout(() => { deleteWhatHappensNextBtn.hidden=!whatHappensNextEl.value.trim(); }, 100);</script>
+    <div id="whatHappensNextSuggestionsOuterWrapper" style="margin-left:0.25rem; position:relative;">
+      <button class="btn" id="generateWhatHappensNextIdeasBtn" onclick="generateWhatHappensNextIdeas()" style="height:100%;" title="Generate ideas about what should happen next.">[icon("lightbulb","color:#ffe070;")]</button>
+      <div style="width:0; height:0; top:-0.25rem; right:0rem; position:absolute;">
+        <div id="whatHappensNextSuggestionsCtn" style="display:none; font-size:85%; position:absolute; bottom:0; right:0; min-width:320px; max-width:95%; background:var(--bg-overlay); border:1px solid grey; border-radius:3px; padding:0.25rem;"></div>
+        <script>
+          window.addEventListener("click", function(e) {
+            if(document.body.contains(e.target) && !whatHappensNextSuggestionsOuterWrapper.contains(e.target)) {
+              whatHappensNextSuggestionsCtn.style.display = "none";
+            }
+          });
+        </script>
+      </div>
+    </div>
+  </div>
+  <!-- Story Arc Instructions -->
+  <div hidden id="storyArcInstructionCtn" style="width:100%; display:flex; margin-top:0.25rem; margin-bottom:0.25rem;">
+      <textarea id="storyArcInstructionEl" oninput="localStorage.storyArcInstruction=this.value; storyArcInstructionDeleteBtn.hidden=this.value.trim()?false:true;" onkeydown="if(event.key==='Enter') { event.preventDefault(); generateBtn.click(); }" placeholder="Next key event in story arc? Remember to clear this text after it happens." rows="1" wrap="off" style="display:block; width:100%; font-size:0.8rem; resize:none; flex-grow:1; padding:4px;"></textarea> 
+      <script>if(window.innerWidth < 450) storyArcInstructionEl.placeholder = "Next key story event? Clear this after it happens.";</script>
+      <style>
+        #storyArcInstructionEl { scrollbar-width: none; }
+        #storyArcInstructionEl::-webkit-scrollbar { display: none; }
+      </style>
+      <button id="storyArcInstructionDeleteBtn" onclick="storyArcInstructionEl.value=''; localStorage.storyArcInstruction=''; this.hidden=true;" title="Delete the current 'key event in story arc' instruction text." style="margin-left:0.25rem; max-width:min-content; font-size:0.8rem;">🗑️</button>
+      <script>setTimeout(() => { storyArcInstructionDeleteBtn.hidden=storyArcInstructionEl.value.trim()?false:true; }, 100);</script>
+  </div>
+  <script>storyArcInstructionCtn.hidden = (localStorage.storyArcInstructionHidden===undefined || localStorage.storyArcInstructionHidden);</script>
+
+  <!-- Buttons Shortcuts -->
+  <div style="height:0px; width:100%; position:relative; text-align:left;">
+      <button class="btn-icon" title="Guide the adventure by specifying the next major story event" onclick="storyArcInstructionCtn.hidden=!storyArcInstructionCtn.hidden; localStorage.storyArcInstructionHidden=storyArcInstructionCtn.hidden||''; update(this)" style="margin-top:0.25rem; font-size:70%; text-shadow: 0px 0px 1px #000000;">[storyArcInstructionCtn.hidden ? icon("route","color:var(--accent);") : icon("route","color:var(--danger);")]</button>
+      <button class="btn-icon" id="addShortcutButtonEl" title="Add a shortcut button" onclick="this.disabled=true; setTimeout(()=>this.disabled=false, 1000); showShortcutEditor()" style="margin-top:0.25rem; font-size:70%; text-shadow: 0px 0px 1px #000000;">[icon("bolt","color:var(--warn)")]</button> 
+      <script>
+        async function showShortcutEditor(opts={}) {
+          
+          let shortcutButtons = JSON.parse(localStorage.shortcutButtons || "[]");
+          
+          function editIdOnChange(data) {
+            if(!data.edit_id) return;
+            let shortcutToEdit = shortcutButtons.find(b => b.id === Number(data.edit_id));
+            data.add_type = shortcutToEdit.type;
+            data.add_label = shortcutToEdit.label || "";
+            data.add_insertionText = shortcutToEdit.insertionText || "";
+            data.add_promptText = shortcutToEdit.promptText || "";
+            data.add_actionInsertionType = shortcutToEdit.actionInsertionType;
+            data.add_storyContinuationType = shortcutToEdit.storyContinuationType;
+            data.add_storyInsertionType = shortcutToEdit.storyInsertionType;
+            data.add_autoContinue = shortcutToEdit.autoContinue;
+            // data.add_slashCommand = shortcutToEdit.slashCommand || "";
+          }
+          
+          function pageOnChange(data) {
+            if(data.page === "add") { // clear some data in case it was just on edit page
+              data.label = "";
+              data.insertionText = "";
+              data.prompText = "";
+              data.slashCommand = "";
+            }
+          }
+          
+          let defaultEdit = null;
+          if(opts.defaultEditId) defaultEdit = shortcutButtons.find(b => b.id === opts.defaultEditId);
+          
+          
+          let d = await prompt2({
+            // note that an 'edit' is actually just a delete+add, so it shows the add page, plus an edit id selector
+            intro: {type:"none", html:`<div style="font-size:80%;margin-bottom:1rem;padding: 0.5rem;border: 1px solid #6f6f6f;border-radius: 3px;">Here you can add shortcut buttons to 'automate' commonly-used actions or story prompts. For example, you could add an action button for a common action like <span style="white-space:pre; background:#007600; color:white; border-radius:2px; padding:0.05rem 0.15rem;">look for possible exits</span> so you can just tap a button instead of typing it out every time. Or you could add a story button with <span style="white-space:pre; background:#007600; color:white; border-radius:2px; padding:0.05rem 0.15rem;">(Alice's thoughts: "</span> so that when you click it, the AI will 'autocomplete' that text to tell you what Alice is currently thinking. To add a dice roll to the end of your action before sending it, you'd use the "insert after existing action text" option to insert <span style="white-space:pre; background:#007600; color:white; border-radius:2px; padding:0.05rem 0.15rem;">I rolled a {1-20}</span>.</div>`, show:(d)=>!d.page && !defaultEdit},
+            page: !defaultEdit && shortcutButtons.length > 0 ? {label:"", type:"select", options:[{content:"➕ Add a shortcut button", value:"add"}, shortcutButtons.length>0?({content:"✏️ Edit a shortcut button", value:"edit"}):null, shortcutButtons.length>0?({content:"❌ Delete a shortcut button", value:"delete"}):null].filter(o => o), defaultValue:defaultEdit?"edit":"add"} : null,
+            
+            edit_id: !defaultEdit && shortcutButtons.length > 0 ? {label:`Choose an existing shortcut button to edit.${window.innerWidth > 600 ? ` <i style="opacity:0.7;"><b style="color:#009900;">Tip:</b> You can right-click on a shortcut button as a faster way to edit it.</i>` : ""}`, onChange:editIdOnChange, type:"select", options:[{content:"Select a shortcut to edit", value:""}, ...shortcutButtons.map(b => ({content:"✏️ "+b.label, value:b.id}))], defaultValue:defaultEdit?.id??"", show:(d)=>d.page==="edit"} : null,
+            
+            // 'add' page:
+            add_type: {label:`Shortcut button type. <i style="opacity:0.7;">When the button is clicked, do you want to trigger a player action, or generate some story text?</i>`, type:"select", options:[{content:"⚔️ Player 𝗮𝗰𝘁𝗶𝗼𝗻 button", value:"action"}, {content:"📖 𝗦𝘁𝗼𝗿𝘆 continuation button", value:"story"}], defaultValue:defaultEdit?.type??"action", show:(d)=>!d.page || d.page==="add" || (d.edit_id && d.page==="edit")},
+            add_label: {label:`Shortcut button label. <i style="opacity:0.7;">This is just the visible label/name of the button, and you can include emojis to help make your buttons more visually distinct.</i>`, type:"textLine", placeholder:``, defaultValue:defaultEdit?.label??"", show:(d)=>!d.page || d.page==="add" || (d.edit_id && d.page==="edit")},
+            add_insertionText: {label:`Text to insert. <i style="opacity:0.7;">When the shortcut button is pressed, this text will be inserted. Tip: If you write <span style="white-space:pre;">{1-20}</span> then it will be replaced with a random number between 1 and 20.</i>`, type:"text", placeholder:``, defaultValue:defaultEdit?.insertionText??"", show:(d)=>!d.page || d.page==="add" || (d.edit_id && d.page==="edit")},
+            add_promptText: {label:`Text to add for AI. <i style="opacity:0.7;">This text will be added to the AI Prompt but not included in the story itself. This is useful for sending details like spell mechanics or detailed functions of actions without having to keep it in the story bible. Random Numbers still work here as well. {1-20} = random number between 1-20.</i>`, type:"text", placeholder:``, defaultValue:defaultEdit?.promptText??"", show:(d)=>!d.page || d.page==="add" || (d.edit_id && d.page==="edit")},
+            add_actionInsertionType: {label:`Text insertion method. <i style="opacity:0.7;">Should the text overwrite any existing text in the action text box? Or should it get added before or after any existing text?</i>`, type:"select", options:[{content:"🆕 Replace text in input box (if any)", value:"replace"}, {content:"⬅️ Insert 𝗯𝗲𝗳𝗼𝗿𝗲 existing action text", value:"prepend"}, {content:"➡️ Insert 𝗮𝗳𝘁𝗲𝗿 existing action text", value:"append"}, {content:"✂️ Insert at cursor/caret position", value:"replace_selection"}], defaultValue:defaultEdit?.actionInsertionType??"replace", show:(d)=>d.add_type==="action" && ((d.page==="add" || !d.page) || (d.edit_id && d.page==="edit"))},
+            add_storyInsertionType: {label:`Text insertion method. <i style="opacity:0.7;">Should the text get inserted as the start of a new paragraph, or added to the end of the last one?</i>`, type:"select", options:[{content:"🆕 Add it as a new paragraph", value:"new_paragraph"}, {content:"➡️ Add to end of last paragraph", value:"inline"}], defaultValue:defaultEdit?.storyInsertionType??"new_paragraph", show:(d)=>d.add_type==="story" && ((d.page==="add" || !d.page) || (d.edit_id && d.page==="edit"))},
+            add_autoContinue: {label:`Auto-continue? <i style="opacity:0.7;">After the text is inserted, should the AI be automatically triggered?</i>`, type:"select", options:[{content:"▶️ Yes, continue immediately", value:"yes"}, {content:"✋ No, just insert the text", value:"no"}], defaultValue:defaultEdit?.autoContinue??"yes", show:(d)=>!d.page || d.page==="add" || (d.edit_id && d.page==="edit")},
+            add_storyContinuationType: {label:`Continuation method. <i style="opacity:0.7;">After insertion, should the AI continue writing from the end of the inserted text, or should it start a new paragraph after it, and then continue?</i>`, type:"select", options:[{content:"➡️ Continue from end of inserted text", value:"inline"}, {content:"🆕 Start a new paragraph after inserted text and then continue", value:"new_paragraph"}], defaultValue:defaultEdit?.storyContinuationType??"inline", show:(d)=>d.add_type==="story" && d.add_autoContinue==="yes" && ((d.page==="add" || !d.page) || (d.edit_id && d.page==="edit"))},
+            // add_slashCommand: {hidden:true, label:`(Optional) Slash command trigger. <i style="opacity:0.7;">If you input "abc" below, then typing "/abc" in the action input box will trigger this shortcut. Also, if your 'insertion text' has "$*" written in it somewhere, then when you use the command you can write e.g. "/abc hello there", and "hello there" will put in place of the "$*" placeholder.</i>`, type:"textLine", defaultValue:"", show:(d)=>!d.page || d.page==="add" || (d.edit_id && d.page==="edit")},
+            
+            // 'delete' page:
+            delete_id: {label:"Choose an existing shortcut button to delete:", type:"select", options:[{content:"Select a shortcut to delete", value:""}, ...shortcutButtons.map(b => ({content:"❌ "+b.label, value:b.id}))], defaultValue:"", show:(d)=>d.page==="delete"},
+          });
+          if(!d) return;
+          
+          if(!d.page) d.page = "add";
+          if(defaultEdit) d.page = "edit";
+          
+          let commandType = d.page;
+          let shortcutIdToDelete = null;
+          if(commandType === "edit") {
+            shortcutIdToDelete = Number(d.edit_id || defaultEdit.id);
+            commandType = "add";
+          }
+          
+          if(commandType === "add") {
+            let currentHighestId = shortcutButtons.reduce((a,v) => v.id > a ? v.id : a, 0);
+            let id = currentHighestId+1;
+            shortcutButtons.push({
+              id,
+              label: d.add_label.trim() || id,
+              type: d.add_type,
+              insertionText: d.add_insertionText,
+              promptText: d.add_promptText,
+              actionInsertionType: d.add_actionInsertionType,
+              storyContinuationType: d.add_storyContinuationType,
+              storyInsertionType: d.add_storyInsertionType,
+              autoContinue: d.add_autoContinue,
+              slashCommand: "", //d.add_slashCommand.trim(),
+            });
+            if(shortcutIdToDelete !== null) {
+              shortcutButtons = shortcutButtons.filter(b => b.id !== shortcutIdToDelete);
+            }
+          } else if(commandType === "delete") {
+            if(!d.delete_id) return;
+            shortcutButtons = shortcutButtons.filter(b => b.id !== Number(d.delete_id));
+          }
+            
+          localStorage.shortcutButtons = JSON.stringify(shortcutButtons);
+          renderShortcutButtons();
+        }
+        
+        function toggleShortcutButtonTrashMode() {
+          if(!localStorage.knowsHowShortcutButtonTrashModeWorks) {
+            if(!confirm("Tap a shortcut button to delete it.")) return;
+            localStorage.knowsHowShortcutButtonTrashModeWorks = "1";
+          }
+          if(shortcutButtonsCtn.dataset.trashMode === "1") {
+            shortcutButtonsCtn.dataset.trashMode = "";
+            toggleShortcutButtonTrashModeBtn.textContent = "🗑️";
+          } else {
+            shortcutButtonsCtn.dataset.trashMode = "1";
+            toggleShortcutButtonTrashModeBtn.textContent = "🏁";
+          }
+        }
+        
+        function renderShortcutButtons() {
+          let shortcutButtons = JSON.parse(localStorage.shortcutButtons || "[]");
+          shortcutButtonsCtn.hidden = shortcutButtons.length === 0;
+          let html = shortcutButtons.map(b => `<button class="shortcutButton" title="Right-click to edit, drag to re-order" oncontextmenu="showShortcutEditor({defaultEditId:${b.id}}); event.preventDefault();" data-config="${encodeURIComponent(JSON.stringify(b))}" onclick="if(shortcutButtonsCtn.dataset.trashMode) { deleteShortcutButton(JSON.parse(decodeURIComponent(this.dataset.config))) } else { executeShortcutButton(JSON.parse(decodeURIComponent(this.dataset.config))) }">${b.label}</button>`).join("");
+          if(shortcutButtons.length > 0) {
+            html += `<button id="toggleShortcutButtonTrashModeBtn" onclick="toggleShortcutButtonTrashMode()">${shortcutButtonsCtn.dataset.trashMode ? "🏁" : "🗑️"}</button>`;
+          }
+          shortcutButtonsCtn.innerHTML = html;
+          
+          if(shortcutButtons.length > 3 && !localStorage.knowsAboutShortcutButtonDragReordering) {
+            dragShortcutButtonsToReorderHintEl.hidden = false;
+            dragShortcutButtonsToReorderHintEl.innerHTML = window.matchMedia("(pointer: coarse)").matches ? `(drag buttons to re-order, long-press to edit)` : `(drag buttons to re-order, right-click to edit)`;
+          } else {
+            dragShortcutButtonsToReorderHintEl.hidden = true;
+          }
+          saveCurrentStoryToKvNow()
+        }
+        
+        function deleteShortcutButton(data) {
+          let shortcutButtons = JSON.parse(localStorage.shortcutButtons || "[]");
+          shortcutButtons = shortcutButtons.filter(b => b.id !== data.id);
+          if(shortcutButtons.length === 0) shortcutButtonsCtn.dataset.trashMode = "";
+          localStorage.shortcutButtons = JSON.stringify(shortcutButtons);
+          renderShortcutButtons();
+        }
+        
+        function replaceSelectionInTextarea(ta, text) {
+          let startI = ta.selectionStart;
+          let endI = ta.selectionEnd;
+          let textBefore = ta.value.substring(0, startI);
+          // let textSelected = ta.value.substring(startI, endI);
+          let textAfter = ta.value.substring(endI);
+          ta.value = textBefore + text + textAfter;
+          // move caret to end of new text
+          ta.selectionStart = (textBefore + text).length;
+          ta.selectionEnd = (textBefore + text).length;
+        }
+        
+        function executeShortcutButton(data) {
+          if(data.type === "action") {
+            let insertionText = data.insertionText.replace(/\{[0-9]+-[0-9]+\}/g, m=>m.evaluateItem);
+            if(data.actionInsertionType === "replace") whatHappensNextEl.value = insertionText;
+            if(data.actionInsertionType === "append") whatHappensNextEl.value += insertionText;
+            if(data.actionInsertionType === "prepend") whatHappensNextEl.value = whatHappensNextEl.value + insertionText;
+            if(data.actionInsertionType === "replace_selection") replaceSelectionInTextarea(whatHappensNextEl, insertionText);
+            localStorage.whatHappensNext = whatHappensNextEl.value;
+            localStorage.shortcutPromptText = data.promptText.replace(/\{[0-9]+-[0-9]+\}/g, m=>m.evaluateItem);
+            localStorage.shortcutId = data.id;
+            
+            if(data.autoContinue === "yes") continueStory();
+          } else if(data.type === "story") {
+            let insertionText = data.insertionText.replace(/\{[0-9]+-[0-9]+\}/g, m=>m.evaluateItem);
+            if(data.storyInsertionType === "inline") storySoFarEl.value = storySoFarEl.value.trim() + insertionText;
+            if(data.storyInsertionType === "new_paragraph") storySoFarEl.value = storySoFarEl.value.trim() + "\n\n" + insertionText;
+            storySoFarEl.scrollTop = storySoFarEl.scrollHeight;
+            localStorage.storySoFar = storySoFarEl.value;
+            localStorage.shortcutPromptText = data.promptText.replace(/\{[0-9]+-[0-9]+\}/g, m=>m.evaluateItem);        
+            localStorage.shortcutId = data.id;
+            
+            if(data.autoContinue === "yes") continueStory({continueInline: data.storyContinuationType==="inline"});
+          }
+        }
+        
+        
+        
+        function makeChildrenReorderableViaDrag(container, { childSelector='*', onEnd, onStart, excludeChildren=[] } = {}) {
+          let draggedEl = null;
+          let ghostEl = null;
+          let started = false;
+          let isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+
+          function createGhost(el) {
+            const ghost = el.cloneNode(true);
+            const styles = window.getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            Object.assign(ghost.style, { position: 'fixed', pointerEvents: 'none',  opacity: '0.7', zIndex: '1000', width: `${rect.width}px`, height: `${rect.height}px`, margin: '0', fontSize: styles.getPropertyValue("font-size") });
+            return ghost;
+          }
+
+          function handleMove(x, y) {
+            if(!draggedEl || !ghostEl) return;
+            ghostEl.style.left = `${x - ghostEl.getBoundingClientRect().width / 2}px`;
+            ghostEl.style.top = `${y - ghostEl.getBoundingClientRect().height / 2}px`;
+
+            const children = [...container.querySelectorAll(`:scope > ${childSelector}`)].filter(child => !excludeChildren.includes(child));
+
+            if(children.length === 0) {
+              container.appendChild(draggedEl);
+              return;
+            }
+
+            // Find the closest child to the pointer
+            let closestChild = children[0];
+            let minDistance = Infinity;
+
+            children.forEach(child => {
+              const rect = child.getBoundingClientRect();
+              const centerX = rect.left + rect.width / 2;
+              const centerY = rect.top + rect.height / 2;
+              const distance = Math.hypot(x - centerX, y - centerY);
+
+              if (distance < minDistance) {
+                minDistance = distance;
+                closestChild = child;
+              }
+            });
+
+            // Determine whether to insert before or after the closest child
+            const rect = closestChild.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+
+            if (x < centerX) {
+              // Only move if it's not already in the correct position
+              if (closestChild !== draggedEl && closestChild.previousElementSibling !== draggedEl) {
+                container.insertBefore(draggedEl, closestChild);
+              }
+            } else {
+              // Only move if it's not already in the correct position
+              if (closestChild.nextElementSibling !== draggedEl) {
+                container.insertBefore(draggedEl, closestChild.nextElementSibling);
+              }
+            }
+          }
+
+          let draggedElOriginalOpacity;
+          function cleanup(timer) {
+            if(timer) clearTimeout(timer);
+            if(ghostEl) ghostEl.remove();
+            if(draggedEl) draggedEl.style.opacity = draggedElOriginalOpacity;
+            draggedEl = ghostEl = null;
+            if(started) onEnd?.();
+            started = false;
+          }
+
+          function initDrag(event) {
+            let isTouch = event.type.includes('touch');
+            let point = isTouch ? event.touches[0] : event;
+            let target = event.target.closest(childSelector);
+            if(!target || !container.contains(target) || excludeChildren.includes(target)) return;
+            let startPos = { x: point.clientX, y: point.clientY };
+            let startDelayMs = 200;
+
+            function startDragging() {
+              draggedEl = target;
+              if(!started) { onStart?.(); started = true; }
+              
+              draggedElOriginalOpacity = draggedEl.style.opacity;
+              draggedEl.style.opacity = '0.5';
+              
+              ghostEl = createGhost(draggedEl);
+              document.body.appendChild(ghostEl);
+              handleMove(point.clientX, point.clientY);
+            }
+
+            let timer = setTimeout(startDragging, startDelayMs);
+            
+            let moveHandlerCount = 0;
+            function moveHandler(e) {
+              e.preventDefault();
+              let p = isTouch ? e.touches[0] : e;
+              // in case they were scrolling and happened to hit the button in the process, we ignore if their pointer moves away too fast before the startDelayMs timeout:
+              if(isTouch && !draggedEl && Math.hypot(p.clientX - startPos.x, p.clientY - startPos.y) > 30) {
+                cleanup(timer);
+                return;
+              }
+              if(moveHandlerCount % 2 === 0) handleMove(p.clientX, p.clientY);
+              moveHandlerCount++;
+            }
+
+            function endHandler() {
+              document.removeEventListener(isTouch ? 'touchmove' : 'mousemove', moveHandler);
+              cleanup(timer);
+            }
+            document.addEventListener(isTouch ? 'touchmove' : 'mousemove', moveHandler, isTouch ? { passive: false } : undefined);
+            document.addEventListener(isTouch ? 'touchend' : 'mouseup', endHandler, { once: true });
+          }
+          
+          container.addEventListener('touchstart', initDrag);
+          container.addEventListener('mousedown', initDrag);
+        }
+      </script>
+    </div>
+
+  <div style="margin-top:0.5rem; display:flex; align-items:center; margin-bottom:0rem;">
+    <button class="btn btn-action" id="generateBtn" onclick="continueStory(); requestSaveCurrentStory({debounceMs:1200});" style="font-size:150%;">Continue</button>
+    <button class="btn" id="diceRollBtn" onclick="rollDice();" style="background: var(--bg-surface); border-radius: var(--radius); border:1px solid grey; padding:0.25rem; align-items: center; margin-left:0.5rem; font-size:1.0rem;" title="Dice Rolls Enabled.\nRolls automatically with Contiue button.\nClick to re-roll, Only useful for Regeneration.">[icon("dice-d20")]</button>
+    <div style="display:inline-flex; align-items:center; min-height:100%; width:0; position:relative;">
+      <button class="btn-danger" id="stopBtn" onclick="window.userClickedStop = true; window.lastGenerationStreamObj.stop(); this.style.display='none'; " style="display:none; margin-left:0.5rem; min-width:max-content; font-size:1.0rem;">[icon("circle-stop","color:var(--danger);")] Stop</button>
+    </div>
+  </div>
+  <div style="background: var(--bg-surface); border-radius: var(--radius); border:1px solid grey; padding:0.25rem; align-items: center; margin-top:0.5rem;">
+    <div style="display:flex; justify-content: center;">
+      <input class="no-full-width" id="toggleSendStoryInputCheckbox" type="checkbox" style="cursor:pointer;" oninput="localStorage.toggleSendStoryInput=this.checked ? '1' : '';">
+      <span style="margin-left:0.25rem; cursor:pointer; user-select:none;" onclick="toggleSendStoryInputCheckbox.click();">Do not add input to story</span>
+    </div>
+    <span style="font-size:80%;" >This suggests progression instead of directly performing actions.</span>
+  </div>
+  
+
+  <div id="dragShortcutButtonsToReorderHintEl" hidden style="font-size:80%; opacity:0.7; margin-bottom:0.5rem;"></div>
+    <div hidden id="shortcutButtonsCtn" style="font-size:80%; margin-top:1rem; margin-bottom:1rem; display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; justify-content:center;"></div>
+    <script>
+      makeChildrenReorderableViaDrag(shortcutButtonsCtn, {
+        childSelector: ".shortcutButton",
+        onStart: () => {
+          
+        },
+        onEnd: () => {
+          let shortcutButtonsData = [...shortcutButtonsCtn.querySelectorAll("button.shortcutButton")].map(el => JSON.parse(decodeURIComponent(el.dataset.config)));
+          let didChangeOrder = shortcutButtonsData.map(b => b.id).join(",") !== JSON.parse(localStorage.shortcutButtons).map(b => b.id).join(",");
+          localStorage.shortcutButtons = JSON.stringify(shortcutButtonsData);
+          renderShortcutButtons(); // ensures trash button is at the end
+          if(!dragShortcutButtonsToReorderHintEl.hidden && didChangeOrder) {
+            localStorage.knowsAboutShortcutButtonDragReordering = "1";
+            dragShortcutButtonsToReorderHintEl.hidden = true;
+          }
+        }
+      });
+    </script>
+    <style>
+      #shortcutButtonsCtn[data-trash-mode='1'] .shortcutButton:before {
+        content:'❌ ';
+      }
+      #shortcutButtonsCtn * {
+        user-select: none;
+      }
+      #shortcutButtonsCtn .shortcutButton {
+        min-width: max-content;
+        touch-action: none;
+      }
+    </style>
+  <!-- <div class="settingsModule" style="display:flex; align-items:center; gap:0.4rem; margin-top:0.5rem;">
+    <span style="font-size:80%; opacity:0.85;">paragraphs</span>
+    <select id="paragraphLimitSelect" style="font-size:85%;" onchange="setGlobalParagraphLimitDefault(this.value); requestSaveCurrentStory({debounceMs:300});">
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+      <option value="4">4</option>
+      <option value="5">5</option>
+      <option value="-1">no limit</option>
+    </select>
+  </div> -->
+  <!-- Info Tracker -->
+  <div id="infoTrackingCtn" style="display:none; width:100%; margin-bottom:0.25rem;">
+      <div style="position:relative;">
+        <!-- <div style="position:absolute;left:0;top:0;font-size:80%;width:max-content;display: flex;z-index: 10;">
+          <select onchange="trackedInfoScrollToSection(this.value)" style="width:80px;">
+            <option value="">Select page...</option>
+            <option value="@@@addPage">➕ 𝗮𝗱𝗱 𝗽𝗮𝗴𝗲</option>
+          </select>
+          <button onclick="editCurrentTrackedInfoPageMetadata" style="margin-left:0.25rem; min-width:max-content;">✏️</button>
+        </div> -->
+        <div style="font-size:80%; opacity:0.7; text-align:center;">— current tracked info —</div>
+        <div style="position:absolute; right:0; top:0; font-size:80%; width:max-content;">
+          <button id="updateTrackedInfoUndoBtn" hidden style="margin-right:0.25rem; min-width:max-content;">🔙 undo</button>
+          <button id="updateTrackedInfoStopBtn" hidden style="margin-right:0.25rem; min-width:max-content;">🛑 stop</button>
+          <button id="updateTrackedInfoBtn" style="min-width:max-content;" onclick="if(currentTrackedInfoEl.value.trim().length === 0) { generateInitialTrackedInfo() } else { updateTrackedInfo() }">[currentTrackedInfoEl.value.trim().length === 0 ? "✨ generate template" : "✨ auto update info"]</button>
+        </div>
+      </div>
+      <textarea id="currentTrackedInfoEl" style="margin-top:0.25rem; width:100%; font-size:90%; resize:vertical; min-height:230px;" oninput="currentTrackedInfoManualEditHandler();" placeholder="Use this to keep track of important player/NPC/world info that you want the AI to pay attention to. You can track anything at all, including NPCs, quests, time of day, skills, mental states, reputation, etc. Here's a basic example for tracking a single character:\n\nLevel: 1\nHitpoints: 100/100\nMana: 10/10\nXP: 0/300\nInventory:\n - 1 silver piece\n - 4 copper pieces\n - rusty dagger\nLocation: Adventurer's Guild, Arandale\nQuest: ...\n\nTracking important info can help the AI to generate more grounded and coherent adventures."></textarea>
+      <!-- <script>if(!CSS.supports("field-sizing", "content")) { currentTrackedInfoEl.style.resize="vertical"; currentTrackedInfoEl.style.minHeight="340px"; }</script> -->
+<!--       <div style="font-size:70%; opacity:0.5; text-align:center;">(if auto-update is broken for you, please share browser, OS, word count, what specifically happens when you click the auto-update button, whether you see a popup when you <u><b style="cursor:pointer;" onclick="alert('yep, you can see this popup thing')">click here</b></u>, and any other clues you can think of)</div> -->
+  </div>
+  <button id="infoTrackingBtn" data-enabled="" onclick="this.dataset.enabled=(this.dataset.enabled?'':'1'); localStorage.infoTrackingEnabled=this.dataset.enabled; updateInfoTrackingDisplay(true);" style="font-size:90%; min-width:max-content; padding: 6px 10px; margin-top: 0.5rem;">Enable Detailed Tracking (Story Bible)</button>
+
+    <script>
+      function updateInfoTrackingDisplay(onclick) {
+        // infoTrackingCtn.style.display = infoTrackingBtn.dataset.enabled ? 'block' : 'none';
+        infoTrackingBtn.textContent = infoTrackingBtn.dataset.enabled ? 'Disable Detailed Tracking (Story Bible)' : 'Enable Detailed Tracking (Story Bible)';
+        if (onclick) {
+          if (infoTrackingBtn.dataset.enabled) {
+            openBiblePanel();
+            alert("✅ Story Bible is being ENABLED.\nThe data is stored in the story bible.\nYou can auto-generate or manually enter data as needed.");
+          } else {
+            try {
+              let scope = (typeof getNotebookScope === "function") ? getNotebookScope() : window.notepadScope;
+              if(document.body.classList.contains("notepadOpen") && scope === "bible") closeNotepadPanel();
+            } catch(e) {}
+            alert("❌ Story Bible is being DISABLED.\nThe data previously entered is still stored, but the AI will not be able to read it until the bible is enabled again.");
+          }
+        }
+      }
+      function onVisibleOnce(element, callback) {
+        new IntersectionObserver((entries, observer) => {
+          entries.forEach(entry => {
+            if(entry.intersectionRatio > 0) {
+              callback(element);
+              observer.disconnect();
+            }
+          });
+        }).observe(element);
+      }
+    </script>
+    <script>
+      function enableDetailedTracking() {
+        setNotepadScope("bible");
+        openBiblePanel();
+        try { document.getElementById('enableTrackingBtn').style.display = 'none'; } catch(e) {}
+        localStorage.trackingEnabled = 'true';
+      }
+    </script>
+  <div id="mediaSettingsBar" style="display:none; flex-wrap:wrap; gap:0.5rem; justify-content:center; margin-top:0.5rem;">
+    <div class="settingsModule">
+      <div style="font-size:80%; opacity:0.7; margin-bottom:0.125rem; text-align:center;">— music —</div>
+      <div class="musicSelectRow">
+        <button onclick="playPreviousTrack()" title="Previous">⏮️</button>
+        <select id="backgroundMusicSelectEl" style="width:150px;" onchange="onMusicSelectChange(true)"></select>
+        <button onclick="openMediaModal('music')" title="Add custom music">➕</button>
+        <button onclick="playNextTrack()" title="Next">⏭️</button>
+        <button id="musicRepeatBtn" onclick="toggleMusicRepeatMode()" title="Repeat mode">🔁</button>
+      </div>
+      <audio id="backgroundAudioPlayerEl" controls hidden></audio>
+    </div>
+  </div>
+  <button id="pageMusicToggleBtn" onclick="togglePageMusicPlayback()" hidden>🎵</button>
+
+  <div style="margin-top:1rem; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+    <button onclick="downloadStory()" title="Ctrl+S / Cmd+S" style="width:max-content; height:min-content;">💾 Save story</button>
+    <button onclick="openImportModal()" style="width:max-content; height:min-content;">📁 Load</button>
+    <button id="shareStoryBtn" onclick="openShareModal()" title="Save as sharable link" style="width:max-content; height:min-content;">🔗 Share</button>
+    <button onclick="if(mediaSettingsBar.style.display === 'none') { mediaSettingsBar.style.display=''; this.textContent='🎵 Hide Music'; } else { mediaSettingsBar.style.display='none'; this.textContent='🎵 Show Music'; }">🎵 Show Music</button>
+    <button onclick="if(genInfoCtn.style.display === 'none') { genInfoCtn.style.display=''; this.textContent='ℹ️ Hide Info'; } else { genInfoCtn.style.display='none'; this.textContent='ℹ️ Show Info'; }">ℹ️ Show Info</button>
+    <button onclick="if(autoBackupsOuterEl.hidden === true) { autoBackupsOuterEl.hidden=false; this.textContent='🗄️ Hide Backups'; } else { autoBackupsOuterEl.hidden=true; this.textContent='🗄️ Show Backups'; }">🗄️ Show Backups</button>
+    <button id="storySettingsBtn" onclick="openStorySettingsModal()"">⚙️ Settings</button>
+  </div>
+  <script>
+    function storyDataChangedHandler() {
+      try {
+        if(typeof shareResultSection !== "undefined") shareResultSection.hidden = true;
+        if(typeof shareStoryLinkInputEl !== "undefined") shareStoryLinkInputEl.value = "";
+        if(typeof shareLinkCopyBtn !== "undefined") shareLinkCopyBtn.textContent = "📋";
+      } catch(e) {}
+    }
+    storyOverviewEl.addEventListener('input', storyDataChangedHandler);
+    storySoFarEl.addEventListener('input', storyDataChangedHandler);
+    whatHappensNextEl.addEventListener('input', storyDataChangedHandler);
+    generateBtn.addEventListener("click", storyDataChangedHandler);
+  </script>
+  <script>
+    document.addEventListener('keydown', e => {
+      if((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault(); // prevent the browser save dialog from opening
+        downloadStory();
+      }
+    });
+  </script>
+</div>
+</div>
+
+<div id="backgroundImageCtn" style="position:fixed; top:0px; left:0px; width:100vw; height:100lvh; min-height:100vh; z-index:-10; background-size:cover; background-position:center; background-attachment:fixed; pointer-events:none;"></div>
+<script>
+  function createCrossfadePseudoVideoElement(opts={}) {
+    const container = document.createElement('div');
+    const subContainer = document.createElement('div');
+    const video1 = document.createElement('video');
+    const video2 = document.createElement('video');
+
+    const fadeDuration = opts.fadeDuration ?? 1000;
+
+    container.append(subContainer);
+    subContainer.style.cssText = "position:relative; width:100%; height:100%;";
+
+    [video1, video2].forEach(video => {
+      video.style.cssText = `pointer-events:none; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; mix-blend-mode:plus-lighter; transition:opacity ${fadeDuration}ms ease-in-out;`;
+      video.autoplay = true;
+      video.muted = true;
+      video.volume = 0;
+      video.setAttribute("muted", "");
+      video.setAttribute("playsinline", "");
+      video.setAttribute("disablepictureinpicture", "");
+      video.preload = "auto";
+      subContainer.appendChild(video);
+    });
+
+    video2.style.opacity = '0';
+    let activeVideo = video1;
+    let waitingVideo = video2;
+    let isTransitioning = false;
+    let currentSrc = "";
+
+    function switchVideos() {
+      if (isTransitioning) return;
+      isTransitioning = true;
+      waitingVideo.currentTime = 0;
+      waitingVideo.play();
+      waitingVideo.style.opacity = '1';
+      activeVideo.style.opacity = '0';
+      let prevActiveVideo = activeVideo;
+      setTimeout(() => {
+        prevActiveVideo.pause();
+        prevActiveVideo.currentTime = 0;
+        isTransitioning = false;
+      }, fadeDuration);
+      activeVideo = waitingVideo;
+      waitingVideo = prevActiveVideo;
+    }
+
+    function onTimeUpdate() {
+      const timeLeft = activeVideo.duration - activeVideo.currentTime;
+      if (timeLeft <= (fadeDuration / 1000)) {
+        let prevActiveVideo = activeVideo;
+        prevActiveVideo.removeEventListener('timeupdate', onTimeUpdate);
+        switchVideos();
+        activeVideo.addEventListener('timeupdate', onTimeUpdate);
+      }
+    }
+
+    Object.defineProperties(container, {
+      src: {
+        get: () => currentSrc,
+        set: (newSrc) => {
+          currentSrc = newSrc;
+          video1.src = video2.src = newSrc;
+        },
+      },
+      paused: { get: () => activeVideo.paused },
+      currentTime: {
+        get: () => activeVideo.currentTime,
+        set: (time) => { activeVideo.currentTime = time; waitingVideo.currentTime = time; },
+      },
+      duration: { get: () => activeVideo.duration },
+    });
+
+    container.play = () => {
+      activeVideo.addEventListener('timeupdate', onTimeUpdate);
+      return activeVideo.play();
+    };
+    container.pause = () => {
+      video1.removeEventListener('timeupdate', onTimeUpdate);
+      video2.removeEventListener('timeupdate', onTimeUpdate);
+      video1.pause();
+      video2.pause();
+    };
+
+    return container;
+  }
+
+  window.backgroundVideoEl = createCrossfadePseudoVideoElement({fadeDuration:1000});
+  backgroundVideoEl.id = "backgroundVideoEl";
+  backgroundVideoEl.style.cssText = "pointer-events:none; position:absolute; top:0; left:0; width:100%; height:100%;";
+  backgroundVideoEl.hidden = true;
+  backgroundImageCtn.append(backgroundVideoEl);
+</script>
+
+<script>
+window.initialDataLoadFinished = false;
+(async function() {
+  // init multi-story system + load current story into UI
+  try {
+    await initStoriesSystem();
+    try { renderMediaSelectOptions(); } catch(e) { console.error(e); }
+  } catch(e) {
+    console.error(e);
+    // fallback: just load blank story
+    try { loadChatDataIntoInputAreas(getBlankStoryData()); } catch(e2) { console.error(e2); }
+  }
+
+  let hash = window.location.hash.slice(1);
+  if(hash && hash.startsWith("data=")) {
+    let result = await loadDataFromUrlHash();
+    if(result.success) {
+      // clear hash after import, so refresh doesn't keep importing
+      try { window.location.hash = ""; } catch(e) {}
+    }
+  }
+
+  window.initialDataLoadFinished = true;
+  checkOverlyLongFixedTokens();
+  try { startExternalUpdateWatcher(); } catch(e) { console.error(e); }
+})();
+</script>
+
+<script>
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden) {
+    // best-effort immediate save (async, but usually fine)
+    try { requestSaveCurrentStory({immediate:true}); } catch(e) {}
+  }
+});
+window.addEventListener("beforeunload", function() {
+  try { requestSaveCurrentStory({immediate:true}); } catch(e) {}
+});
+</script>
+
+<script>
+// NOTE TO SELF: this is pretty self-contained. Just need to change storySoFarEl, storyOverviewEl, autoBackupsOuterEl, and autoBackupsListCtn to suit.
+(async function() {
+  while(!window.initialDataLoadFinished) await new Promise(r => setTimeout(r, 1000));
+  
+  function getFileId() {
+    return window.currentStoryId ?? (window.storyManager?.currentId ?? 0);
+  }
+
+  function getFileContentHash() { // just some roughly unique identifier of file to test if content has changed.
+    return storySoFarEl.value + storyOverviewEl.value;
+  }
+  
+  //////////////////////////////////////
+  //             BACKUPS              //
+  //////////////////////////////////////
+  const maxAutoBackupInterval = 1000*60*5;
+  const oldAutoBackupCleaningInterval = 1000*60*20;
+  const maxAutoBackupAge = 1000*60*60*24*30;
+  const maxAutoBackupsPerFile = 15;
+
+  if(!window.autoBackupStateByStoryId) window.autoBackupStateByStoryId = {};
+  function getStateForCurrentStory() {
+    let id = getFileId();
+    if(!window.autoBackupStateByStoryId[id]) {
+      window.autoBackupStateByStoryId[id] = {
+        lastAutoBackupTime: Date.now(),
+        lastFileContentHashSeen: getFileContentHash(),
+      };
+    }
+    return window.autoBackupStateByStoryId[id];
+  }
+
+  async function doAutoBackupIfNeeded() {
+    let fileId = getFileId();
+    let state = getStateForCurrentStory();
+    if(Date.now()-state.lastAutoBackupTime < maxAutoBackupInterval) return; // at most once every few mins
+    if(state.lastFileContentHashSeen === getFileContentHash()) return; // only if text has changed
+    state.lastFileContentHashSeen = getFileContentHash();
+
+    state.lastAutoBackupTime = Date.now();
+    let backupsArray = await kv.autoBackups.get(fileId) || [];
+    let data = getCurrentStoryData();
+    backupsArray.unshift({creationTime:Date.now(), data});
+    // if there are more than `maxAutoBackupsPerFile` backups, delete every second one in the second half of the array:
+    if(backupsArray.length > maxAutoBackupsPerFile) {
+      backupsArray = backupsArray.filter((backup, i) => i < maxAutoBackupsPerFile/2 ? true : i%2===0);
+    }
+    await kv.autoBackups.set(fileId, backupsArray);
+    console.log(`Saved AUTO-backup for fileId=${fileId}. New backupsArray:`, backupsArray);
+    renderAutoBackupsList();
+  };
+
+  async function forceAutoBackupNow() {
+    let fileId = getFileId();
+    let state = getStateForCurrentStory();
+    state.lastFileContentHashSeen = getFileContentHash();
+    state.lastAutoBackupTime = Date.now();
+    let backupsArray = await kv.autoBackups.get(fileId) || [];
+    let data = getCurrentStoryData();
+    backupsArray.unshift({creationTime:Date.now(), data});
+    if(backupsArray.length > maxAutoBackupsPerFile) {
+      backupsArray = backupsArray.filter((backup, i) => i < maxAutoBackupsPerFile/2 ? true : i%2===0);
+    }
+    await kv.autoBackups.set(fileId, backupsArray);
+    renderAutoBackupsList();
+  }
+  window.forceAutoBackupNow = forceAutoBackupNow;
+
+  setTimeout(async () => {
+    let persistent = await navigator.storage.persist();
+    if(!persistent) console.warn("Browser denied persistent local storage.");
+  }, 1000*60*20);
+
+  setInterval(async () => {
+    let changed = false;
+    let entries = await kv.autoBackups.entries();
+    // for *every* file they have backups for:
+    for(let [fileId, backupsArray] of entries) {
+      let originalLength = backupsArray.length;
+      backupsArray = backupsArray.filter(backup => Date.now()-backup.creationTime < maxAutoBackupAge);
+      if(originalLength === backupsArray.length) continue;
+      if(backupsArray.length === 0) {
+        await kv.autoBackups.delete(fileId);
+        changed = true;
+      } else {
+        console.log(`Cleared ${originalLength-backupsArray.length} old auto-backups for fileId=${fileId}. New backupsArray:`, backupsArray);
+        await kv.autoBackups.set(fileId, backupsArray);
+        changed = true;
+      }
+    }
+    if(changed) renderAutoBackupsList();
+  }, oldAutoBackupCleaningInterval);
+  
+  window.loadAutoBackupClickHandler = function(index) {
+    if(!confirm("⚠️ 𝗖𝗮𝘂𝘁𝗶𝗼𝗻: Loading this backup will overwrite your current story. Please save your current story first if you want to keep it. Continue loading the selected backup?")) return;
+    let backupObj = window.lastRenderedAutoBackupsArray[index];
+    loadChatDataIntoInputAreas(backupObj.data);
+    requestSaveCurrentStory({immediate:true});
+    document.scrollingElement.scrollTop = 0;
+    // update per-story hash state
+    let state = getStateForCurrentStory();
+    state.lastFileContentHashSeen = getFileContentHash();
+  };
+
+  window.deleteAllAutoBackupsClickHandler = async function() {
+    if(!confirm("⚠️ 𝗖𝗮𝘂𝘁𝗶𝗼𝗻: This will delete the full list of auto-backup files for the CURRENT story. Are you sure?")) return;
+    await kv.autoBackups.delete(getFileId());
+    renderAutoBackupsList();
+  };
+  
+  async function renderAutoBackupsList(opts={}) {
+    let fileId = getFileId();
+    let autoBackupsArray = await kv.autoBackups.get(fileId) || [];
+    if(autoBackupsArray.length > 0) {
+      window.lastRenderedAutoBackupsArray = autoBackupsArray;
+      let html = autoBackupsArray.slice(0, opts.maxItems||999999).map((d, i) => `<li style="list-style-type:none; margin-top:${i===0 ? 0 : 0.25}rem; font-size:80%;"><button onclick="window.loadAutoBackupClickHandler(${i})" style="margin-right:0.25rem;">📦 load</button><span>${new Date(d.creationTime).toString().split(" ").slice(1, 5).join(" ").replace(/:[0-9][0-9]$/, "").replace(` ${new Date().getFullYear()} `, " ")}</span> (<b>browser storage</b>)</li>`).join("");
+      autoBackupsListCtn.innerHTML = html;
+      // autoBackupsOuterEl.hidden = false;
+    } else {
+      autoBackupsListCtn.innerHTML = "";
+      // autoBackupsOuterEl.hidden = true;
+    }
+  }
+  window.renderAutoBackupsList = renderAutoBackupsList;
+  renderAutoBackupsList();
+  
+  let lastChangeHandlerCallTime = Date.now();
+  storySoFarEl.addEventListener("input", function() {
+    if(Date.now()-lastChangeHandlerCallTime < 1000) return;
+    mainTextChangeHandler();
+    lastChangeHandlerCallTime = Date.now();
+  });
+  storyOverviewEl.addEventListener("input", function() {
+    if(Date.now()-lastChangeHandlerCallTime < 1000) return;
+    mainTextChangeHandler();
+    lastChangeHandlerCallTime = Date.now();
+  });
+  
+  let doAutoBackupDebounceTimeout = null;
+  function mainTextChangeHandler() {
+    try {
+      doAutoBackupIfNeeded();
+      clearTimeout(doAutoBackupDebounceTimeout);
+      doAutoBackupDebounceTimeout = setTimeout(() => { 
+        doAutoBackupIfNeeded();
+      }, maxAutoBackupInterval*1.2);
+    } catch(e) { console.error(e); }
+  }
+  
+})();
+</script>
+
+<script>
+window.continueTextButtonClickHandler = function() { // NOTE: this handler is also used for Tab key press event when the continue button is visible.
+  if(storySoFarEl.selectionStart !== storySoFarEl.selectionEnd && storySoFarEl.value.slice(storySoFarEl.selectionEnd).trim() === "") {
+    storySoFarEl.value = storySoFarEl.value.slice(0, storySoFarEl.selectionStart);
+    requestSaveCurrentStory({debounceMs:600});
+  }
+  continueStory({continueInline:true});
+};
+if(typeof continueTextBtn === "undefined") { // <-- just so, while generator is being edited, multiple buttons aren't created
+  let tmp = document.createElement("div");
+  tmp.innerHTML = `<button id="continueTextBtn" hidden style="position:absolute; cursor:pointer; font-size:65%; min-width:max-content;">▶️<span id="continueTextBtnTabLabel" hidden> (tab)</span></button>`;
+  let btn = tmp.firstElementChild;
+  btn.onmousedown = window.continueTextButtonClickHandler;
+
+  let isTouchScreen = window.matchMedia("(pointer: coarse)").matches;
+  if(!isTouchScreen && !localStorage.haveUsedTabToContinueText) btn.querySelector("#continueTextBtnTabLabel").hidden = false;
+  
+  storySoFarEl.view.scrollDOM.append(btn);
+}
+
+storySoFarEl.addEventListener('keydown', function(e) {
+  if(e.key === 'Tab') {
+    e.preventDefault();
+    if(continueTextBtn.offsetHeight !== 0) {
+      localStorage.haveUsedTabToContinueText = "1";
+      continueTextBtnTabLabel.hidden = true;
+      window.continueTextButtonClickHandler();
+    }
+  } else if(storySoFarEl.value.length !== storySoFarEl.selectionEnd) {
+    continueTextBtn.hidden = true;
+  }
+});
+
+storySoFarEl.caret.observe(function(e) {
+  if(storySoFarEl.selectionEnd < storySoFarEl.value.length-100) {
+    continueTextBtn.hidden = true;
+    return;
+  }
+  
+  let lineHeight = e.offsetHeight;
+      
+  let textAfterSelectionEnd = storySoFarEl.value.slice(storySoFarEl.selectionEnd);
+  let thereIsOnlyWhiteSpaceAfterCaret = /^\s*$/.test(textAfterSelectionEnd);
+  
+  if(e.isVisible && thereIsOnlyWhiteSpaceAfterCaret) {
+    continueTextBtn.hidden = false;
+    let buttonHeight = continueTextBtn.offsetHeight;
+    if(storySoFarEl.selectionStart == storySoFarEl.selectionEnd) {
+      continueTextBtn.style.left = `${e.offsetLeft + 15}px`;
+      continueTextBtn.style.top = `${e.offsetTop - 0.5*(buttonHeight-lineHeight)}px`;
+    } else {
+      continueTextBtn.style.left = `${e.offsetLeft}px`;
+      continueTextBtn.style.top = `${e.offsetTop - buttonHeight*1.3 - 0.5*(buttonHeight-lineHeight)}px`;
+    }
+  } else {
+    continueTextBtn.hidden = true;
+  }
+});
+storySoFarEl.addEventListener('blur', () => {
+  continueTextBtn.hidden = true;
+});
+document.addEventListener('click', (event) => {
+  if(!storySoFarEl.contains(event.target)) {
+    continueTextBtn.hidden = true;
+  }
+});
+
+// If down arrow pressed when caret is at bottom of storySoFarEl textarea, move caret to whatHappensNextEl, and vice versa for up arrow press when at top of whatHappensNextEl
+document.addEventListener('keydown', function(e) {
+  if(e.target.tagName.toLowerCase() !== 'textarea' && !storySoFarEl.contains(e.target)) return;
+  
+  let target = e.target;
+  if(storySoFarEl.contains(target)) target = storySoFarEl;
+
+  let isTopTextarea = storySoFarEl.contains(target);
+  let isBottomTextarea = whatHappensNextEl.contains(target);
+
+  if(e.key === 'ArrowDown' && isTopTextarea) {
+    let cursorAtBottom = target.selectionStart === target.value.length;
+    if(cursorAtBottom) {
+      e.preventDefault();
+      whatHappensNextEl.focus();
+    }
+  } else if(e.key === 'ArrowUp' && isBottomTextarea) {
+    let cursorAtTop = target.selectionStart === 0;
+    if(cursorAtTop) {
+      e.preventDefault();
+      storySoFarEl.focus();
+    }
+  }
+});
+</script>
+
+<script>
+setInterval(async () => {
+  let persistent = await navigator.storage.persist();
+  if(persistent) console.log("Storage will not be cleared except by explicit user action.");
+  else console.warn("Storage may be cleared by the browser under storage pressure.");
+}, 1000*60*15);
+</script>
+
+<div id="autoBackupsOuterEl" hidden style="margin-top:2rem; margin-bottom:2rem;">
+  <div id="autoBackupsCtn">
+    <div style="font-size:1rem; font-weight:bold; padding:0.25rem;">🗄️ Auto-Backups</div>
+    <div id="autoBackupsListCtn" style="margin: 0 auto; width:max-content; border:1px solid var(--box-border-color); border-left:none; border-right:none; padding:0.5rem; max-height:8rem; overflow:auto; text-align:left;"></div>
+    <div style="padding:0.25rem;">
+      <button style="font-size:80%;" onclick="window.deleteAllAutoBackupsClickHandler();">🗑️ delete <b>all</b> auto-backup files</button>
+    </div>
+  </div>
+</div>
+
+<!-- INFO STUFF -->
+<div id="genInfoCtn">
+  <div class="tabs">
+    <!-- Radio inputs must precede labels + panels in DOM -->
+    <input type="radio" name="tabs" id="tab-about" checked>
+    <input type="radio" name="tabs" id="tab-res">
+    <input type="radio" name="tabs" id="tab-log">
+   
+    <div class="tab-labels">
+      <label for="tab-about">About</label>
+      <label for="tab-res">Resources</label>
+      <label for="tab-log">Changelog</label>
+    </div>
+   
+    <div class="tab-panels">
+   
+      <!-- ── About ── -->
+      <div class="tab-panel" id="panel-about">
+        <p class="byline">Created/modified by <b>@iyruk</b>. Based on <em>ai-rpg</em>, with several enhancements for better story generation.</p>
+   
+        <h4>Features</h4>
+        <ul>
+          <li><b>Stories Manager</b> - Create and manage multiple stories without exporting or importing.</li>
+          <li><b>Story Bible</b> - An enhanced Info Tracker with AI generation to extend Memory and act as a lorebook.
+            <ul>
+              <li>Auto Updates - enable to update sections automatically.</li>
+            </ul>
+          </li>
+          <li><b>Shortcut Buttons</b> - Create shortcuts to perform actions and save repeatable tasks like triggering a spell and saving it's mechanics, without it impacting the tokens each generation.</li>
+          <li><b>Theme Settings</b> - Customize the look with various colors and options per story.</li>
+          <li><b>Story Settings</b> - Advanced per-story settings:
+            <ul>
+              <li>Perspective, Difficulty, Writing Length</li>
+              <li>Writing Style - Preselected Option + Custom to enter your own</li>
+              <li>Genre / Sub-Genre - adjusts the overall feel and atmosphere. (Custom to write your own as well)</li>
+              <li>Game Mode - "Game" mode provides interactable objects more often.</li>
+              <li>Dice Roll - affect story outcomes based on the roll.</li>
+              <li>Naming Conventions - Guides AI to name new characters based on the selection</li>
+              <li>Formatting options.</li>
+            </ul>
+          </li>
+          <li><b>Global Settings:</b>
+            <ul>
+              <li>Save File Options</li>
+            </ul>
+          </li>
+        </ul>
+        <h4>Notes</h4>
+        <ul>
+          <li>Once your story has started, <b>tap the text box to manually edit it</b>. The AI tends to follow the style of preceding text — a handy way to steer its writing.</li>
+          <li>As your story grows, special summary paragraphs are inserted when you scroll up. Feel free to edit them, but don't move or delete them — <b>they help extend the AI's memory</b>. To copy the story without summaries, use the <button class="inline-btn" id="copyStoryTextWithoutSummariesBtn" onclick="copyStoryTextToClipboardWithoutSummaries()">📋 copy story (no summaries)</button> button.</li>
+          <li>Stories are saved in <b>your browser/device storage</b> — <span class="warn">not</span> on any server. Back them up regularly with the <button class="inline-btn">💾 save</button> button.</li>
+          <li>If you have questions, run into issues or want to request something, visit the discord thread in the perchance discord. <a href="https://discord.com/channels/970057744612724746/1481134037576843407">Link to Discord</a></li>
+        </ul>
+      </div>
+   
+      <!-- ── Resources ── -->
+      <div class="tab-panel" id="panel-res">
+        <h4>Useful Generators</h4>
+        <ul>
+          <li><a href="https://perchance.org/ai-character-description" target="_blank">AI Character Description</a> — handy for fleshing out characters.</li>
+          <li><a href="https://perchance.org/ai-story-outline" target="_blank">AI Story Outline Generator</a> and <a href="https://perchance.org/ai-plot-generator" target="_blank">AI Plot Generator</a> — great when you're out of ideas.</li>
+          <li><a href="https://perchance.org/ai-text-to-image-generator" target="_blank">AI Image Generator</a> — create visuals for characters, scenes, and more.</li>
+          <li><a href="https://perchance.org/ai-generated-hierarchical-world" target="_blank">Hierarchical World Generator</a> — for brainstorming world-building ideas.</li>
+          <li><a href="/ai-rpg" target="_blank"><b>AI RPG</b></a> — explore <em>inside</em> your story's world.</li>
+          <li><a href="https://perchance.org/ai-chat" target="_blank">AI Chat</a> or the more advanced <a href="https://perchance.org/ai-character-chat" target="_blank">AI Character Chat</a> (can generate images within chat) — for a chat/RP-style interface.</li>
+          <li><a href="https://perchance.org/ai-bedtime-story" target="_blank">AI Bedtime Story</a> — your story read aloud with background music and pictures.</li>
+        </ul>
+   
+        <h4>Tips</h4>
+        <ul>
+          <li>If a generated paragraph is especially good or bad, rate it with the <b>👍 / 👎 buttons</b> to help improve the AI.</li>
+          <li>This generator is powered by the <a href="https://perchance.org/ai-text-plugin" target="_blank">ai-text-plugin</a>.</li>
+        </ul>
+      </div>
+   
+      <!-- ── Changelog ── -->
+      <div class="tab-panel" id="panel-log">
+        <p id="changelogContent" class="changelog-empty">No changelog entries yet.</p>
+      </div>
+   
+    </div><!-- /tab-panels -->
+  </div><!-- /tabs -->
+</div>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<script>
+  const url = "https://raw.githubusercontent.com/iyruk/pfstory-dev/main/changelog.md";
+
+  fetch(url)
+    .then(res => res.text())
+    .then(md => {
+      // Convert Markdown to HTML
+      document.getElementById("changelogContent").innerHTML = marked.parse(md);
+    });
+</script>
+<br><br><br>
+
+<!-- <!-- DARK MODE STUFF -->
+<div id="leftFooterStickyButtonsCtn" style="position:fixed; bottom:0.5rem; left:0.5rem; z-index:10;">
+<button id="darkModeBtn" style="cursor:pointer;" onclick="window.toggleManualDarkMode();"></button>
+</div>
+<script>
+function toggleManualDarkMode() {
+  let newColorScheme = (getCurrentColorScheme() === "dark" ? "light" : "dark");
+  localStorage.forceColorScheme = newColorScheme;
+  setColorScheme(newColorScheme);
+  // if chosen mode matches current OS default, we remove manual "forced" mode:
+  let systemColorScheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? "dark" : "light";
+  if(systemColorScheme === newColorScheme) {
+    localStorage.removeItem("forceColorScheme");
+  }
+}
+function getCurrentColorScheme() {
+  if(localStorage.forceColorScheme !== undefined) {
+    return localStorage.forceColorScheme;
+  } else {
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? "dark" : "light";
+  }
+}
+function setColorScheme(scheme) {
+  if(scheme !== "dark" && scheme !== "light") throw new Error("scheme should be 'light' or 'dark'");
+  document.querySelector("#darkModeBtn").innerHTML = (scheme === "dark" ? [icon("sun")] : [icon("moon")]);
+  window.colorScheme = scheme;
+  
+  console.log("Color Scheme: " + document.documentElement.dataset["scheme"]);
+  document.documentElement.style.colorScheme = scheme;
+  document.documentElement.dataset["scheme"] = scheme;
+  
+  for(let fn of window.onForcedColorSchemeChangeHandlers) {
+    try { fn({colorScheme:scheme}) } catch(e) { console.error(e); }
+  }
+}
+// during page load, set the chosen mode based on localStorage value if it exists:
+if(localStorage.forceColorScheme !== undefined) {
+  setColorScheme(localStorage.forceColorScheme);
+} else {
+  // user has not manually overwritten, so we use OS default:
+  let systemIsInDarkMode = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  setColorScheme(systemIsInDarkMode ? "dark" : "light");
+}
+</script>
+
+<script>
+// so bottom-sticky buttons don't clutter screen while typing:
+window.isTouchScreen = window.matchMedia("(pointer: coarse)").matches;
+if(isTouchScreen) {
+  let maxSeenViewportHeight = window.visualViewport.height;
+  let maxSeenFullscreenViewportHeight = window.screen.height;
+  window.visualViewport.addEventListener('resize', () => {
+    let isAlmostCertainlyInFullscreen = Math.abs(window.innerHeight-window.screen.height) / window.screen.height < 0.05;
+    let keyboardIsProbablyShown;
+    if(isAlmostCertainlyInFullscreen) {
+      if(window.visualViewport.height > maxSeenFullscreenViewportHeight) maxSeenFullscreenViewportHeight = window.visualViewport.height;
+      keyboardIsProbablyShown = window.visualViewport.height < 0.8*maxSeenFullscreenViewportHeight;
+    } else {
+      if(window.visualViewport.height > maxSeenViewportHeight) maxSeenViewportHeight = window.visualViewport.height;
+      keyboardIsProbablyShown = window.visualViewport.height < 0.8*maxSeenViewportHeight;
+    }
+    leftFooterStickyButtonsCtn.hidden = keyboardIsProbablyShown;
+  });
+}
+</script>
+
+<script>
+try {
+  let isTouchScreen = window.matchMedia("(pointer: coarse)").matches;
+  // let isSafari = navigator.vendor && navigator.vendor.indexOf('Apple') > -1 && navigator.userAgent && navigator.userAgent.indexOf('CriOS') == -1 && navigator.userAgent.indexOf('FxiOS') == -1;
+  if(window.innerWidth < 800 && isTouchScreen) {
+    let viewportMetaEl = document.querySelector("[name=viewport]");
+    if(!viewportMetaEl.getAttribute("content").includes("maximum-scale")) {
+      viewportMetaEl.setAttribute("content", viewportMetaEl.getAttribute("content") + ", maximum-scale=1");
+    }
+    whatHappensNextEl.style.fontSize = "16px";
+    console.log("Safari iOS detected. Added maximum-scale attribute and minimum font sizes to prevent zooming when clicking textarea with small font size:", viewportMetaEl.getAttribute("content"));
+  }
+} catch(e) {
+  console.error(e);
+}
+</script>
+
+<script>
+// preload on mobiles after a few seconds of delay, to avoid causing lag on initial page load
+if(window.innerWidth < 500) setTimeout(() => ai({preload:true}), 5000);
+else ai({preload:true});
+</script>
+
+<!-- STYLE/DESIGN -->
+<style>
+  
+  /* Global Variables */
+  :root {
+    --bg:           #0a0711;
+    --bg-surface:   #14111C; 
+    --bg-overlay:   #2A2830;
+    --bg-hover:     #2D2240;
+    --bg-story:     #000000;
+    --bg-global:    #000000;
+    --border:       rgba(118,117,137,0.07);
+    --border-mid:   rgba(118,117,137,0.11);
+    --border-focus: rgba(173,166,202,0.55);
+    --text:         #d8d2c8;
+    --text-dim:     #7a7670;
+    --text-muted:   #4a4843;
+    --accent:       #ada9bb;
+    --accent-dim:   rgba(69,65,79,0.50);
+    --accent-glow:  rgba(196,160,96,0.06);
+    --danger:       #b05050;
+    --warn:         #e98721;
+    --info:         #4374cd;
+    --success:      #3d7a5e;
+  
+    --radius-sm:    5px;
+    --radius:       8px;
+    --radius-lg:    12px;
+    --radius-pill:  100px;
+  
+    --font-ui:      'DM Sans', system-ui, sans-serif;
+    --font-story:   'Cormorant Garamond', Georgia, serif;
+  
+    --transition:   140ms ease;
+  
+    --drawer-width: 320px;
+    --notepad-width: 320px;
+  }
+  
+  [data-scheme="light"] {
+    --bg:           #f5f2ec;
+    --bg-surface:   #faf8f5;
+    --bg-overlay:   #ffffff;
+    --bg-hover:     #eae5f1;  
+    --bg-story:     #fafafa;
+    --bg-global:    #fafafa;
+    --border:       rgba(0,0,0,0.08);
+    --border-mid:   rgba(0,0,0,0.13);
+    --border-focus: rgba(160,120,40,0.5);
+    --text:         #2c2820;
+    --text-dim:     #7a7060;
+    --text-muted:   #b8b0a0;
+    --accent:       #a07830;
+    --accent-dim:   rgba(160,120,40,0.12);
+    --accent-glow:  rgba(160,120,40,0.04);
+    --danger:       #a03030;
+  }
+  
+  /* Base */
+  
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  
+  html {
+    height: 100%;
+  }
+  
+  body {
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.6;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+  }
+    
+  /* Buttons */
+  
+  button {
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    color: var(--text);
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius);
+    padding: 0.4rem 0.8rem;
+    cursor: pointer;
+    transition: background var(--transition), border-color var(--transition), color var(--transition), opacity var(--transition);
+    line-height: 1.4;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .btn:not(.no-hover):hover {
+    background: var(--bg-hover);
+    border-color: var(--border-mid);
+  }
+  .btn:active {
+    opacity: 0.75;
+  }
+  .btn:disabled {
+    opacity: 0.3;  
+    cursor: not-allowed;
+  }
+  .btn:focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: 2px;
+  }
+    
+  .btn-alt {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-dim);
+    padding: 0.35rem 0.55rem;
+  }
+  .btn-alt:hover {
+    background: var(--bg-overlay);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  
+  .btn-icon {
+    padding: 0.4rem;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    justify-content: center;
+  }
+  
+  .btn-danger {
+    color: var(--danger);
+    border-color: transparent;
+    background: transparent;
+  }
+  .btn-danger:hover {
+    background: rgba(176,80,80,0.12);
+    border-color: rgba(176,80,80,0.25);
+  }
+  
+  .btn-action {
+    background: var(--bg-surface);
+    border-color: rgba(196,160,96,0.35);
+    color: var(--accent);
+    font-weight: 500;
+    font-size: 15px;
+    padding: 0.7rem 2rem;
+    border-radius: var(--radius-pill);
+    letter-spacing: 0.03em;
+  }
+  
+  /* Global Inputs & Textareas */
+  input, textarea, select, #notepadEditorEl {
+    font-family: var(--font-ui);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg-global);
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.65rem;
+    transition: border-color var(--transition), background var(--transition);
+    outline: none;
+    /* width: 100%; */
+    line-height: 1.5;
+  }
+  
+  #storySoFarEl {
+    font-family: var(--font-ui);
+    font-size: 1.0rem;
+    color: var(--text);
+    background: var(--bg-story);
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius);
+    transition: border-color var(--transition), background var(--transition);
+    outline: none;
+    min-width: 100%;
+    width: 100%;
+    line-height: 1.5;
+  }
+    
+  select.no-full-width, input.no-full-width {
+    width: auto;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--border-focus);
+    background: var(--bg-surface);
+  }
+  input::placeholder, textarea::placeholder {
+    color: var(--text-muted);
+  }
+  
+  /* Header Bar */
+  #storyHeaderBar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: linear-gradient(to bottom, var(--bg) 80%, transparent);
+  }
+  
+  /* Overview Textarea */
+  #storyOverviewEl {
+    min-height: 7rem;
+    margin-bottom: 0.75rem;
+    font-size: 13.5px;
+    line-height: 1.65;
+    min-width: 100%;
+    width: 100%;
+  }
+  
+  .header-left, .header-right {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  
+  #storyTitleCtn {
+    flex: 1;
+    max-width: max-content;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--text);
+    /* background-color: var(--bg-surface); */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-width: 0;
+    overflow: hidden;
+  }
+  
+  /* Stories Drawer */
+  #storiesDrawerOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease;
+    z-index: 9999990;
+  }
+  #storiesDrawer {
+    position: fixed;
+    top: 0; left: 0;
+    height: 100dvh;
+    width: min(var(--drawer-width), 88vw);
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border);
+    box-shadow: 4px 0 32px rgba(0,0,0,0.45);
+    transform: translateX(-105%);
+    transition: transform 180ms cubic-bezier(0.22,0.61,0.36,1);
+    z-index: 9999991;
+    display: flex;
+    flex-direction: column;
+  }  
+  body.storiesDrawerOpen #storiesDrawerOverlay { opacity: 1; pointer-events: auto; }
+  body.storiesDrawerOpen #storiesDrawer { transform: translateX(0); }
+  .storiesDrawerHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .storiesDrawerSearch {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.65rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .storiesListCtn {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.4rem;
+  }
+  .storiesDrawerSearch input {
+    font-size: 12.5px;
+    padding: 0.35rem 0.55rem;
+    background: var(--bg-overlay);
+  }
+  .storyRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding: 0.4rem 0.5rem;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+    margin: 2px 0;
+    transition: background var(--transition);
+  }
+  .storyRow:hover { background: var(--bg-hover); }
+  .storyRow.current { border-color: rgba(118,117,137,0.25); background: var(--accent-dim); }
+  .storyPickBtn {
+    flex: 1;
+    text-align: left;
+    background: transparent;
+    border: none;
+    color: inherit;
+    padding: 0.2rem 0.2rem;
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .storyTime {
+    font-size: 10.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .storyMenuBtn {
+    background: transparent;
+    border: none;
+    padding: 0.2rem 0.35rem;
+    color: var(--text-dim);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .storyMenuBtn:hover { background: var(--bg-hover); color: var(--text); }
+  .storiesDrawerFooter {
+    border-top: 1px solid var(--border);
+    padding: 0.5rem 0.65rem;
+    padding-top: 0rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .storiesDrawerFooterActions {
+    display: flex;
+    gap: 0.35rem;
+  }
+  .storiesDrawerFooterActions button {
+    flex: 1;
+    justify-content: center;
+    font-size: 11.5px;
+    padding: 0.35rem 0.5rem;
+    background: transparent;
+    border-color: var(--border-mid);
+  }
+  
+  /* Story Menu */
+  .storyMenuEl {
+    position: fixed;
+    z-index: 9999993;
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-mid);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+    border-radius: var(--radius);
+    padding: 0.3rem;
+    min-width: 160px;  
+    overflow: hidden;
+  }
+  .storyMenuEl button, .storyToolsMenu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    padding: 0.4rem 0.65rem;
+    font-size: 12.5px;
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .storyMenuEl button:hover, .storyToolsMenu button:hover {
+    background: var(--bg-hover);
+  }
+  .storyToolsDivider {
+    height: 1px;
+    border: 0;
+    background: var(--border);
+    margin: 0.25rem;
+  }
+  /* Modal System */
+  .modalOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999998;
+    display: grid;
+    place-items: center;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(4px);
+  }
+  .modalBox {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    width: min(92vw, 520px);
+    max-height: 85vh;
+    overflow: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .modalBox select {
+    background: var(--bg-overlay);
+  }
+  .modalHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .modalCloseBtn {
+    background: transparent;
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius);
+    color: var(--text-dim);
+    font-size: 1.0rem;;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .modalCloseBtn:hover { background: var(--bg-hover); color: var(--text); }
+  .modalSection {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 0.75rem 0.75rem;
+    position: relative;
+    margin-bottom: 0.85rem;
+  }
+  .modalSectionTitle {
+    position: absolute;
+    top: -0.5rem;
+    left: 0.65rem;
+    background: var(--bg);
+    padding: 0 0.3rem;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .modalActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+  }
+  .modalActions .btn-primary {
+    font-size: 13px;
+    padding: 0.45rem 1rem;
+  }
+  
+  /* Notepad Panel */
+  #notepadPanel {
+    position: fixed;
+    top: 0; right: 0;
+    min-width: 310px;
+    width: var(--notepad-width);
+    height: 100dvh;
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border);
+    box-shadow: -4px 0 24px rgba(0,0,0,0.3);
+    transform: translateX(100%);
+    transition: transform 180ms cubic-bezier(0.22,0.61,0.36,1);
+    z-index: 9999960;
+    display: flex;
+    flex-direction: column;
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+  .notepadHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .notepadHeader select {  
+    background: var(--bg-overlay);
+    flex: 1;
+    min-width: 0;
+  }
+  .notepadTabsRow {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  #notepadEditorEl, .notepadTabsRow select {  
+    background: var(--bg-overlay);
+  }
+  
+  /* Begin Screen */
+  #storyBeginBtn {
+    background: var(--accent-glow);
+    border-color: rgba(196,160,96,0.35);
+    color: var(--accent);
+    font-weight: 500;
+    font-size: 15px;
+    padding: 0.7rem 2rem;
+    border-radius: var(--radius-pill);
+    letter-spacing: 0.03em;
+  }
+  
+  
+  /* Story Area */
+  #storyGenerationAreaEl {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content:center;
+    align-items: center;
+    width: 100%;
+    margin-top: 0.75rem;
+    margin-bottom: 0.75rem;
+    /* gap: 0.5rem; */
+  }
+  
+  #themeBtn, #storyToolsBtn, #openNotebookBtn{
+    font-size: 0.8rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: var(--radius-pill);
+    color: var(--text-dim);
+    background: var(--bg-surface);
+    border-color: var(--border);
+    letter-spacing: 0.01em;
+  }
+  #notepadBibleTitleEl {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg-overlay);
+    border-radius: 3px;
+    padding: 0.25rem 0.5rem;
+    font-weight: bold;
+    font-size: 0.9rem;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #toggleOverviewVisibilityBtn {
+    font-size: 0.8rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: var(--radius-pill);
+    color: var(--text-dim);
+    background: var(--bg-overlay);
+    border-color: var(--border);
+    letter-spacing: 0.01em;
+  }
+  @media (max-width: 600px) {
+    #themeBtn, #storyToolsBtn, #openNotebookBtn, #toggleOverviewVisibilityBtn {
+      font-size: 0.7rem;
+      padding: 0.2rem 0.4rem;
+    }
+    #openNotebookBtn {
+      right: 4.5rem;
+    }
+    #openNotebookBtn .notebookFullLbl {
+      display: none;
+    }
+  }
+  #openNotebookBtn .notebookShortLbl {
+    display: none;
+  }
+  @media (max-width: 600px) {
+    #openNotebookBtn .notebookShortLbl {
+      display: inline;
+    }
+  }
+  .storyToolsMenu {
+    position: absolute;
+    right: 0.5rem;
+    top: -0.5rem;
+    transform: translateY(1.25rem);
+    background: var(--bg-overlay);
+    border: 1px solid var(--box-border-color);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    border-radius: 6px;
+    padding: 0.25rem 0;
+    min-width: 210px;
+    z-index: 5;
+  }
+  
+  /* Story Actions */
+  #bottomButtonsCtn {
+    width: max-content;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    font-size: 11.5px;
+  }
+  
+  #rateLastMessageBadBtn, #rateLastMessageGoodBtn {
+    font-size: 11.5px;
+    padding: 0.3rem 0.7rem;
+    color: var(--text-dim);
+    border-color: var(--border);
+    border-radius: var(--radius-pill);
+  }
+  
+  .settingsModule {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.4rem 0.65rem;
+    font-size: 12.5px;
+  }
+  
+  #autoBackupsCtn {
+    display: inline-block;   /* shrink to content */
+    background: var(--bg-surface);
+    border: 1px solid var(--border);  
+    border-radius: var(--radius);
+    padding: 1rem;
+  }
+  
+  #autoBackupsOuterEl {
+    text-align: center;      /* center the inline-block */
+  }
+  
+  /* Info Section */
+  #genInfoCtn {
+    max-width: 100%;
+    margin: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 20px;
+  }
+  /* ── Tab machinery (radio trick) ── */
+    .tabs input[type="radio"] { display: none; }
+   
+    .tabs {
+      width: 100%;
+      max-width: 680px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+   
+    /* Tab header row */
+    .tab-labels {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+   
+    .tab-labels label {
+      flex: 1;
+      text-align: center;
+      padding: 0 1rem;
+      height: var(--tab-h);
+      line-height: var(--tab-h);
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      transition: color 0.2s;
+      position: relative;
+      user-select: none;
+    }
+   
+    /* Sliding indicator — sits at bottom of label row */
+    .tab-labels label::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 10%;
+      width: 80%;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 2px 2px 0 0;
+      transform: scaleX(0);
+      transition: transform 0.25s ease;
+    }
+   
+    /* Active states driven by sibling-combinator off hidden radios */
+    #tab-about:checked  ~ .tab-labels label[for="tab-about"],
+    #tab-res:checked    ~ .tab-labels label[for="tab-res"],
+    #tab-log:checked    ~ .tab-labels label[for="tab-log"] {
+      color: var(--accent);
+    }
+    #tab-about:checked  ~ .tab-labels label[for="tab-about"]::after,
+    #tab-res:checked    ~ .tab-labels label[for="tab-res"]::after,
+    #tab-log:checked    ~ .tab-labels label[for="tab-log"]::after {
+      transform: scaleX(1);
+    }
+   
+    /* Tab panels */
+    .tab-panels { position: relative; }
+   
+    .tab-panel {
+      display: none;
+      padding: 1.6rem 1.8rem 2rem;
+      animation: fadeIn 0.22s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+   
+    #tab-about:checked ~ .tab-panels #panel-about,
+    #tab-res:checked   ~ .tab-panels #panel-res,
+    #tab-log:checked   ~ .tab-panels #panel-log {
+      display: block;
+    }
+   
+    /* ── Content styles ── */
+    .tab-panel p { margin-bottom: 0.9rem; }
+   
+    .tab-panel h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 1.4rem 0 0.7rem;
+    }
+    .tab-panel h4:first-child { margin-top: 0; }
+   
+    /* Top credit line */
+    .byline { font-size: 0.8rem; color: var(--text-dim); }
+    .byline b { color: var(--text-head); }
+   
+    /* Lists */
+    .tab-panel ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .tab-panel ul li {
+      padding-left: 1.1rem;
+      position: relative;
+    }
+    .tab-panel ul li::before {
+      content: '▸';
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-size: 0.7rem;
+      top: 0.05em;
+    }
+   
+    /* Nested lists */
+    .tab-panel ul ul {
+      margin-top: 0.45rem;
+      margin-left: 0.5rem;
+      gap: 0.35rem;
+    }
+    .tab-panel ul ul li::before { color: var(--text-dim); content: '–'; font-size: 0.8rem; }
+   
+    /* Key/value pill for feature list */
+    .pill {
+      display: inline-block;
+      background: rgba(233,135,33,0.12);
+      border: 1px solid rgba(233,135,33,0.25);
+      border-radius: 4px;
+      padding: 0 0.45em;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78em;
+      color: var(--accent);
+      margin-right: 0.25em;
+    }
+   
+    /* Inline code button style */
+    .inline-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3em;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.1em 0.55em;
+      font-size: 0.8em;
+      color: var(--text-head);
+      cursor: default;
+      vertical-align: middle;
+      font-family: 'JetBrains Mono', monospace;
+      white-space: nowrap;
+    }
+   
+    /* Warning accent text */
+    .warn { color: var(--warn); font-weight: 600; }
+   
+    /* Links */
+    a { color: var(--accent2); text-decoration: none; border-bottom: 1px solid rgba(43,187,0,0.3); transition: border-color 0.15s; }
+    a:hover { border-color: var(--accent2); }
+   
+    /* Changelog placeholder */
+    .changelog-empty {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 2rem 0;
+    }
+  #changelogContent {
+    text-align: left;
+    max-height: 400px;
+    overflow: auto;
+  }
+  
+  #changelogContent h1,
+  #changelogContent h2,
+  #changelogContent h3,
+  #changelogContent h4 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 1.4rem 0 0.5rem;
+  }
+  
+  #changelogContent h2:first-child {
+    margin-top: 0;
+  }
+  
+  #changelogContent p {
+    margin-bottom: 0.4rem;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+  }
+  
+  #changelogContent ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 0.75rem;
+  }
+  
+  #changelogContent ul li {
+    padding-left: 1.1rem;
+    position: relative;
+  }
+  
+  #changelogContent ul li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-size: 0.7rem;
+    top: 0.05em;
+  }
+</style>
+
+<!-- OLD Style-->
+<style>
+  .storiesStorageWarning {
+    font-size: 75%;
+    opacity: 0.7;
+    padding: 0.5rem;
+    margin: 0.35rem 0.1rem 0.6rem;
+    border: 1px solid var(--box-border-color);
+    border-radius: 6px;
+    background: rgba(120,120,120,0.08);
+    text-align: left;
+    margin-top: auto;
+  }
+  
+  #notepadOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease-out;
+    z-index: 9999955;
+  }
+  
+  body.notepadOpen #notepadPanel {
+    transform: translateX(0);
+  }
+  body.notepadOpen {
+    padding-right: var(--notepad-width, 320px);
+    transition: padding-right 140ms ease-out;
+  }
+  body.notepadOpen.notepadOverlayMode {
+    padding-right: 0;
+  }
+  body.notepadOpen.notepadOverlayMode #notepadOverlay {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  body.notepadOverlayMode #notepadPanel {
+    width: min(360px, 88vw);
+  }
+  body.notepadOverlayMode #notepadResizeHandle {
+    display: none;
+  }
+  #notepadResizeHandle {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 6px;
+    height: 100%;
+    cursor: ew-resize;
+  }
+  
+  #notepadTabsSelectEl {
+    flex: 1;
+    min-width: 0;
+  }
+  #notepadBibleCtn {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1.0rem;
+    margin-top: 0.1rem;
+    padding: 0.1rem;
+  }
+  #notepadEditorCtn {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+  .notepadTabMenu {
+    position: absolute;
+    right: 0.5rem;
+    top: 4.2rem;
+    background: var(--bg-overlay);
+    border: 1px solid var(--box-border-color);
+    border-radius: 6px;
+    padding: 0.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    z-index: 9999975;
+  }
+  .notepadTabMenu button {
+    border: none;
+    background: transparent;
+    text-align: left;
+    padding: 0.25rem 0.4rem;
+    cursor: pointer;
+  }
+  .notepadTabMenu button:hover {
+    background: rgba(255,255,255,0.08);
+  }
+  .exportReminder {
+    background: rgba(255,142,41,0.12);
+    border: 1px solid rgba(255,142,41,0.35);
+    padding: 0.35rem 0.5rem;
+    border-radius: 6px;
+    margin-bottom: 0.35rem;
+  }
+  .exportReminder button {
+    margin-left: 0.5rem;
+    font-size: 85%;
+  }
+  .themeModalTitleRow {
+    display:flex;
+    align-items:center;
+    gap:0.5rem;
+  }
+  .themeSchemeSelectEl {
+    font-size:80%;
+  }
+  .themeColorModule {
+    display:flex;
+    align-items:center;
+    gap:0.35rem;
+    padding:0.2rem 0.35rem;
+    border-radius:6px;
+    background: rgba(0,0,0,0.08);
+    backdrop-filter: brightness(0.9);
+  }
+  .themeColorModule .modalField {
+    min-width:0;
+  }
+  .modalRow {
+    display:flex;
+    gap:0.35rem;
+    align-items:center;
+    margin-top:0.35rem;
+    flex-wrap:wrap;
+  }
+  .themeInlineRow {
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  .modalRow:not(:first-child) {
+    margin-top:0rem;
+  }
+  .modalSectionRow {
+    align-items:stretch;
+    margin-top:0;
+    margin-bottom: 1rem;
+  }
+  .modalSectionHalf {
+    flex:1;
+    min-width:220px;
+    margin-bottom:0;
+  }
+  .modalRow > * {
+    min-width:0;
+  }
+  .modalField {
+    display:flex;
+    align-items:center;
+    gap:0.35rem;
+    font-size:85%;
+    flex:1;
+    min-width:140px;
+  }
+  .themeTextColorField {
+    flex:0 0 auto;
+  }
+  .themeAutoToggle {
+    flex:0 0 auto;
+    font-size:80%;
+    opacity:0.8;
+    white-space:nowrap;
+  }
+  .fontField {
+    flex:1 1 0;
+    min-width:200px;
+  }
+  .fontFieldInputRow {
+    display:flex;
+    align-items:center;
+    gap:0.25rem;
+    flex:1;
+  }
+  .fontFieldInputRow input {
+    flex:1;
+    min-width:0;
+  }
+  .fontHelpCtn {
+    position:relative;
+  }
+  .fontHelpBtn {
+    border:none;
+    background:transparent;
+    cursor:pointer;
+    font-size:90%;
+    padding:0 0.1rem;
+  }
+  .fontHelpTooltip {
+    position:absolute;
+    right:0;
+    top:calc(100% + 0.25rem);
+    z-index:2;
+    width:270px;
+    padding:0.35rem 0.45rem;
+    border:1px solid var(--box-border-color);
+    border-radius:6px;
+    background:var(--bg-overlay);
+    box-shadow:0 6px 18px rgba(0,0,0,0.2);
+  }
+  .storyStyleHelpCtn {
+    position:relative;
+  }
+  .storyStyleHelpBtn {
+    border:none;
+    background:transparent;
+    cursor:pointer;
+    font-size:90%;
+    padding:0 0.1rem;
+  }
+  .storyStyleHelpTooltip {
+    position:fixed;
+    right:50%;
+    top:50%;
+    z-index:9999;
+    width:475px;
+    font-size: 85%;
+    padding:0.35rem 0.45rem;
+    border:1px solid var(--box-border-color);
+    border-radius:6px;
+    background:var(--bg-overlay);
+    box-shadow:0 6px 18px rgba(0,0,0,0.9);
+  }
+  .modalField input[type="color"] {
+    width:30px;
+    height:30px;
+    padding:0;
+    border:none;
+    background:transparent;
+  }
+  .themeInlineRow .modalField {
+    flex:0 0 auto;
+    min-width:0;
+    max-width:max-content;
+  }
+  .modalField select {
+    flex:1;
+    min-width:0;
+  }
+  
+  .modalRow select {
+    flex:1;
+    /* height: 1.75rem; */
+    box-sizing: border-box;
+  }
+  .modalField input:not([type="color"]):not([type="checkbox"]) {
+    flex:1;
+    min-width:0;
+  }
+  .themeAdvancedRow {
+    display:flex;
+    gap:0.5rem;
+    align-items:center;
+    margin-top:0.35rem;
+    flex-wrap:wrap;
+  }
+  .themeAdvancedRow input {
+    min-width:0;
+  }
+  .themeAdvancedRow textarea {
+    min-width:0;
+    resize:vertical;
+  }
+  .themeAdvancedRow .themePatternInput {
+    flex:1.1;
+    min-width:160px;
+  }
+  .themeAdvancedRow .themeCssInput {
+    flex:1.4;
+    min-width:180px;
+  }
+  .themeRulesHelpBtn {
+    border:none;
+    background:transparent;
+    cursor:pointer;
+    font-size:90%;
+    padding:0 0.1rem;
+    margin-left:0.35rem;
+  }
+  .importDropZone {
+    flex:1;
+    min-width:160px;
+    border:1px dashed var(--box-border-color);
+    border-radius:6px;
+    padding:0.45rem 0.6rem;
+    text-align:center;
+    font-size:80%;
+    opacity:0.8;
+    cursor:pointer;
+  }
+  .importDropZone.dragOver {
+    opacity:1;
+    background:var(--bg-overlay);
+  }
+  .importUrlRow {
+    flex-wrap:nowrap;
+  }
+  .importUrlRow input {
+    flex:1;
+    min-width:0;
+  }
+  .importUrlRow button {
+    flex:0 0 auto;
+    white-space:nowrap;
+  }
+  .exportUrlRow {
+    flex-wrap:nowrap;
+  }
+  .exportUrlRow input {
+    flex:1;
+    min-width:0;
+  }
+  .exportUrlRow button {
+    flex:0 0 auto;
+    white-space:nowrap;
+  }
+  .mediaInputRow {
+    align-items:stretch;
+    margin-top:0px;
+  }
+  .mediaEmojiInput,
+  .mediaEmojiEdit {
+    width:30px;
+    flex:0 0 30px;
+    text-align:center;
+  }
+  .mediaTitleInput {
+    flex:0.8;
+    min-width:100px;
+  }
+  .mediaTitleEdit {
+    flex:1;
+    min-width:0;
+    text-align:left;
+  }
+  .mediaUrlRow {
+    display:flex;
+    align-items:center;
+    gap:0.25rem;
+    flex:1.6;
+    min-width:160px;
+  }
+  .mediaUrlInput {
+    flex:1;
+    min-width:0;
+  }
+  .mediaUploadBtn {
+    min-width:2rem;
+  }
+  .mediaListRow {
+    display:flex;
+    align-items:center;
+    gap:0.35rem;
+    margin-top:0.25rem;
+    min-width:0;
+  }
+  .mediaTitleEdit {
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .mediaScopeSelect {
+    min-width:95px;
+  }
+  #backgroundMusicSelectEl {
+    max-width:200px;
+  }
+  .musicSelectRow {
+    display:flex;
+    gap:0.25rem;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  #backgroundAudioPlayerEl {
+    width:100%;
+    margin-top:0.35rem;
+  }
+  #pageMusicToggleBtn {
+    position: fixed;
+    top: 0.25rem;
+    right: 0.25rem;
+    z-index: 9999985;
+    border: 1px solid var(--box-border-color);
+    background: var(--bg-overlay);
+    border-radius: 6px;
+    font-size: 85%;
+    display: none;
+  }
+  @media screen and (min-width: 850px) {
+    #pageMusicToggleBtn {
+        display: block;
+    }
+  }
+  
+  .fa, .fas, .fab, .far {
+    font-size:1.0rem;
+  }
+    
+  .backgroundImageIsActive #mainCtn button,
+  .backgroundImageIsActive #mainCtn .settingsModule {
+    box-shadow: 0px 0px 3px var(--background-image-active-box-shadow-color);
+  }
+  .backgroundImageIsActive #storyToolsMenu button {
+    box-shadow: none;
+  }
+</style>
