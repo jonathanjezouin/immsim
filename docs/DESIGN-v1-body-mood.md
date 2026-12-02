@@ -100,8 +100,8 @@ An **activity** is an id with a profile of tracker changes per hour, the **chann
 | `shower` | 8–30 min | base | base | −3 | −4 | −8 | −10 (if hot water) | +2 | body |
 | `dress` / `undress` | 2–20 min | base | base | base | – | +1 | ± (garment) | – | hands, body |
 | `shop` | 15–90 min | +9 | +9 | +4 | −3 | +4 | +6 | −3 | body, eyes |
-| `chat_light` | 5–120 min | base | base | base | −10 | −5 | – | +1 | attention, mouth |
-| `chat_tense` | 5–60 min | base | +6 | +5 | – | +14 | +2 | −8 | attention, mouth |
+| `chat_light` | 5–120 min | base | base | base | −10 | −5 | – | +1 | attention, voice |
+| `chat_tense` | 5–60 min | base | +6 | +5 | – | +14 | +2 | −8 | attention, voice |
 | `exercise_light` | 15–60 min | +14 | +16 | +4 | −6 | −8 | +10 | −2 (+ after) | body |
 | `exercise_hard` | 15–90 min | +20 | +30 | +10 | −4 | −10 | +22 | −8 (+ after) | body, attention |
 | `screen_leisure` | 15–240 min | base | base | +5 | −6 then +4 | −2 | +3 | −2 | eyes, attention |
@@ -109,6 +109,7 @@ An **activity** is an id with a profile of tracker changes per hour, the **chann
 | `other` | – | uses `like` | | | | | | | |
 
 Notes:
+- **Rates are absolute.** A number is the change per hour while doing the activity (not an addition to the base drift); "base" or a missing entry means the tracker's own base drift. Chatting uses a `voice` channel (not `mouth`) so that eating and talking are compatible. `sleep` and `nap` recover sleepiness scaled by the sleep quality. Implemented in `src/body-data.js` (`BODY_ACTIVITIES`).
 - **Variance.** Each segment draws a ±15 % multiplier on its profile (per-hero multipliers apply on top). The seed is kept in the journal. Durations are given by the AI (see §5); typical ranges are sent in the prompt as guidance and out-of-range values are clamped with a warning in the journal.
 - **Compatibility (parallel).** Two activities are compatible if their channels do not overlap (walk + music, eat + chat). In v1 the AI can list a main activity and optional `with` tags. The profile of the secondary one is applied at half weight. Full parallel handling is a later step.
 - **Amount parameters.** `eat_*` and `drink` take `portion` or `amount` (`small | medium | large`).

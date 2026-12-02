@@ -56,7 +56,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate.** All of the above green; no UI or game changes yet.
 
-## M2 – Activity catalogue and integration
+## M2 – Activity catalogue and integration (done)
 
 **Goal.** Turn "segments of activities" into tracker changes, deterministically.
 

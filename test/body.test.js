@@ -14,6 +14,7 @@ const newBody = (seed = 1, hour = 9) => Body.init(Rng.create(seed), { clockMs: a
 // A body with every tracker set to a neutral value.
 function calmBody() {
   const b = newBody();
+  b.circadian = 0; // the circadian offset is tested in body-integrate.test.js; here values alone decide the bands
   for (const t of BODY_TRACKERS) Body.set(b, t.id, t.inverse ? t.max : 0);
   return b;
 }
