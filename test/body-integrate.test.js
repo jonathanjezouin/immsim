@@ -32,7 +32,7 @@ test("the catalogue has the 24 documented activities with consistent data", () =
     assert.ok(a.minutes[0] > 0 && a.minutes[1] >= a.minutes[0], id);
     assert.ok(a.channels.length >= 1, id);
     for (const tracker of Object.keys(a.rates)) assert.ok(BODY_INTEGRATED_TRACKERS.includes(tracker), `${id} rate for ${tracker}`);
-    if (a.effect) assert.ok(["eat", "drink", "toilet"].includes(a.effect), id);
+    if (a.effect) assert.ok(["eat", "drink", "toilet", "ease"].includes(a.effect), id);
   }
   assert.ok(BODY_ACTIVITIES.sleep.sleeping && BODY_ACTIVITIES.nap.sleeping);
 });
@@ -87,7 +87,7 @@ test("normalizeSegments caps the number of segments, the duration, and validates
 test("8 hours of idle: needs grow at their base drift, scaled to the proportions of the data", () => {
   const out = run(makeBody(), [{ activity: "idle", minutes: 480 }]);
   const v = out.state.values;
-  near(v.hunger, base("hunger") * 8, 1e-6, "hunger");
+  assert.ok(v.hunger > 0.8 * base("hunger") * 8 && v.hunger < base("hunger") * 8, "hunger " + v.hunger); // slightly slower than linear above 60
   near(v.thirst, base("thirst") * 8, 1e-6, "thirst");
   near(v.bladder, base("bladder") * 8, 1e-6, "bladder");
   near(v.sleepiness, base("sleepiness") * 8, 1e-6, "sleepiness");

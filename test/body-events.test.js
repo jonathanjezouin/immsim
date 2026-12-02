@@ -31,8 +31,8 @@ const near = (actual, expected, tolerance, label = "") => assert.ok(Math.abs(act
 
 // ---- Catalogue ----
 
-test("the catalogue has the 20 documented event types, consistent", () => {
-  assert.equal(BODY_EVENT_IDS.length, 20);
+test("the catalogue has the 21 event types, consistent", () => {
+  assert.equal(BODY_EVENT_IDS.length, 21);
   for (const id of BODY_EVENT_IDS) {
     const e = BODY_EVENTS[id];
     if (e.mood) {
@@ -314,4 +314,52 @@ test("a bad afternoon: a humiliation lowers the mood for hours, a good meal and 
   assert.ok(mood() > -19 && mood() < -2, "after 3 hours " + mood()); // decaying, still there
   const better = Body.applyEvents(state, [{ type: "treat", intensity: 3 }, { type: "laugh", intensity: 2 }], clock).state;
   assert.ok(better.values.mood > mood() + 10);
+});
+
+// ---- Indulgence (found missing in M9: nothing relieved the desire or the vice) ----
+
+test("indulgence relieves the targeted urge by its fraction, gives a pleasure, and defaults to the habit", () => {
+  const body = makeBody({ viceUrge: 80, desire: 60, craving: 50 });
+  const habit = apply(body, [{ type: "indulgence", intensity: 3 }]);
+  near(habit.state.values.viceUrge, 80 * (1 - BODY_EVENTS.indulgence.relieve[2]), 1e-9);
+  assert.equal(habit.state.values.desire, 60); // another appetite is untouched
+  assert.deepEqual(plain(habit.applied[0].relieved), { appetite: "viceUrge", amount: 80 * BODY_EVENTS.indulgence.relieve[2] });
+  near(habit.state.offsets[0].amount, BODY_EVENTS.indulgence.mood[2], 1e-9);
+  const light = apply(body, [{ type: "indulgence", intensity: 1, appetite: "sex" }]);
+  near(light.state.values.desire, 60 * (1 - BODY_EVENTS.indulgence.relieve[0]), 1e-9);
+  const food = apply(body, [{ type: "indulgence", intensity: 2, appetite: "food" }]);
+  near(food.state.values.craving, 50 * (1 - BODY_EVENTS.indulgence.relieve[1]), 1e-9);
+});
+
+test("indulgence also drops a pending cue, and does nothing to an appetite the hero does not have", () => {
+  const withCue = makeBody({ viceUrge: 40 });
+  Body.cue(withCue, "viceUrge", 30);
+  const out = apply(withCue, [{ type: "indulgence", intensity: 3 }]);
+  assert.equal(out.state.cues.viceUrge, 0);
+  const none = apply(makeBody({}, { levels: { ...NORMAL, viceUrge: "none" } }), [{ type: "indulgence", intensity: 3 }]);
+  assert.equal(none.applied[0].relieved, null);
+  assert.equal(none.state.values.viceUrge, 0);
+  // adults only: the desire of a hero who is not an adult cannot be touched either
+  const minor = Body.sanitize({ values: { ...NEUTRAL, desire: 50 }, hero: { adult: false, appetites: { desire: "obsessive" } } });
+  const result = Body.applyEvents(Body.updateBands(minor, at(10)), [{ type: "indulgence", intensity: 3, appetite: "sex" }], at(10));
+  assert.equal(result.applied[0].relieved, null);
+  assert.equal(result.state.values.desire, 0);
+});
+
+test("a guilt-prone hero regrets an indulgence a little; an easygoing one does not", () => {
+  const prone = apply(makeBody({ viceUrge: 70 }, { hero: { guiltProne: true } }), [{ type: "indulgence", intensity: 2 }]);
+  assert.equal(prone.applied[0].guilt, true);
+  assert.ok(prone.state.offsets.some((o) => o.type === "shame"));
+  const easy = apply(makeBody({ viceUrge: 70 }, { hero: { guiltProne: false } }), [{ type: "indulgence", intensity: 2 }]);
+  assert.equal(easy.applied[0].guilt, undefined);
+  assert.ok(!easy.state.offsets.some((o) => o.type === "shame"));
+  const contact = apply(makeBody({ contactNeed: 70 }, { hero: { guiltProne: true } }), [{ type: "indulgence", intensity: 2, appetite: "contact" }]);
+  assert.equal(contact.applied[0].guilt, undefined); // seeing people is not a guilty pleasure
+});
+
+test("hunger plateaus: it builds up more slowly near the top", () => {
+  const grow = (from) => run(makeBody({ hunger: from }), [{ activity: "idle", minutes: 60 }], at(10)).state.values.hunger - from;
+  assert.ok(grow(90) < grow(30) * 0.8, `${grow(90)} vs ${grow(30)}`);
+  assert.ok(grow(90) > 0);
+  assert.equal(run(makeBody({ hunger: 100 }), [{ activity: "idle", minutes: 600 }], at(10)).state.values.hunger, 100);
 });

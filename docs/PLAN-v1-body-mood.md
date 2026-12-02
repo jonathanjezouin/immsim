@@ -184,7 +184,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate (decision point, not a test).** ≥ 90 % usable footers and a majority of appropriate classifications; otherwise implement the classification-call fallback (new milestone) before M9.
 
-## M9 – Tuning pass
+## M9 – Tuning pass (done on simulated days; to redo with the real AI after M8, see `TUNING-v1.md`)
 
 - Use the journal and debug mode to play three or four representative days on the mock and on the real AI; adjust rates, band phrases, event offsets and half-lives in `body-data.js` only.
 - Add regression tests for any bug found (each fixed bug gets a test first).

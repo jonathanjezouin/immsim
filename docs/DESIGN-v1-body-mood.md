@@ -22,10 +22,10 @@ Convention: `0..100`. For **needs**, 0 = satisfied and 100 = critical. For **res
 
 | Id | Kind | Range | Base drift (awake, light activity) | Reset / relief |
 |---|---|---|---|---|
-| `hunger` | reservoir | 0..100 | +8 /h | eating: −20 / −45 / −70 (small / medium / large) |
+| `hunger` | reservoir | 0..100 | +8 /h (about half as fast near 100) | eating: −20 / −45 / −70 (small / medium / large) |
 | `thirst` | reservoir | 0..100 | +10 /h | drinking: −15 / −35 / −60 |
 | `bladder` | reservoir | 0..100 | +7 /h, +drinking effect | toilet: → 0 |
-| `sleepiness` | rhythm | 0..100 | homeostatic part +4.5 /h awake, −12 /h asleep (+ circadian part, §2.2) | sleep, short nap |
+| `sleepiness` | rhythm | 0..100 | homeostatic part +4.5 /h awake, −8 /h asleep (−10 /h for a nap) (+ circadian part, §2.2) | sleep, short nap |
 | `discomfort` | accumulator | 0..100 | 0 at rest; grows with activity/clothes/pain | relief actions (shoes off, sit, lie down, wash) |
 | `boredom` | accumulator | 0..100 | +10 /h in low-stimulus activities | interesting activity |
 | `stress` | accumulator | 0..100 | 0; rises with events and pressure | calm activity, relief events, decays slowly |
@@ -45,8 +45,8 @@ At init the app draws a few per-hero multipliers (±20 %), so heroes differ with
 
 - `sleepiness_felt = clamp(homeostatic + circadian(clock))`.
 - `circadian(t)`: a smooth curve, strongest around 03:30, a small dip around 14:00, lowest in late morning and early evening. The amplitude is about ±20 points. It depends on the clock only, never on the story. This is what makes tiredness come back during the day without any narration.
-- While asleep: homeostatic −12 /h, scaled by **sleep quality** (reduced by discomfort, bladder > 60, stress > 60, hunger > 70).
-- **Wake-up triggers** while asleep: scheduled alarm, bladder > 80, hunger > 90, sleepiness fully recovered after at least a minimum duration. The app cuts the sleep segment there (§5).
+- While asleep: homeostatic −8 /h, scaled by **sleep quality** (reduced by discomfort, bladder > 60, stress > 60, hunger > 70).
+- **Wake-up triggers** while asleep: scheduled alarm, bladder > 80, hunger > 90, sleepiness recovered (the **felt** value, circadian part included, is low) after at least a minimum duration: the body clock keeps a night sleeper asleep until the morning, and a day sleeper wakes as soon as the recovery is done. The app cuts the sleep segment there (§5).
 
 ### 2.3 Appetites (cravings, desire, needs for people) and temperament
 
@@ -113,13 +113,13 @@ An **activity** is an id with a profile of tracker changes per hour, the **chann
 | Id | Typical duration | hunger | thirst | sleepiness | boredom | stress | discomfort | willpower | Channels |
 |---|---|---|---|---|---|---|---|---|---|
 | `idle` (sitting, waiting) | 5–60 min | base | base | base | +8 | −3 | −3 | +6 | body |
-| `sleep` | 3–10 h | +3 | +3 | −12 (see §2.2) | −10 | −8 | −8 | +10 | body |
-| `nap` | 15–90 min | +3 | +3 | −8 | −5 | −5 | −5 | +4 | body |
+| `sleep` | 3–10 h | +3 | +2 | −8 (see §2.2) | −10 | −8 | −8 | +10 | body |
+| `nap` | 15–90 min | +3 | +3 | −10 | −5 | −5 | −5 | +4 | body |
 | `walk` | 5–60 min | +10 | +12 | +5 | −4 | −3 | +6 (shoes, weather) | +2 | body, eyes |
 | `transit` (bus, metro, car) | 10–90 min | base | base | +3 | +6 | +4 | +3 | −2 | body |
-| `desk_work` | 30–240 min | +8 | +8 | +6 | +6 | +6 | +4 | −5 | hands, eyes, attention |
-| `class_listen` | 30–120 min | base | base | +7 | +14 | +3 | +5 | −5 | eyes, attention |
-| `study` | 30–180 min | +8 | +8 | +7 | +8 | +6 | +4 | −6 | hands, eyes, attention |
+| `desk_work` | 30–240 min | +8 | +8 | +5.5 | +6 | +6 | +4 | −5 | hands, eyes, attention |
+| `class_listen` | 30–120 min | base | base | +6 | +11 | +3 | +5 | −5 | eyes, attention |
+| `study` | 30–180 min | +8 | +8 | +6 | +7 | +6 | +4 | −6 | hands, eyes, attention |
 | `chores` (clean, laundry) | 10–90 min | +11 | +10 | +5 | +5 | +2 | +6 | −3 | hands, body |
 | `cook` | 15–90 min | base | base | +4 | −2 | +1 | +4 | −2 | hands, eyes, attention |
 | `eat_meal` | 10–45 min | −(by portion) | base | −2 | −8 | −6 | −3 | +3 | hands, mouth |
@@ -216,6 +216,7 @@ An event is a **qualitative tag** with intensity 1..3. The app maps it to deltas
 | `pleasant_sensation` | warm, soft, taste, light | +3 / +6 / +9 | 1.5 h | discomfort − |
 | `temptation` | cue for craving | – | – | craving +10 / +20 / +35 |
 | `exhaustion_spike` | sudden weariness | −2 / −5 / −9 | 2 h | sleepiness + |
+| `indulgence` | the hero gives in to an urge (a cigarette, a drink, sex…), `appetite` = target (default: the habit) | +3 / +6 / +9 | 2 h | the urge falls by 40 / 70 / 90 %; a guilt-prone hero adds a light shame |
 
 **Reading the table.** The intensity may be given as 1–3, a digit string or a word (light/medium/strong…); numbers are rounded and capped at 3, 0 or below is ignored. A `temptation` targets an appetite (`appetite`: food, sex, contact, solitude, vice; default food) and is a **cue** (temporary bump), not a stored value. Effects on an appetite the hero does not have are skipped. A mask exists from intensity 2 (`scare`: 15 min at 2, 30 min at 3) and lowers the displayed band by 2; the band the AI and the player see is the lowered one, the real value keeps running, and the return of the true band is reported as a crossing. Giving in to an urge with a guilt-prone hero applies a light `shame` (intensity 1).
 
@@ -252,3 +253,7 @@ Follows SPEC §4: the body module has `init(setup)`, `apply(report)`, `toPrompt(
 - **[OPEN] Evolution of temperament** (a habit that settles, a dependence that appears, a desire that fades): fixed in v1; it is the "changing skin" mechanism for later.
 - **[OPEN] Sexual desire and relationships:** target of the desire, consent and norms, NPC state, and the tone/rules for explicit scenes are to be designed with the NPC module and the clothing/exposure system.
 - **[OPEN] NPC temperament:** same sheet and engine; which NPC levels carry tracked urges.
+
+## 10. Tuning (M9)
+
+Representative days (`dev/simulate-day.js`: office, student, lazy, fasting, night shift) were played through the model and the numbers adjusted until they felt right; `test/body-day.test.js` keeps the invariants (what an ordinary day should feel like) as regression tests. The reasons and the numbers are in `docs/TUNING-v1.md`. The tuning so far is **simulated only**: it should be revisited with the results of the run on the real AI (M8) and a few days of play.

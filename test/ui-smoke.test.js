@@ -29,6 +29,9 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     const chipIds = () => page.$$eval("#trackers .bchip", (nodes) => nodes.map((n) => n.dataset.tracker));
     const shot = async (name) => { if (SHOT_DIR) { fs.mkdirSync(SHOT_DIR, { recursive: true }); await page.screenshot({ path: path.join(SHOT_DIR, name + ".png") }); } };
 
+    // A fixed seed: the hero (and so the whole run) is the same every time.
+    await page.evaluate(() => Game.setSeed(12345));
+
     // Begin and play three turns.
     await play("A tired detective in a harbour town in 1962.");
     await play("I walk along the pier.");
@@ -39,7 +42,7 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     assert.equal(await page.evaluate(() => !!game.body && game.body.hero.adult), true); // the mock says the hero is an adult
 
     // Chips follow the state: calm = none, then hunger and stress appear, with the phrase on tap, then disappear.
-    await page.evaluate(() => { for (const t of BODY_TRACKERS) Body.set(game.body, t.id, t.id === "willpower" ? 100 : 0); Game.hooks.onChange(); });
+    await page.evaluate(() => { game.body.circadian = 0; /* the body clock would add tiredness at night */ for (const t of BODY_TRACKERS) Body.set(game.body, t.id, t.id === "willpower" ? 100 : 0); Game.hooks.onChange(); });
     assert.deepEqual(await chipIds(), []);
     await page.evaluate(() => { Body.set(game.body, "hunger", 65); Body.set(game.body, "stress", 90); Game.hooks.onChange(); });
     assert.deepEqual(await chipIds(), ["hunger", "stress"]);

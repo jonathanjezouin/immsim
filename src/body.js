@@ -295,6 +295,21 @@ const Body = (() => {
         const amount = room(id, def.cue[ev.intensity - 1] * factor);
         entry.cue = cue(state, id, amount) ? { appetite: id, amount } : null;
       }
+      if (def.relieve) {
+        const id = ev.appetite;
+        if (hasAppetite(state, id)) {
+          const before = state.values[id];
+          state.values[id] = before * (1 - def.relieve[ev.intensity - 1]);
+          state.cues[id] = 0;
+          entry.relieved = { appetite: id, amount: before - state.values[id] };
+          // A guilt-prone hero regrets a satisfied urge that carries guilt: a light shame, once per event.
+          if (state.hero.guiltProne && BODY_APPETITES[id].guiltIfProne) {
+            const shame = BODY_EVENTS.shame;
+            state.offsets.push({ type: "shame", startMs: clockMs, amount: shame.mood[0], halfLifeHours: shame.halfLifeHours });
+            entry.guilt = true;
+          }
+        } else entry.relieved = null;
+      }
       if (def.mask && def.mask.minutes[ev.intensity - 1] > 0) {
         const minutes = def.mask.minutes[ev.intensity - 1];
         for (const id of def.mask.trackers) state.masks.push({ tracker: id, startMs: clockMs, untilMs: clockMs + minutes * 60000, drop: def.mask.dropBands });
@@ -452,15 +467,21 @@ const Body = (() => {
           else if (id === "discomfort" && rate > 0) rate *= hero.sensitivity;
           else if (id === "willpower" && rate < 0) rate /= hero.selfControl;
           else if (id === "sleepiness" && profile.sleeping && rate < 0) rate *= quality;
+          const slow = BODY_TRACKER_BY_ID[id].slowAbove;
+          if (slow && rate > 0) rate *= 1 - (1 - slow.factor) * clamp((v[id] - slow.from) / (BODY_TRACKER_BY_ID[id].max - slow.from), 0, 1);
           v[id] += rate * hours;
         }
         const fraction = stepMinutes / seg.minutes;
-        if (profile.effect === "eat") v.hunger -= BODY_PORTIONS.eat[seg.portion] * fraction;
+        if (profile.effect === "eat") {
+          v.hunger -= BODY_PORTIONS.eat[seg.portion] * fraction;
+          v.thirst -= BODY_PORTIONS.eat[seg.portion] * fraction * BODY_EAT_THIRST_FACTOR;
+        }
         else if (profile.effect === "drink") {
           const relief = BODY_PORTIONS.drink[seg.portion] * fraction;
           v.thirst -= relief;
           v.bladder += relief * BODY_DRINK_BLADDER_FACTOR;
         } else if (profile.effect === "toilet") v.bladder *= 1 - 1 / (steps - k); // reaches 0 on the last sub-step
+        else if (profile.effect === "ease") v.discomfort -= v.discomfort * BODY_EASE_FACTOR * fraction;
         for (const id of BODY_INTEGRATED_TRACKERS) {
           const tr = BODY_TRACKER_BY_ID[id];
           v[id] = clamp(v[id], tr.min, tr.max);
@@ -513,7 +534,7 @@ const Body = (() => {
           if (v.bladder > BODY_SLEEP_WAKE.bladder) reason = "bladder";
           else if (v.hunger > BODY_SLEEP_WAKE.hunger) reason = "hunger";
           else if (alarmHit) reason = "alarm";
-          else if (v.sleepiness <= BODY_SLEEP_WAKE.restedBelow && doneMinutes >= (profile.minSleepMinutes || 0)) reason = "rested";
+          else if (felt(next, "sleepiness") <= BODY_SLEEP_WAKE.restedBelow && doneMinutes >= (profile.minSleepMinutes || 0)) reason = "rested"; // felt: the body clock keeps a night sleeper asleep
           if (reason && (k < steps - 1 || alarmHit)) {
             interrupted = { reason, segment: segIndex, atMs: t, minutesDone: doneMinutes, minutesPlanned: seg.minutes };
             elapsed += doneMinutes;

@@ -15,7 +15,7 @@ function needBands(labels) {
 }
 
 const BODY_TRACKERS = [
-  { id: "hunger", kind: "reservoir", min: 0, max: 100, baseDriftPerHour: 8,
+  { id: "hunger", kind: "reservoir", min: 0, max: 100, baseDriftPerHour: 8, slowAbove: { from: 60, factor: 0.5 }, // hunger plateaus: the build-up halves towards 100
     bands: needBands(["a faint emptiness in the stomach", "hungry", "a hunger that occupies the mind", "gnawing hunger"]) },
   { id: "thirst", kind: "reservoir", min: 0, max: 100, baseDriftPerHour: 10,
     bands: needBands(["a dry mouth", "thirsty", "very thirsty, lips dry", "parched"]) },
@@ -87,6 +87,8 @@ const BODY_PORTIONS = {
   drink: { small: 15, medium: 35, large: 60 }, // thirst relief
 };
 const BODY_DEFAULT_PORTION = "medium";
+const BODY_EASE_FACTOR = 0.4; // taking off tight clothes or shoes (`ease`) removes this fraction of the discomfort accumulated so far
+const BODY_EAT_THIRST_FACTOR = 0.3; // eating also quenches thirst by this fraction of the hunger relief (meals come with drinks)
 const BODY_DRINK_BLADDER_FACTOR = 0.25; // drinking raises the bladder by this fraction of the thirst relief
 
 // Felt sleepiness = homeostatic value (the stored tracker) + circadian offset, which only depends on the clock.
@@ -109,23 +111,23 @@ const BODY_SLEEP_QUALITY = {
 // uses its base drift (BODY_TRACKERS). `channels` say what the activity occupies: two activities can be done together
 // only if their channels do not overlap. `minutes` is the typical duration range (guidance for the AI; the app does not
 // enforce it). `sleeping` activities recover sleepiness according to the sleep quality. `effect` is an instant effect
-// spread over the segment: eat / drink (amount by portion) or toilet (bladder goes to 0).
+// spread over the segment: eat / drink (amount by portion) toilet (bladder goes to 0) or ease (a fraction of the accumulated discomfort goes away).
 const BODY_ACTIVITIES = {
   idle: { minutes: [5, 60], channels: ["body"], rates: { boredom: 8, stress: -3, discomfort: -3 } },
   sleep: { minutes: [180, 600], channels: ["body"], sleeping: true, minSleepMinutes: 180,
-    rates: { hunger: 3, thirst: 3, bladder: 3, sleepiness: -12, boredom: -10, stress: -8, discomfort: -8, willpower: 10 } },
+    rates: { hunger: 3, thirst: 2, bladder: 3, sleepiness: -8, boredom: -10, stress: -8, discomfort: -8, willpower: 10 } },
   nap: { minutes: [15, 90], channels: ["body"], sleeping: true, minSleepMinutes: 20,
-    rates: { hunger: 3, thirst: 3, bladder: 4, sleepiness: -8, boredom: -5, stress: -5, discomfort: -5, willpower: 4 } },
+    rates: { hunger: 3, thirst: 3, bladder: 4, sleepiness: -10, boredom: -5, stress: -5, discomfort: -5, willpower: 4 } },
   walk: { minutes: [5, 60], channels: ["body", "eyes"],
     rates: { hunger: 10, thirst: 12, sleepiness: 5, boredom: -4, stress: -3, discomfort: 6, willpower: 2 } },
   transit: { minutes: [10, 90], channels: ["body"],
     rates: { sleepiness: 3, boredom: 6, stress: 4, discomfort: 3, willpower: -2 } },
   desk_work: { minutes: [30, 240], channels: ["hands", "eyes", "attention"],
-    rates: { hunger: 8, thirst: 8, sleepiness: 6, boredom: 6, stress: 6, discomfort: 4, willpower: -5 } },
+    rates: { hunger: 8, thirst: 8, sleepiness: 5.5, boredom: 6, stress: 6, discomfort: 4, willpower: -5 } },
   class_listen: { minutes: [30, 120], channels: ["eyes", "attention"],
-    rates: { sleepiness: 7, boredom: 14, stress: 3, discomfort: 5, willpower: -5 } },
+    rates: { sleepiness: 6, boredom: 11, stress: 3, discomfort: 5, willpower: -5 } },
   study: { minutes: [30, 180], channels: ["hands", "eyes", "attention"],
-    rates: { hunger: 8, thirst: 8, sleepiness: 7, boredom: 8, stress: 6, discomfort: 4, willpower: -6 } },
+    rates: { hunger: 8, thirst: 8, sleepiness: 6, boredom: 7, stress: 6, discomfort: 4, willpower: -6 } },
   chores: { minutes: [10, 90], channels: ["hands", "body"],
     rates: { hunger: 11, thirst: 10, sleepiness: 5, boredom: 5, stress: 2, discomfort: 6, willpower: -3 } },
   cook: { minutes: [15, 90], channels: ["hands", "eyes", "attention"],
@@ -139,7 +141,7 @@ const BODY_ACTIVITIES = {
   shower: { minutes: [8, 30], channels: ["body"],
     rates: { sleepiness: -3, boredom: -4, stress: -8, discomfort: -10, willpower: 2 } },
   dress: { minutes: [2, 20], channels: ["hands", "body"], rates: { stress: 1 } },
-  undress: { minutes: [2, 20], channels: ["hands", "body"], rates: { stress: 1 } },
+  undress: { minutes: [2, 20], channels: ["hands", "body"], effect: "ease", rates: { stress: 1 } },
   shop: { minutes: [15, 90], channels: ["body", "eyes"],
     rates: { hunger: 9, thirst: 9, sleepiness: 4, boredom: -3, stress: 4, discomfort: 6, willpower: -3 } },
   chat_light: { minutes: [5, 120], channels: ["attention", "voice"], rates: { boredom: -10, stress: -5, willpower: 1 } },
@@ -189,7 +191,7 @@ const BODY_APPETITES = {
     table: { low: 0.15, normal: 0.6, marked: 0.2, obsessive: 0.05 },
   },
   desire: {
-    label: "desire", guiltIfProne: true, rise: 3.5, decay: 0.5, sleepFactor: 0.3, cueHalfLifeHours: 1,
+    label: "desire", guiltIfProne: true, rise: 1.5, decay: 0.5, sleepFactor: 0.3, cueHalfLifeHours: 1,
     drivers: [],
     amplifiers: { boredom: 0.2, lowWillpower: 0.3 },
     suppress: [
@@ -267,6 +269,7 @@ const BODY_APPETITE_ALIASES = {
 //   mood         offset added to the mood, which then decays with `halfLifeHours`
 //   effects      immediate change (points) of other trackers
 //   cue          temporary bump of an appetite (the `appetite` of the event, or `defaultAppetite`)
+//   relieve      fraction of an appetite's urge that goes away, by intensity (the same targeting as `cue`)
 //   mask         the displayed band of these trackers is lowered by `dropBands` for `minutes` (0 = no mask at that intensity)
 const BODY_EVENTS = {
   humiliation: { mood: [-6, -12, -20], halfLifeHours: 6, effects: { stress: [4, 8, 14], willpower: [-3, -6, -10] } },
@@ -290,5 +293,8 @@ const BODY_EVENTS = {
   pleasant_sensation: { mood: [3, 6, 9], halfLifeHours: 1.5, effects: { discomfort: [-4, -8, -14] } },
   temptation: { mood: null, effects: {}, cue: [10, 20, 35], defaultAppetite: "craving" },
   exhaustion_spike: { mood: [-2, -5, -9], halfLifeHours: 2, effects: { sleepiness: [8, 16, 28] } },
+  // The hero gives in to an urge (a cigarette, a drink, sex...): the urge falls by this fraction of its value, the hero feels
+  // a pleasure, and a guilt-prone hero regrets it a little (see Body.giveIn). Targets `appetite` (default: the habit).
+  indulgence: { mood: [3, 6, 9], halfLifeHours: 2, effects: {}, relieve: [0.4, 0.7, 0.9], defaultAppetite: "viceUrge" },
 };
 const BODY_EVENT_IDS = Object.keys(BODY_EVENTS);

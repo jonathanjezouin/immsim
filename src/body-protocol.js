@@ -26,6 +26,7 @@ const BODY_EVENT_MEANINGS = {
   pleasant_sensation: "warmth, softness, a taste, light",
   temptation: "a cue for an urge (add \"appetite\": food, sex, contact, solitude or vice)",
   exhaustion_spike: "sudden weariness",
+  indulgence: "the hero gives in to an urge: a cigarette, a drink, sex... (add \"appetite\": vice, sex, food; intensity = how fully)",
 };
 
 const BodyProtocol = (() => {

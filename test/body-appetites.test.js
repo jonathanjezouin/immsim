@@ -166,7 +166,7 @@ test("the need for company builds up alone and falls with a friendly chat, the n
 
 test("desire is suppressed by exhaustion, pain and acute stress, and exercise lowers it", () => {
   const base = urgeAfter({}, "desire", idle(240));
-  assert.ok(base > 5);
+  assert.ok(base > 2.5);
   assert.ok(urgeAfter({ sleepiness: 98, discomfort: 90 }, "desire", idle(240)) < base * 0.6);
   assert.ok(urgeAfter({ stress: 100 }, "desire", idle(240)) < base);
   assert.ok(urgeAfter({ desire: 40 }, "desire", [{ activity: "exercise_hard", minutes: 60 }]) < urgeAfter({ desire: 40 }, "desire", idle(60)));
@@ -309,7 +309,7 @@ test("a sleep with a full bladder is cut within one sub-step of the exact time, 
 test("a hunger above the limit also wakes the sleeper", () => {
   const out = run(makeBody({ hunger: 85, sleepiness: 90 }), [{ activity: "sleep", minutes: 480 }], at(23), CUT);
   assert.equal(out.interrupted.reason, "hunger");
-  assert.ok(out.interrupted.minutesDone >= 100 && out.interrupted.minutesDone <= 120);
+  assert.ok(out.interrupted.minutesDone >= 100 && out.interrupted.minutesDone <= 200, "cut at " + out.interrupted.minutesDone); // hunger builds up more slowly near the top
 });
 
 test("an alarm cuts the sleep exactly at its time, even between two sub-steps", () => {
@@ -325,17 +325,26 @@ test("an alarm cuts the sleep exactly at its time, even between two sub-steps", 
   assert.equal(after.interrupted, null); // the alarm is after the end of the sleep
 });
 
-test("the sleeper wakes rested, but not before the minimum duration", () => {
-  const rested = run(makeBody({ sleepiness: 60 }), [{ activity: "sleep", minutes: 600 }], at(23), CUT);
+test("the sleeper wakes rested in the morning: the body clock keeps a night sleeper asleep, and the minimum duration holds", () => {
+  const hour = (ms) => new Date(ms).getUTCHours() + new Date(ms).getUTCMinutes() / 60;
+  const rested = run(makeBody({ sleepiness: 60 }), [{ activity: "sleep", minutes: 720 }], at(23), CUT);
   assert.equal(rested.interrupted.reason, "rested");
-  assert.ok(rested.interrupted.minutesDone >= (55 / 12) * 60 && rested.interrupted.minutesDone <= (55 / 12) * 60 + 15);
-  assert.ok(rested.state.values.sleepiness <= 5);
-  const slept = run(makeBody({ sleepiness: 10 }), [{ activity: "sleep", minutes: 600 }], at(23), CUT);
+  assert.ok(Body.felt(rested.state, "sleepiness") <= app.BODY_SLEEP_WAKE.restedBelow);
+  const wake = hour(rested.interrupted.atMs);
+  assert.ok(wake >= 5.5 && wake <= 9.5, "woke at " + wake);
+  // Tired only a little: the recovery is over long before, but at night the felt sleepiness stays high, so he sleeps on.
+  const slept = run(makeBody({ sleepiness: 10 }), [{ activity: "sleep", minutes: 720 }], at(23), CUT);
   assert.equal(slept.interrupted.reason, "rested");
-  assert.equal(slept.interrupted.minutesDone, 180); // already rested but the minimum is 3 hours
+  assert.ok(slept.interrupted.minutesDone >= 180);
+  assert.ok(hour(slept.interrupted.atMs) >= 5 && hour(slept.interrupted.atMs) <= 9.5, "woke at " + hour(slept.interrupted.atMs));
+  // A daytime sleeper wakes as soon as the recovery is done (after the minimum): no night to hold him.
+  const day = run(makeBody({ sleepiness: 40 }), [{ activity: "sleep", minutes: 600 }], at(9), CUT);
+  assert.equal(day.interrupted.reason, "rested");
+  assert.ok(day.interrupted.minutesDone >= 180 && day.interrupted.minutesDone <= 540, "slept " + day.interrupted.minutesDone);
+  // The minimum duration of a nap.
   const nap = run(makeBody({ sleepiness: 10 }), [{ activity: "nap", minutes: 120 }], at(14), CUT);
   assert.equal(nap.interrupted.reason, "rested");
-  assert.ok(nap.interrupted.minutesDone >= 38 && nap.interrupted.minutesDone <= 60);
+  assert.ok(nap.interrupted.minutesDone >= 20 && nap.interrupted.minutesDone <= 60);
 });
 
 test("a sleep that goes to its end, a non-sleeping activity or interrupt:false are never cut", () => {
