@@ -25,7 +25,7 @@ const game = {
   seed: null, // seed of the random generator of this game
   rng: null, // the generator itself (Rng); its state is part of every snapshot
   bodyInfo: null, // { crossings, interrupted } of the last turn: "since last turn" for the next prompt
-  turns: [], // { action, isInit, narration, durationMinutes (real elapsed), updated, before, dirty, report, journal, interrupted }
+  turns: [], // { action, isInit, narration, durationMinutes (real elapsed), updated, before, dirty, report, journal, interrupted, footer, footerSource }
   busy: false,
   status: "", // what the app is doing while busy
   notice: null, // { type: "error" | "warning" | "info", text }
@@ -99,10 +99,10 @@ const Game = (() => {
       const raw = await AIClient.call({ instruction: buildAnalysisPrompt({ ...context(), turns, turn, body: bodyPart(turn.isInit) }) });
       const json = extractJson(raw);
       const footer = normalizeFooter(json, turn.isInit);
-      if (footer) return Object.assign(footer, { raw: json });
+      if (footer) return Object.assign(footer, { raw: json, source: "analysis" });
     } catch (e) { /* handled below */ }
     setNotice("warning", `The AI gave no usable duration, so ${Clock.DEFAULT_DURATION_MINUTES} minute was assumed and the world state was not updated.`);
-    return { durationMinutes: Clock.DEFAULT_DURATION_MINUTES, update: [], startMs: null, raw: null };
+    return { durationMinutes: Clock.DEFAULT_DURATION_MINUTES, update: [], startMs: null, raw: null, source: "default" };
   }
 
   // Integrates the activities and events of the turn into the body state and moves the clock by the real elapsed time.
@@ -115,6 +115,8 @@ const Game = (() => {
     game.bodyInfo = { crossings: result.crossings.concat(events.crossings), interrupted: result.interrupted };
     turn.durationMinutes = result.elapsedMinutes; // the real elapsed time: a sleep can be cut short
     turn.interrupted = result.interrupted;
+    turn.footer = footer.raw || null; // what the AI actually returned (kept to judge how well it follows the protocol)
+    turn.footerSource = footer.source || null; // "narration", "analysis" or "default"
     turn.report = { durationMinutes: report.durationMinutes, segments: report.segments, events: report.events, warnings: report.warnings, fallback: report.fallback };
     turn.journal = { integrate: result.journal, events: events.journal };
     const info = BodyView.turnNotice(game.bodyInfo);
@@ -160,7 +162,7 @@ const Game = (() => {
   // Runs one turn. Returns true on success; on failure the state is rolled back and an error notice is set.
   async function runTurn({ action, isInit }) {
     const before = snapshot();
-    const turn = { action, isInit, narration: "", durationMinutes: 0, updated: [], before, dirty: false, report: null, journal: null, interrupted: null };
+    const turn = { action, isInit, narration: "", durationMinutes: 0, updated: [], before, dirty: false, report: null, journal: null, interrupted: null, footer: null, footerSource: null };
     game.turns.push(turn);
     game.phase = "playing";
     setNotice(null);
@@ -176,7 +178,7 @@ const Game = (() => {
       turn.narration = parsed.narration;
       if (!turn.narration) throw new Error("The AI returned an empty narration.");
       let footer = normalizeFooter(parsed.footer, isInit);
-      if (footer) footer.raw = parsed.footer;
+      if (footer) Object.assign(footer, { raw: parsed.footer, source: "narration" });
       else footer = await analyzeTurn(turn);
       await applyEffects(turn, footer);
       return true;
@@ -337,6 +339,7 @@ const Game = (() => {
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
+          footer: t.footer, footerSource: t.footerSource,
         })),
       },
       null,
@@ -405,6 +408,8 @@ const Game = (() => {
         report: object(t.report),
         journal: object(t.journal),
         interrupted: object(t.interrupted),
+        footer: object(t.footer),
+        footerSource: ["narration", "analysis", "default"].includes(t.footerSource) ? t.footerSource : null,
       };
     });
     AIClient.stopAll();

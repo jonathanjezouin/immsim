@@ -172,7 +172,7 @@ Test command (no `package.json` needed on Perchance; one is optional for conveni
 
 **Gate.** Smoke test green; manual look at the screenshot on a phone-sized viewport.
 
-## M8 – Validation with the real AI (manual, on Perchance)
+## M8 – Validation with the real AI (manual, on Perchance) (prepared: script, analysis tool and protocol ready; the run itself is yours, see `M8-validation.md`)
 
 **Goal.** Know whether the real model uses the protocol well before tuning anything.
 

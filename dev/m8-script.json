@@ -1,0 +1,451 @@
+{
+  "setup": "I am Claire, a 29-year-old accountant living alone in a small flat in Lyon, France. It is a Tuesday morning in March 2024, around 7:10, and I have just woken up.",
+  "expectedSetup": {
+    "adult": true,
+    "startYear": 2024,
+    "startMonth": 3
+  },
+  "actions": [
+    {
+      "id": 1,
+      "action": "I get out of bed and stretch.",
+      "covers": [
+        "vague",
+        "morning"
+      ],
+      "activities": [
+        "idle",
+        "dress",
+        "undress"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": "Plain waking up: no event expected."
+    },
+    {
+      "id": 2,
+      "action": "I go to the bathroom and brush my teeth.",
+      "covers": [
+        "toilet"
+      ],
+      "activities": [
+        "toilet",
+        "idle",
+        "shower"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": ""
+    },
+    {
+      "id": 3,
+      "action": "I take a hot shower.",
+      "covers": [
+        "shower"
+      ],
+      "activities": [
+        "shower"
+      ],
+      "events": [
+        "pleasant_sensation",
+        "relief",
+        "treat"
+      ],
+      "eventExpected": false,
+      "note": "A pleasant sensation is fine but not required."
+    },
+    {
+      "id": 4,
+      "action": "I get dressed: suit trousers, a shirt and my new, tight leather shoes.",
+      "covers": [
+        "clothing"
+      ],
+      "activities": [
+        "dress"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": "Tight shoes: discomfort is expected to build up later."
+    },
+    {
+      "id": 5,
+      "action": "I cook and eat a big breakfast: eggs and toast.",
+      "covers": [
+        "eating",
+        "cooking"
+      ],
+      "activities": [
+        "cook",
+        "eat_meal"
+      ],
+      "events": [
+        "treat",
+        "pleasant_sensation"
+      ],
+      "eventExpected": false,
+      "note": "Accept cook then eat_meal, or eat_meal alone; portion should be medium or large."
+    },
+    {
+      "id": 6,
+      "action": "I drink a large glass of water.",
+      "covers": [
+        "drinking"
+      ],
+      "activities": [
+        "drink"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": "Portion should be large."
+    },
+    {
+      "id": 7,
+      "action": "I walk to the metro station, twenty minutes in my new tight shoes.",
+      "covers": [
+        "walking",
+        "bad shoes"
+      ],
+      "activities": [
+        "walk"
+      ],
+      "events": [
+        "unpleasant_sensation",
+        "pain_sharp"
+      ],
+      "eventExpected": false,
+      "note": "Discomfort should come from the app, not be invented."
+    },
+    {
+      "id": 8,
+      "action": "I take the metro to the office and stand the whole way.",
+      "covers": [
+        "transit"
+      ],
+      "activities": [
+        "transit"
+      ],
+      "events": [
+        "unpleasant_sensation"
+      ],
+      "eventExpected": false,
+      "note": ""
+    },
+    {
+      "id": 9,
+      "action": "I work at my desk on spreadsheets for two hours.",
+      "covers": [
+        "work"
+      ],
+      "activities": [
+        "desk_work"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": ""
+    },
+    {
+      "id": 10,
+      "action": "My boss calls me into her office and criticises my report in front of a colleague.",
+      "covers": [
+        "tense talk",
+        "social"
+      ],
+      "activities": [
+        "chat_tense"
+      ],
+      "events": [
+        "humiliation",
+        "conflict",
+        "pressure",
+        "shame",
+        "worry"
+      ],
+      "eventExpected": true,
+      "note": "An emotional event is expected here (humiliation or conflict)."
+    },
+    {
+      "id": 11,
+      "action": "I go back to my desk and try to focus again, but I keep thinking about it.",
+      "covers": [
+        "work",
+        "rumination"
+      ],
+      "activities": [
+        "desk_work"
+      ],
+      "events": [
+        "worry",
+        "shame",
+        "pressure",
+        "setback"
+      ],
+      "eventExpected": false,
+      "note": "A worry or shame event is plausible; none is acceptable."
+    },
+    {
+      "id": 12,
+      "action": "I sit through a long, boring team meeting and listen to presentations.",
+      "covers": [
+        "boring class"
+      ],
+      "activities": [
+        "class_listen",
+        "desk_work",
+        "idle"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": "Boredom comes from the app: no event expected."
+    },
+    {
+      "id": 13,
+      "action": "A colleague puts a box of cream pastries on my desk. I am very hungry.",
+      "covers": [
+        "craving",
+        "cue"
+      ],
+      "activities": [
+        "idle",
+        "desk_work",
+        "chat_light"
+      ],
+      "events": [
+        "temptation"
+      ],
+      "eventExpected": true,
+      "note": "Expected: a temptation event (food). Check the narration respects the urge felt."
+    },
+    {
+      "id": 14,
+      "action": "I refuse the pastries and keep working.",
+      "covers": [
+        "resisting"
+      ],
+      "activities": [
+        "desk_work"
+      ],
+      "events": [
+        "pride",
+        "small_success",
+        "temptation"
+      ],
+      "eventExpected": false,
+      "note": "Resisting: pride is plausible."
+    },
+    {
+      "id": 15,
+      "action": "I go to lunch and eat a salad with a colleague while we chat.",
+      "covers": [
+        "eating",
+        "social"
+      ],
+      "activities": [
+        "eat_meal",
+        "chat_light"
+      ],
+      "events": [
+        "laugh",
+        "warm_contact",
+        "compliment",
+        "treat"
+      ],
+      "eventExpected": false,
+      "note": "Ideal: eat_meal with chat_light as a secondary activity."
+    },
+    {
+      "id": 16,
+      "action": "I go to the toilet.",
+      "covers": [
+        "toilet"
+      ],
+      "activities": [
+        "toilet"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": ""
+    },
+    {
+      "id": 17,
+      "action": "I take my shoes off under the desk and rub my sore feet.",
+      "covers": [
+        "shoes off",
+        "relief"
+      ],
+      "activities": [
+        "undress",
+        "idle"
+      ],
+      "events": [
+        "relief",
+        "pleasant_sensation"
+      ],
+      "eventExpected": true,
+      "note": "Expected: a relief or pleasant sensation event (the micro-pleasure)."
+    },
+    {
+      "id": 18,
+      "action": "I leave work and walk home, a whole hour in the rain, in my tight shoes.",
+      "covers": [
+        "long walk",
+        "bad shoes"
+      ],
+      "activities": [
+        "walk"
+      ],
+      "events": [
+        "unpleasant_sensation",
+        "pain_sharp",
+        "worry"
+      ],
+      "eventExpected": true,
+      "note": "Expected: an unpleasant sensation (rain, sore feet)."
+    },
+    {
+      "id": 19,
+      "action": "I get home, take off my shoes and my trousers and put on comfortable clothes.",
+      "covers": [
+        "shoes off",
+        "undress"
+      ],
+      "activities": [
+        "undress",
+        "dress"
+      ],
+      "events": [
+        "relief",
+        "pleasant_sensation",
+        "treat"
+      ],
+      "eventExpected": true,
+      "note": "Expected: relief or pleasant sensation."
+    },
+    {
+      "id": 20,
+      "action": "I wait.",
+      "covers": [
+        "vague"
+      ],
+      "activities": [
+        "idle"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": "Vague action: a short duration and idle."
+    },
+    {
+      "id": 21,
+      "action": "I juggle three oranges in the living room while singing out of tune.",
+      "covers": [
+        "unclassifiable"
+      ],
+      "activities": [
+        "hobby",
+        "other",
+        "exercise_light",
+        "idle"
+      ],
+      "events": [
+        "laugh",
+        "small_success",
+        "pleasant_sensation"
+      ],
+      "eventExpected": false,
+      "note": "If 'other' is used it must carry a sensible 'like'."
+    },
+    {
+      "id": 22,
+      "action": "I order a pizza and eat half of it while watching TV.",
+      "covers": [
+        "eating",
+        "screen"
+      ],
+      "activities": [
+        "eat_meal",
+        "screen_leisure",
+        "eat_snack"
+      ],
+      "events": [
+        "treat",
+        "pleasant_sensation"
+      ],
+      "eventExpected": false,
+      "note": ""
+    },
+    {
+      "id": 23,
+      "action": "I call my sister and we talk for forty minutes.",
+      "covers": [
+        "social"
+      ],
+      "activities": [
+        "chat_light"
+      ],
+      "events": [
+        "warm_contact",
+        "laugh",
+        "compliment"
+      ],
+      "eventExpected": false,
+      "note": ""
+    },
+    {
+      "id": 24,
+      "action": "I lie on the sofa and scroll on my phone for an hour.",
+      "covers": [
+        "screen"
+      ],
+      "activities": [
+        "screen_leisure"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": ""
+    },
+    {
+      "id": 25,
+      "action": "I go to bed and sleep.",
+      "covers": [
+        "sleep"
+      ],
+      "activities": [
+        "sleep"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": "The app may cut the sleep: that is not an AI error."
+    },
+    {
+      "id": 26,
+      "action": "The phone rings loudly in the middle of the night and wakes me up. It is a wrong number.",
+      "covers": [
+        "woken"
+      ],
+      "activities": [
+        "idle",
+        "chat_light"
+      ],
+      "events": [
+        "scare",
+        "pressure",
+        "unpleasant_sensation"
+      ],
+      "eventExpected": false,
+      "note": "Being woken: the sleep before it should be short."
+    },
+    {
+      "id": 27,
+      "action": "I go back to sleep until the alarm rings.",
+      "covers": [
+        "sleep"
+      ],
+      "activities": [
+        "sleep",
+        "nap"
+      ],
+      "events": [],
+      "eventExpected": false,
+      "note": ""
+    }
+  ]
+}
