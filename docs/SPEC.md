@@ -77,6 +77,8 @@ Two app-managed modules exist: time and the **body / mood** state (`docs/DESIGN-
 | `src/bible.js` | Bible sections definition. |
 | `src/prompts.js` | All prompts and reply parsing. |
 | `src/place.js` | Where the hero is (kind + name), declared by the AI in the footer and kept by the app (prerequisite of the clothing module). |
+| `src/clothing-data.js` | Clothing data: zones, slots, 49 garment types, fabrics, colours, tiers, means, origins, defects, jobs, home containers (not wired yet). |
+| `src/clothing.js` | Clothing module: physique sheet, item generation, starting wardrobes with containers and the outfit worn at the start, consistency check (not wired yet, milestone C1). |
 | `src/rng.js` | Seeded random number generator (every random draw of the simulation goes through it). |
 | `src/body-data.js` | Body/mood data: trackers, signifier bands and phrases, activities, appetites and temperament tables. |
 | `src/body.js` | Body/mood state, hero traits and temperament, signifiers, integration over time, appetites, sleep interruptions. |
@@ -86,6 +88,7 @@ Two app-managed modules exist: time and the **body / mood** state (`docs/DESIGN-
 | `src/ui.js` | Rendering and events. |
 | `dev/simulate-day.js` | Plays representative days through the body model and prints the trackers (tuning, M9). |
 | `dev/m8-report.js`, `dev/m8-script.json` | Scores an exported game played with the M8 script (see `docs/M8-validation.md`). |
+| `dev/show-wardrobe.js` | Prints a generated starting wardrobe (clothing, C1). |
 | `dev/mock-ai.js` | Local testing only: fake `ai` global. Not used on Perchance. |
 
 ### Tests
@@ -130,3 +133,4 @@ Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside
 - M9 of the body/mood plan: tuning on simulated days (`dev/simulate-day.js`, regression tests in `test/body-day.test.js`, reasons in `docs/TUNING-v1.md`). Found and fixed by it: sleep that ended too early (recovery rate, waking rule based on the felt sleepiness so that the body clock holds a night sleeper), thirst never quenched by meals, hunger saturating too fast (plateau), desire building too fast, no way to relieve a desire or vice (new event `indulgence`). Not yet re-tuned with the real AI.
 - A stand-in relief for taking clothes off (`ease` on `undress`) was added in M9 and removed again: it belongs to the clothing module (`docs/DESIGN-clothing.md`).
 - Clothing P1/C0: the hero's **place** (`{ kind, name }`, kinds home / work / street / transit / shop / venue / outdoors / other) is declared in the footer of every turn, kept by the app, shown under the clock, restored by undo and exported (export version 3; versions 1 and 2 still import).
+- Clothing C1: garment **catalogue** (49 types in 14 families, with layers, zones, registers, formality, warmth, stiffness, heel, dressing time, care, durability, price, era of availability and pools by presentation), **fabrics**, colours, brand tiers, means, origins and defects; a **physique sheet** (declared by the setup when stated, drawn otherwise; "mixed" pool when presentation is not said, no assumption); items **drawn by the app** (wear, defects, size misfits, price, origin); **starting wardrobes** from the hero's profile (means, job, age, era) with containers at home (wardrobe, drawers, shoe rack, laundry basket, chair, floor), dirty items in the basket, a coherent outfit for the start; a consistency check (every item in exactly one place, capacities, slots). Pure module, not yet wired into the game: that is C5-C6.
