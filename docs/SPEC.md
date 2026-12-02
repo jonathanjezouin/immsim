@@ -80,6 +80,13 @@ Today there is exactly one app-managed module (time). **Everything else lives in
 | `src/ui.js` | Rendering and events. |
 | `dev/mock-ai.js` | Local testing only: fake `ai` global. Not used on Perchance. |
 
+### Tests
+
+- **[PROPOSED]** `node --test "test/**/*.test.js"` (Node 22, no dependency; also `npm test`). Tests are for development only and are not copied to Perchance.
+- `test/helpers/load.js` runs the scripts of `src/` (except `ui.js`) in a fresh `vm` context, in the `app.html` order. `test/helpers/fake-ai.js` is a scripted stand-in for the AI plugin, routed by the `TASK:` line of each prompt.
+- Covered today: `clock`, `bible`, `prompts` (parsing and prompt content), `AIClient`, and the whole turn pipeline in `game` (start, normal turn, footer fallbacks, rollback, delete, regenerate, edit, auto-completion, import/export). The UI is not covered yet.
+- Known quirk, marked `todo` in `test/ai.test.js`: if the real plugin also fires `onFinish` when stopped, a stopped call without `keepPartial` resolves with partial text instead of rejecting. To check on Perchance.
+
 Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside `src/*.js`: use `root.ai`. The HTML panel interprets square brackets and braces in its markup, so `app.html` markup avoids them; all code is in `src/*.js`, which Perchance serves as plain files.
 
 ## 8. Import / export
@@ -103,3 +110,4 @@ Perchance caveats: names defined in `main.pjs` (like `ai`) are not global inside
 - Time: real calendar, no manual edit, duration reported after the narration.
 - Dice and action limitations are postponed. The user's action is narrated as written.
 - First version built (v0.1): time module, Bible with 4 sections, narration/update pipeline, edit + auto-completion with undo, import/export, mobile layout. Tested locally with a mock AI only; not yet tried with the real Perchance AI.
+- Added a Node test harness (milestone M0 of `docs/PLAN-v1-body-mood.md`): fake AI plugin, vm loader, baseline tests of the existing code. No change to the app.

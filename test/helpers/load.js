@@ -1,0 +1,42 @@
+// Loads the browser-style scripts of src/ into an isolated `vm` context, in the same order as app.html, and returns
+// their top-level names. Every call creates a fresh context, so tests never share state.
+//
+// Top-level `const` / `function` declarations of a script are NOT properties of the global object, but they stay
+// visible to the scripts run after it in the same context. We read them back with a final expression.
+// src/ui.js is never loaded: it needs the DOM (covered by the browser smoke test in a later milestone).
+
+"use strict";
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const SRC_DIR = path.join(__dirname, "..", "..", "src");
+const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "prompts.js", "game.js"];
+
+const EXPORTED_NAMES = [
+  "AIClient", "Clock",
+  "BIBLE_SECTIONS", "BIBLE_SECTION_IDS", "emptyBible", "sanitizeBible", "bibleToPrompt",
+  "MAX_HISTORY_TURNS", "STATE_DELIMITER", "buildNarrationPrompt", "buildAnalysisPrompt", "buildBibleUpdatePrompt",
+  "buildContinuePrompt", "visibleNarration", "parseNarrationReply", "extractJson", "normalizeFooter", "cleanBibleText",
+  "EXPORT_FORMAT", "EXPORT_VERSION", "game", "Game",
+];
+
+// `ai` is the fake plugin (see fake-ai.js); it is exposed as window.ai, which AIClient looks for when `root` is absent.
+function loadApp({ ai = null, files = DEFAULT_FILES } = {}) {
+  const sandbox = { console, setTimeout, clearTimeout, setImmediate, queueMicrotask, window: {} };
+  if (ai) sandbox.window.ai = ai;
+  const context = vm.createContext(sandbox);
+  for (const file of files) {
+    vm.runInContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), context, { filename: "src/" + file });
+  }
+  const expr = "({" + EXPORTED_NAMES.map((n) => `${n}: typeof ${n} === "undefined" ? undefined : ${n}`).join(",") + "})";
+  return Object.assign(vm.runInContext(expr, context), { context });
+}
+
+// Objects created inside the vm context have other prototypes, so deepStrictEqual would fail against literals.
+// `plain` brings a value back to this realm through JSON.
+function plain(value) {
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+}
+
+module.exports = { loadApp, plain };

@@ -1,0 +1,8 @@
+{
+  "name": "immsim",
+  "private": true,
+  "description": "Development helpers only. The app itself has no build step and runs on Perchance.",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}
