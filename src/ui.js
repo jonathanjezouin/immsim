@@ -1,0 +1,236 @@
+// User interface: renders the game state and forwards user actions to Game.
+// Layout (mobile first): top bar (clock, trackers, shortcuts), story in the middle, input and buttons at the bottom.
+
+const UI = (() => {
+  const SHORTCUTS = [
+    { label: "👀 Look around", text: "I look around." },
+    { label: "⏳ Wait", text: "I wait a few minutes." },
+    { label: "🎒 Check my things", text: "I check what I am carrying." },
+    { label: "💬 Say…", text: 'I say: "' },
+  ];
+
+  const el = {};
+  let bibleOpen = false;
+
+  function $(id) { return document.getElementById(id); }
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function init() {
+    for (const id of ["clock", "clockDay", "clockTime", "trackers", "shortcuts", "story", "statusBar", "input", "sendBtn", "regenBtn",
+      "deleteBtn", "stopBtn", "menu", "menuBtn", "bibleBtn", "biblePanel", "bibleBody", "bibleCloseBtn", "exportBtn", "importBtn",
+      "importFile", "newGameBtn"]) el[id] = $(id);
+
+    Game.hooks.onChange = render;
+    Game.hooks.onStream = updateStreaming;
+
+    el.sendBtn.addEventListener("click", send);
+    el.input.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+    el.input.addEventListener("input", autosizeInput);
+    el.regenBtn.addEventListener("click", () => Game.regenerateLast());
+    el.deleteBtn.addEventListener("click", () => { if (confirm("Delete the last turn and undo its effects?")) Game.deleteLast(); });
+    el.stopBtn.addEventListener("click", () => Game.stop());
+
+    el.menuBtn.addEventListener("click", (e) => { e.stopPropagation(); el.menu.hidden = !el.menu.hidden; });
+    document.addEventListener("click", (e) => { if (!el.menu.contains(e.target)) el.menu.hidden = true; });
+    el.exportBtn.addEventListener("click", exportFile);
+    el.importBtn.addEventListener("click", () => el.importFile.click());
+    el.importFile.addEventListener("change", importFile);
+    el.newGameBtn.addEventListener("click", () => {
+      el.menu.hidden = true;
+      if (confirm("Start a new game? The current game is lost unless you exported it.")) Game.newGame();
+    });
+
+    el.bibleBtn.addEventListener("click", () => { bibleOpen = true; renderBible(); el.biblePanel.hidden = false; });
+    el.bibleCloseBtn.addEventListener("click", () => { bibleOpen = false; el.biblePanel.hidden = true; });
+
+    renderShortcuts();
+    render();
+  }
+
+  // ---- Rendering ----
+
+  function render() {
+    renderClock();
+    renderStory();
+    renderComposer();
+    renderShortcutsVisibility();
+    if (bibleOpen && !el.biblePanel.contains(document.activeElement)) renderBible();
+  }
+
+  function renderClock() {
+    const last = Game.lastTurn();
+    const pending = game.busy || (last && last.dirty);
+    el.clock.classList.toggle("pending", !!pending);
+    if (game.clockMs == null) {
+      el.clockDay.textContent = "No time yet";
+      el.clockTime.textContent = "--:--";
+    } else {
+      const f = Clock.format(game.clockMs);
+      el.clockDay.textContent = `${f.weekday} ${f.date}`;
+      el.clockTime.textContent = f.time;
+    }
+  }
+
+  function renderShortcuts() {
+    for (const s of SHORTCUTS) {
+      const b = make("button", "chip", s.label);
+      b.addEventListener("click", () => insertIntoInput(s.text));
+      el.shortcuts.append(b);
+    }
+  }
+  function renderShortcutsVisibility() { el.shortcuts.hidden = game.phase === "setup"; }
+
+  function insertIntoInput(text) {
+    if (game.busy) return;
+    const cur = el.input.value;
+    el.input.value = cur && !/\s$/.test(cur) ? cur + " " + text : cur + text;
+    el.input.focus();
+    autosizeInput();
+  }
+
+  function renderStory() {
+    if (!game.busy && document.activeElement && document.activeElement.classList.contains("narration")) return; // the player is typing in it
+    const nearBottom = el.story.scrollHeight - el.story.scrollTop - el.story.clientHeight < 120;
+    el.story.textContent = "";
+    if (!game.turns.length) {
+      el.story.append(make("p", "empty", "Describe your hero and the world in a few words below, then tap Begin. The first turn will set up the story and the clock from your description."));
+      return;
+    }
+    game.turns.forEach((turn, i) => {
+      const isLast = i === game.turns.length - 1;
+      const wrap = make("div", "turn");
+      const action = make("p", "action");
+      if (turn.isInit) action.append(make("span", "label", "Setup"));
+      action.append(document.createTextNode(turn.action));
+      wrap.append(action);
+
+      const narration = make("div", "narration", turn.narration || (game.busy && isLast ? "…" : ""));
+      wrap.append(narration);
+      if (isLast && !game.busy) {
+        makeEditable(narration);
+        const tools = make("div", "narrationTools");
+        const arrow = make("button", "arrowBtn", "➤");
+        arrow.title = "Let the AI continue this paragraph";
+        arrow.addEventListener("click", () => Game.autocompleteLast());
+        tools.append(arrow);
+        wrap.append(tools);
+      }
+      el.story.append(wrap);
+    });
+    if (nearBottom || game.busy) el.story.scrollTop = el.story.scrollHeight;
+  }
+
+  function makeEditable(node) {
+    node.contentEditable = "plaintext-only";
+    if (node.contentEditable !== "plaintext-only") node.contentEditable = "true"; // browsers without plaintext-only
+    node.addEventListener("input", () => { Game.onNarrationEdited(node.innerText); renderClock(); renderComposer(); });
+    node.addEventListener("paste", (e) => {
+      e.preventDefault();
+      document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain"));
+    });
+  }
+
+  // While the AI streams, only the last narration changes (no full re-render).
+  function updateStreaming(text) {
+    const nodes = el.story.querySelectorAll(".narration");
+    const node = nodes[nodes.length - 1];
+    if (!node) return;
+    const nearBottom = el.story.scrollHeight - el.story.scrollTop - el.story.clientHeight < 120;
+    node.textContent = text;
+    if (nearBottom) el.story.scrollTop = el.story.scrollHeight;
+  }
+
+  function renderComposer() {
+    const setup = game.phase === "setup";
+    const last = Game.lastTurn();
+    el.input.disabled = game.busy;
+    el.input.placeholder = setup
+      ? "Who are you, where are you? A few words are enough. For example: A tired detective arrives in a rainy harbour town in 1962."
+      : "What do you do?";
+    el.sendBtn.textContent = setup ? "Begin" : "➤";
+    el.sendBtn.disabled = game.busy;
+    el.regenBtn.disabled = game.busy || !last;
+    el.deleteBtn.disabled = game.busy || !last;
+    el.regenBtn.hidden = el.deleteBtn.hidden = !last;
+    el.stopBtn.hidden = !game.busy;
+
+    el.statusBar.className = "";
+    el.statusBar.textContent = "";
+    if (game.busy) {
+      el.statusBar.append(make("span", "spinner"), make("span", "", game.status));
+    } else if (game.notice) {
+      el.statusBar.classList.add(game.notice.type);
+      el.statusBar.textContent = game.notice.text;
+    } else if (last && last.dirty) {
+      el.statusBar.append(make("span", "", "Narration edited: time and world state will be recomputed when you send your next action."));
+      const apply = make("button", "", "Apply now");
+      apply.addEventListener("click", () => Game.commitEdits());
+      el.statusBar.append(apply);
+    }
+  }
+
+  function renderBible() {
+    el.bibleBody.textContent = "";
+    for (const s of BIBLE_SECTIONS) {
+      const wrap = make("div", "bibleSection");
+      wrap.append(make("label", "", s.title), make("div", "hint", s.hint));
+      const area = make("textarea");
+      area.value = game.bible[s.id] || "";
+      area.addEventListener("input", () => Game.setBibleSection(s.id, area.value));
+      wrap.append(area);
+      el.bibleBody.append(wrap);
+    }
+    el.bibleBody.append(make("p", "bibleNote", "Edits are saved immediately. The AI updates these sheets after the turns that change them."));
+  }
+
+  function autosizeInput() {
+    el.input.style.height = "auto";
+    el.input.style.height = Math.min(el.input.scrollHeight, window.innerHeight * 0.3) + "px";
+  }
+
+  // ---- Actions ----
+
+  async function send() {
+    const text = el.input.value;
+    if (!text.trim() || game.busy) return;
+    el.input.value = "";
+    autosizeInput();
+    const ok = game.phase === "setup" ? await Game.begin(text) : await Game.submit(text);
+    if (!ok) { el.input.value = text; autosizeInput(); } // let the player retry without retyping
+  }
+
+  function exportFile() {
+    el.menu.hidden = true;
+    const blob = new Blob([Game.exportJson()], { type: "application/json" });
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    link.href = URL.createObjectURL(blob);
+    link.download = `immsim-${stamp}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  async function importFile() {
+    el.menu.hidden = true;
+    const file = el.importFile.files[0];
+    el.importFile.value = "";
+    if (!file) return;
+    try {
+      Game.importJson(await file.text());
+    } catch (err) {
+      game.notice = { type: "error", text: "Import failed: " + err.message };
+      render();
+    }
+  }
+
+  return { init };
+})();
+
+UI.init();

@@ -1,0 +1,9 @@
+$meta
+  header
+    mode = minimal
+  title = Immersive Simulator
+  description = First-person AI immersive simulator
+
+// The AI text plugin. It is called from plain JavaScript in src/ai.js, so nothing else lives in this panel.
+// All the application code is in the src/ files, loaded by the HTML panel (see app.html).
+ai = {import:ai-text-plugin}
