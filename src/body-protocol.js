@@ -99,10 +99,17 @@ const BodyProtocol = (() => {
 
   // First turn only: the app needs to know whether the hero is an adult (some appetites exist only for adults).
   // When the AI does not say so clearly, the hero is NOT considered an adult.
-  const initJsonFields = ', "adult": <true or false>';
+  const initJsonFields = ', "adult": <true or false>, "startState": "' + BODY_START_STATES.join('|') + '"';
   const initFormatLines = [
     '- adult: true only if the setup description or your opening scene makes it clear that the hero is an adult (18 or older); otherwise false.',
+    '- startState: how the hero feels when the story opens. Use "calm" (rested, fed, relaxed) unless the setup description clearly says otherwise (an all-nighter: "tired"; late for something: "rushed"; skipped meals: "hungry"; a heavy night out: "hungover").',
   ];
+
+  // The start state of the first footer; anything unknown or missing is "calm".
+  function parseStartState(raw) {
+    const v = raw && typeof raw.startState === "string" ? raw.startState.trim().toLowerCase() : "";
+    return BODY_START_STATES.includes(v) ? v : "calm";
+  }
 
   // ---- Parsing the reply ----
 
@@ -162,5 +169,5 @@ const BodyProtocol = (() => {
     return parseReport(footerRaw) || parseReport(analysisRaw) || safeReport();
   }
 
-  return { block, jsonFields, formatLines, initJsonFields, initFormatLines, crossingsToPrompt, interruptionToPrompt, parseReport, resolveReport, safeReport };
+  return { block, jsonFields, formatLines, initJsonFields, initFormatLines, parseStartState, crossingsToPrompt, interruptionToPrompt, parseReport, resolveReport, safeReport };
 })();

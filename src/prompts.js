@@ -63,7 +63,7 @@ function buildNarrationPrompt({ description, bible, clockMs, turns, action, isIn
   if (isInit) {
     lines.push(
       'JSON: {"startDateTime": "YYYY-MM-DDTHH:mm", "durationMinutes": <whole number>, "update": [' + SECTION_IDS_TEXT + "]" + (body ? body.jsonFields + (body.initJsonFields || "") : "") + "}",
-      "- startDateTime: when the story starts, in the real calendar, consistent with the setup description (pick something fitting if the description gives no date).",
+      "- startDateTime: when the story starts, in the real calendar, consistent with the setup description. If the description gives no date, pick something fitting; if it gives no time of day, open the scene when the hero wakes up at home, in the morning.",
       "- durationMinutes: how many minutes elapsed in the story during your paragraph.",
       '- update: for this first turn, list ALL the sections: "' + SECTION_IDS_TEXT.replace(/, /g, '", "') + '".',
     );

@@ -70,6 +70,20 @@ const BODY_START = {
   usualWakeHour: 7,
   maxHoursAwake: 16,
   jitter: 3, // random +/- points added to each starting value
+  calmJitter: 1, // the same in a calm start
+  earlyRiserHours: 3, // starting up to this many hours before the hero's own wake-up hour counts as having just risen
+};
+
+// How the hero feels when the story opens. "calm" (the default) leaves every need below its first displayed band, with a
+// neutral or slightly good mood; the other states are used only when the setup description says so. Each entry sets
+// starting values: [min, max] drawn uniformly (a tracker not listed keeps its hour-based value). The mood is derived from the needs, so it follows.
+const BODY_START_STATES = ["calm", "tired", "rushed", "hungry", "hungover"];
+const BODY_START_PROFILES = {
+  calm: { hunger: [0, 19], thirst: [0, 19], bladder: [0, 19], discomfort: [0, 4], boredom: [2, 8], stress: [4, 10], willpower: [85, 95] },
+  tired: { sleepiness: [45, 62], stress: [10, 20], willpower: [60, 75] },
+  rushed: { stress: [35, 48], willpower: [70, 85] },
+  hungry: { hunger: [45, 62], thirst: [28, 40], willpower: [65, 80] },
+  hungover: { sleepiness: [38, 55], thirst: [48, 65], discomfort: [24, 36], stress: [12, 22], willpower: [45, 60] },
 };
 
 // ---- Time integration (M2) ----

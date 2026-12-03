@@ -609,18 +609,23 @@ const Body = (() => {
     return d.getUTCHours() + d.getUTCMinutes() / 60;
   }
 
-  // A new body for a hero starting at `clockMs`: traits drawn from `rng`, starting values plausible for the hour.
-  function init(rng, { clockMs, adult } = {}) {
+  // A new body for a hero starting at `clockMs`: traits drawn from `rng`, starting values plausible for the hour and for the
+  // `startState` (calm unless the setup says otherwise, see BODY_START_PROFILES).
+  function init(rng, { clockMs, adult, startState } = {}) {
     const S = BODY_START;
     const hero = drawHero(rng, adult);
+    const state0 = BODY_START_PROFILES[startState] ? startState : "calm";
     const h = Number.isFinite(clockMs) ? hourOfDay(clockMs) : 9;
-    const jitter = () => rng.range(-S.jitter, S.jitter);
+    const spread = state0 === "calm" ? S.calmJitter : S.jitter;
+    const jitter = () => rng.range(-spread, spread);
 
     let sinceMeal = Infinity;
     for (const meal of S.mealHours) sinceMeal = Math.min(sinceMeal, (h - meal + 24) % 24);
     sinceMeal = Math.min(sinceMeal, S.maxHoursSinceMeal);
+    // Awake time counts from the hero's own wake-up hour; a start a few hours BEFORE it (an early riser) is the moment of waking, not 23 hours awake.
     const wake = S.usualWakeHour + hero.chronotypeShiftHours;
-    const awake = Math.min((h - wake + 24) % 24, S.maxHoursAwake);
+    const beforeWake = (wake - h + 24) % 24;
+    const awake = beforeWake > 0 && beforeWake <= S.earlyRiserHours ? 0.5 : Math.min((h - wake + 24) % 24, S.maxHoursAwake);
 
     const state = { version: VERSION, values: {}, hero, bands: {}, circadian: 0, cues: {}, offsets: [], masks: [], maskDrop: {}, recent: [] };
     const startValues = {
@@ -635,6 +640,12 @@ const Body = (() => {
       willpower: 80 + jitter() * 2,
       mood: jitter(),
     };
+    // The start state: calm keeps the hour-based value but never above its range; the others set what the setup describes.
+    const profile = BODY_START_PROFILES[state0];
+    for (const id of Object.keys(profile)) {
+      const [lo, hi] = profile[id];
+      startValues[id] = state0 === "calm" ? clamp(startValues[id], lo, hi) : rng.range(lo, hi);
+    }
     const strength = (id) => BODY_APPETITE_STRENGTH[hero.appetites[id]] || 0;
     startValues.craving = (startValues.hunger * 0.3 + jitter()) * strength("craving");
     startValues.desire = (10 + jitter()) * strength("desire");
