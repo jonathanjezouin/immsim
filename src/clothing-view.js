@@ -67,6 +67,41 @@ const ClothingView = (() => {
     return { here, elsewhere: away.length ? { count: away.reduce((n, c) => n + c.items.length, 0), places: away.map((c) => c.name) } : null };
   }
 
+  const TIER_WORDS = { unbranded: "no-name", budget: "budget", mid: "mid-range", premium: "premium", luxury: "luxury" };
+
+  // The read-only card of one garment, in phrases: { title, lines: [string] }. Nothing here acts on the game.
+  //   w = the wardrobe, id = the item, place = where the hero is (to say whether the container is within reach).
+  function itemCard(w, id, place) {
+    const it = w.items[id];
+    if (!it) return null;
+    const t = CLOTHING_TYPE_BY_ID[it.type];
+    const fabric = CLOTHING_FABRICS[it.fabric];
+    const lines = [];
+    const made = [fabric && fabric.name !== "metal" && !t.name.includes(fabric.name) ? `Made of ${fabric.name}` : null, TIER_WORDS[it.tier] ? `${TIER_WORDS[it.tier]} quality` : null].filter(Boolean);
+    if (made.length) lines.push(made.join(", ") + ".");
+    const origin = CLOTHING_ORIGINS[it.origin];
+    if (origin) lines.push(origin.label.charAt(0).toUpperCase() + origin.label.slice(1) + ".");
+    const fit = Clothing.fit(it, w.physique);
+    if (CLOTHING_FAMILIES[t.family].sizeKind !== "one") lines.push(`Fit: ${fit.label}.`);
+    const state = [Clothing.wearLevel(it)].concat(conditionWords(it), it.defects.map((d) => CLOTHING_DEFECTS.find((x) => x.id === d).label));
+    lines.push("Condition: " + state.join(", ") + ".");
+    const warm = t.warm * (fabric ? fabric.warm : 1);
+    if (!["jewellery", "accessory"].includes(t.family)) lines.push(`Warmth: ${warm < 0.3 ? "light" : warm < 0.7 ? "moderate" : "warm"}.`);
+    if (t.reg.length) lines.push("Suits: " + t.reg.map((r) => r.replace(/_/g, " ")).join(", ") + ".");
+    const covered = t.covers.length ? t.covers.join(", ") : null;
+    if (covered && !["jewellery", "accessory"].includes(t.family)) lines.push("Covers: " + covered + ".");
+    if (it.meaning === "heirloom") lines.push("A family heirloom.");
+    else if (it.meaning === "gift") lines.push("A gift.");
+    let where = null;
+    if (wornIds(w).includes(id)) where = "Worn.";
+    else {
+      const c = Object.values(w.containers).find((x) => x.items.includes(id));
+      if (c) where = `${c.name}${ClothingWear.reachable(w, c, place) ? "" : " (not here)"}.`;
+    }
+    if (where) lines.push("Where: " + where);
+    return { title: Clothing.label(it), lines };
+  }
+
   // Comfort chips for the top bar, in the same shape as BodyView.chips: cold or heat, wet clothes, a garment that hurts, sore skin.
   function chips(w, profile) {
     const out = [];
@@ -144,5 +179,5 @@ const ClothingView = (() => {
     return lines.join("\n");
   }
 
-  return { wearing, containers, regions, wardrobeTab, chips, panel, debugText, conditionWords };
+  return { wearing, containers, regions, wardrobeTab, itemCard, chips, panel, debugText, conditionWords };
 })();

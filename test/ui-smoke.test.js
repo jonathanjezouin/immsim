@@ -100,6 +100,14 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     assert.match(clothes, /Torso/);
     assert.match(clothes, /State/);
     assert.doesNotMatch(clothes, /\d\.\d/);
+    // Tap a garment: its card opens (details only), tap again closes it; the game is not touched.
+    const turnsBefore = await page.evaluate(() => game.turns.length);
+    await page.click("#clothesBody li.item");
+    assert.match(await page.textContent("#clothesBody li.itemCard"), /Condition:/);
+    assert.equal(await page.evaluate(() => game.turns.length), turnsBefore);
+    assert.equal(await page.inputValue("#input"), "");
+    await page.click("#clothesBody li.item.open");
+    assert.equal(await page.$$eval("#clothesBody li.itemCard", (n) => n.length), 0);
     await page.click('#clothesBody .tab[data-tab="wardrobe"]');
     assert.match(await page.textContent("#clothesBody"), /Within reach/);
     await page.click('#clothesBody .tab[data-tab="body"]');

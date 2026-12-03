@@ -1,6 +1,6 @@
 # Interface, routine and calm start — design and plan
 
-Status: **[PROPOSED]**, partly validated. **Done: U1, S1, U2a** (U2a also lists only what is within reach in the Wardrobe tab; the tap-for-details card is U2b). In S1 the app does not clamp `startDateTime`: the prompt asks the AI to open at waking up when the brief gives no time of day, and the wrap-around fix makes any early start coherent. Written after reading the current `main` (menu in `app.html`, `renderClothes` / `renderMoney` in `src/ui.js`, `src/clothing-view.js`, `src/money.js`, `Body.init`).
+Status: **[PROPOSED]**, partly validated. **Done: U1, S1, U2a, U2b, N1** (U2a also lists only what is within reach in the Wardrobe tab; the tap-for-details card is U2b). In S1 the app does not clamp `startDateTime`: the prompt asks the AI to open at waking up when the brief gives no time of day, and the wrap-around fix makes any early start coherent. Written after reading the current `main` (menu in `app.html`, `renderClothes` / `renderMoney` in `src/ui.js`, `src/clothing-view.js`, `src/money.js`, `Body.init`).
 
 Four topics, in dependency order:
 

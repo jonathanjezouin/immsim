@@ -54,3 +54,31 @@ test("wardrobe tab: only what is within reach is listed, the rest is summarised"
   assert.equal(listed, total);
   for (const c of out.here) for (const i of c.items) assert.equal(typeof i.name, "string");
 });
+
+// ---- U2b: the read-only item card ----
+
+test("item card: renders for every garment type, in phrases, with its place; never throws", () => {
+  const w = wardrobe(11);
+  const firstContainer = Object.values(w.containers)[0];
+  const rng = Rng.create(4);
+  for (const t of CLOTHING_TYPES) {
+    const id = "card_" + t.id;
+    w.items[id] = Clothing.makeItem(rng.fork(t.id), t.id, { id, means: "modest", physique: w.physique });
+    firstContainer.items.push(id);
+    const card = ClothingView.itemCard(w, id, { kind: "home", name: "the flat" });
+    assert.ok(card && card.title && card.lines.length >= 2, t.id);
+    const text = card.lines.join(" ");
+    assert.doesNotMatch(text, /\d\.\d|undefined|NaN|\[object/, t.id);
+    assert.match(text, /Condition:/);
+    assert.match(text, /Where: /);
+  }
+  assert.equal(ClothingView.itemCard(w, "nope", null), null);
+});
+
+test("item card: says Worn for a worn garment and (not here) for a container out of reach", () => {
+  const w = wardrobe(5);
+  const wornId = Object.values(w.worn)[0];
+  assert.match(ClothingView.itemCard(w, wornId, { kind: "home", name: "the flat" }).lines.join(" "), /Where: Worn\./);
+  const away = Object.values(w.containers).find((c) => c.items.length && !app.ClothingWear.reachable(w, c, { kind: "street", name: "the street" }));
+  if (away) assert.match(ClothingView.itemCard(w, away.items[0], { kind: "street", name: "the street" }).lines.join(" "), /not here/);
+});

@@ -16,6 +16,7 @@ const UI = (() => {
   let clothesOpen = false;
   let moneyOpen = false;
   let needsFolded = false; // the grid of needs is folded to its chips that matter
+  let openItem = null; // the garment whose card is open in the Clothes panel
   let clothesTab = "worn"; // the tab of the Clothes panel
   let validationOpen = false;
   let validationAuto = false; // the page is sending the steps one after the other
@@ -194,12 +195,24 @@ const UI = (() => {
     }
     body.append(tabs);
     const section = (title) => body.append(make("h3", "", title));
+    // A list of garments: tap one to read its card (details only, nothing is done to the garment).
     const itemList = (items, dim) => {
       const ul = make("ul", "gear");
       for (const i of items) {
-        const li = make("li", dim ? "note" : "", i.name);
+        const li = make("li", "item" + (dim ? " note" : "") + (openItem === i.id ? " open" : ""), i.name);
+        li.dataset.item = i.id;
         if (i.notes.length) li.append(make("span", "tag", i.notes.join(" · ")));
+        li.addEventListener("click", () => { openItem = openItem === i.id ? null : i.id; renderClothes(); });
         ul.append(li);
+        if (openItem === i.id) {
+          const card = ClothingView.itemCard(now.wardrobe, i.id, now.place);
+          if (card) {
+            const box = make("li", "itemCard");
+            box.append(make("div", "cardTitle", card.title));
+            for (const line of card.lines) box.append(make("div", "", line));
+            ul.append(box);
+          }
+        }
       }
       return ul;
     };
