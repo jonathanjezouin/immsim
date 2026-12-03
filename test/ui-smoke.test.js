@@ -87,9 +87,14 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     await page.click("#clothesBtn");
     assert.equal(await page.isVisible("#clothesPanel"), true);
     const clothes = await page.textContent("#clothesBody");
-    assert.match(clothes, /Wearing/);
-    assert.match(clothes, /The other clothes/);
+    assert.match(clothes, /Torso/);
+    assert.match(clothes, /State/);
     assert.doesNotMatch(clothes, /\d\.\d/);
+    await page.click('#clothesBody .tab[data-tab="wardrobe"]');
+    assert.match(await page.textContent("#clothesBody"), /Within reach/);
+    await page.click('#clothesBody .tab[data-tab="body"]');
+    assert.equal(await page.isVisible("#clothesBody"), true);
+    await page.click('#clothesBody .tab[data-tab="worn"]');
     assert.match(await page.textContent("#debugText"), /CLOTHES/);
     await shot("clothes");
     await page.click("#clothesCloseBtn");

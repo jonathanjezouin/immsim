@@ -15,6 +15,7 @@ const UI = (() => {
   let debugNumbers = false; // numbers on the chips (debug only, never saved)
   let clothesOpen = false;
   let moneyOpen = false;
+  let clothesTab = "worn"; // the tab of the Clothes panel
   let validationOpen = false;
   let validationAuto = false; // the page is sending the steps one after the other
   let validationMessage = "";
@@ -139,62 +140,94 @@ const UI = (() => {
     if (data.ledger.length) { el.moneyBody.append(make("h3", "", "Latest")); for (const l of data.ledger) el.moneyBody.append(make("p", "note", l)); }
   }
 
-  // The Clothes panel: what the hero wears, how it feels, how it looks, and where the other clothes are. Phrases only.
+  // The Clothes panel, in three tabs: Worn (by region, outermost first, short names, one line of state), Wardrobe (only what is
+  // within reach) and Body (marks, parcels, people, intimate scenes). Phrases only, no numbers. Nothing here acts on the game:
+  // every action goes through the input and the AI.
+  const CLOTHES_TABS = [["worn", "Worn"], ["wardrobe", "Wardrobe"], ["body", "Body"]];
   function renderClothes() {
     const now = Game.clothesNow();
-    el.clothesBody.textContent = "";
-    if (!now) { el.clothesBody.append(make("p", "note", "The clothes are created by the first turn.")); return; }
+    const body = el.clothesBody;
+    body.textContent = "";
+    if (!now) { body.append(make("p", "note", "The clothes are created by the first turn.")); return; }
     const data = ClothingView.panel(now);
-    const section = (title) => el.clothesBody.append(make("h3", "", title));
-    if (data.weather) { section("Weather"); el.clothesBody.append(make("p", "", data.weather)); }
-    section("Wearing");
-    const ul = make("ul");
-    for (const w of data.wearing) ul.append(make("li", "", w.label + (w.notes.length ? " (" + w.notes.join(", ") + ")" : "")));
-    if (!data.wearing.length) ul.append(make("li", "", "nothing"));
-    el.clothesBody.append(ul);
-    for (const line of data.exposure) el.clothesBody.append(make("p", "note", line));
-    if (data.comfort.length) { section("How it feels"); el.clothesBody.append(make("p", "", data.comfort.join("; ") + ".")); }
-    if (data.appearance.length) { section("How it looks"); for (const line of data.appearance) el.clothesBody.append(make("p", "", line)); }
-    if (data.shop) {
-      section(`In this ${data.shop.kind} (${data.shop.hours})`);
-      if (data.shop.open && data.shop.offers.length) { const l = make("ul"); for (const o of data.shop.offers) l.append(make("li", "", o)); el.clothesBody.append(l); }
+    const tabs = make("div", "tabs");
+    for (const [id, name] of CLOTHES_TABS) {
+      const t = make("button", "tab" + (clothesTab === id ? " on" : ""), name);
+      t.dataset.tab = id;
+      t.addEventListener("click", () => { clothesTab = id; renderClothes(); });
+      tabs.append(t);
     }
-    if (data.marks.length) {
-      section("Marks on the body");
-      const ml = make("ul");
-      for (const m of data.marks) ml.append(make("li", m.showing === "hidden" ? "note" : "", m.label + (m.showing === "hidden" ? " (hidden)" : m.showing === "partly" ? " (partly visible)" : "")));
-      el.clothesBody.append(ml);
-    }
-    if (data.orders.length) {
-      section("Parcels on the way");
-      const ol = make("ul");
-      for (const o of data.orders) ol.append(make("li", "", `${o.label}: due ${o.due}`));
-      el.clothesBody.append(ol);
-    }
-    if (data.people && data.people.length) {
-      section("People");
-      const pl = make("ul");
-      for (const p of data.people) pl.append(make("li", "", `${p.name}${p.present ? " (here)" : ""}: ${p.line}`));
-      el.clothesBody.append(pl);
-    }
-    if (data.intimacy) {
-      section("Intimate scenes (adults)");
-      const sel = make("select");
-      for (const t of Object.keys(INTIMACY_TONES)) { const o = make("option", "", t); o.value = t; if (t === data.intimacy.tone) o.selected = true; sel.append(o); }
-      sel.onchange = () => Game.setTone(sel.value);
-      const row = make("p", "note", "How openly they are written: ");
-      row.append(sel);
-      el.clothesBody.append(row);
-      if (data.intimacy.scene) el.clothesBody.append(make("p", "note", "A scene is under way with " + data.intimacy.scene + "."));
-    }
-    section("The other clothes");
-    for (const c of data.containers) {
-      if (c.items.length === 0) continue;
-      const row = make("p", c.here ? "here" : "note", `${c.name}${c.here ? "" : " (not here)"}`);
-      el.clothesBody.append(row);
-      const list = make("ul");
-      for (const i of c.items) list.append(make("li", c.here ? "" : "note", i.label + (i.notes.length ? " (" + i.notes.join(", ") + ")" : "")));
-      el.clothesBody.append(list);
+    body.append(tabs);
+    const section = (title) => body.append(make("h3", "", title));
+    const itemList = (items, dim) => {
+      const ul = make("ul", "gear");
+      for (const i of items) {
+        const li = make("li", dim ? "note" : "", i.name);
+        if (i.notes.length) li.append(make("span", "tag", i.notes.join(" · ")));
+        ul.append(li);
+      }
+      return ul;
+    };
+    if (clothesTab === "worn") {
+      if (data.weather) body.append(make("p", "note", data.weather));
+      for (const r of data.regions) {
+        const row = make("div", "region");
+        row.append(make("div", "regionName", r.name));
+        if (r.items.length) row.append(itemList(r.items)); else row.append(make("div", "note", r.id === "extras" ? "" : "bare"));
+        body.append(row);
+      }
+      const state = data.comfort.length ? data.comfort.join("; ") + "." : "Nothing bothers me.";
+      section("State");
+      body.append(make("p", "", state));
+      if (data.appearance.length) body.append(make("p", "note", data.appearance[0]));
+      if (data.exposure.length || data.appearance.length > 1) {
+        const more = make("details");
+        more.append(make("summary", "", "More"));
+        for (const line of data.exposure.concat(data.appearance.slice(1))) more.append(make("p", "note", line));
+        body.append(more);
+      }
+    } else if (clothesTab === "wardrobe") {
+      if (data.shop) {
+        section(`In this ${data.shop.kind} (${data.shop.hours})`);
+        if (data.shop.open && data.shop.offers.length) { const l = make("ul"); for (const o of data.shop.offers) l.append(make("li", "", o)); body.append(l); }
+      }
+      section("Within reach");
+      if (!data.wardrobe.here.length) body.append(make("p", "note", "No clothes here."));
+      for (const c of data.wardrobe.here) {
+        body.append(make("p", "here", `${c.name} (${c.items.length})`));
+        body.append(itemList(c.items));
+      }
+      if (data.wardrobe.elsewhere) body.append(make("p", "note", `Elsewhere: ${data.wardrobe.elsewhere.count} items (${data.wardrobe.elsewhere.places.join(", ")}).`));
+    } else {
+      if (data.marks.length) {
+        section("Marks on the body");
+        const ml = make("ul");
+        for (const m of data.marks) ml.append(make("li", m.showing === "hidden" ? "note" : "", m.label + (m.showing === "hidden" ? " (hidden)" : m.showing === "partly" ? " (partly visible)" : "")));
+        body.append(ml);
+      }
+      if (data.orders.length) {
+        section("Parcels on the way");
+        const ol = make("ul");
+        for (const o of data.orders) ol.append(make("li", "", `${o.label}: due ${o.due}`));
+        body.append(ol);
+      }
+      if (data.people && data.people.length) {
+        section("People");
+        const pl = make("ul");
+        for (const p of data.people) pl.append(make("li", "", `${p.name}${p.present ? " (here)" : ""}: ${p.line}`));
+        body.append(pl);
+      }
+      if (data.intimacy) {
+        section("Intimate scenes (adults)");
+        const sel = make("select");
+        for (const t of Object.keys(INTIMACY_TONES)) { const o = make("option", "", t); o.value = t; if (t === data.intimacy.tone) o.selected = true; sel.append(o); }
+        sel.onchange = () => Game.setTone(sel.value);
+        const row = make("p", "note", "How openly they are written: ");
+        row.append(sel);
+        body.append(row);
+        if (data.intimacy.scene) body.append(make("p", "note", "A scene is under way with " + data.intimacy.scene + "."));
+      }
+      if (!data.marks.length && !data.orders.length && !(data.people && data.people.length) && !data.intimacy) body.append(make("p", "note", "Nothing to show here yet."));
     }
   }
 

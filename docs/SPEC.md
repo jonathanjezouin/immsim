@@ -63,7 +63,7 @@ Two app-managed modules exist: time and the **body / mood** state (`docs/DESIGN-
 ## 6. Interface
 
 - **[DECIDED]** Layout: story in the middle, input field and buttons at the bottom, trackers and shortcuts at the top.
-- **[PROPOSED]** Top bar: clock (+ future trackers) and buttons for the Bible panel and the menu; below it a scrollable row of shortcut chips that insert text in the input (hard-coded for now, to be made editable). Bottom: input + send, then Regenerate / Delete last (Stop while generating). The first turn reuses the same input ("Begin"). Menu: export, import, new game. The Bible opens as a full-screen sheet with one editable text area per section.
+- **[PROPOSED]** Top bar: clock and place, then the world buttons (Clothes, Money, Bible, with a short glance word) and, apart, the plain `⋮` options menu; below it a scrollable row of shortcut chips that insert text in the input (hard-coded for now, to be made editable). Bottom: input + send, then Regenerate / Delete last (Stop while generating). The first turn reuses the same input ("Begin"). Options menu: export, import, new game, debug, validation. The Clothes panel has three tabs (Worn by region, Wardrobe within reach, Body); nothing in the panels acts on the game, every action goes through the input and the AI. The Bible opens as a full-screen sheet with one editable text area per section.
 - Text size in inputs is at least 16px (avoids the iOS zoom).
 
 ## 7. Code layout

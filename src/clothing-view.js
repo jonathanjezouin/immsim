@@ -33,6 +33,40 @@ const ClothingView = (() => {
     });
   }
 
+  // The regions of the "Worn" tab, in reading order. A garment goes to the first region that matches one of its slots.
+  const REGIONS = [
+    { id: "head", name: "Head", slots: ["head", "ear", "noseJewel", "lipJewel", "browJewel"], always: true },
+    { id: "torso", name: "Torso", slots: ["underTop", "baseTop", "midTop", "outer", "navelJewel", "nippleJewel"], always: true },
+    { id: "legs", name: "Legs", slots: ["underBottom", "baseBottom"], always: true },
+    { id: "feet", name: "Feet", slots: ["socks", "shoes"], always: true },
+    { id: "extras", name: "Neck, hands and extras", slots: [], always: false },
+  ];
+  function regionOf(t) {
+    const r = REGIONS.find((g) => g.slots.some((s) => t.occupies.includes(s)));
+    return r ? r.id : "extras";
+  }
+
+  // The worn garments by region, outermost first: [{ id, name, items: [{ id, name, notes }] }]. The first four regions are always listed (empty = bare).
+  function regions(w) {
+    const names = Clothing.shortNames(wornIds(w), w.items);
+    const worn = wearing(w);
+    return REGIONS.map((g) => ({
+      id: g.id, name: g.name, always: g.always,
+      items: worn.filter((x) => regionOf(typeOf(w, x.id)) === g.id).map((x) => ({ id: x.id, name: names[x.id], notes: x.notes })),
+    })).filter((g) => g.items.length || g.always).map(({ id, name, items }) => ({ id, name, items }));
+  }
+
+  // The containers of the "Wardrobe" tab: what is within reach, with short names, and a summary of everything that is elsewhere.
+  function wardrobeTab(w, place) {
+    const all = containers(w, place);
+    const here = all.filter((c) => c.here).map((c) => {
+      const names = Clothing.shortNames(c.items.map((i) => i.id), w.items);
+      return { id: c.id, name: c.name, items: c.items.map((i) => ({ id: i.id, name: names[i.id], notes: i.notes })) };
+    });
+    const away = all.filter((c) => !c.here);
+    return { here, elsewhere: away.length ? { count: away.reduce((n, c) => n + c.items.length, 0), places: away.map((c) => c.name) } : null };
+  }
+
   // Comfort chips for the top bar, in the same shape as BodyView.chips: cold or heat, wet clothes, a garment that hurts, sore skin.
   function chips(w, profile) {
     const out = [];
@@ -61,6 +95,8 @@ const ClothingView = (() => {
       comfort: ClothingProtocol.comfortFacts(w, data.profile),
       appearance: data.assessment ? Appearance.toPrompt(data.assessment, data.self) : [],
       containers: containers(w, data.place),
+      regions: regions(w),
+      wardrobe: wardrobeTab(w, data.place),
       marks: data.marks ? Marks.panel(data.marks, w) : [],
       orders: Array.isArray(data.orders) ? data.orders : [],
       intimacy: data.intimacy && data.intimacy.adult ? { tone: data.intimacy.tone, scene: data.intimacy.scene } : null,
@@ -108,5 +144,5 @@ const ClothingView = (() => {
     return lines.join("\n");
   }
 
-  return { wearing, containers, chips, panel, debugText, conditionWords };
+  return { wearing, containers, regions, wardrobeTab, chips, panel, debugText, conditionWords };
 })();

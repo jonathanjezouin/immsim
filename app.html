@@ -136,6 +136,17 @@
   #clothesBody ul { margin: 4px 0; padding-left: 18px; }
   #clothesBody li { margin: 2px 0; }
   #clothesBody .note { color: var(--text-dim); font-size: 0.85rem; }
+  #clothesBody .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  #clothesBody .tab { flex: 1; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; font-size: 0.9rem; }
+  #clothesBody .tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  #clothesBody .region { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  #clothesBody .regionName { flex: none; width: 5.2em; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); padding-top: 2px; }
+  #clothesBody .region .note { margin: 0; }
+  #clothesBody ul.gear { list-style: none; margin: 0; padding: 0; flex: 1; }
+  #clothesBody ul.gear li { margin: 0 0 3px; }
+  #clothesBody ul.gear li:first-letter { text-transform: uppercase; }
+  #clothesBody .tag { display: inline-block; margin-left: 8px; font-size: 0.72rem; color: var(--warning); text-transform: none; }
+  #clothesBody details { margin-top: 8px; } #clothesBody summary { cursor: pointer; color: var(--text-dim); font-size: 0.85rem; }
   #clothesBody .here { font-weight: 600; }
   #debugPanel { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
   #debugPanel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }

@@ -94,6 +94,35 @@ const Clothing = (() => {
     return parts.join(" ") + (notes.length ? ` (${notes.join(", ")})` : "");
   }
 
+  // The short name used in lists: colour and type ("navy coat"), with the fabric only where it is the point ("black leather boots").
+  // No wear words and no notes (they are shown apart). See `shortNames` for the lists.
+  const NOTABLE_FABRICS = ["leather", "wool", "silk", "linen", "fleece", "denim"];
+  function shortName(item, withFabric) {
+    const t = CLOTHING_TYPE_BY_ID[item.type];
+    const fabric = CLOTHING_FABRICS[item.fabric];
+    const implied = !fabric || t.name.includes(fabric.name) || (item.fabric === "denim" && t.id === "jeans");
+    const showFabric = !implied && (withFabric || NOTABLE_FABRICS.includes(item.fabric) && item.fabric !== "denim") && item.fabric !== "metal";
+    return [item.colour, showFabric ? fabric.name : null, t.name].filter(Boolean).join(" ");
+  }
+
+  // The short names of a list of item ids: { id: name }. Names that collide inside the list are told apart by the fabric,
+  // then by a number ("white shirt (2)"), so that one list never shows two identical lines.
+  function shortNames(ids, items) {
+    const out = {};
+    for (const id of ids) out[id] = shortName(items[id], false);
+    const groups = {};
+    for (const id of ids) (groups[out[id]] = groups[out[id]] || []).push(id);
+    for (const name of Object.keys(groups)) {
+      const g = groups[name];
+      if (g.length < 2) continue;
+      for (const id of g) out[id] = shortName(items[id], true);
+      const again = {};
+      for (const id of g) (again[out[id]] = again[out[id]] || []).push(id);
+      for (const n of Object.keys(again)) if (again[n].length > 1) again[n].forEach((id, i) => { if (i > 0) out[id] = `${n} (${i + 1})`; });
+    }
+    return out;
+  }
+
   // The types available in a year, in the catalogue order.
   function typesFor(year) {
     return CLOTHING_TYPES.filter((t) => t.from <= year && year <= t.to);
@@ -389,7 +418,7 @@ const Clothing = (() => {
   }
 
   return {
-    VERSION, drawPhysique, fit, wearFraction, wearLevel, label, typesFor, typeWeight, makeItem, homeContainers, startingWardrobe,
+    VERSION, drawPhysique, fit, wearFraction, wearLevel, label, shortName, shortNames, typesFor, typeWeight, makeItem, homeContainers, startingWardrobe,
     startOutfit, wearInto, check, snapshot, restore, sanitize, pickWeighted,
   };
 })();
