@@ -79,7 +79,11 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     assert.doesNotMatch(await page.textContent("#trackers"), /\d/);
 
     // Clothes panel: what is worn, how it feels, the other clothes; no numbers.
-    await page.click("#menuBtn");
+    // The world buttons are on the top row, outside the options menu.
+    assert.equal(await page.$eval("#clothesBtn", (b) => !b.closest("#menu") && !!b.closest("#topRow")), true);
+    assert.equal(await page.$eval("#moneyBtn", (b) => !b.closest("#menu") && !!b.closest("#topRow")), true);
+    assert.equal(await page.$eval("#bibleBtn", (b) => !b.closest("#menu") && !!b.closest("#topRow")), true);
+    assert.equal(await page.$eval("#menuBtn", (b) => !b.closest("#worldBtns")), true);
     await page.click("#clothesBtn");
     assert.equal(await page.isVisible("#clothesPanel"), true);
     const clothes = await page.textContent("#clothesBody");
@@ -91,7 +95,6 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     await page.click("#clothesCloseBtn");
     assert.equal(await page.isVisible("#clothesPanel"), false);
     // Money panel: the balance, what is coming, the latest entries; a purchase shows up.
-    await page.click("#menuBtn");
     await page.click("#moneyBtn");
     assert.equal(await page.isVisible("#moneyPanel"), true);
     assert.match(await page.textContent("#moneyBody"), /£\d/);

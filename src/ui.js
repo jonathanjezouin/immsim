@@ -32,7 +32,7 @@ const UI = (() => {
   function init() {
     for (const id of ["clock", "clockDay", "clockTime", "trackers", "shortcuts", "story", "statusBar", "input", "sendBtn", "regenBtn",
       "deleteBtn", "stopBtn", "menu", "menuBtn", "bibleBtn", "biblePanel", "bibleBody", "bibleCloseBtn", "exportBtn", "importBtn",
-      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesPanel", "clothesBody", "clothesCloseBtn", "moneyBtn", "moneyPanel", "moneyBody", "moneyCloseBtn", "validationBtn", "validationPanel", "validationBody", "validationCloseBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
+      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesGlance", "moneyGlance", "clothesPanel", "clothesBody", "clothesCloseBtn", "moneyBtn", "moneyPanel", "moneyBody", "moneyCloseBtn", "validationBtn", "validationPanel", "validationBody", "validationCloseBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
 
     Game.hooks.onChange = render;
     Game.hooks.onStream = updateStreaming;
@@ -75,6 +75,7 @@ const UI = (() => {
 
   function render() {
     renderClock();
+    renderGlance();
     renderTrackers();
     renderStory();
     renderComposer();
@@ -103,6 +104,15 @@ const UI = (() => {
     if (!shown) selectedChip = null;
     el.trackerDetail.hidden = !shown;
     el.trackerDetail.textContent = shown ? BodyView.chipDetail(shown) : "";
+  }
+
+  // The short words under the Clothes and Money buttons: how the outfit reads here, how the balance reads.
+  function renderGlance() {
+    const now = Game.clothesNow();
+    const a = now && now.assessment;
+    el.clothesGlance.textContent = a && a.overall ? String(a.overall.label || "") : "";
+    const band = game.money ? Money.band(game.money) : null;
+    el.moneyGlance.textContent = band ? band.label : "";
   }
 
   function renderDebug() {
