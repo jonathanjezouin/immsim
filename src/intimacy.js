@@ -28,7 +28,16 @@ const Intimacy = (() => {
   function apply(state, parsed, clockMs, adult) {
     const s0 = state || create();
     if (!adult && s0.scene) return { state: Object.assign(clone(s0), { scene: null }), notes: [] };
-    if (parsed.refused) return { state: s0, notes: ["No intimate scene was started: the app needs the other person to be stated as an adult."] };
+    if (parsed.refused) {
+      const who = parsed.partner || "That person";
+      const text = {
+        partner_not_adult: "No intimate scene was started: the app needs the other person to be stated as an adult.",
+        partner_unknown: `No intimate scene was started: ${who} is not in the list of people. Introduce them first (npcs meet) and let the story build the relationship.`,
+        partner_minor: `No intimate scene was started: ${who} is under 18 according to the app. This never happens.`,
+        partner_unwilling: `No intimate scene was started: ${who} is not willing (not enough closeness, attraction or trust, or not interested). Show them declining in the story.`,
+      };
+      return { state: s0, notes: [text[parsed.refused] || text.partner_not_adult] };
+    }
     if (parsed.action === "begin") return { state: Object.assign(clone(s0), { scene: { sinceMs: clockMs, partner: parsed.partner } }), notes: [] };
     if (parsed.action === "end") return { state: Object.assign(clone(s0), { scene: null }), notes: [] };
     return { state: s0, notes: [] };
@@ -63,7 +72,7 @@ const Intimacy = (() => {
     const st = ctx && ctx.state;
     if (!st || !st.scene || !ctx.adult || !ctx.wardrobe) return "";
     const lines = ["# Intimate scene (adults only; facts from the app)"];
-    lines.push(`With: ${st.scene.partner} (stated as an adult). Both are willing in the fiction; if either stops being willing the scene stops. Never write anyone under 18.`);
+    lines.push(ctx.partner ? `With: ${ctx.partner.text}. The app judges them ${ctx.partner.level} (willing); if either stops being willing the scene stops. Never write anyone under 18.` : `With: ${st.scene.partner} (stated as an adult). Both are willing in the fiction; if either stops being willing the scene stops. Never write anyone under 18.`);
     lines.push("Tone: " + INTIMACY_TONES[cleanTone(st.tone)]);
     const order = undressOrder(ctx.wardrobe);
     if (order.length) lines.push("Worn now, outermost first: " + order.map((o) => `[${o.id}] ${o.label}`).join("; ") + ". A garment cannot come off while another over it still covers the same place.");
@@ -94,7 +103,7 @@ const Intimacy = (() => {
 
   const jsonFields = ', "intimacy": {"scene": "none"}';
   const formatLines = [
-    '- intimacy: {"scene": "begin" | "end" | "none", "partner_adult": true, "partner": "<short label>"}. Use "begin" only when an intimate scene between the hero and another ADULT starts and say so with partner_adult true; without it the scene is refused. Use "end" when it is over. Otherwise "none".',
+    '- intimacy: {"scene": "begin" | "end" | "none", "partner_adult": true, "partner": "<name of a person from the People list>"}. Use "begin" only when an intimate scene between the hero and another ADULT starts: partner_adult true and the partner must be a listed person (introduce them with npcs meet first); the app decides whether they are willing, and refuses otherwise. Use "end" when it is over. Otherwise "none".',
   ];
 
   function sanitize(raw) {

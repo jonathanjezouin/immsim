@@ -161,6 +161,12 @@ const UI = (() => {
       for (const o of data.orders) ol.append(make("li", "", `${o.label}: due ${o.due}`));
       el.clothesBody.append(ol);
     }
+    if (data.people && data.people.length) {
+      section("People");
+      const pl = make("ul");
+      for (const p of data.people) pl.append(make("li", "", `${p.name}${p.present ? " (here)" : ""}: ${p.line}`));
+      el.clothesBody.append(pl);
+    }
     if (data.intimacy) {
       section("Intimate scenes (adults)");
       const sel = make("select");

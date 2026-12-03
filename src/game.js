@@ -35,6 +35,7 @@ const game = {
   appearanceKey: null, // outfit + context of the last turn: the hero's feelings about the look are only suggested when it changes
   money: null, // the balance, the recurring flows and the ledger (Money), created by the first turn
   moneyInfo: null, // { refusals } of the last turn, told to the AI at the next one
+  npcs: null, // the people the hero meets (Npc): who they are, how they stand with the hero, who is present
   intimacy: null, // { tone, scene }: the owner's tone option and the current intimate scene (Intimacy)
   marks: null, // tattoos, piercings, scars and birthmarks of the hero (Marks), created by the first turn
   orders: [], // parcels ordered from home and not yet delivered: [{ id, sku, label, item, cents, mode, placedMs, arriveMs }]
@@ -76,6 +77,7 @@ const Game = (() => {
       orders: clone(game.orders),
       marks: clone(game.marks),
       intimacy: clone(game.intimacy),
+      npcs: clone(game.npcs),
     };
   }
   function restore(snap) {
@@ -97,6 +99,7 @@ const Game = (() => {
     game.shops = snap.shops ? clone(snap.shops) : null;
     game.orders = snap.orders ? clone(snap.orders) : [];
     game.marks = snap.marks ? clone(snap.marks) : null;
+    game.npcs = snap.npcs ? clone(snap.npcs) : null;
     game.intimacy = snap.intimacy ? clone(snap.intimacy) : Intimacy.create(game.intimacy && game.intimacy.tone);
   }
 
@@ -162,6 +165,12 @@ const Game = (() => {
     for (const k of keys.slice(0, Math.max(0, keys.length - 16))) delete game.shops.log[k];
   }
 
+  function ensureNpcs() { if (!game.npcs) game.npcs = Npc.create(); }
+  // What the app knows of the hero for the people around: how appealing they look and how they present.
+  function heroForNpc() {
+    const d = game.sheet && game.sheet.dims;
+    return { heroAppeal: d ? (d.face + d.body + d.bearing) / 3 : 50, heroPresentation: game.wardrobe ? game.wardrobe.physique.presentation : "mixed" };
+  }
   function ensureIntimacy() { if (!game.intimacy) game.intimacy = Intimacy.create(); }
   // The owner's option: how openly intimate scenes are written. Kept across games.
   function setTone(tone) { ensureIntimacy(); game.intimacy = Object.assign({}, game.intimacy, { tone: Intimacy.cleanTone(tone) }); notify(); }
@@ -177,7 +186,7 @@ const Game = (() => {
 
   // What the prompts need to carry the body state, the place and the clothes, and to ask for segments, events and actions.
   function bodyPart(isInit) {
-    if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); ensureMarks(); ensureIntimacy(); }
+    if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); ensureMarks(); ensureIntimacy(); ensureNpcs(); }
     const adultHero = !isInit && !!(game.body && game.body.hero.adult);
     const lastAction = !isInit && game.turns.length ? game.turns[game.turns.length - 1].action : "";
     const onlineNow = isInit || !game.wardrobe ? null : onlineAt(game.clockMs);
@@ -198,11 +207,14 @@ const Game = (() => {
       currency: game.money ? game.money.currency : "$", adult: !!(game.body && game.body.hero.adult), isOpen: (ms) => Shop.hours(shopKind, ms, new Date(ms).getUTCFullYear()).open,
     });
     const withMarks = !isInit && !!game.marks;
-    const intimacyBlock = adultHero ? Intimacy.block({ state: game.intimacy, adult: true, wardrobe: game.wardrobe, sheet: game.sheet, body: game.body, marks: game.marks }) : "";
+    const partner = game.intimacy && game.intimacy.scene && game.npcs ? Npc.find(game.npcs, game.intimacy.scene.partner) : null;
+    const intimacyBlock = adultHero ? Intimacy.block({ state: game.intimacy, adult: true, wardrobe: game.wardrobe, sheet: game.sheet, body: game.body, marks: game.marks, partner: partner ? { text: Npc.describe(partner), level: Npc.disposition(partner, heroForNpc()).level } : null }) : "";
+    const withNpcs = !isInit && !!game.npcs;
+    const npcBlock = withNpcs ? Npc.block({ state: game.npcs }) : "";
     return {
-      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money, marksBlock, intimacyBlock].filter(Boolean).join("\n\n"),
-      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : "") + (withMarks ? Marks.jsonFields : "") + (adultHero ? Intimacy.jsonFields : ""),
-      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : [], withMarks ? Marks.formatLines : [], adultHero ? Intimacy.formatLines : []),
+      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money, marksBlock, npcBlock, intimacyBlock].filter(Boolean).join("\n\n"),
+      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : "") + (withMarks ? Marks.jsonFields : "") + (withNpcs ? Npc.jsonFields : "") + (adultHero ? Intimacy.jsonFields : ""),
+      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : [], withMarks ? Marks.formatLines : [], withNpcs ? Npc.formatLines : [], adultHero ? Intimacy.formatLines : []),
       initJsonFields: BodyProtocol.initJsonFields + ClothingProtocol.initJsonFields + Money.initJsonFields + Marks.initJsonFields,
       initFormatLines: BodyProtocol.initFormatLines.concat(ClothingProtocol.initFormatLines, Money.initFormatLines, Marks.initFormatLines),
     };
@@ -311,9 +323,28 @@ const Game = (() => {
     }
     out.clothing.notes.push(...mk.notes, ...healed.notes, ...itch.notes, ...Marks.refusalsToPrompt(mk.results));
     game.clothingInfo = { refusals: out.clothing.refusals.slice(0, 5), notes: out.clothing.notes.slice(0, 8) };
+    // People: who was met, who came or left, what happened between them and the hero; time away; then the intimate scene, which
+    // needs a listed adult partner who is willing (the app decides).
+    ensureNpcs();
+    const hero = heroForNpc();
+    const parsedNpcs = Npc.parseActions(footer.raw && footer.raw.npcs);
+    const people = Npc.applyActions(Npc.advance(game.npcs, result.clockMs - result.elapsedMinutes * 60000, result.clockMs), parsedNpcs.actions, Object.assign({ clockMs: result.clockMs, rng: game.rng.fork("npc-turn") }, hero));
+    game.npcs = people.state;
+    out.clothing.notes.push(...people.notes, ...Npc.refusalsToPrompt(people.results));
+    turn.npcs = { results: people.results, ignored: parsedNpcs.ignored };
     ensureIntimacy();
     const parsedIntimacy = Intimacy.parse(footer.raw && footer.raw.intimacy, { adult: !!game.body.hero.adult, active: !!game.intimacy.scene });
-    const scene = Intimacy.apply(game.intimacy, parsedIntimacy, result.clockMs, !!game.body.hero.adult);
+    if (parsedIntimacy.action === "begin") {
+      const c = Npc.consent(game.npcs, parsedIntimacy.partner, hero);
+      if (c.ok) parsedIntimacy.partner = c.npc.name;
+      else { parsedIntimacy.action = null; parsedIntimacy.refused = c.reason; }
+    }
+    let scene = Intimacy.apply(game.intimacy, parsedIntimacy, result.clockMs, !!game.body.hero.adult);
+    if (scene.state.scene) { // a running scene stops when the partner declines or is no longer willing
+      const p = Npc.find(game.npcs, scene.state.scene.partner);
+      const gone = !p || !Npc.consent(game.npcs, p.name, hero).ok || people.withdrew.some((n) => Npc.find(game.npcs, n) === p);
+      if (gone && parsedIntimacy.action !== "begin") scene = { state: Object.assign({}, scene.state, { scene: null }), notes: scene.notes.concat(`${p ? p.name : "The partner"} is no longer willing: the scene ends.`) };
+    }
     game.intimacy = scene.state;
     out.clothing.notes.push(...scene.notes);
     turn.intimacy = { action: parsedIntimacy.action, refused: parsedIntimacy.refused };
@@ -550,7 +581,7 @@ const Game = (() => {
     AIClient.stopAll();
     Object.assign(game, {
       phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
-      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, orders: [], marks: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
+      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, orders: [], marks: null, npcs: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -581,10 +612,11 @@ const Game = (() => {
         orders: game.orders,
         marks: game.marks,
         intimacy: game.intimacy,
+        npcs: game.npcs,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
-          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing, money: t.money, marks: t.marks, intimacy: t.intimacy,
+          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing, money: t.money, marks: t.marks, intimacy: t.intimacy, npcs: t.npcs,
         })),
       },
       null,
@@ -685,6 +717,11 @@ const Game = (() => {
       money = Money.sanitize(data.money);
       if (!money) throw new Error("The export has an invalid money state.");
     }
+    let npcs = null;
+    if (data.npcs !== undefined && data.npcs !== null) {
+      npcs = Npc.sanitize(data.npcs);
+      if (!npcs) throw new Error("The export has invalid people.");
+    }
     let intimacy = null;
     if (data.intimacy !== undefined && data.intimacy !== null) {
       intimacy = Intimacy.sanitize(data.intimacy);
@@ -733,6 +770,11 @@ const Game = (() => {
       before.moneyInfo = sanitizeMoneyInfo(b && b.moneyInfo);
       before.shops = sanitizeShops(b && b.shops);
       before.orders = sanitizeOrders(b && b.orders);
+      before.npcs = null;
+      if (b && b.npcs !== undefined && b.npcs !== null) {
+        before.npcs = Npc.sanitize(b.npcs);
+        if (!before.npcs) throw new Error("Turn " + (i + 1) + " has invalid people.");
+      }
       before.intimacy = null;
       if (b && b.intimacy !== undefined && b.intimacy !== null) {
         before.intimacy = Intimacy.sanitize(b.intimacy);
@@ -762,6 +804,7 @@ const Game = (() => {
         money: object(t.money),
         marks: object(t.marks),
         intimacy: object(t.intimacy),
+        npcs: object(t.npcs),
       };
     });
     AIClient.stopAll();
@@ -787,6 +830,7 @@ const Game = (() => {
       orders: sanitizeOrders(data.orders),
       marks,
       intimacy,
+      npcs,
       turns, busy: false, status: "", notice: null,
     });
     ensureBody();
@@ -794,6 +838,7 @@ const Game = (() => {
     ensureMoney();
     ensureMarks();
     ensureIntimacy();
+    ensureNpcs();
     if (!(game.body && game.body.hero.adult) && game.intimacy.scene) game.intimacy = Object.assign({}, game.intimacy, { scene: null }); // the adult gate holds for imported games too
     notify();
   }
@@ -808,6 +853,7 @@ const Game = (() => {
       wardrobe: game.wardrobe, place: game.place, ambient, profile, assessment, self: assessment ? Appearance.selfView(game.sheet, assessment) : null,
       sheet: game.sheet, climate: game.climate, profile_: game.profile, lastTurn: lastTurn(), shop: shopAt(game.place, game.clockMs), marks: game.marks,
       orders: (game.orders || []).map((o) => ({ label: o.label, due: Shop.dueWords(o.arriveMs, game.clockMs) })),
+      people: game.npcs ? Npc.panel(game.npcs) : [],
       intimacy: { adult: !!(game.body && game.body.hero.adult), tone: game.intimacy ? game.intimacy.tone : INTIMACY_DEFAULT_TONE, scene: game.intimacy && game.intimacy.scene ? game.intimacy.scene.partner : null },
     };
   }
