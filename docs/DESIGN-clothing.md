@@ -144,3 +144,6 @@ Requested by the owner: criteria on the beauty or ugliness of characters, the he
 - Wear and tear: chance per hour = 0.0008 x (1 + 12 x (share of its life past 40 %)) x fit (snug 1.5, too small 4) x posture (lying 0.1 to active 2.5) x 1.4 if already flawed; new defects `split_seam` and `torn_sole` only come from wear. Past 100 % of its life a garment may fall apart (removed from the wardrobe and from the worn slots).
 - Simplifications: the dry cleaner's garment returns to the wardrobe at home by itself; no money is taken; no skill check for mending.
 
+### 8sexies. As implemented in C9 (`marks-data.js`, `marks.js`)
+
+See the decision log in `SPEC.md` (Clothing C9). Known limits: earrings do not yet require pierced ears; each snapshot carries the whole marks list; a removed piercing closes at once in the model (the prompt only says it will close in time).

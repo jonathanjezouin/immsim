@@ -110,6 +110,7 @@ const ClothingTurn = (() => {
     const dmg = ClothingCare.damage(r2.state, inp.rng.fork("damage"), { minutes: result.elapsedMinutes, posture });
     for (const e of dmg.events) notes.push(`The ${e.label} got ${e.what}.`);
     for (const d of dmg.destroyed) notes.push(`The ${d.label} fell apart: it is ruined and gone.`);
+    for (const l of dmg.lost) notes.push(`The ${l.label} slipped off unnoticed and is lost${l.meaning === "heirloom" ? ": a family heirloom" : l.meaning === "gift" ? ": it was a gift" : ""}.`);
 
     // 6. the events of the app
     const wardrobe = dmg.state;
@@ -117,17 +118,18 @@ const ClothingTurn = (() => {
     const context = Appearance.contextFor(place1, { job: inp.job, company: inp.company });
     const key = outfitKey(wardrobe, context.id);
     const appEvents = [];
+    for (const l of dmg.lost) appEvents.push({ type: "setback", intensity: l.meaning === "heirloom" ? 3 : l.meaning === "gift" ? 2 : 1 });
     const reliefEvent = ClothingComfort.reliefEvent(relief); // `relief` is what the body actually relieved, as in ClothingComfort.applyRelief
     if (reliefEvent) appEvents.push({ type: reliefEvent.type, intensity: reliefEvent.intensity });
     let appearance = null;
     if (played.sheet) {
       const prof = ClothingComfort.profile(wardrobe, { ambient, activity: "idle", hero: body.hero });
-      const assessment = Appearance.assess({ sheet: played.sheet, wardrobe, place: place1, job: inp.job, company: inp.company, thermal: prof.thermal });
+      const assessment = Appearance.assess({ sheet: played.sheet, wardrobe, place: place1, job: inp.job, company: inp.company, thermal: prof.thermal, marks: Marks.forAssess(inp.marks, wardrobe) });
       const self = Appearance.selfView(played.sheet, assessment);
       // The hero reacts to a change of outfit or context, not to the very first look nor to the same look turn after turn.
       const changed = inp.lastKey !== null && inp.lastKey !== undefined && key !== inp.lastKey;
       appearance = { context: assessment.context, tags: assessment.tags.slice(0, 4), overall: assessment.overall, self: self.label, changed };
-      if (changed) for (const e of Appearance.selfEvents(played.sheet, assessment)) appEvents.push({ type: e.type, intensity: e.intensity });
+      if (changed) for (const e of Appearance.selfEvents(played.sheet, assessment).concat(Marks.selfEvents(inp.marks, wardrobe, assessment.milieu)).slice(0, 3)) appEvents.push({ type: e.type, intensity: e.intensity });
     }
     let appResult = null;
     if (appEvents.length) {
@@ -143,7 +145,7 @@ const ClothingTurn = (() => {
         actions: parsed.actions.map((a) => ({ action: a.action, when: a.when })), ignored: parsed.ignored, results,
         refusals: results.filter((r) => !r.ok), minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10,
         relieved: Math.round(relief * 10) / 10, appearance, appEvents,
-        cost: Math.round((r1.cost + r2.cost) * 100) / 100, charges: r1.charges.concat(r2.charges), bought: { before: r1.bought, after: r2.bought }, finished, damage: { events: dmg.events, destroyed: dmg.destroyed }, notes,
+        cost: Math.round((r1.cost + r2.cost) * 100) / 100, charges: r1.charges.concat(r2.charges), bought: { before: r1.bought, after: r2.bought }, finished, damage: { events: dmg.events, destroyed: dmg.destroyed, lost: dmg.lost }, notes,
       },
     };
   }

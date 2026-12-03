@@ -233,6 +233,8 @@ const Appearance = (() => {
     add("too_revealing", o.reveal > ctx.reveal * 1.25 ? clamp((o.reveal - ctx.reveal) / Math.max(ctx.reveal, 0.3) / 2, 0, 1) : 0);
     const th = inp.thermal;
     if (th && ["freezing", "cold", "hot", "sweltering"].includes(th.state)) add("wrong_for_weather", (Math.abs(th.delta) - 4) / 8);
+    const mk = inp.marks && inp.marks.length ? Marks.impression(inp.marks, ctx.milieu) : { delta: 0, tags: [] };
+    for (const t of mk.tags) add(t.id, t.strength);
     const negative = tags.filter((t) => t.strength >= 0.3);
     if (fit >= 0.85 && c.score >= 0.9 && grooming >= 75 && o.coherence >= 0.85 && !negative.length) add("polished", 0.6 + 0.4 * (c.score - 0.9) * 10);
     else if (fit >= 0.85 && !negative.length) add("well_judged", fit);
@@ -240,7 +242,7 @@ const Appearance = (() => {
 
     const bonus = clamp(observer.outfit * (20 * (fit - 0.75) + 30 * (c.score - 0.8) + 6 * (o.coherence - 0.85)) - 10 * (tags.find((t) => t.id === "too_revealing") || { strength: 0 }).strength, -28, 12);
     const innate = appeal(inp.sheet, observer, inp.wardrobe.physique && inp.wardrobe.physique.build);
-    const overall = clamp(innate + bonus, 0, 100);
+    const overall = clamp(innate + bonus + mk.delta, 0, 100);
     return {
       context: ctx.id, milieu: ctx.milieu,
       outfit: { formality: o.formality, registers: o.registers, coherence: o.coherence, reveal: o.reveal, revealZones: o.revealZones, condition: Math.round(c.score * 100) / 100, fit: Math.round(fit * 100) / 100 },

@@ -15,11 +15,13 @@ const CLOTHING_SHOPS = {
   second_hand: { label: "second-hand shop", tiers: { budget: 0.3, mid: 0.4, premium: 0.25, luxury: 0.05 }, origin: "second_hand", size: 12, markup: 1, hours: "thrift", buys: true, keepDefects: true },
   tailor: { label: "tailor", service: ["tailor"], hours: "craft" },
   cobbler: { label: "cobbler", service: ["cobbler"], hours: "craft" },
+  tattoo: { label: "tattoo studio", service: ["tattoo"], hours: "studio" },
+  clinic: { label: "clinic", service: ["clinic"], hours: "clinicHours" },
 };
 
 // Words of the name of a place -> the kind of shop, first match wins. Not clothes: no entry.
 const CLOTHING_SHOP_WORDS = [
-  ["tailor", /\b(tailor|seamstress|alteration)/], ["cobbler", /\b(cobbler|shoe repair|heel bar)/],
+  ["tattoo", /\b(tattoo|piercing|ink studio|body art)/], ["clinic", /\b(laser|dermatolog|clinic)/], ["tailor", /\b(tailor|seamstress|alteration)/], ["cobbler", /\b(cobbler|shoe repair|heel bar)/],
   ["second_hand", /(second.?hand|thrift|charity|vintage|oxfam|op shop|jumble|resale)/], ["boutique", /\b(boutique|designer|couture|luxury)/],
   ["department", /\b(department|mall|galleries|emporium)/], ["shoes", /\b(shoe|shoes|footwear)\b/], ["sports", /\b(sport|sports|running|outdoor)/],
   ["market", /\b(market|stall|bazaar)/], ["chain", /\b(clothes|clothing|fashion|menswear|womenswear|apparel|outfitter|garment)/],
@@ -33,6 +35,8 @@ const CLOTHING_SHOP_HOURS = {
   thrift: { week: [10, 17], sat: [10, 17], sun: null, closed: [1] },
   market: { week: null, sat: [8, 16], sun: [9, 14], sunFrom: 1980, days: [3, 5] , dayHours: [8, 16] },
   craft: { week: [9, 17.5], sat: [9, 12.5], sun: null },
+  studio: MARK_STUDIO_HOURS.tattoo,
+  clinicHours: MARK_STUDIO_HOURS.clinic,
 };
 const CLOTHING_SHOP_SALE = { chance: 0.15, factor: 0.7 };
 const CLOTHING_SHOP_MAX_LISTED = 14;
@@ -159,6 +163,7 @@ const Shop = (() => {
     const lines = [`This is a ${kind.label} (${hoursWords(ctx.kind, ctx.clockMs, ctx.year)}).`];
     const open = hours(ctx.kind, ctx.clockMs, ctx.year).open;
     if (!open) { lines.push("It is closed: nothing can be bought, sold or left here now."); return lines; }
+    if (kind.service && !["tailor", "cobbler"].includes(kind.service[0])) return lines; // the studio and the clinic have their own lines (Marks.block)
     if (kind.service) {
       lines.push(kind.service[0] === "tailor" ? "The tailor mends zips, seams, holes and buttons and alters sizes (pro_repair; ready in about three days; the app prices it)." : "The cobbler mends heels and soles and polishes shoes (pro_repair; ready in about three days; the app prices it).");
       return lines;

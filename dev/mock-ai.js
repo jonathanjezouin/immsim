@@ -65,6 +65,13 @@
     return out;
   }
 
+  // Marks (C9): a tattoo or a piercing asked for in a studio.
+  function marksActions(action) {
+    if (/get (a|my) tattoo/i.test(action)) return [{ action: "tattoo", spot: "forearms", side: "left", size: "small", motif: "anchor" }];
+    if (/pierce my ears|get my ears pierced/i.test(action)) return [{ action: "piercing", spot: "ears", side: "both" }];
+    return [];
+  }
+
   function narration(prompt) {
     const isInit = /very first turn/.test(prompt);
     if (isInit) {
@@ -82,7 +89,7 @@
     const reply = replies[(action.length + prompt.length) % replies.length];
     const minutes = Math.max(1, Math.round(action.split(/\s+/).length * 3));
     const update = /look|check|carry/i.test(action) ? ["hero"] : ["hero", "characters"];
-    return action + " " + reply + "\n### STATE\n" + JSON.stringify(Object.assign({ durationMinutes: minutes, update }, bodyFields(action, minutes), { clothing: clothingActions(action, prompt), money: moneyActions(action) }));
+    return action + " " + reply + "\n### STATE\n" + JSON.stringify(Object.assign({ durationMinutes: minutes, update }, bodyFields(action, minutes), { clothing: clothingActions(action, prompt), money: moneyActions(action), marks: marksActions(action) }));
   }
 
   function reply(prompt) {

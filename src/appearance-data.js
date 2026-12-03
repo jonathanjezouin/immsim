@@ -46,6 +46,7 @@ const APPEARANCE_TAGS = {
   well_judged: "well turned out for the occasion", polished: "polished", underdressed: "underdressed", overdressed: "overdressed",
   out_of_place: "out of place", incoherent: "put together oddly", neglected: "neglected", unkempt: "unkempt", too_revealing: "too revealing for the setting",
   wrong_for_weather: "dressed wrongly for the weather",
+  tattooed: "visibly tattooed", pierced: "visibly pierced", scarred: "visibly scarred",
 };
 
 // ---- Condition of the clothes ----

@@ -224,11 +224,12 @@ const ClothingCare = (() => {
     const o = Object.assign({ minutes: 0, posture: "standing" }, opts);
     const D = C.damage;
     const hours = o.minutes / 60;
-    if (!(hours > 0)) return { state: w, events: [], destroyed: [] };
+    if (!(hours > 0)) return { state: w, events: [], destroyed: [], lost: [] };
     const posture = D.posture[o.posture] ?? 0.6;
     let next = null;
     const events = [];
     const destroyed = [];
+    const lost = [];
     const ids = [...new Set(Object.values(w.worn))].sort();
     for (const id of ids) {
       const it = w.items[id];
@@ -237,6 +238,13 @@ const ClothingCare = (() => {
       const fit = Clothing.fit(it, w.physique).label;
       const rate = D.base * (1 + D.wearUp * Math.min(1, Math.max(0, wf - 0.4))) * (D.fitMult[fit] || 1) * posture * (it.defects.length ? D.flawed : 1);
       const label = Clothing.label(it);
+      if (t.family === "jewellery" && rng.chance(1 - Math.exp(-MARK_LOSS.perHour * (MARK_LOSS.posture[o.posture] ?? 0.6) * hours))) { // it slips off, the chain breaks...
+        next = next || clone(w);
+        for (const s of t.occupies) delete next.worn[s];
+        delete next.items[id];
+        lost.push({ id, label, meaning: it.meaning || null });
+        continue;
+      }
       const ruin = wf >= D.destroyFrom ? Math.min(0.95, 1 - Math.exp(-D.destroyPerHour * (wf - D.destroyFrom + 0.2) * posture * hours)) : 0;
       if (ruin > 0 && rng.chance(ruin)) {
         next = next || clone(w);
@@ -253,7 +261,7 @@ const ClothingCare = (() => {
       next.items[id].defects.push(pick.id);
       events.push({ id, defect: pick.id, label: Clothing.label(w.items[id]), what: pick.label });
     }
-    return { state: next || w, events, destroyed };
+    return { state: next || w, events, destroyed, lost };
   }
 
   // How long until a task is done, in words: "a few minutes", "about an hour", "about 2 hours", "a couple of days".

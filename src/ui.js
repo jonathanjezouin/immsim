@@ -102,7 +102,7 @@ const UI = (() => {
     el.debugText.textContent = BodyView.debugText({
       body: game.body, bodyInfo: game.bodyInfo, seed: game.seed, rngState: game.rng ? game.rng.getState() : null,
       clockMs: game.clockMs, lastTurn: Game.lastTurn(),
-    }) + "\n\n" + ClothingView.debugText(clothesData()) + "\n\n" + Money.debugText(game.money, game.clockMs);
+    }) + "\n\n" + ClothingView.debugText(clothesData()) + "\n\n" + Money.debugText(game.money, game.clockMs) + "\n\n" + Marks.debugText(game.marks, game.wardrobe, game.clockMs);
   }
 
   function clothesData() {
@@ -141,6 +141,12 @@ const UI = (() => {
     if (data.shop) {
       section(`In this ${data.shop.kind} (${data.shop.hours})`);
       if (data.shop.open && data.shop.offers.length) { const l = make("ul"); for (const o of data.shop.offers) l.append(make("li", "", o)); el.clothesBody.append(l); }
+    }
+    if (data.marks.length) {
+      section("Marks on the body");
+      const ml = make("ul");
+      for (const m of data.marks) ml.append(make("li", m.showing === "hidden" ? "note" : "", m.label + (m.showing === "hidden" ? " (hidden)" : m.showing === "partly" ? " (partly visible)" : "")));
+      el.clothesBody.append(ml);
     }
     section("The other clothes");
     for (const c of data.containers) {

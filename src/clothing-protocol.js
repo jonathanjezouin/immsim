@@ -384,7 +384,7 @@ const ClothingProtocol = (() => {
     const comfort = comfortFacts(w, profile);
     if (comfort.length) lines.push("Comfort: " + comfort.join("; ") + ".");
     if (ctx.sheet) {
-      const assessment = Appearance.assess({ sheet: ctx.sheet, wardrobe: w, place: ctx.place, job: ctx.job, company: ctx.company, observer: ctx.observer, thermal: profile.thermal });
+      const assessment = Appearance.assess({ sheet: ctx.sheet, wardrobe: w, place: ctx.place, job: ctx.job, company: ctx.company, observer: ctx.observer, thermal: profile.thermal, marks: ctx.marksVisible });
       lines.push(...Appearance.toPrompt(assessment, Appearance.selfView(ctx.sheet, assessment)));
     }
     const refusals = refusalsToPrompt(w, ctx.refusals);

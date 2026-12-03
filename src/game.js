@@ -35,6 +35,7 @@ const game = {
   appearanceKey: null, // outfit + context of the last turn: the hero's feelings about the look are only suggested when it changes
   money: null, // the balance, the recurring flows and the ledger (Money), created by the first turn
   moneyInfo: null, // { refusals } of the last turn, told to the AI at the next one
+  marks: null, // tattoos, piercings, scars and birthmarks of the hero (Marks), created by the first turn
   shops: null, // { log: { "<shop>|<day>": [skus already bought] } }: what was taken from the stock of a visit
   seed: null, // seed of the random generator of this game
   rng: null, // the generator itself (Rng); its state is part of every snapshot
@@ -70,6 +71,7 @@ const Game = (() => {
       money: clone(game.money),
       moneyInfo: clone(game.moneyInfo),
       shops: clone(game.shops),
+      marks: clone(game.marks),
     };
   }
   function restore(snap) {
@@ -89,6 +91,7 @@ const Game = (() => {
     game.money = snap.money ? clone(snap.money) : null;
     game.moneyInfo = clone(snap.moneyInfo);
     game.shops = snap.shops ? clone(snap.shops) : null;
+    game.marks = snap.marks ? clone(snap.marks) : null;
   }
 
   function randomSeed() { return Math.floor(Math.random() * 4294967296); }
@@ -141,9 +144,18 @@ const Game = (() => {
     for (const k of keys.slice(0, Math.max(0, keys.length - 16))) delete game.shops.log[k];
   }
 
+  // A game whose marks are missing gets the marks drawn from the seed, the age and the profile. `declared`: what the setup states.
+  function ensureMarks(declared) {
+    if (game.marks || !game.wardrobe || !Number.isFinite(game.clockMs)) return;
+    if (!game.rng) game.rng = Rng.create(game.seed != null ? game.seed : 0);
+    const p = game.profile || {};
+    const ph = game.wardrobe.physique;
+    game.marks = Marks.drawInitial(game.rng, { age: ph.age, presentation: ph.presentation, means: p.means, job: p.job, clockMs: game.clockMs, declared: declared || null });
+  }
+
   // What the prompts need to carry the body state, the place and the clothes, and to ask for segments, events and actions.
   function bodyPart(isInit) {
-    if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); }
+    if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); ensureMarks(); }
     const clothes = isInit || !game.wardrobe ? "" : ClothingProtocol.block({
       wardrobe: game.wardrobe, place: game.place, climate: game.climate, seed: game.seed || 0, clockMs: game.clockMs, sheet: game.sheet, body: game.body,
       job: game.profile && game.profile.job, refusals: game.clothingInfo && game.clothingInfo.refusals, notes: game.clothingInfo && game.clothingInfo.notes,
@@ -152,12 +164,18 @@ const Game = (() => {
     const withClothes = !isInit && !!game.wardrobe;
     const money = isInit || !game.money ? "" : Money.block({ money: game.money, clockMs: game.clockMs, refusals: game.moneyInfo && game.moneyInfo.refusals });
     const withMoney = !isInit && !!game.money;
+    const shopKind = Shop.kindFor(game.place);
+    const marksBlock = isInit || !game.marks ? "" : Marks.block({
+      marks: game.marks, wardrobe: game.wardrobe, shop: ["tattoo", "clinic"].includes(shopKind) ? shopKind : null, clockMs: game.clockMs, year: new Date(game.clockMs).getUTCFullYear(),
+      currency: game.money ? game.money.currency : "$", adult: !!(game.body && game.body.hero.adult), isOpen: (ms) => Shop.hours(shopKind, ms, new Date(ms).getUTCFullYear()).open,
+    });
+    const withMarks = !isInit && !!game.marks;
     return {
-      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money].filter(Boolean).join("\n\n"),
-      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : ""),
-      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : []),
-      initJsonFields: BodyProtocol.initJsonFields + ClothingProtocol.initJsonFields + Money.initJsonFields,
-      initFormatLines: BodyProtocol.initFormatLines.concat(ClothingProtocol.initFormatLines, Money.initFormatLines),
+      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money, marksBlock].filter(Boolean).join("\n\n"),
+      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : "") + (withMarks ? Marks.jsonFields : ""),
+      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : [], withMarks ? Marks.formatLines : []),
+      initJsonFields: BodyProtocol.initJsonFields + ClothingProtocol.initJsonFields + Money.initJsonFields + Marks.initJsonFields,
+      initFormatLines: BodyProtocol.initFormatLines.concat(ClothingProtocol.initFormatLines, Money.initFormatLines, Marks.initFormatLines),
     };
   }
 
@@ -196,6 +214,7 @@ const Game = (() => {
       clockMs: game.clockMs, segments: report.segments, events: report.events, actionsRaw: footer.raw && footer.raw.clothing, rng: game.rng,
       job: game.profile && game.profile.job, lastKey: game.appearanceKey,
       budgetCents: game.money ? Money.available(game.money) : undefined, era: game.money ? Money.eraFactor(game.money.year) : 1,
+      marks: game.marks,
       shop0: shopAt(game.place, game.clockMs), shop1: shopAt(placeEnd || game.place, game.clockMs + (report.durationMinutes || 0) * 60000),
     });
     recordBought(out.clothing.bought.before.length ? shopAt(game.place, game.clockMs).key : "", out.clothing.bought.before);
@@ -223,9 +242,30 @@ const Game = (() => {
     }
     game.body = out.body;
     game.wardrobe = out.wardrobe;
+    // Marks: what the AI asked for (studio, scar, care), healing, the allergy; paid with the hero's money; pain and the like go to the body.
+    ensureMarks();
+    const year = new Date(result.clockMs).getUTCFullYear();
+    const shopKind = Shop.kindFor(placeEnd || game.place);
+    const parsedMarks = Marks.parseActions(footer.raw && footer.raw.marks);
+    const mk = Marks.applyActions(game.marks, parsedMarks.actions, {
+      place: placeEnd || game.place, shop: shopKind, isOpen: (ms) => Shop.hours(shopKind, ms, new Date(ms).getUTCFullYear()).open, clockMs: result.clockMs, era: Money.eraFactor(year),
+      walletCents: Money.available(game.money), age: game.wardrobe.physique.age, adult: !!game.body.hero.adult, rng: game.rng.fork("marks-turn"),
+    });
+    const healed = Marks.advance(mk.state, result.clockMs - result.elapsedMinutes * 60000, result.clockMs, game.rng.fork("marks-heal"));
+    const itch = Marks.irritation(healed.state, game.wardrobe, result.elapsedMinutes);
+    game.marks = itch.state;
+    for (const ch of mk.charges) { game.money = Money.charge(game.money, ch.cents, ch.kind, ch.text, result.clockMs, true).state; entries.push({ t: result.clockMs, c: -ch.cents, k: ch.kind, w: ch.text }); }
+    const marksEvents = mk.events.concat(healed.events, itch.events).slice(0, 4);
+    if (marksEvents.length) {
+      const applied = Body.applyEvents(game.body, marksEvents, result.clockMs);
+      game.body = applied.state;
+      result.crossings = result.crossings.concat(applied.crossings);
+    }
+    out.clothing.notes.push(...mk.notes, ...healed.notes, ...itch.notes, ...Marks.refusalsToPrompt(mk.results));
+    game.clothingInfo = { refusals: out.clothing.refusals.slice(0, 5), notes: out.clothing.notes.slice(0, 8) };
+    turn.marks = { results: mk.results, ignored: parsedMarks.ignored, notes: mk.notes.concat(healed.notes, itch.notes) };
     game.sheet = out.sheet;
     game.appearanceKey = out.key;
-    game.clothingInfo = { refusals: out.clothing.refusals.slice(0, 5), notes: out.clothing.notes.slice(0, 6) };
     game.clockMs = result.clockMs;
     game.bodyInfo = { crossings: result.crossings, interrupted: result.interrupted };
     turn.durationMinutes = result.elapsedMinutes; // the real elapsed time: a sleep can be cut short
@@ -257,10 +297,13 @@ const Game = (() => {
       game.sheet = null;
       ensureWardrobe();
       ensureMoney();
+      game.marks = null;
+      ensureMarks(Marks.parseInit(footer.raw && footer.raw.marks, game.wardrobe.physique.age));
     } else {
       ensureBody();
       ensureWardrobe();
       ensureMoney();
+      ensureMarks();
     }
     applyBody(turn, footer, placeEnd);
     if (placeEnd) game.place = placeEnd;
@@ -452,7 +495,7 @@ const Game = (() => {
     AIClient.stopAll();
     Object.assign(game, {
       phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
-      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null,
+      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, marks: null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -480,10 +523,11 @@ const Game = (() => {
         money: game.money,
         moneyInfo: game.moneyInfo,
         shops: game.shops,
+        marks: game.marks,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
-          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing, money: t.money,
+          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing, money: t.money, marks: t.marks,
         })),
       },
       null,
@@ -526,7 +570,7 @@ const Game = (() => {
       ref: r.ref && typeof r.ref === "object" && typeof r.ref.label === "string" ? { label: r.ref.label.slice(0, 80) } : undefined,
       candidates: Array.isArray(r.candidates) ? r.candidates.filter((x) => typeof x === "string").slice(0, 4) : undefined,
     }));
-    const notes = Array.isArray(raw.notes) ? raw.notes.filter((n) => typeof n === "string").slice(0, 6).map((n) => n.slice(0, 200)) : [];
+    const notes = Array.isArray(raw.notes) ? raw.notes.filter((n) => typeof n === "string").slice(0, 8).map((n) => n.slice(0, 200)) : [];
     return { refusals, notes };
   }
   function sanitizeShops(raw) {
@@ -576,6 +620,11 @@ const Game = (() => {
       money = Money.sanitize(data.money);
       if (!money) throw new Error("The export has an invalid money state.");
     }
+    let marks = null;
+    if (data.marks !== undefined && data.marks !== null) {
+      marks = Marks.sanitize(data.marks);
+      if (!marks) throw new Error("The export has invalid marks.");
+    }
     const turns = data.turns.map((t, i) => {
       if (!t || typeof t.narration !== "string" || typeof t.action !== "string") throw new Error("Turn " + (i + 1) + " is invalid.");
       const b = t.before && typeof t.before === "object" ? t.before : null;
@@ -613,6 +662,11 @@ const Game = (() => {
       }
       before.moneyInfo = sanitizeMoneyInfo(b && b.moneyInfo);
       before.shops = sanitizeShops(b && b.shops);
+      before.marks = null;
+      if (b && b.marks !== undefined && b.marks !== null) {
+        before.marks = Marks.sanitize(b.marks);
+        if (!before.marks) throw new Error("Turn " + (i + 1) + " has invalid marks.");
+      }
       const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
       return {
         action: t.action,
@@ -630,6 +684,7 @@ const Game = (() => {
         place: Place.normalize(t.place),
         clothing: object(t.clothing),
         money: object(t.money),
+        marks: object(t.marks),
       };
     });
     AIClient.stopAll();
@@ -652,11 +707,13 @@ const Game = (() => {
       money,
       moneyInfo: sanitizeMoneyInfo(data.moneyInfo),
       shops: sanitizeShops(data.shops),
+      marks,
       turns, busy: false, status: "", notice: null,
     });
     ensureBody();
     ensureWardrobe();
     ensureMoney();
+    ensureMarks();
     notify();
   }
 
@@ -665,10 +722,10 @@ const Game = (() => {
     if (!game.wardrobe || !Number.isFinite(game.clockMs)) return null;
     const ambient = Weather.ambient(game.climate, game.seed || 0, game.clockMs, game.place);
     const profile = ClothingComfort.profile(game.wardrobe, { ambient, activity: "idle", hero: game.body ? game.body.hero : undefined });
-    const assessment = game.sheet ? Appearance.assess({ sheet: game.sheet, wardrobe: game.wardrobe, place: game.place, job: game.profile && game.profile.job, thermal: profile.thermal }) : null;
+    const assessment = game.sheet ? Appearance.assess({ sheet: game.sheet, wardrobe: game.wardrobe, place: game.place, job: game.profile && game.profile.job, thermal: profile.thermal, marks: Marks.forAssess(game.marks, game.wardrobe) }) : null;
     return {
       wardrobe: game.wardrobe, place: game.place, ambient, profile, assessment, self: assessment ? Appearance.selfView(game.sheet, assessment) : null,
-      sheet: game.sheet, climate: game.climate, profile_: game.profile, lastTurn: lastTurn(), shop: shopAt(game.place, game.clockMs),
+      sheet: game.sheet, climate: game.climate, profile_: game.profile, lastTurn: lastTurn(), shop: shopAt(game.place, game.clockMs), marks: game.marks,
     };
   }
 
