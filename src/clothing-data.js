@@ -220,6 +220,8 @@ const CLOTHING_HOME_CONTAINERS = [
   { id: "c_floor", name: "floor", type: "floor", capacity: 99, access: 1 },
   { id: "c_machine", name: "washing machine", type: "machine", capacity: 10, access: 1 },
   { id: "c_rack", name: "drying rack", type: "rack", capacity: 12, access: 1 },
+  // Parcels delivered at home (C8b), until they are put away.
+  { id: "c_parcel", name: "parcels by the door", type: "floor", capacity: 12, access: 1 },
   // What the hero buys and carries home: reachable everywhere, until it is put away.
   { id: "c_shopping", name: "shopping bag", type: "bag", capacity: 8, access: 1, place: "carried_always" },
   // Carried with the hero (usable only while a bag is worn): reachable in every place.

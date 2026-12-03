@@ -155,6 +155,12 @@ const UI = (() => {
       for (const m of data.marks) ml.append(make("li", m.showing === "hidden" ? "note" : "", m.label + (m.showing === "hidden" ? " (hidden)" : m.showing === "partly" ? " (partly visible)" : "")));
       el.clothesBody.append(ml);
     }
+    if (data.orders.length) {
+      section("Parcels on the way");
+      const ol = make("ul");
+      for (const o of data.orders) ol.append(make("li", "", `${o.label}: due ${o.due}`));
+      el.clothesBody.append(ol);
+    }
     if (data.intimacy) {
       section("Intimate scenes (adults)");
       const sel = make("select");

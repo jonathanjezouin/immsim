@@ -290,6 +290,7 @@ const Money = (() => {
   function sanitize(raw) {
     if (!raw || typeof raw !== "object" || raw.version !== 1) return null;
     const int = (x) => Number.isFinite(x) && Math.abs(x) < 1e12 ? Math.round(x) : null;
+    const ms = (x) => Number.isFinite(x) && Math.abs(x) < 1e15 ? Math.round(x) : null; // a moment in milliseconds (2024 is 1.7e12)
     const s = {
       version: 1, currency: cleanCurrency(raw.currency) || "$", year: int(raw.year), means: MONEY_MEANS[raw.means] ? raw.means : null, housing: raw.housing === "owned" ? "owned" : "rent",
       balance: int(raw.balance), overdraft: int(raw.overdraft), income: int(raw.income), every: raw.every === "week" ? "week" : "month", payDay: int(raw.payDay),
@@ -299,8 +300,8 @@ const Money = (() => {
     if (s.overdraft < 0 || s.income < 0 || s.rent < 0 || s.bills < 0 || s.living < 0 || s.payDay < 1 || s.payDay > 31) return null;
     if (!Array.isArray(raw.ledger)) return null;
     for (const e of raw.ledger.slice(-MONEY_LEDGER_MAX)) {
-      if (!e || typeof e !== "object" || int(e.t) === null || int(e.c) === null || typeof e.k !== "string") return null;
-      s.ledger.push({ t: int(e.t), c: int(e.c), k: e.k.slice(0, 20), w: typeof e.w === "string" ? e.w.slice(0, 60) : "" });
+      if (!e || typeof e !== "object" || ms(e.t) === null || int(e.c) === null || typeof e.k !== "string") return null;
+      s.ledger.push({ t: ms(e.t), c: int(e.c), k: e.k.slice(0, 20), w: typeof e.w === "string" ? e.w.slice(0, 60) : "" });
     }
     return s;
   }

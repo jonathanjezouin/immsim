@@ -176,3 +176,13 @@ test("panel and debug text", () => {
   assert.match(Money.debugText(s, T0), /^MONEY/);
   assert.equal(Money.panel(null, T0), null);
 });
+
+test("a ledger with entries of the present day survives a save and a load (timestamps are large numbers)", () => {
+  const { Money: M, Rng: R } = app;
+  let s = M.start(M.create(R.create(3), { year: 2024, means: "comfortable", job: "office", currency: "$" }), Date.UTC(2024, 2, 14));
+  s = M.charge(s, 450, "clothes", "delivery fee", Date.UTC(2024, 2, 14, 10), true).state;
+  const back = M.sanitize(JSON.parse(JSON.stringify(s)));
+  assert.ok(back, "the state is accepted");
+  assert.equal(back.ledger.length, 1);
+  assert.equal(back.ledger[0].t, Date.UTC(2024, 2, 14, 10));
+});

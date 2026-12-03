@@ -17,6 +17,8 @@ const CLOTHING_SHOPS = {
   cobbler: { label: "cobbler", service: ["cobbler"], hours: "craft" },
   tattoo: { label: "tattoo studio", service: ["tattoo"], hours: "studio" },
   clinic: { label: "clinic", service: ["clinic"], hours: "clinicHours" },
+  // Ordering from home (C8b): never recognised from a place name, offered by the app when the hero asks to order.
+  online: { label: "online shop", tiers: { unbranded: 0.15, budget: 0.4, mid: 0.35, premium: 0.1 }, origin: "shop_new", size: 14, markup: 0.95, hours: "always", buys: false, remote: true },
 };
 
 // Words of the name of a place -> the kind of shop, first match wins. Not clothes: no entry.
@@ -35,8 +37,18 @@ const CLOTHING_SHOP_HOURS = {
   thrift: { week: [10, 17], sat: [10, 17], sun: null, closed: [1] },
   market: { week: null, sat: [8, 16], sun: [9, 14], sunFrom: 1980, days: [3, 5] , dayHours: [8, 16] },
   craft: { week: [9, 17.5], sat: [9, 12.5], sun: null },
+  always: { week: [0, 24], sat: [0, 24], sun: [0, 24] },
   studio: MARK_STUDIO_HOURS.tattoo,
   clinicHours: MARK_STUDIO_HOURS.clinic,
+};
+// Ordering from home (C8b): by the web from 2000, from a mail-order catalogue between 1950 and 1999, nothing before. Garments cannot
+// be tried on, a delivery fee applies under the free threshold (in the money of 2024, scaled by the era), and a garment ordered
+// unseen sometimes comes in the wrong size.
+const CLOTHING_ONLINE = {
+  modes: { online: { from: 2000, label: "online shop", days: [2, 5], fee: 4.5, freeOver: 60 }, catalogue: { from: 1950, label: "mail-order catalogue", days: [7, 14], fee: 3.5, freeOver: 100000 } },
+  asked: /\b(order|ordering|ordered|online|website|web ?site|catalogue|catalog|delivery|delivered|parcel|amazon|internet|mail.?order)\b/i,
+  misfitChance: 0.12,
+  maxOrders: 6,
 };
 const CLOTHING_SHOP_SALE = { chance: 0.15, factor: 0.7 };
 const CLOTHING_SHOP_MAX_LISTED = 14;
@@ -174,5 +186,61 @@ const Shop = (() => {
     return lines;
   }
 
-  return { kindFor, keyFor, hours, hoursWords, stock, offerLine, sizeLabel, buy, sellValue, tryOn, block };
+  // ---- Ordering from home (C8b) ----
+
+  // How the hero can order in a year: "online", "catalogue" or null.
+  function onlineMode(year) {
+    if (year >= CLOTHING_ONLINE.modes.online.from) return "online";
+    if (year >= CLOTHING_ONLINE.modes.catalogue.from) return "catalogue";
+    return null;
+  }
+  // The delivery fee in cents for an order of `cents` (free over the threshold).
+  function deliveryFee(mode, cents, year) {
+    const m = CLOTHING_ONLINE.modes[mode];
+    const era = Money.eraFactor(year);
+    return cents >= Math.round(m.freeOver * 100 * era) ? 0 : Math.round(m.fee * 100 * era);
+  }
+  // When a parcel ordered at `clockMs` arrives: a few days later, in the daytime. `rng` decides.
+  function arrival(mode, clockMs, rng) {
+    const m = CLOTHING_ONLINE.modes[mode];
+    const days = rng.int(m.days[0], m.days[1]);
+    return Math.floor(clockMs / DAY) * DAY + days * DAY + Math.round(rng.range(9, 17) * 3600000);
+  }
+  // Puts an order's garment in the parcels by the door (or the shopping bag when there is no room). A garment ordered unseen may
+  // come one size off. Returns { ok, state, id, where, misfit } or { ok: false }.
+  function deliver(w, order, rng) {
+    const box = w.containers.c_parcel && w.containers.c_parcel.items.length < w.containers.c_parcel.capacity ? "c_parcel" : w.containers.c_shopping && w.containers.c_shopping.items.length < w.containers.c_shopping.capacity ? "c_shopping" : w.containers.c_floor ? "c_floor" : null;
+    if (!box) return { ok: false };
+    const next = clone(w);
+    const id = "i" + next.nextId++;
+    const item = clone(order.item);
+    item.id = id;
+    item.loc = box;
+    let misfit = false;
+    const kind = CLOTHING_FAMILIES[CLOTHING_TYPE_BY_ID[item.type].family].sizeKind;
+    if (kind !== "one" && Number.isFinite(item.size) && rng.chance(CLOTHING_ONLINE.misfitChance)) { item.size += rng.chance(0.5) ? 1 : -1; misfit = true; }
+    next.items[id] = item;
+    next.containers[box].items.push(id);
+    return { ok: true, state: next, id, where: box, misfit };
+  }
+  // "tomorrow", "in about three days", "today": when a parcel is due, in words.
+  function dueWords(arriveMs, clockMs) {
+    const days = Math.round((Math.floor(arriveMs / DAY) * DAY - Math.floor(clockMs / DAY) * DAY) / DAY);
+    return days <= 0 ? "today" : days === 1 ? "tomorrow" : `in about ${days} days`;
+  }
+  // The online lines of the prompt. ctx = { mode, orders: [{ label, arriveMs }], offers (only when the hero asked), currency, year, clockMs }.
+  function onlineBlock(ctx) {
+    const lines = [];
+    if (ctx.orders && ctx.orders.length) lines.push("Parcels on the way (the app delivers them to the flat): " + ctx.orders.map((o) => `${o.label}, due ${dueWords(o.arriveMs, ctx.clockMs)}`).join("; ") + ".");
+    if (ctx.mode && ctx.offers) {
+      const m = CLOTHING_ONLINE.modes[ctx.mode];
+      const free = m.freeOver < 10000 ? `, free over ${Money.fmt(Math.round(m.freeOver * 100 * Money.eraFactor(ctx.year)), ctx.currency)}` : "";
+      lines.push(`The hero can order clothes from the ${m.label} (cannot be tried on; delivery fee ${Money.fmt(Math.round(m.fee * 100 * Money.eraFactor(ctx.year)), ctx.currency)}${free}; arrives in ${m.days[0]} to ${m.days[1]} days; the app takes the money now).`);
+      if (ctx.offers.length) lines.push("Available to order (copy the sku exactly into the footer, for instance {\"action\": \"order\", \"sku\": \"s7\"}; the garment you narrate must be one of these): " + ctx.offers.slice(0, CLOTHING_SHOP_MAX_LISTED).map((o) => offerLine(o, ctx.currency)).join("; ") + ".");
+      else lines.push("Nothing more is available to order today.");
+    }
+    return lines;
+  }
+
+  return { onlineMode, deliveryFee, arrival, deliver, dueWords, onlineBlock, kindFor, keyFor, hours, hoursWords, stock, offerLine, sizeLabel, buy, sellValue, tryOn, block };
 })();

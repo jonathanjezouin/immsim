@@ -37,6 +37,7 @@ const game = {
   moneyInfo: null, // { refusals } of the last turn, told to the AI at the next one
   intimacy: null, // { tone, scene }: the owner's tone option and the current intimate scene (Intimacy)
   marks: null, // tattoos, piercings, scars and birthmarks of the hero (Marks), created by the first turn
+  orders: [], // parcels ordered from home and not yet delivered: [{ id, sku, label, item, cents, mode, placedMs, arriveMs }]
   shops: null, // { log: { "<shop>|<day>": [skus already bought] } }: what was taken from the stock of a visit
   seed: null, // seed of the random generator of this game
   rng: null, // the generator itself (Rng); its state is part of every snapshot
@@ -72,6 +73,7 @@ const Game = (() => {
       money: clone(game.money),
       moneyInfo: clone(game.moneyInfo),
       shops: clone(game.shops),
+      orders: clone(game.orders),
       marks: clone(game.marks),
       intimacy: clone(game.intimacy),
     };
@@ -93,6 +95,7 @@ const Game = (() => {
     game.money = snap.money ? clone(snap.money) : null;
     game.moneyInfo = clone(snap.moneyInfo);
     game.shops = snap.shops ? clone(snap.shops) : null;
+    game.orders = snap.orders ? clone(snap.orders) : [];
     game.marks = snap.marks ? clone(snap.marks) : null;
     game.intimacy = snap.intimacy ? clone(snap.intimacy) : Intimacy.create(game.intimacy && game.intimacy.tone);
   }
@@ -139,6 +142,18 @@ const Game = (() => {
     const offers = Shop.stock(kind, { seed: game.seed || 0, place, clockMs, year, physique: game.wardrobe.physique, job: p.job, means: p.means }).filter((o) => !sold.includes(o.sku));
     return { kind, key, offers, sold, year, buys: !!CLOTHING_SHOPS[kind].buys, place, clockMs, currency: game.money ? game.money.currency : "$", isOpen: (ms) => Shop.hours(kind, ms, year).open };
   }
+  // The online shop of the day: how the hero can order (by the web or a catalogue, by the era), its stock without what was ordered.
+  function onlineAt(clockMs) {
+    const year = new Date(clockMs).getUTCFullYear();
+    const mode = Shop.onlineMode(year);
+    if (!mode || !game.wardrobe) return null;
+    const p = game.profile || {};
+    const place = { kind: "online", name: mode };
+    const key = Shop.keyFor(place) + "|" + Math.floor(clockMs / 86400000);
+    const sold = (game.shops && game.shops.log[key]) || [];
+    const offers = Shop.stock("online", { seed: game.seed || 0, place, clockMs, year, physique: game.wardrobe.physique, job: p.job, means: p.means }).filter((o) => !sold.includes(o.sku));
+    return { mode, key, offers, sold, year, clockMs, currency: game.money ? game.money.currency : "$" };
+  }
   function recordBought(key, skus) {
     if (!skus.length) return;
     if (!game.shops) game.shops = { log: {} };
@@ -164,10 +179,15 @@ const Game = (() => {
   function bodyPart(isInit) {
     if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); ensureMarks(); ensureIntimacy(); }
     const adultHero = !isInit && !!(game.body && game.body.hero.adult);
+    const lastAction = !isInit && game.turns.length ? game.turns[game.turns.length - 1].action : "";
+    const onlineNow = isInit || !game.wardrobe ? null : onlineAt(game.clockMs);
+    const orderLines = (game.orders || []).map((o) => ({ label: o.label, arriveMs: o.arriveMs }));
+    const asked = CLOTHING_ONLINE.asked.test(lastAction);
+    const online = onlineNow && (asked || orderLines.length) ? { mode: onlineNow.mode, offers: asked ? onlineNow.offers : null, orders: orderLines, currency: onlineNow.currency, year: onlineNow.year, clockMs: game.clockMs } : null;
     const clothes = isInit || !game.wardrobe ? "" : ClothingProtocol.block({
       wardrobe: game.wardrobe, place: game.place, climate: game.climate, seed: game.seed || 0, clockMs: game.clockMs, sheet: game.sheet, body: game.body,
       job: game.profile && game.profile.job, refusals: game.clothingInfo && game.clothingInfo.refusals, notes: game.clothingInfo && game.clothingInfo.notes,
-      shop: shopAt(game.place, game.clockMs),
+      shop: shopAt(game.place, game.clockMs), online,
     });
     const withClothes = !isInit && !!game.wardrobe;
     const money = isInit || !game.money ? "" : Money.block({ money: game.money, clockMs: game.clockMs, refusals: game.moneyInfo && game.moneyInfo.refusals });
@@ -223,7 +243,7 @@ const Game = (() => {
       clockMs: game.clockMs, segments: report.segments, events: report.events, actionsRaw: footer.raw && footer.raw.clothing, rng: game.rng,
       job: game.profile && game.profile.job, lastKey: game.appearanceKey,
       budgetCents: game.money ? Money.available(game.money) : undefined, era: game.money ? Money.eraFactor(game.money.year) : 1,
-      marks: game.marks,
+      marks: game.marks, online: onlineAt(game.clockMs),
       shop0: shopAt(game.place, game.clockMs), shop1: shopAt(placeEnd || game.place, game.clockMs + (report.durationMinutes || 0) * 60000),
     });
     recordBought(out.clothing.bought.before.length ? shopAt(game.place, game.clockMs).key : "", out.clothing.bought.before);
@@ -251,6 +271,24 @@ const Game = (() => {
     }
     game.body = out.body;
     game.wardrobe = out.wardrobe;
+    // Parcels: what the hero ordered at this turn is on its way; what was due by now is at the door.
+    const ordered = out.clothing.ordered || [];
+    if (ordered.length) {
+      const onl = onlineAt(game.clockMs);
+      recordBought(onl ? onl.key : "", ordered.map((o) => o.sku));
+      for (const o of ordered) game.orders = (game.orders || []).concat([{ id: `${out.result.clockMs}-${o.sku}`, sku: o.sku, label: o.label, item: o.item, cents: o.cents, mode: o.mode, placedMs: out.result.clockMs, arriveMs: Shop.arrival(o.mode, out.result.clockMs, game.rng.fork("order|" + o.sku + "|" + out.result.clockMs)) }]).slice(-CLOTHING_ONLINE.maxOrders);
+    }
+    const due = (game.orders || []).filter((o) => o.arriveMs <= out.result.clockMs);
+    if (due.length) {
+      let w = ClothingCare.ensureContainers(game.wardrobe);
+      for (const o of due) {
+        const d = Shop.deliver(w, o, game.rng.fork("deliver|" + o.id));
+        if (d.ok && Clothing.check(d.state).length === 0) { w = d.state; out.clothing.notes.push(`A parcel arrived: ${o.label} (${d.where === "c_parcel" ? "in the parcels by the door" : d.where === "c_floor" ? "on the floor, the door area being full" : "in the shopping bag"})${d.misfit ? "; ordered unseen, it is not quite the right size" : ""}.`); }
+        else out.clothing.notes.push(`The parcel with ${o.label} never arrived.`);
+      }
+      game.wardrobe = w;
+      game.orders = game.orders.filter((o) => o.arriveMs > out.result.clockMs);
+    }
     // Marks: what the AI asked for (studio, scar, care), healing, the allergy; paid with the hero's money; pain and the like go to the body.
     ensureMarks();
     ensureIntimacy();
@@ -291,7 +329,7 @@ const Game = (() => {
     turn.footerSource = footer.source || null; // "narration", "analysis" or "default"
     turn.report = { durationMinutes: report.durationMinutes, segments: report.segments, events: report.events, warnings: report.warnings, fallback: report.fallback };
     turn.journal = { integrate: result.journal, events: out.eventsJournal.ai, appEvents: out.eventsJournal.app };
-    turn.clothing = out.clothing;
+    turn.clothing = Object.assign({}, out.clothing, { ordered: ordered.map((o) => ({ sku: o.sku, label: o.label, cents: o.cents })) });
     turn.money = { entries, refusals: spent.refusals, ignored: parsedMoney.ignored, events: adv.events, balance: game.money.balance, band: Money.band(game.money).id };
     const info = BodyView.turnNotice(game.bodyInfo);
     if (info && !game.notice) setNotice("info", info);
@@ -512,7 +550,7 @@ const Game = (() => {
     AIClient.stopAll();
     Object.assign(game, {
       phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
-      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, marks: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
+      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, orders: [], marks: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -540,6 +578,7 @@ const Game = (() => {
         money: game.money,
         moneyInfo: game.moneyInfo,
         shops: game.shops,
+        orders: game.orders,
         marks: game.marks,
         intimacy: game.intimacy,
         turns: game.turns.map((t) => ({
@@ -590,6 +629,14 @@ const Game = (() => {
     }));
     const notes = Array.isArray(raw.notes) ? raw.notes.filter((n) => typeof n === "string").slice(0, 8).map((n) => n.slice(0, 200)) : [];
     return { refusals, notes };
+  }
+  // Parcels not yet delivered: only well-formed orders are kept (the garment itself is checked again when it is delivered).
+  function sanitizeOrders(raw) {
+    if (!Array.isArray(raw)) return [];
+    const int = (x) => Number.isFinite(x) && Math.abs(x) < 1e15;
+    return raw.slice(0, CLOTHING_ONLINE.maxOrders).filter((o) => o && typeof o === "object" && typeof o.id === "string" && typeof o.sku === "string" && typeof o.label === "string" && int(o.cents) && int(o.placedMs) && int(o.arriveMs)
+      && CLOTHING_ONLINE.modes[o.mode] && o.item && typeof o.item === "object" && CLOTHING_TYPE_BY_ID[o.item.type])
+      .map((o) => ({ id: o.id.slice(0, 40), sku: o.sku.slice(0, 8), label: o.label.slice(0, 80), item: JSON.parse(JSON.stringify(o.item)), cents: Math.round(o.cents), mode: o.mode, placedMs: Math.round(o.placedMs), arriveMs: Math.round(o.arriveMs) }));
   }
   function sanitizeShops(raw) {
     if (!raw || typeof raw !== "object" || !raw.log || typeof raw.log !== "object" || Array.isArray(raw.log)) return null;
@@ -685,6 +732,7 @@ const Game = (() => {
       }
       before.moneyInfo = sanitizeMoneyInfo(b && b.moneyInfo);
       before.shops = sanitizeShops(b && b.shops);
+      before.orders = sanitizeOrders(b && b.orders);
       before.intimacy = null;
       if (b && b.intimacy !== undefined && b.intimacy !== null) {
         before.intimacy = Intimacy.sanitize(b.intimacy);
@@ -736,6 +784,7 @@ const Game = (() => {
       money,
       moneyInfo: sanitizeMoneyInfo(data.moneyInfo),
       shops: sanitizeShops(data.shops),
+      orders: sanitizeOrders(data.orders),
       marks,
       intimacy,
       turns, busy: false, status: "", notice: null,
@@ -758,6 +807,7 @@ const Game = (() => {
     return {
       wardrobe: game.wardrobe, place: game.place, ambient, profile, assessment, self: assessment ? Appearance.selfView(game.sheet, assessment) : null,
       sheet: game.sheet, climate: game.climate, profile_: game.profile, lastTurn: lastTurn(), shop: shopAt(game.place, game.clockMs), marks: game.marks,
+      orders: (game.orders || []).map((o) => ({ label: o.label, due: Shop.dueWords(o.arriveMs, game.clockMs) })),
       intimacy: { adult: !!(game.body && game.body.hero.adult), tone: game.intimacy ? game.intimacy.tone : INTIMACY_DEFAULT_TONE, scene: game.intimacy && game.intimacy.scene ? game.intimacy.scene.partner : null },
     };
   }

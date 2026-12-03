@@ -7,7 +7,7 @@
 // The AI never invents a garment: it sees the garments with their ids, tells what happened in a closed vocabulary, and
 // whatever it says that cannot be done is refused and told back ("the black dress is not in the flat").
 
-const CLOTHING_ACTIONS = ["wear", "remove", "move", "adjust", "undress", "dress", "care", "discard", "buy", "try", "sell", "donate"];
+const CLOTHING_ACTIONS = ["wear", "remove", "move", "adjust", "undress", "dress", "care", "discard", "buy", "order", "try", "sell", "donate"];
 // What the AI may call a care task, and the task it is.
 const CLOTHING_CARE_ALIASES = {
   wash: "wash", laundry: "wash", machine_wash: "wash", do_laundry: "wash", hand_wash: "hand_wash", handwash: "hand_wash", wash_by_hand: "hand_wash",
@@ -86,11 +86,11 @@ const ClothingProtocol = (() => {
       if (!item || typeof item !== "object" || Array.isArray(item)) { ignored.push({ reason: "not an object" }); continue; }
       const action = typeof item.action === "string" ? item.action.trim().toLowerCase().replace(/[\s-]+/g, "_") : "";
       const careTask = action === "care" ? CLOTHING_CARE_ALIASES[String(item.task || "").trim().toLowerCase().replace(/[\s-]+/g, "_")] : CLOTHING_CARE_ALIASES[action];
-      const normalized = careTask ? "care" : { purchase: "buy", buy: "buy", try_on: "try", try: "try", sell: "sell", donate: "donate", give_away: "donate", discard: "discard", throw_away: "discard", bin: "discard", put_on: "wear", wear: "wear", don: "wear", take_off: "remove", remove: "remove", doff: "remove", put_away: "move", move: "move", fetch: "move", adjust: "adjust", undress: "undress", dress: "dress", get_dressed: "dress", get_undressed: "undress" }[action];
+      const normalized = careTask ? "care" : { purchase: "buy", buy: "buy", order: "order", order_online: "order", order_by_post: "order", try_on: "try", try: "try", sell: "sell", donate: "donate", give_away: "donate", discard: "discard", throw_away: "discard", bin: "discard", put_on: "wear", wear: "wear", don: "wear", take_off: "remove", remove: "remove", doff: "remove", put_away: "move", move: "move", fetch: "move", adjust: "adjust", undress: "undress", dress: "dress", get_dressed: "dress", get_undressed: "undress" }[action];
       if (!normalized) { ignored.push({ reason: "unknown action", action }); continue; }
       if (actions.length >= CLOTHING_MAX_ACTIONS) { ignored.push({ reason: "too many actions", action: normalized }); continue; }
       const a = { action: normalized, when: typeof item.when === "string" && item.when.trim().toLowerCase() === "after" ? "after" : "before" };
-      if (normalized === "buy" || normalized === "try") {
+      if (normalized === "buy" || normalized === "try" || normalized === "order") {
         const m = /^\[?\s*s(\d+)\s*\]?$/i.exec(String(item.sku !== undefined ? item.sku : item.item !== undefined ? item.item : "").trim());
         if (!m) { ignored.push({ reason: "no sku", action: normalized }); continue; }
         a.sku = "s" + m[1];
@@ -165,6 +165,7 @@ const ClothingProtocol = (() => {
     let cents = 0; // shop money moved in this call: spent (+) or received (-)
     const charges = [];
     const bought = [];
+    const ordered = [];
     const notes = [];
     const era = opts && Number.isFinite(opts.era) ? opts.era : 1;
     const shop = opts && opts.shop;
@@ -202,6 +203,22 @@ const ClothingProtocol = (() => {
         let worn = false;
         if (a.wear) { const wr = ClothingWear.wear(state, b.id, { place }); if (wr.ok) { state = wr.state; minutes += wr.minutes; released += wr.released || 0; worn = true; } }
         mk(true, null, { label: lab, item: b.id, worn, cents: offer.cents });
+        continue;
+      }
+      if (a.action === "order") {
+        const online = opts && opts.online;
+        const mk = (ok, reason, extra) => results.push(Object.assign({ action: "order", ok, reason, minutes: ok ? 2 : 0, sku: a.sku }, extra || {}));
+        if (!online || !online.mode) { mk(false, "no_online"); continue; }
+        const offer = online.offers.find((o) => o.sku === a.sku && !ordered.some((x) => x.sku === o.sku));
+        if (!offer) { mk(false, online.sold && online.sold.includes(a.sku) ? "sold" : "unknown_sku"); continue; }
+        const lab = Clothing.label(offer.item);
+        const fee = ordered.length ? 0 : Shop.deliveryFee(online.mode, offer.cents, online.year);
+        if (offer.cents + fee > wallet()) { mk(false, "cannot_afford", { label: lab }); continue; }
+        cents += offer.cents + fee; minutes += 2;
+        ordered.push({ sku: offer.sku, item: JSON.parse(JSON.stringify(offer.item)), label: lab, cents: offer.cents, mode: online.mode });
+        charges.push({ cents: offer.cents, kind: "clothes", text: "ordered " + lab });
+        if (fee) charges.push({ cents: fee, kind: "clothes", text: "delivery fee" });
+        mk(true, null, { label: lab, cents: offer.cents + fee });
         continue;
       }
       if (a.action === "care") {
@@ -250,7 +267,7 @@ const ClothingProtocol = (() => {
         done(retry((pl) => ClothingWear.move(state, found.id, c.id, { place: pl })), a, { item: found.id, container: c.id });
       }
     }
-    return { state, minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10, cost, charges, bought, notes, results, refusals: results.filter((r) => !r.ok) };
+    return { state, minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10, cost, charges, bought, ordered, notes, results, refusals: results.filter((r) => !r.ok) };
   }
 
   // ---- Facts for the prompt ----
@@ -281,8 +298,9 @@ const ClothingProtocol = (() => {
         case "cannot_clear": text = `The ${what} could not be changed: ${blockers || "something"} is in the way.`; break;
         case "busy": text = `The ${what} is ${r.task === "dry_clean" ? "at the dry cleaner" : r.task === "pro_repair" ? "being repaired" : "in the machine"} and cannot be used until the task is done.`; break;
         case "wrong_place": text = r.needs === "home" || !r.needs ? `The ${what} cannot be looked after here: it needs the hero's home.` : `That needs ${r.needs}, and the hero is not at one.`; break;
-        case "cannot_afford": text = r.action === "buy" ? `The hero could not afford the ${what}: it was not bought.` : `The hero could not afford the work on the ${what}.`; break;
+        case "cannot_afford": text = r.action === "buy" || r.action === "order" ? `The hero could not afford the ${what}: it was not ${r.action === "order" ? "ordered" : "bought"}.` : `The hero could not afford the work on the ${what}.`; break;
         case "closed": text = "The shop is closed: nothing was bought, sold or handed in."; break;
+        case "no_online": text = "The hero cannot order clothes from here and now: nothing was ordered."; break;
         case "no_shop": text = "The hero is not in a clothes shop: nothing is for sale here."; break;
         case "unknown_sku": text = "That is not for sale here."; break;
         case "sold": text = "That was already sold."; break;
@@ -379,6 +397,7 @@ const ClothingProtocol = (() => {
     lines.push(...reachLines(w, ctx.place, ctx.clockMs));
     lines.push(...exposureFacts(w));
     if (ctx.shop) lines.push(...Shop.block(ctx.shop));
+    if (ctx.online) lines.push(...Shop.onlineBlock(ctx.online));
     const hero = ctx.body ? ctx.body.hero : undefined;
     const profile = ClothingComfort.profile(w, { ambient: amb || undefined, activity: ctx.activity || "idle", hero });
     const comfort = comfortFacts(w, profile);
@@ -397,7 +416,7 @@ const ClothingProtocol = (() => {
       "- The garments above are the only ones the hero has. Never invent a garment, a colour, a stain, a tattoo or a piece of jewellery, and do not describe the hero's clothes differently from the lists.",
       "- If the player's action needs a garment that is not within reach or does not exist, the hero tries and fails, or does without; never produce it.",
       "- Describe comfort, warmth and how the clothes look naturally from the facts; never give numbers.",
-      "- Clothes are bought only in a place named as a clothes shop (a clothes shop, a department store, a boutique, a shoe shop, a sports shop, a market stall, a second-hand shop); a tailor or a cobbler repairs and alters. Only what is listed for sale exists there.",
+      "- Clothes are bought only in a place named as a clothes shop (a clothes shop, a department store, a boutique, a shoe shop, a sports shop, a market stall, a second-hand shop); a tailor or a cobbler repairs and alters. Only what is listed for sale exists there. When the app lists garments that can be ordered from home, one of them can also be ordered with the action order and arrives in a few days.",
       "- Report what changed in the footer \"clothing\", using the ids in brackets and the container ids in parentheses. The app only knows what the footer says: a garment you narrate putting on, taking off, washing, ironing, mending, buying or selling but leave out of the footer did not happen.",
       "- To change outfit use the action dress with the list of ids: it takes off what is in the way. wear only works on a free place; remove only works on what is worn now (see the lists).",
       "- To sell or give away a garment use the action sell or donate with its id, not a money entry.",
@@ -409,7 +428,7 @@ const ClothingProtocol = (() => {
   // Footer additions (see src/prompts.js).
   const jsonFields = ', "clothing": [{"action": <action>, "item": <id>}]';
   const formatLines = [
-    "- clothing: EVERY change of clothes of your paragraph, in order (0 to " + CLOTHING_MAX_ACTIONS + " entries): each garment put on, taken off, moved, adjusted, washed, dried, ironed, mended, thrown away, tried, bought or sold. [] only if no garment at all changed or was handled. Example: [{\"action\": \"wear\", \"item\": \"i12\"}, {\"action\": \"care\", \"task\": \"iron\", \"items\": [\"i7\"]}]. action is one of: wear (put on the item), remove (take the item off; optional \"to\": a container id), move (put the item in the container \"to\"), adjust (\"key\" and \"value\": buttons closed|open, sleeves down|rolled, tucked true|false), undress (\"which\": clothes or all), dress (\"items\": a list of ids), care (\"task\": wash, hand_wash, tumble, iron, repair, clean or dry_clean; \"items\": a list of ids, or \"which\": \"basket\" for the laundry basket), discard (throw the item away), buy (\"sku\": the sku of an item for sale, optional \"wear\": true to put it on at once), try (\"sku\"), sell and donate (\"item\": an id; second-hand shops only); care also takes the task pro_repair at a tailor or a cobbler. Washing and drying take time: the garments stay in the machine until they are done. Use only the ids shown in the lists. Entries are applied before the activities of the turn; add \"when\": \"after\" for a change that happens at the end of them (taking a coat off on arrival).",
+    "- clothing: EVERY change of clothes of your paragraph, in order (0 to " + CLOTHING_MAX_ACTIONS + " entries): each garment put on, taken off, moved, adjusted, washed, dried, ironed, mended, thrown away, tried, bought or sold. [] only if no garment at all changed or was handled. Example: [{\"action\": \"wear\", \"item\": \"i12\"}, {\"action\": \"care\", \"task\": \"iron\", \"items\": [\"i7\"]}]. action is one of: wear (put on the item), remove (take the item off; optional \"to\": a container id), move (put the item in the container \"to\"), adjust (\"key\" and \"value\": buttons closed|open, sleeves down|rolled, tucked true|false), undress (\"which\": clothes or all), dress (\"items\": a list of ids), care (\"task\": wash, hand_wash, tumble, iron, repair, clean or dry_clean; \"items\": a list of ids, or \"which\": \"basket\" for the laundry basket), discard (throw the item away), buy (\"sku\": the sku of an item for sale, optional \"wear\": true to put it on at once), order (\"sku\": a sku offered for ordering from home; it arrives in a few days), try (\"sku\"), sell and donate (\"item\": an id; second-hand shops only); care also takes the task pro_repair at a tailor or a cobbler. Washing and drying take time: the garments stay in the machine until they are done. Use only the ids shown in the lists. Entries are applied before the activities of the turn; add \"when\": \"after\" for a change that happens at the end of them (taking a coat off on arrival).",
   ];
   const initJsonFields = ', "climate": <climate>, "physique": {"age": <number>, "build": <build>, "heightCm": <number>, "presentation": <presentation>, "looks": <word>}, "means": <means>, "job": <job>';
   const initFormatLines = [
