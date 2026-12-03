@@ -156,7 +156,7 @@ const Clothing = (() => {
     }
     const price = Math.max(1, Math.round(t.price * CLOTHING_TIERS[tier].price * (CLOTHING_FABRICS[fabric].price / CLOTHING_FABRICS[t.fabrics[0]].price) * (origin === "second_hand" ? 0.35 : 1) * rng.range(0.85, 1.15)));
     return {
-      id: ctx.id, type: typeId, tier, fabric, colour, size, wearHours, durability, adj: defaultAdjustments(typeId), cleanliness: 100,
+      id: ctx.id, type: typeId, tier, fabric, colour, size, wearHours, durability, adj: defaultAdjustments(typeId), strain: 0, wet: 0, smell: 0, cleanliness: 100,
       wrinkle: t.iron ? Math.round(rng.range(0, 25)) : 0, defects, breakIn: t.breakIn > 0 ? clamp(wearHours / t.breakIn, 0, 1) : 1, origin, price, loc: null,
     };
   }
@@ -195,7 +195,7 @@ const Clothing = (() => {
     const means = CLOTHING_MEANS[p.means];
     const state = {
       version: VERSION, nextId: 1, profile: { year: p.year, means: p.means, job: p.job }, physique,
-      items: {}, containers: homeContainers(), worn: {},
+      items: {}, containers: homeContainers(), worn: {}, skin: { feet: 0, hips: 0, neck: 0 },
     };
     const weights = Object.fromEntries(CLOTHING_TYPES.map((t) => [t.id, typeWeight(t, p, physique)]));
     const make = (typeId) => {

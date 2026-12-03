@@ -109,6 +109,7 @@ const ClothingWear = (() => {
     const t = CLOTHING_TYPE_BY_ID[item.type];
     const next = clone(state);
     let minutes = 0;
+    let released = 0;
     let blockers = coveringBlockers(next, t);
     if (blockers.length && !o.auto) return fail(state, "covered_by", { blockedBy: blockers });
     while (blockers.length) {
@@ -117,6 +118,7 @@ const ClothingWear = (() => {
       if (!r.ok) return fail(state, "cannot_clear", { blockedBy: [id], detail: r.reason });
       Object.assign(next, r.state);
       minutes += r.minutes;
+      released += r.released;
       blockers = coveringBlockers(next, t);
     }
     let dest = o.to;
@@ -127,8 +129,10 @@ const ClothingWear = (() => {
       if (c.items.length >= c.capacity) return fail(state, "full", { container: dest });
     } else dest = defaultDestination(next, item, o.place);
     minutes += Math.max(M.removeMin, t.dress * M.removeShare * fitFactor(next, item)) + M.base + M.perAccess * next.containers[dest].access;
+    released += next.items[itemId].strain || 0; // the discomfort this garment caused is relieved with it (ClothingComfort.applyRelief)
+    next.items[itemId].strain = 0;
     takeOff(next, itemId, dest);
-    return { ok: true, state: next, minutes: round1(minutes), to: dest };
+    return { ok: true, state: next, minutes: round1(minutes), to: dest, released: round1(released) };
   }
 
   // Puts an item on. opts: { place, auto (take off what is in the way first) }.
@@ -142,6 +146,7 @@ const ClothingWear = (() => {
     const t = CLOTHING_TYPE_BY_ID[item.type];
     const next = clone(state);
     let minutes = 0;
+    let released = 0;
     const inTheWay = () => [...new Set([...slotHolders(next, t), ...coveringBlockers(next, t)])];
     let blockers = inTheWay();
     if (blockers.length && !o.auto) return fail(state, slotHolders(next, t).length ? "slot_taken" : "covered_by", { blockedBy: blockers });
@@ -151,6 +156,7 @@ const ClothingWear = (() => {
       if (!r.ok) return fail(state, "cannot_clear", { blockedBy: [id], detail: r.reason });
       Object.assign(next, r.state);
       minutes += r.minutes;
+      released += r.released;
       blockers = inTheWay();
     }
     const nextItem = next.items[itemId];
@@ -159,7 +165,7 @@ const ClothingWear = (() => {
     c.items = c.items.filter((x) => x !== itemId);
     nextItem.loc = "worn";
     for (const s of t.occupies) next.worn[s] = itemId;
-    return { ok: true, state: next, minutes: round1(minutes) };
+    return { ok: true, state: next, minutes: round1(minutes), released: round1(released) };
   }
 
   // Moves an item between two containers. opts: { place }.
@@ -206,13 +212,14 @@ const ClothingWear = (() => {
     });
     let current = state;
     let minutes = 0;
+    let released = 0;
     const results = [];
     for (const id of order) {
       const r = action(current, id, opts);
       results.push({ id, ok: r.ok, minutes: r.minutes, reason: r.reason || null, blockedBy: r.blockedBy || null });
-      if (r.ok) { current = r.state; minutes += r.minutes; }
+      if (r.ok) { current = r.state; minutes += r.minutes; released += r.released || 0; }
     }
-    return { ok: results.every((r) => r.ok), state: current, minutes: round1(minutes), results };
+    return { ok: results.every((r) => r.ok), state: current, minutes: round1(minutes), released: round1(released), results };
   }
 
   const dress = (state, ids, opts) => sequence(state, ids, wear, opts);

@@ -408,7 +408,9 @@ const Body = (() => {
   //   rng       seeded Rng, used for the variance of each segment (one draw per segment); may be null
   //   options   { variance: false } turns the variance off (tests);
   //             { interrupt: false } turns the cutting of sleep off (tests);
-  //             { alarmMs } a wake-up time: a sleep running past it is cut exactly there
+  //             { alarmMs } a wake-up time: a sleep running past it is cut exactly there;
+  //             { environment(info) } extra rates per hour { discomfort, stress... } from the surroundings, called for every sub-step
+  //             with { startMs, endMs, minutes, hours, activity, segment }
   // Returns { state, clockMs (end), elapsedMinutes, crossings, interrupted, journal, warnings }.
   //   crossings:    every change of displayed band, in order: { id, from, to, up, atMs, segment }
   //   interrupted:  null, or { reason, segment, atMs, minutesDone, minutesPlanned } when a sleep was cut (the segments
@@ -470,6 +472,11 @@ const Body = (() => {
           const slow = BODY_TRACKER_BY_ID[id].slowAbove;
           if (slow && rate > 0) rate *= 1 - (1 - slow.factor) * clamp((v[id] - slow.from) / (BODY_TRACKER_BY_ID[id].max - slow.from), 0, 1);
           v[id] += rate * hours;
+        }
+        if (opts.environment) {
+          // Extra rates per hour from the surroundings (the clothes, the weather: see clothing-comfort.js), added as they are.
+          const env = opts.environment({ startMs: t, endMs: stepEnd, minutes: stepMinutes, hours, activity: seg.activity, segment: segIndex });
+          if (env) for (const id of BODY_INTEGRATED_TRACKERS) if (Number.isFinite(env[id])) v[id] += env[id] * hours;
         }
         const fraction = stepMinutes / seg.minutes;
         if (profile.effect === "eat") {

@@ -261,3 +261,49 @@ const CLOTHING_MOVE = { base: 0.1, perAccess: 0.15, perItemOnTop: 0.1, max: 4, f
 const CLOTHING_STACK_TYPES = ["pile", "drawer"]; // containers where things lie on top of each other
 const CLOTHING_CLOTHES_FAMILIES_EXCLUDED = ["jewellery"]; // not taken off by "undress clothes": jewellery and the bag stay (a belt, a tie, a scarf do come off)
 const CLOTHING_KEY_ZONES = { torso: ["chest", "belly", "back"], pelvis: ["hips", "buttocks", "groin"], legs: ["thighs"] };
+
+// ---- Comfort, temperature, dirt (C3) ----
+
+// What each activity means for clothes: metabolic rate (1 = at rest), posture, dirt per hour on the clothes.
+// Postures: sitting, standing, walking, active, lying.
+const CLOTHING_ACTIVITY = {
+  idle: { met: 1.0, posture: "sitting", dirt: 0.2 }, sleep: { met: 0.9, posture: "lying", dirt: 0.1 }, nap: { met: 0.9, posture: "lying", dirt: 0.1 },
+  walk: { met: 2.8, posture: "walking", dirt: 0.4 }, transit: { met: 1.3, posture: "sitting", dirt: 0.3 }, desk_work: { met: 1.2, posture: "sitting", dirt: 0.2 },
+  class_listen: { met: 1.1, posture: "sitting", dirt: 0.2 }, study: { met: 1.1, posture: "sitting", dirt: 0.2 }, chores: { met: 2.5, posture: "standing", dirt: 2 },
+  cook: { met: 1.8, posture: "standing", dirt: 1.5 }, eat_meal: { met: 1.1, posture: "sitting", dirt: 1 }, eat_snack: { met: 1.2, posture: "sitting", dirt: 0.8 },
+  drink: { met: 1.1, posture: "standing", dirt: 0.3 }, toilet: { met: 1.1, posture: "sitting", dirt: 0.2 }, shower: { met: 1.5, posture: "standing", dirt: 0 },
+  dress: { met: 1.6, posture: "standing", dirt: 0.2 }, undress: { met: 1.6, posture: "standing", dirt: 0.2 }, shop: { met: 2.0, posture: "walking", dirt: 0.6 },
+  chat_light: { met: 1.2, posture: "standing", dirt: 0.3 }, chat_tense: { met: 1.4, posture: "standing", dirt: 0.3 }, exercise_light: { met: 4.0, posture: "active", dirt: 2 },
+  exercise_hard: { met: 6.5, posture: "active", dirt: 3 }, screen_leisure: { met: 1.0, posture: "sitting", dirt: 0.2 }, hobby: { met: 1.3, posture: "sitting", dirt: 0.5 },
+};
+// Load on the feet by posture, and on the rest of the garments.
+const CLOTHING_FOOT_LOAD = { sitting: 0.2, lying: 0, standing: 0.8, walking: 1, active: 1.5 };
+const CLOTHING_BODY_LOAD = { sitting: 1, lying: 0.5, standing: 1, walking: 1.1, active: 1.4 };
+
+const CLOTHING_COMFORT = {
+  k: 1.6, // points of discomfort per hour for a garment of discomfort 1 (before the hero's sensitivity)
+  fitLoad: { "too small": 1.2, snug: 0.45, right: 0, loose: 0.05, "too big": 0.15 },
+  tightShare: 0.5, stiffShare: 0.6, itchShare: 0.5, heelFrom: 3, heelPer: 10, heelShare: 2.5, wornOut: 0.2,
+  // Temperature: neutral = base - perInsulation * insulation - perMet * (met - 1); delta = ambient - neutral.
+  neutral: { base: 25.1, perInsulation: 9.2, perMet: 2 },
+  bodyZones: ["shoulders", "chest", "back", "upperArms", "forearms", "belly", "hips", "buttocks", "thighs", "knees", "calves"], // the zones that count for insulation
+  extremityBonus: 1.5, extremityWarm: 0.35, // each covered, warm head / neck / hands / feet warms the hero by this (°C), when it is cold
+  bedding: 1.2, // insulation of the bedding when sleeping at home
+  heat: { from: 2, per: 1.1, breathRelief: 0.4, max: 12 }, cold: { from: 2, per: 0.9, max: 12 }, stressShare: 0.15,
+  states: [[-Infinity, "freezing"], [-8, "cold"], [-4, "cool"], [-2, "comfortable"], [2, "warm"], [5, "hot"], [9, "sweltering"]], // lower edges of delta
+  dampPoints: 8, // points per hour for fully wet clothes covering the whole body
+  sweat: { from: 3, per: 0.6 },
+  // Wet and dry. `shield`: how much of the rain a garment keeps off what is under it. `absorb`: by fabric.
+  shield: { raincoat: 1, parka: 0.7, leather_jacket: 0.6, puffer: 0.5, coat: 0.4, boots: 0.6, hat: 0.3 },
+  absorb: { cotton: 1, denim: 1, wool: 1, linen: 1, blend: 0.8, knit: 1, fleece: 0.7, polyester: 0.4, nylon: 0.3, silk: 0.8, leather: 0.3, metal: 0 },
+  wetPerHour: 40, shoesWet: 0.7,
+  dryPerHour: 22, dryOutdoors: 10, dryFabric: { cotton: 0.9, denim: 0.5, wool: 0.6, linen: 1, blend: 1, knit: 0.7, fleece: 1.2, polyester: 1.5, nylon: 1.6, silk: 1, leather: 0.6, metal: 3 },
+  dryContainer: { hanger: 1, rack: 1, pile: 0.5, floor: 0.5, drawer: 0.1, bag: 0.1 }, // when not worn (chair: pile)
+  dirt: { base: 0.35, sweat: 1, mud: 2, underwearFactor: 1.6, outerFactor: 0.3 },
+  wrinkle: { sitting: 2.5, walking: 1, standing: 1, active: 1, lying: 4, wet: 1.5 },
+  smell: { sweat: 0.8, dirty: 0.5 },
+  rub: { from: 1.2, per: 4, heal: 3, healCovered: 0.4, zones: { feet: ["feet"], hips: ["hips", "buttocks"], neck: ["neck"] }, pain: 0.03, uncoveredPain: 0.4, labels: [[85, "a raw blister"], [60, "blistered"], [30, "sore"]] },
+  strainDecayLying: 0.9, // per hour lying down: what a garment strained away fades a little
+  releaseShare: 0.9, // share of the strain of an item removed that is relieved at once
+  reliefEvent: [[18, 3], [8, 2], [3, 1]], // [released points >= , intensity]
+};
