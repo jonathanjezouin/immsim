@@ -26,7 +26,8 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
 
     const idle = () => page.waitForFunction(() => !game.busy && !document.querySelector("#statusBar .spinner"), null, { timeout: 15000 });
     const play = async (text) => { await page.fill("#input", text); await page.click("#sendBtn"); await idle(); };
-    const chipIds = () => page.$$eval("#trackers .bchip", (nodes) => nodes.map((n) => n.dataset.tracker));
+    const chipIds = () => page.$$eval("#trackers .bchip", (nodes) => nodes.map((n) => n.dataset.tracker).filter((id) => !["cold", "heat", "wet", "garment", "skin"].includes(id)));
+    const clothesChipIds = () => page.$$eval("#trackers .bchip", (nodes) => nodes.map((n) => n.dataset.tracker).filter((id) => ["cold", "heat", "wet", "garment", "skin"].includes(id)));
     const shot = async (name) => { if (SHOT_DIR) { fs.mkdirSync(SHOT_DIR, { recursive: true }); await page.screenshot({ path: path.join(SHOT_DIR, name + ".png") }); } };
 
     // A fixed seed: the hero (and so the whole run) is the same every time.
@@ -77,9 +78,21 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     await page.evaluate(() => { document.getElementById("debugNumbers").checked = false; document.getElementById("debugNumbers").dispatchEvent(new Event("change")); });
     assert.doesNotMatch(await page.textContent("#trackers"), /\d/);
 
+    // Clothes panel: what is worn, how it feels, the other clothes; no numbers.
+    await page.click("#menuBtn");
+    await page.click("#clothesBtn");
+    assert.equal(await page.isVisible("#clothesPanel"), true);
+    const clothes = await page.textContent("#clothesBody");
+    assert.match(clothes, /Wearing/);
+    assert.match(clothes, /The other clothes/);
+    assert.doesNotMatch(clothes, /\d\.\d/);
+    assert.match(await page.textContent("#debugText"), /CLOTHES/);
+    await shot("clothes");
+    await page.click("#clothesCloseBtn");
+    assert.equal(await page.isVisible("#clothesPanel"), false);
     // Export, new game, import: the chips come back (the debug state is not part of the export).
     const json = await page.evaluate(() => Game.exportJson());
-    assert.equal(JSON.parse(json).version, 3);
+    assert.equal(JSON.parse(json).version, 4);
     assert.doesNotMatch(json, /debugNumbers/);
     await page.evaluate(() => Game.newGame());
     assert.deepEqual(await chipIds(), []);

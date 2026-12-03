@@ -209,19 +209,31 @@ const ClothingComfort = (() => {
   // and then through the wardrobe, for the time really elapsed. in = { body, wardrobe, segments, clockMs, rng, climate,
   // seed, place, options }. Returns { result (as Body.integrate), wardrobe, ambient (at the end) }.
   function playTurn(inp) {
-    const ambientAt = (ms) => Weather.ambient(inp.climate, inp.seed, ms, inp.place);
+    const ambientAt = (ms, place) => Weather.ambient(inp.climate, inp.seed, ms, place);
+    // `place` may be a function (segment index, segment) -> place, for a turn that changes place.
+    const placeFor = typeof inp.place === "function" ? inp.place : () => inp.place;
+    const segmentsIn = inp.segments;
     const environment = (info) => {
-      const prof = profile(inp.wardrobe, { ambient: ambientAt((info.startMs + info.endMs) / 2), activity: info.activity, hero: inp.body.hero });
+      const place = placeFor(info.segment, segmentsIn && segmentsIn[info.segment]);
+      const prof = profile(inp.wardrobe, { ambient: ambientAt((info.startMs + info.endMs) / 2, place), activity: info.activity, hero: inp.body.hero });
       return { discomfort: prof.discomfortPerHour, stress: prof.stressPerHour };
     };
     const result = Body.integrate(inp.body, inp.segments, inp.clockMs, inp.rng, Object.assign({}, inp.options, { environment }));
     let wardrobe = inp.wardrobe;
+    let sheet = inp.sheet || null;
     let t = inp.clockMs;
-    for (const seg of result.journal.segments) {
-      wardrobe = advance(wardrobe, seg.minutes, { ambientAt, activity: seg.activity, hero: inp.body.hero, startMs: t }).state;
+    result.journal.segments.forEach((seg, i) => {
+      const place = placeFor(i, seg);
+      const at = (ms) => ambientAt(ms, place);
+      if (sheet) {
+        const mid = at(t + (seg.minutes * 30000));
+        const prof = profile(wardrobe, { ambient: mid, activity: seg.activity, hero: inp.body.hero });
+        sheet = Appearance.advanceFitness(Appearance.advanceGrooming(sheet, seg.minutes, seg.activity, { sweat: prof.thermal.sweat, wet: mid.wetFactor > 0 ? 1 : 0 }), seg.minutes, seg.activity);
+      }
+      wardrobe = advance(wardrobe, seg.minutes, { ambientAt: at, activity: seg.activity, hero: inp.body.hero, startMs: t }).state;
       t += seg.minutes * 60000;
-    }
-    return { result, wardrobe, ambient: ambientAt(result.clockMs) };
+    });
+    return { result, wardrobe, sheet, ambient: ambientAt(result.clockMs, placeFor(Math.max(0, result.journal.segments.length - 1), null)) };
   }
 
   return { profile, advance, applyRelief, reliefEvent, playTurn, itemRate };

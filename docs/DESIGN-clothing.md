@@ -131,3 +131,9 @@ Requested by the owner: criteria on the beauty or ugliness of characters, the he
 5. **Physique**: declared by the AI from the setup (age, build, height) with the rest drawn by the app? *Recommended: yes.*
 6. **Pre-check call** for actions that mention an item that does not exist: yes (one more call per turn, only when the text mentions clothing) or only after-the-fact correction?
 7. **Granularity of containers**: "bedroom wardrobe / drawer / basket" (simple, a handful per place) or finer? *Recommended: simple.*
+
+### 8quater. As implemented in C6 (`clothing-turn.js`, `clothing-view.js`, `game.js`, `ui.js`)
+
+- Turn order: parse actions; apply the `before` ones at the starting place (fallback: the ending place); give relief to the body; comfort per segment (`placeForSegment`: walking and exercise are the street, transit is transit, otherwise the starting place until the last segment, which is at the ending place); AI events; the `after` actions; app events (pleasure from relief, looks reactions when the outfit/context key changed; none at the first look).
+- State: `wardrobe`, `sheet`, `climate`, `profile`, `clothingInfo`, `appearanceKey` are snapshotted per turn; export version 4; import sanitizes them (invalid wardrobe or looks sheet is rejected).
+- UI: Clothes panel from the menu, comfort chips merged with the body chips, clothes numbers in the debug view only.

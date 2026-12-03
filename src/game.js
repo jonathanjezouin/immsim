@@ -11,10 +11,14 @@
 // Body / mood (docs/DESIGN-v1-body-mood.md): the narration reports the activities and events of the turn in its footer;
 // the app integrates them into the body state (src/body.js) and the clock advances by the REAL elapsed time (a sleep can
 // be cut short).
+//
+// Clothes (docs/DESIGN-clothing.md): the first turn creates the wardrobe, the looks sheet and the climate; each turn the
+// `clothing` actions of the footer are applied, the activities are played with the comfort of the clothes and the weather,
+// the relief of what is taken off goes to the body, and the refusals come back as facts at the next turn (src/clothing-turn.js).
 
 const EXPORT_FORMAT = "immsim";
-const EXPORT_VERSION = 3;
-const IMPORTABLE_VERSIONS = [1, 2, 3]; // version 1 has no body state, version 2 has no place
+const EXPORT_VERSION = 4;
+const IMPORTABLE_VERSIONS = [1, 2, 3, 4]; // version 1 has no body state, 2 has no place, 3 has no clothes
 
 const game = {
   phase: "setup", // "setup" until the first turn exists, then "playing"
@@ -23,6 +27,12 @@ const game = {
   bible: emptyBible(),
   body: null, // body / mood state (Body), created by the first turn
   place: null, // where the hero is: { kind, name } (Place), declared by the AI every turn
+  wardrobe: null, // the clothes: items, containers, what is worn (Clothing), created by the first turn
+  sheet: null, // the looks sheet of the hero (Appearance)
+  climate: null, // { type, hemisphere } (Weather), declared in the first footer
+  profile: null, // { means, job, year, declared } used to draw the wardrobe
+  clothingInfo: null, // { refusals } of the last turn, told to the AI at the next one
+  appearanceKey: null, // outfit + context of the last turn: the hero's feelings about the look are only suggested when it changes
   seed: null, // seed of the random generator of this game
   rng: null, // the generator itself (Rng); its state is part of every snapshot
   bodyInfo: null, // { crossings, interrupted } of the last turn: "since last turn" for the next prompt
@@ -48,6 +58,12 @@ const Game = (() => {
       rng: game.rng ? game.rng.getState() : null,
       bodyInfo: clone(game.bodyInfo),
       place: clone(game.place),
+      wardrobe: game.wardrobe ? Clothing.snapshot(game.wardrobe) : null,
+      sheet: clone(game.sheet),
+      climate: clone(game.climate),
+      profile: clone(game.profile),
+      clothingInfo: clone(game.clothingInfo),
+      appearanceKey: game.appearanceKey,
     };
   }
   function restore(snap) {
@@ -58,6 +74,12 @@ const Game = (() => {
     if (rng) game.rng = rng;
     game.bodyInfo = clone(snap.bodyInfo);
     game.place = snap.place ? Place.normalize(snap.place) : null;
+    game.wardrobe = snap.wardrobe ? Clothing.restore(snap.wardrobe) : null;
+    game.sheet = snap.sheet ? clone(snap.sheet) : null;
+    game.climate = snap.climate ? Weather.climateFor(snap.climate) : null;
+    game.profile = snap.profile ? clone(snap.profile) : null;
+    game.clothingInfo = clone(snap.clothingInfo);
+    game.appearanceKey = snap.appearanceKey || null;
   }
 
   function randomSeed() { return Math.floor(Math.random() * 4294967296); }
@@ -70,15 +92,33 @@ const Game = (() => {
     game.body = Body.init(game.rng.fork("hero"), { clockMs: game.clockMs, adult: false });
   }
 
-  // What the prompts need to carry the body state and ask for segments and events.
+  // A game whose clothes are missing (a save from before the clothes existed) gets a default wardrobe and looks sheet drawn
+  // from the seed: modest means, no particular job, a temperate climate.
+  function ensureWardrobe() {
+    if (game.wardrobe || !Number.isFinite(game.clockMs)) return;
+    if (!game.rng) game.rng = Rng.create(game.seed != null ? game.seed : 0);
+    const d = new Date(game.clockMs);
+    const profile = game.profile || { means: "modest", job: "none", year: d.getUTCFullYear(), declared: {} };
+    game.profile = profile;
+    game.climate = game.climate || Weather.climateFor(null);
+    game.wardrobe = Clothing.startingWardrobe(game.rng.fork("wardrobe"), { year: profile.year, means: profile.means, job: profile.job, declared: profile.declared, hour: d.getUTCHours() + d.getUTCMinutes() / 60, place: game.place });
+    if (!game.sheet) game.sheet = Appearance.drawSheet(game.rng.fork("looks"), profile.declared, { means: profile.means, job: profile.job });
+  }
+
+  // What the prompts need to carry the body state, the place and the clothes, and to ask for segments, events and actions.
   function bodyPart(isInit) {
-    if (!isInit) ensureBody();
+    if (!isInit) { ensureBody(); ensureWardrobe(); }
+    const clothes = isInit || !game.wardrobe ? "" : ClothingProtocol.block({
+      wardrobe: game.wardrobe, place: game.place, climate: game.climate, seed: game.seed || 0, clockMs: game.clockMs, sheet: game.sheet, body: game.body,
+      job: game.profile && game.profile.job, refusals: game.clothingInfo && game.clothingInfo.refusals,
+    });
+    const withClothes = !isInit && !!game.wardrobe;
     return {
-      block: BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}) + "\n\n" + Place.block(isInit ? null : game.place),
-      jsonFields: BodyProtocol.jsonFields + Place.jsonFields,
-      formatLines: BodyProtocol.formatLines.concat(Place.formatLines),
-      initJsonFields: BodyProtocol.initJsonFields,
-      initFormatLines: BodyProtocol.initFormatLines,
+      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes].filter(Boolean).join("\n\n"),
+      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : ""),
+      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : []),
+      initJsonFields: BodyProtocol.initJsonFields + ClothingProtocol.initJsonFields,
+      initFormatLines: BodyProtocol.initFormatLines.concat(ClothingProtocol.initFormatLines),
     };
   }
 
@@ -108,35 +148,54 @@ const Game = (() => {
     return { durationMinutes: Clock.DEFAULT_DURATION_MINUTES, update: [], startMs: null, raw: null, source: "default" };
   }
 
-  // Integrates the activities and events of the turn into the body state and moves the clock by the real elapsed time.
-  function applyBody(turn, footer) {
+  // Integrates the activities, events and clothing actions of the turn into the body, the wardrobe and the looks, and moves the
+  // clock by the real elapsed time (see ClothingTurn for the order).
+  function applyBody(turn, footer, placeEnd) {
     const report = BodyProtocol.parseReport(footer.raw, footer.durationMinutes) || BodyProtocol.safeReport();
-    const result = Body.integrate(game.body, report.segments, game.clockMs, game.rng);
-    const events = Body.applyEvents(result.state, report.events, result.clockMs);
-    game.body = events.state;
+    const out = ClothingTurn.run({
+      body: game.body, wardrobe: game.wardrobe, sheet: game.sheet, place0: game.place, place1: placeEnd || game.place, climate: game.climate, seed: game.seed || 0,
+      clockMs: game.clockMs, segments: report.segments, events: report.events, actionsRaw: footer.raw && footer.raw.clothing, rng: game.rng,
+      job: game.profile && game.profile.job, lastKey: game.appearanceKey,
+    });
+    const result = out.result;
+    game.body = out.body;
+    game.wardrobe = out.wardrobe;
+    game.sheet = out.sheet;
+    game.appearanceKey = out.key;
+    game.clothingInfo = { refusals: out.clothing.refusals.slice(0, 5) };
     game.clockMs = result.clockMs;
-    game.bodyInfo = { crossings: result.crossings.concat(events.crossings), interrupted: result.interrupted };
+    game.bodyInfo = { crossings: result.crossings, interrupted: result.interrupted };
     turn.durationMinutes = result.elapsedMinutes; // the real elapsed time: a sleep can be cut short
     turn.interrupted = result.interrupted;
     turn.footer = footer.raw || null; // what the AI actually returned (kept to judge how well it follows the protocol)
     turn.footerSource = footer.source || null; // "narration", "analysis" or "default"
     turn.report = { durationMinutes: report.durationMinutes, segments: report.segments, events: report.events, warnings: report.warnings, fallback: report.fallback };
-    turn.journal = { integrate: result.journal, events: events.journal };
+    turn.journal = { integrate: result.journal, events: out.eventsJournal.ai, appEvents: out.eventsJournal.app };
+    turn.clothing = out.clothing;
     const info = BodyView.turnNotice(game.bodyInfo);
     if (info && !game.notice) setNotice("info", info);
   }
 
   async function applyEffects(turn, footer) {
+    const placeEnd = Place.normalize(footer.raw && footer.raw.place); // an unusable place keeps the previous one
     if (turn.isInit) {
       game.clockMs = footer.startMs == null ? Clock.DEFAULT_START_MS : footer.startMs;
       const adult = !!(footer.raw && footer.raw.adult === true); // when the AI does not say so, the hero is not an adult
       game.body = Body.init(game.rng.fork("hero"), { clockMs: game.clockMs, adult });
+      // The clothes: what the setup states (climate, physique, means, job) and the seed give the wardrobe, the looks and the weather.
+      const init = ClothingProtocol.parseInit(footer.raw);
+      game.place = placeEnd || null;
+      game.climate = init.climate;
+      game.profile = { means: init.means || "modest", job: init.job || "none", year: new Date(game.clockMs).getUTCFullYear(), declared: init.declared };
+      game.wardrobe = null;
+      game.sheet = null;
+      ensureWardrobe();
     } else {
       ensureBody();
+      ensureWardrobe();
     }
-    applyBody(turn, footer);
-    const place = Place.normalize(footer.raw && footer.raw.place); // an unusable place keeps the previous one
-    if (place) game.place = place;
+    applyBody(turn, footer, placeEnd);
+    if (placeEnd) game.place = placeEnd;
     turn.place = game.place ? clone(game.place) : null;
     turn.updated = footer.update.slice();
     notify();
@@ -168,7 +227,7 @@ const Game = (() => {
   // Runs one turn. Returns true on success; on failure the state is rolled back and an error notice is set.
   async function runTurn({ action, isInit }) {
     const before = snapshot();
-    const turn = { action, isInit, narration: "", durationMinutes: 0, updated: [], before, dirty: false, report: null, journal: null, interrupted: null, footer: null, footerSource: null, place: null };
+    const turn = { action, isInit, narration: "", durationMinutes: 0, updated: [], before, dirty: false, report: null, journal: null, interrupted: null, footer: null, footerSource: null, place: null, clothing: null };
     game.turns.push(turn);
     game.phase = "playing";
     setNotice(null);
@@ -325,6 +384,7 @@ const Game = (() => {
     AIClient.stopAll();
     Object.assign(game, {
       phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
+      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -343,10 +403,16 @@ const Game = (() => {
         body: game.body ? Body.snapshot(game.body) : null,
         place: game.place,
         bodyInfo: game.bodyInfo,
+        wardrobe: game.wardrobe ? Clothing.snapshot(game.wardrobe) : null,
+        sheet: game.sheet,
+        climate: game.climate,
+        profile: game.profile,
+        clothingInfo: game.clothingInfo,
+        appearanceKey: game.appearanceKey,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
-          footer: t.footer, footerSource: t.footerSource, place: t.place,
+          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing,
         })),
       },
       null,
@@ -365,6 +431,29 @@ const Game = (() => {
       ? { reason: i.reason, segment: Number.isInteger(i.segment) ? i.segment : 0, atMs: Number.isFinite(i.atMs) ? i.atMs : 0, minutesDone: Number.isFinite(i.minutesDone) ? i.minutesDone : 0, minutesPlanned: Number.isFinite(i.minutesPlanned) ? i.minutesPlanned : 0 }
       : null;
     return { crossings, interrupted };
+  }
+
+  // The clothes-related parts of a save (profile and refusals of the last turn), checked.
+  function sanitizeProfile(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    return {
+      means: typeof raw.means === "string" && CLOTHING_MEANS[raw.means] ? raw.means : "modest",
+      job: typeof raw.job === "string" && CLOTHING_JOBS[raw.job] ? raw.job : "none",
+      year: Number.isInteger(raw.year) && raw.year > 1000 && raw.year < 3000 ? raw.year : 2024,
+      declared: raw.declared && typeof raw.declared === "object" && !Array.isArray(raw.declared) ? ClothingProtocol.parseInit({ physique: raw.declared }).declared : {},
+    };
+  }
+  function sanitizeClothingInfo(raw) {
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.refusals)) return null;
+    const refusals = raw.refusals.filter((r) => r && typeof r === "object" && typeof r.reason === "string").slice(0, 5).map((r) => ({
+      action: typeof r.action === "string" ? r.action : "", ok: false, reason: r.reason, minutes: 0,
+      item: typeof r.item === "string" ? r.item : undefined, failedItem: typeof r.failedItem === "string" ? r.failedItem : undefined,
+      blockedBy: Array.isArray(r.blockedBy) ? r.blockedBy.filter((x) => typeof x === "string").slice(0, 4) : null, where: typeof r.where === "string" ? r.where : null,
+      container: typeof r.container === "string" ? r.container : undefined,
+      ref: r.ref && typeof r.ref === "object" && typeof r.ref.label === "string" ? { label: r.ref.label.slice(0, 80) } : undefined,
+      candidates: Array.isArray(r.candidates) ? r.candidates.filter((x) => typeof x === "string").slice(0, 4) : undefined,
+    }));
+    return { refusals };
   }
 
   // Throws an Error with a readable message if the file is not a valid export. Version 1 files (no body state) are accepted:
@@ -388,6 +477,16 @@ const Game = (() => {
       body = Body.sanitize(data.body);
       if (!body) throw new Error("The export has an invalid body state.");
     }
+    let wardrobe = null;
+    if (data.wardrobe !== undefined && data.wardrobe !== null) {
+      wardrobe = Clothing.sanitize(data.wardrobe);
+      if (!wardrobe) throw new Error("The export has an invalid wardrobe.");
+    }
+    let sheet = null;
+    if (data.sheet !== undefined && data.sheet !== null) {
+      sheet = Appearance.sanitize(data.sheet);
+      if (!sheet) throw new Error("The export has an invalid looks sheet.");
+    }
     const turns = data.turns.map((t, i) => {
       if (!t || typeof t.narration !== "string" || typeof t.action !== "string") throw new Error("Turn " + (i + 1) + " is invalid.");
       const b = t.before && typeof t.before === "object" ? t.before : null;
@@ -404,6 +503,20 @@ const Game = (() => {
       }
       before.bodyInfo = sanitizeBodyInfo(b && b.bodyInfo);
       before.place = Place.normalize(b && b.place);
+      before.wardrobe = null;
+      if (b && b.wardrobe !== undefined && b.wardrobe !== null) {
+        before.wardrobe = Clothing.sanitize(b.wardrobe);
+        if (!before.wardrobe) throw new Error("Turn " + (i + 1) + " has an invalid wardrobe.");
+      }
+      before.sheet = null;
+      if (b && b.sheet !== undefined && b.sheet !== null) {
+        before.sheet = Appearance.sanitize(b.sheet);
+        if (!before.sheet) throw new Error("Turn " + (i + 1) + " has an invalid looks sheet.");
+      }
+      before.climate = b && b.climate ? Weather.climateFor(b.climate) : null;
+      before.profile = sanitizeProfile(b && b.profile);
+      before.clothingInfo = sanitizeClothingInfo(b && b.clothingInfo);
+      before.appearanceKey = b && typeof b.appearanceKey === "string" ? b.appearanceKey : null;
       const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
       return {
         action: t.action,
@@ -419,6 +532,7 @@ const Game = (() => {
         footer: object(t.footer),
         footerSource: ["narration", "analysis", "default"].includes(t.footerSource) ? t.footerSource : null,
         place: Place.normalize(t.place),
+        clothing: object(t.clothing),
       };
     });
     AIClient.stopAll();
@@ -432,10 +546,29 @@ const Game = (() => {
       seed,
       rng: rng || (seed !== null ? Rng.create(seed) : null),
       bodyInfo: sanitizeBodyInfo(data.bodyInfo),
+      wardrobe,
+      sheet,
+      climate: data.climate ? Weather.climateFor(data.climate) : null,
+      profile: sanitizeProfile(data.profile),
+      clothingInfo: sanitizeClothingInfo(data.clothingInfo),
+      appearanceKey: typeof data.appearanceKey === "string" ? data.appearanceKey : null,
       turns, busy: false, status: "", notice: null,
     });
     ensureBody();
+    ensureWardrobe();
     notify();
+  }
+
+  // What the interface shows about the clothes right now: the weather, the comfort, the look. Computed, never stored.
+  function clothesNow() {
+    if (!game.wardrobe || !Number.isFinite(game.clockMs)) return null;
+    const ambient = Weather.ambient(game.climate, game.seed || 0, game.clockMs, game.place);
+    const profile = ClothingComfort.profile(game.wardrobe, { ambient, activity: "idle", hero: game.body ? game.body.hero : undefined });
+    const assessment = game.sheet ? Appearance.assess({ sheet: game.sheet, wardrobe: game.wardrobe, place: game.place, job: game.profile && game.profile.job, thermal: profile.thermal }) : null;
+    return {
+      wardrobe: game.wardrobe, place: game.place, ambient, profile, assessment, self: assessment ? Appearance.selfView(game.sheet, assessment) : null,
+      sheet: game.sheet, climate: game.climate, profile_: game.profile, lastTurn: lastTurn(),
+    };
   }
 
   // Fixes the seed of the next game (tests and replays). Has no effect once a game is running.
@@ -445,6 +578,6 @@ const Game = (() => {
 
   return {
     hooks, begin, submit, regenerateLast, deleteLast, onNarrationEdited, commitEdits: commitEditsFromButton,
-    autocompleteLast, setBibleSection, newGame, exportJson, importJson, setSeed, stop, lastTurn,
+    autocompleteLast, setBibleSection, newGame, exportJson, importJson, setSeed, stop, lastTurn, clothesNow,
   };
 })();

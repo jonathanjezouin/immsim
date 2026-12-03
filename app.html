@@ -102,6 +102,16 @@
   .bibleSection .hint { font-size: 0.78rem; color: var(--text-dim); margin-bottom: 6px; }
   .bibleSection textarea { width: 100%; min-height: 110px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.9rem; line-height: 1.4; resize: vertical; }
   .bibleNote { font-size: 0.78rem; color: var(--text-dim); }
+  #clothesPanel { position: fixed; inset: 0; z-index: 25; background: var(--bg); display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
+  #clothesPanel header { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  #clothesPanel h2 { margin: 0; font-size: 1.05rem; }
+  #clothesBody { flex: 1; overflow-y: auto; padding: 12px 14px 24px; }
+  #clothesBody h3 { margin: 16px 0 6px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+  #clothesBody p { margin: 4px 0; line-height: 1.4; }
+  #clothesBody ul { margin: 4px 0; padding-left: 18px; }
+  #clothesBody li { margin: 2px 0; }
+  #clothesBody .note { color: var(--text-dim); font-size: 0.85rem; }
+  #clothesBody .here { font-weight: 600; }
   #debugPanel { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
   #debugPanel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
   #debugPanel h2 { margin: 0; font-size: 1.05rem; }
@@ -145,6 +155,7 @@
 <div id="menu" hidden>
   <button id="exportBtn">💾 Export game (JSON)</button>
   <button id="importBtn">📂 Import game (JSON)</button>
+  <button id="clothesBtn">👔 Clothes</button>
   <button id="debugBtn">🔧 Debug view</button>
   <button id="newGameBtn">✨ New game</button>
 </div>
@@ -156,6 +167,14 @@
     <button id="bibleCloseBtn" class="iconBtn" title="Close">✕</button>
   </header>
   <div id="bibleBody"></div>
+</div>
+
+<div id="clothesPanel" hidden>
+  <header>
+    <h2>Clothes and appearance</h2>
+    <button id="clothesCloseBtn" class="iconBtn" title="Close">✕</button>
+  </header>
+  <div id="clothesBody"></div>
 </div>
 
 <div id="debugPanel" hidden>
@@ -176,6 +195,16 @@
 <script src="src/body.js"></script>
 <script src="src/body-protocol.js"></script>
 <script src="src/body-view.js"></script>
+<script src="src/weather.js"></script>
+<script src="src/clothing-data.js"></script>
+<script src="src/clothing.js"></script>
+<script src="src/clothing-wear.js"></script>
+<script src="src/clothing-comfort.js"></script>
+<script src="src/appearance-data.js"></script>
+<script src="src/appearance.js"></script>
+<script src="src/clothing-protocol.js"></script>
+<script src="src/clothing-turn.js"></script>
+<script src="src/clothing-view.js"></script>
 <script src="src/prompts.js"></script>
 <script src="src/game.js"></script>
 <script src="src/ui.js"></script>

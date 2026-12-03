@@ -80,7 +80,7 @@ const ClothingProtocol = (() => {
       const normalized = { put_on: "wear", wear: "wear", don: "wear", take_off: "remove", remove: "remove", doff: "remove", put_away: "move", move: "move", fetch: "move", adjust: "adjust", undress: "undress", dress: "dress", get_dressed: "dress", get_undressed: "undress" }[action];
       if (!normalized) { ignored.push({ reason: "unknown action", action }); continue; }
       if (actions.length >= CLOTHING_MAX_ACTIONS) { ignored.push({ reason: "too many actions", action: normalized }); continue; }
-      const a = { action: normalized };
+      const a = { action: normalized, when: typeof item.when === "string" && item.when.trim().toLowerCase() === "after" ? "after" : "before" };
       if (normalized === "dress") {
         const refs = (Array.isArray(item.items) ? item.items : item.item !== undefined ? [item.item] : []).map(itemRef).filter(Boolean).slice(0, 12);
         if (!refs.length) { ignored.push({ reason: "no items", action: normalized }); continue; }
@@ -137,10 +137,12 @@ const ClothingProtocol = (() => {
   // Returns { state, minutes, released, results: [{ action, ok, reason, minutes, ... }], refusals: [result] }.
   function applyActions(w, actions, opts) {
     const place = opts && opts.place;
+    const fallbackPlace = opts && opts.fallbackPlace; // where the hero ended up: tried when something is out of reach at the first place
     let state = w;
     let minutes = 0;
     let released = 0;
     const results = [];
+    const retry = (fn) => { let r = fn(place); if (!r.ok && r.reason === "unreachable" && fallbackPlace) { const r2 = fn(fallbackPlace); if (r2.ok) r = r2; } return r; };
     const done = (res, a, extra) => { const r = Object.assign({ action: a.action, ok: !!res.ok, reason: res.reason || null, minutes: res.minutes || 0, blockedBy: res.blockedBy || null, where: res.where || null }, extra || {}); results.push(r); if (res.ok) { state = res.state; minutes += res.minutes; released += res.released || 0; } return r; };
     for (const a of Array.isArray(actions) ? actions : []) {
       const refuse = (reason, extra) => results.push(Object.assign({ action: a.action, ok: false, reason, minutes: 0 }, extra || {}));
@@ -150,24 +152,25 @@ const ClothingProtocol = (() => {
         for (const ref of a.items) { const r = resolveItem(state, ref); if (r.id) ids.push(r.id); else bad = bad || { reason: r.reason, ref }; }
         if (bad && !ids.length) { refuse(bad.reason, { ref: bad.ref }); continue; }
         const res = a.action === "dress" ? ClothingWear.dress(state, ids, { place }) : ClothingWear.undress(state, ids, { place });
+        if (fallbackPlace) { const again = a.action === "dress" ? ClothingWear.dress(res.state, ids, { place: fallbackPlace }) : null; if (again && again.minutes > 0) { res.state = again.state; res.minutes += again.minutes; res.results = res.results.map((x) => (x.ok ? x : (again.results.find((y) => y.id === x.id) || x))); res.ok = res.results.every((x) => x.ok); } }
         const failed = res.results.find((x) => !x.ok);
         state = res.state; minutes += res.minutes; released += res.released || 0;
         results.push({ action: a.action, ok: res.ok && !bad, reason: failed ? failed.reason : bad ? bad.reason : null, minutes: res.minutes, ids, blockedBy: failed ? failed.blockedBy : null, failedItem: failed ? failed.id : null });
         continue;
       }
-      if (a.action === "undress") { const res = ClothingWear.undress(state, a.which, { place }); const failed = res.results.find((x) => !x.ok); state = res.state; minutes += res.minutes; released += res.released || 0; results.push({ action: "undress", ok: res.ok, reason: failed ? failed.reason : null, minutes: res.minutes, blockedBy: failed ? failed.blockedBy : null, failedItem: failed ? failed.id : null }); continue; }
+      if (a.action === "undress") { const res = ClothingWear.undress(state, a.which, { place: fallbackPlace && !place ? fallbackPlace : place }); const failed = res.results.find((x) => !x.ok); state = res.state; minutes += res.minutes; released += res.released || 0; results.push({ action: "undress", ok: res.ok, reason: failed ? failed.reason : null, minutes: res.minutes, blockedBy: failed ? failed.blockedBy : null, failedItem: failed ? failed.id : null }); continue; }
       const found = resolveItem(state, a.item);
       if (!found.id) { refuse(found.reason, { ref: a.item, candidates: found.candidates }); continue; }
-      if (a.action === "wear") done(ClothingWear.wear(state, found.id, { place }), a, { item: found.id });
+      if (a.action === "wear") done(retry((pl) => ClothingWear.wear(state, found.id, { place: pl })), a, { item: found.id });
       else if (a.action === "adjust") done(ClothingWear.adjust(state, found.id, a.key, a.value), a, { item: found.id, key: a.key });
       else if (a.action === "remove") {
         let to;
         if (a.to) { const c = resolveContainer(state, a.to); if (!c.id) { refuse("unknown_container", { ref: a.to, item: found.id }); continue; } to = c.id; }
-        done(ClothingWear.remove(state, found.id, { place, to }), a, { item: found.id });
+        done(retry((pl) => ClothingWear.remove(state, found.id, { place: pl, to })), a, { item: found.id });
       } else if (a.action === "move") {
         const c = resolveContainer(state, a.to);
         if (!c.id) { refuse("unknown_container", { ref: a.to, item: found.id }); continue; }
-        done(ClothingWear.move(state, found.id, c.id, { place }), a, { item: found.id, container: c.id });
+        done(retry((pl) => ClothingWear.move(state, found.id, c.id, { place: pl })), a, { item: found.id, container: c.id });
       }
     }
     return { state, minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10, results, refusals: results.filter((r) => !r.ok) };
@@ -302,7 +305,7 @@ const ClothingProtocol = (() => {
   // Footer additions (see src/prompts.js).
   const jsonFields = ', "clothing": [{"action": <action>, "item": <id>}]';
   const formatLines = [
-    "- clothing: the changes of clothes of your paragraph, in order (0 to " + CLOTHING_MAX_ACTIONS + " entries; [] if none). action is one of: wear (put on the item), remove (take the item off; optional \"to\": a container id), move (put the item in the container \"to\"), adjust (\"key\" and \"value\": buttons closed|open, sleeves down|rolled, tucked true|false), undress (\"which\": clothes or all), dress (\"items\": a list of ids). Use only the ids shown in the lists.",
+    "- clothing: the changes of clothes of your paragraph, in order (0 to " + CLOTHING_MAX_ACTIONS + " entries; [] if none). action is one of: wear (put on the item), remove (take the item off; optional \"to\": a container id), move (put the item in the container \"to\"), adjust (\"key\" and \"value\": buttons closed|open, sleeves down|rolled, tucked true|false), undress (\"which\": clothes or all), dress (\"items\": a list of ids). Use only the ids shown in the lists. Entries are applied before the activities of the turn; add \"when\": \"after\" for a change that happens at the end of them (taking a coat off on arrival).",
   ];
   const initJsonFields = ', "climate": <climate>, "physique": {"age": <number>, "build": <build>, "heightCm": <number>, "presentation": <presentation>, "looks": <word>}, "means": <means>, "job": <job>';
   const initFormatLines = [

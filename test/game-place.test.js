@@ -61,13 +61,13 @@ test("delete, regenerate and edit restore the place from before the turn", async
   assert.equal(env.game.place.kind, "home");
 });
 
-test("export version 3 carries the place; versions 1 and 2 import without one", async () => {
+test("export carries the place; versions 1, 2 and 3 import without one", async () => {
   const env = setup({ NARRATION: [init(), turn("I go to work.", { place: { kind: "work", name: "the office" } })] });
   await env.Game.begin("A quiet town.");
   await env.Game.submit("I leave.");
   const json = env.Game.exportJson();
   const data = JSON.parse(json);
-  assert.equal(data.version, 3);
+  assert.equal(data.version, 4);
   assert.deepEqual(data.place, { kind: "work", name: "the office" });
   assert.deepEqual(data.turns[1].place, { kind: "work", name: "the office" });
   assert.deepEqual(data.turns[1].before.place, { kind: "home", name: "the bedroom" });
@@ -75,7 +75,7 @@ test("export version 3 carries the place; versions 1 and 2 import without one", 
   copy.Game.importJson(json);
   assert.deepEqual(plain(copy.game.place), { kind: "work", name: "the office" });
   assert.deepEqual(plain(copy.game.turns), plain(env.game.turns));
-  for (const version of [1, 2]) {
+  for (const version of [1, 2, 3]) {
     const old = JSON.parse(json);
     old.version = version;
     delete old.place;

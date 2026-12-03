@@ -1,0 +1,118 @@
+// One turn of clothes (docs/DESIGN-clothing.md, milestone C6): puts together what the clothing modules do during a turn.
+// Pure logic (no DOM, no AI call); the game calls `run` once per turn. Depends on body.js, clothing-protocol.js,
+// clothing-comfort.js, weather.js, appearance.js.
+//
+// Order of a turn:
+//   1. the clothing actions of the footer marked "before" (the default) are applied, at the place where the hero was
+//      (or where the hero ended up, for what is out of reach at the first);
+//   2. the relief of what was taken off is given to the body;
+//   3. the activities are played through the body with the comfort of the clothes and the weather, and the wardrobe and
+//      the looks (grooming, fitness) move on by the time really spent;
+//   4. the events reported by the AI are applied;
+//   5. the actions marked "after" are applied, and their relief given;
+//   6. the events of the app: the pleasure of a relief, and the feelings about the appearance when the outfit or the
+//      context has changed since last time.
+
+const ClothingTurn = (() => {
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const ACTIVE_OUTDOORS = ["walk", "exercise_light", "exercise_hard"];
+
+  // The place of the hero for a segment of a turn that may change place. A walk or a run is outdoors, a ride is in transit;
+  // otherwise the hero is where the turn began, except in the last segment, where the hero is where the turn ended.
+  function placeForSegment(place0, place1, index, count, activity) {
+    if (!place1 || Place.same(place0, place1)) return place0;
+    if (ACTIVE_OUTDOORS.includes(activity)) return { kind: "street", name: "on the way" };
+    if (activity === "transit") return { kind: "transit", name: "on the way" };
+    return index < count - 1 ? place0 : place1;
+  }
+
+  // A signature of what is worn (and how it is adjusted): when it changes, the hero looks at themselves again.
+  function outfitKey(w, contextId) {
+    const ids = [...new Set(Object.values(w.worn))].sort();
+    return contextId + "|" + ids.map((id) => id + JSON.stringify(w.items[id].adj || {})).join(",");
+  }
+
+  // inp = { body, wardrobe, sheet, place0, place1, climate, seed, clockMs, segments, events (clean, from BodyProtocol),
+  //   actionsRaw (the `clothing` of the footer), rng, job, company, lastKey, options (for Body.integrate) }.
+  // Returns { body (new), result (as Body.integrate, crossings merged), wardrobe, sheet, key, clothing: { actions, ignored,
+  //   refusals, results, minutes, released, relief, appearance, events }, ambient }.
+  function run(inp) {
+    const place0 = inp.place0 || null;
+    const place1 = inp.place1 || place0;
+    const parsed = ClothingProtocol.parseActions(inp.actionsRaw);
+    const before = parsed.actions.filter((a) => a.when !== "after");
+    const after = parsed.actions.filter((a) => a.when === "after");
+    const results = [];
+    let minutes = 0;
+    let released = 0;
+    let body = Body.restore(Body.snapshot(inp.body));
+    let relief = 0;
+
+    // 1-2. before the activities
+    const r1 = ClothingProtocol.applyActions(inp.wardrobe, before, { place: place0, fallbackPlace: place1 });
+    results.push(...r1.results);
+    minutes += r1.minutes;
+    released += r1.released;
+    relief += ClothingComfort.applyRelief(body, r1.released).relieved;
+
+    // 3. the activities
+    const count = (inp.segments || []).length;
+    const played = ClothingComfort.playTurn({
+      body, wardrobe: r1.state, sheet: inp.sheet, segments: inp.segments, clockMs: inp.clockMs, rng: inp.rng, climate: inp.climate, seed: inp.seed,
+      place: (i, seg) => placeForSegment(place0, place1, i, count, seg ? seg.activity : (inp.segments[i] || {}).activity),
+      options: inp.options,
+    });
+    const result = played.result;
+    const crossings = result.crossings.slice();
+
+    // 4. the events of the AI
+    const ev = Body.applyEvents(result.state, inp.events || [], result.clockMs);
+    body = ev.state;
+    crossings.push(...ev.crossings);
+
+    // 5. after the activities
+    const r2 = ClothingProtocol.applyActions(played.wardrobe, after, { place: place1, fallbackPlace: place0 });
+    results.push(...r2.results);
+    minutes += r2.minutes;
+    released += r2.released;
+    const relief2 = ClothingComfort.applyRelief(body, r2.released);
+    relief += relief2.relieved;
+
+    // 6. the events of the app
+    const wardrobe = r2.state;
+    const ambient = played.ambient;
+    const context = Appearance.contextFor(place1, { job: inp.job, company: inp.company });
+    const key = outfitKey(wardrobe, context.id);
+    const appEvents = [];
+    const reliefEvent = ClothingComfort.reliefEvent(relief); // `relief` is what the body actually relieved, as in ClothingComfort.applyRelief
+    if (reliefEvent) appEvents.push({ type: reliefEvent.type, intensity: reliefEvent.intensity });
+    let appearance = null;
+    if (played.sheet) {
+      const prof = ClothingComfort.profile(wardrobe, { ambient, activity: "idle", hero: body.hero });
+      const assessment = Appearance.assess({ sheet: played.sheet, wardrobe, place: place1, job: inp.job, company: inp.company, thermal: prof.thermal });
+      const self = Appearance.selfView(played.sheet, assessment);
+      // The hero reacts to a change of outfit or context, not to the very first look nor to the same look turn after turn.
+      const changed = inp.lastKey !== null && inp.lastKey !== undefined && key !== inp.lastKey;
+      appearance = { context: assessment.context, tags: assessment.tags.slice(0, 4), overall: assessment.overall, self: self.label, changed };
+      if (changed) for (const e of Appearance.selfEvents(played.sheet, assessment)) appEvents.push({ type: e.type, intensity: e.intensity });
+    }
+    let appResult = null;
+    if (appEvents.length) {
+      appResult = Body.applyEvents(body, appEvents, result.clockMs);
+      body = appResult.state;
+      crossings.push(...appResult.crossings);
+    }
+    const merged = Object.assign({}, result, { state: body, crossings });
+    return {
+      body, result: merged, wardrobe, sheet: played.sheet, key, ambient,
+      eventsJournal: { ai: ev.journal, app: appResult ? appResult.journal : null },
+      clothing: {
+        actions: parsed.actions.map((a) => ({ action: a.action, when: a.when })), ignored: parsed.ignored, results,
+        refusals: results.filter((r) => !r.ok), minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10,
+        relieved: Math.round(relief * 10) / 10, appearance, appEvents,
+      },
+    };
+  }
+
+  return { run, placeForSegment, outfitKey };
+})();

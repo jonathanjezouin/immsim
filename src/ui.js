@@ -13,6 +13,7 @@ const UI = (() => {
   let bibleOpen = false;
   let debugOpen = false;
   let debugNumbers = false; // numbers on the chips (debug only, never saved)
+  let clothesOpen = false;
   let selectedChip = null; // the tracker whose phrase is shown under the top bar
 
   function $(id) { return document.getElementById(id); }
@@ -26,7 +27,7 @@ const UI = (() => {
   function init() {
     for (const id of ["clock", "clockDay", "clockTime", "trackers", "shortcuts", "story", "statusBar", "input", "sendBtn", "regenBtn",
       "deleteBtn", "stopBtn", "menu", "menuBtn", "bibleBtn", "biblePanel", "bibleBody", "bibleCloseBtn", "exportBtn", "importBtn",
-      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
+      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesPanel", "clothesBody", "clothesCloseBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
 
     Game.hooks.onChange = render;
     Game.hooks.onStream = updateStreaming;
@@ -51,6 +52,8 @@ const UI = (() => {
     el.bibleBtn.addEventListener("click", () => { bibleOpen = true; renderBible(); el.biblePanel.hidden = false; });
     el.bibleCloseBtn.addEventListener("click", () => { bibleOpen = false; el.biblePanel.hidden = true; });
 
+    el.clothesBtn.addEventListener("click", () => { el.menu.hidden = true; clothesOpen = true; renderClothes(); el.clothesPanel.hidden = false; });
+    el.clothesCloseBtn.addEventListener("click", () => { clothesOpen = false; el.clothesPanel.hidden = true; });
     el.debugBtn.addEventListener("click", () => { el.menu.hidden = true; debugOpen = true; renderDebug(); el.debugPanel.hidden = false; });
     el.debugCloseBtn.addEventListener("click", () => { debugOpen = false; el.debugPanel.hidden = true; });
     el.debugNumbers.addEventListener("change", () => { debugNumbers = el.debugNumbers.checked; renderTrackers(); });
@@ -69,11 +72,13 @@ const UI = (() => {
     renderShortcutsVisibility();
     if (bibleOpen && !el.biblePanel.contains(document.activeElement)) renderBible();
     if (debugOpen) renderDebug();
+    if (clothesOpen) renderClothes();
   }
 
   // The chips of the top bar: only what the hero feels (signifiers), never numbers (unless the debug option is on).
   function renderTrackers() {
-    const chips = BodyView.chips(game.body, game.bodyInfo, { numbers: debugNumbers });
+    const now = Game.clothesNow();
+    const chips = BodyView.chips(game.body, game.bodyInfo, { numbers: debugNumbers }).concat(now ? ClothingView.chips(now.wardrobe, now.profile) : []);
     el.trackers.textContent = "";
     for (const chip of chips) {
       const text = `${chip.icon} ${chip.name}${debugNumbers ? " " + chip.value : ""}${BodyView.arrow(chip.trend)}`;
@@ -93,7 +98,39 @@ const UI = (() => {
     el.debugText.textContent = BodyView.debugText({
       body: game.body, bodyInfo: game.bodyInfo, seed: game.seed, rngState: game.rng ? game.rng.getState() : null,
       clockMs: game.clockMs, lastTurn: Game.lastTurn(),
-    });
+    }) + "\n\n" + ClothingView.debugText(clothesData());
+  }
+
+  function clothesData() {
+    const now = Game.clothesNow();
+    return now || { wardrobe: null };
+  }
+
+  // The Clothes panel: what the hero wears, how it feels, how it looks, and where the other clothes are. Phrases only.
+  function renderClothes() {
+    const now = Game.clothesNow();
+    el.clothesBody.textContent = "";
+    if (!now) { el.clothesBody.append(make("p", "note", "The clothes are created by the first turn.")); return; }
+    const data = ClothingView.panel(now);
+    const section = (title) => el.clothesBody.append(make("h3", "", title));
+    if (data.weather) { section("Weather"); el.clothesBody.append(make("p", "", data.weather)); }
+    section("Wearing");
+    const ul = make("ul");
+    for (const w of data.wearing) ul.append(make("li", "", w.label + (w.notes.length ? " (" + w.notes.join(", ") + ")" : "")));
+    if (!data.wearing.length) ul.append(make("li", "", "nothing"));
+    el.clothesBody.append(ul);
+    for (const line of data.exposure) el.clothesBody.append(make("p", "note", line));
+    if (data.comfort.length) { section("How it feels"); el.clothesBody.append(make("p", "", data.comfort.join("; ") + ".")); }
+    if (data.appearance.length) { section("How it looks"); for (const line of data.appearance) el.clothesBody.append(make("p", "", line)); }
+    section("The other clothes");
+    for (const c of data.containers) {
+      if (c.items.length === 0) continue;
+      const row = make("p", c.here ? "here" : "note", `${c.name}${c.here ? "" : " (not here)"}`);
+      el.clothesBody.append(row);
+      const list = make("ul");
+      for (const i of c.items) list.append(make("li", c.here ? "" : "note", i.label + (i.notes.length ? " (" + i.notes.join(", ") + ")" : "")));
+      el.clothesBody.append(list);
+    }
   }
 
   function renderClock() {

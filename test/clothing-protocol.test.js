@@ -86,8 +86,10 @@ test("a clean footer gives clean actions", () => {
   ]);
   assert.deepEqual(plain(r.ignored), []);
   assert.deepEqual(plain(r.actions.map((a) => a.action)), ["remove", "wear", "move", "adjust", "undress", "dress"]);
-  assert.deepEqual(plain(r.actions[0]), { action: "remove", item: { id: "i4" }, to: { id: "c_chair" } });
-  assert.deepEqual(plain(r.actions[3]), { action: "adjust", item: { id: "i4" }, key: "sleeves", value: "rolled" });
+  assert.deepEqual(plain(r.actions[0]), { action: "remove", when: "before", item: { id: "i4" }, to: { id: "c_chair" } });
+  assert.deepEqual(plain(r.actions[3]), { action: "adjust", when: "before", item: { id: "i4" }, key: "sleeves", value: "rolled" });
+  assert.equal(ClothingProtocol.parseActions([{ action: "remove", item: "i1", when: "After" }]).actions[0].when, "after");
+  assert.equal(ClothingProtocol.parseActions([{ action: "remove", item: "i1", when: "yesterday" }]).actions[0].when, "before");
   assert.equal(r.actions[4].which, "all");
   assert.deepEqual(plain(r.actions[5].items), [{ id: "i1" }, { id: "i2" }, { id: "i3" }]);
 });
