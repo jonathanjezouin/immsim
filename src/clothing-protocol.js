@@ -1,0 +1,315 @@
+// Clothing protocol with the AI (docs/DESIGN-clothing.md §8, milestone C5): the prompt block that carries the clothes, the
+// weather, the comfort and the appearance to the narration; the footer fields (`clothing` actions and, at the start,
+// `climate`, `physique`, `means`, `job`); the tolerant reading of the reply; the application of the actions to the wardrobe
+// with the refusal reasons that come back to the AI as facts at the next turn. Pure logic, no AI call.
+// Depends on clothing.js, clothing-wear.js, clothing-comfort.js, weather.js, appearance.js. Not wired into the game yet (C6).
+//
+// The AI never invents a garment: it sees the garments with their ids, tells what happened in a closed vocabulary, and
+// whatever it says that cannot be done is refused and told back ("the black dress is not in the flat").
+
+const CLOTHING_ACTIONS = ["wear", "remove", "move", "adjust", "undress", "dress"]; // available now; wash, iron, repair, buy, discard come with C7-C8
+const CLOTHING_MAX_ACTIONS = 8;
+const CLOTHING_MAX_LISTED = 40; // garments listed with ids in the prompt (what is worn is always listed)
+const CLOTHING_MAX_REFUSALS = 5;
+const CLOTHING_PLACE_NAMES = { home: "home" };
+
+const ClothingProtocol = (() => {
+  const typeOf = (w, id) => CLOTHING_TYPE_BY_ID[w.items[id].type];
+  const wornIds = (w) => [...new Set(Object.values(w.worn))];
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+
+  // ---- Reading references ----
+
+  // Any value the AI may give for an item -> a clean id ("i12"), a label to look up, or null.
+  //   12, "12", "i12", "[i12]", "I12" -> "i12"; any other text -> { label }.
+  function itemRef(raw) {
+    if (typeof raw === "number" && Number.isInteger(raw) && raw >= 0) return { id: "i" + raw };
+    if (typeof raw !== "string") return null;
+    const text = raw.trim();
+    if (!text) return null;
+    const m = /^\[?\s*i?(\d+)\s*\]?$/i.exec(text);
+    if (m) return { id: "i" + m[1] };
+    return { label: text.slice(0, 80) };
+  }
+
+  const containerRef = (raw) => {
+    if (typeof raw !== "string" || !raw.trim()) return null;
+    const t = raw.trim().replace(/^\[|\]$/g, "").slice(0, 60);
+    return /^c_[\w:.\- ]+$/i.test(t) ? { id: t.toLowerCase() } : { label: t };
+  };
+
+  // Finds the item the AI means among the garments of the wardrobe. Returns { id } or { reason, candidates? }.
+  function resolveItem(w, ref) {
+    if (!ref) return { reason: "unknown_item" };
+    if (ref.id) return w.items[ref.id] ? { id: ref.id } : { reason: "unknown_item" };
+    const wanted = norm(ref.label);
+    if (!wanted) return { reason: "unknown_item" };
+    const all = Object.keys(w.items);
+    const exact = all.filter((id) => norm(Clothing.label(w.items[id])) === wanted);
+    // then the same kind of garment ("shirt", "the grey jumper"), then any label that contains the words
+    const sameType = all.filter((id) => {
+      const it = w.items[id];
+      const t = CLOTHING_TYPE_BY_ID[it.type];
+      return wanted === norm(t.name) || wanted === norm(`${it.colour} ${t.name}`) || wanted === norm(`${it.colour} ${CLOTHING_FABRICS[it.fabric].name} ${t.name}`);
+    });
+    const loose = all.filter((id) => norm(Clothing.label(w.items[id])).includes(wanted));
+    const found = exact.length ? exact : sameType.length ? sameType : loose;
+    if (found.length === 1) return { id: found[0] };
+    if (found.length > 1) return { reason: "ambiguous", candidates: found.slice(0, 4) };
+    return { reason: "unknown_item" };
+  }
+
+  function resolveContainer(w, ref) {
+    if (!ref) return { reason: "unknown_container" };
+    if (ref.id) return w.containers[ref.id] ? { id: ref.id } : { reason: "unknown_container" };
+    const wanted = norm(ref.label).replace(/^(the|my|a) /, "");
+    const found = Object.keys(w.containers).filter((id) => norm(w.containers[id].name) === wanted || norm(w.containers[id].name).includes(wanted));
+    return found.length === 1 ? { id: found[0] } : { reason: "unknown_container" };
+  }
+
+  // ---- Reading the footer ----
+
+  // The `clothing` field of a footer -> { actions, ignored }. Never throws. At most CLOTHING_MAX_ACTIONS actions are kept.
+  function parseActions(raw) {
+    const actions = [];
+    const ignored = [];
+    const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : [];
+    for (const item of list) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) { ignored.push({ reason: "not an object" }); continue; }
+      const action = typeof item.action === "string" ? item.action.trim().toLowerCase().replace(/[\s-]+/g, "_") : "";
+      const normalized = { put_on: "wear", wear: "wear", don: "wear", take_off: "remove", remove: "remove", doff: "remove", put_away: "move", move: "move", fetch: "move", adjust: "adjust", undress: "undress", dress: "dress", get_dressed: "dress", get_undressed: "undress" }[action];
+      if (!normalized) { ignored.push({ reason: "unknown action", action }); continue; }
+      if (actions.length >= CLOTHING_MAX_ACTIONS) { ignored.push({ reason: "too many actions", action: normalized }); continue; }
+      const a = { action: normalized };
+      if (normalized === "dress") {
+        const refs = (Array.isArray(item.items) ? item.items : item.item !== undefined ? [item.item] : []).map(itemRef).filter(Boolean).slice(0, 12);
+        if (!refs.length) { ignored.push({ reason: "no items", action: normalized }); continue; }
+        a.items = refs;
+      } else if (normalized === "undress") {
+        a.which = ["all", "everything", "naked", "nude"].includes(String(item.which || item.item || "").toLowerCase()) ? "all" : "clothes";
+        const refs = Array.isArray(item.items) ? item.items.map(itemRef).filter(Boolean).slice(0, 12) : [];
+        if (refs.length) { a.items = refs; delete a.which; }
+      } else {
+        const ref = itemRef(item.item);
+        if (!ref) { ignored.push({ reason: "no item", action: normalized }); continue; }
+        a.item = ref;
+        if (normalized === "move" || (normalized === "remove" && item.to !== undefined)) {
+          const to = containerRef(item.to);
+          if (to) a.to = to;
+          else if (normalized === "move") { ignored.push({ reason: "no destination", action: normalized }); continue; }
+        }
+        if (normalized === "adjust") {
+          const key = typeof item.key === "string" ? item.key.trim().toLowerCase() : "";
+          let value = item.value;
+          if (value === "true") value = true;
+          if (value === "false") value = false;
+          if (typeof value === "string") value = value.trim().toLowerCase();
+          if (!key || !(typeof value === "string" || typeof value === "boolean")) { ignored.push({ reason: "no adjustment", action: normalized }); continue; }
+          a.key = key;
+          a.value = value;
+        }
+      }
+      actions.push(a);
+    }
+    return { actions, ignored };
+  }
+
+  // The fields declared in the first footer, validated: { climate, declared, means, job }. Never throws.
+  function parseInit(raw) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    const phys = r.physique && typeof r.physique === "object" ? r.physique : {};
+    const declared = {};
+    if (Number.isFinite(phys.age)) declared.age = Math.min(100, Math.max(5, Math.round(phys.age)));
+    if (typeof phys.build === "string" && CLOTHING_BUILDS[phys.build.trim().toLowerCase()]) declared.build = phys.build.trim().toLowerCase();
+    if (Number.isFinite(phys.heightCm)) declared.heightCm = Math.min(220, Math.max(100, Math.round(phys.heightCm)));
+    if (typeof phys.presentation === "string" && CLOTHING_PRESENTATIONS.includes(phys.presentation.trim().toLowerCase())) declared.presentation = phys.presentation.trim().toLowerCase();
+    if (typeof phys.looks === "string" && APPEARANCE_DECLARED_SHIFT[phys.looks.trim().toLowerCase()] !== undefined) declared.looks = phys.looks.trim().toLowerCase();
+    if (typeof phys.selfEsteem === "string" && phys.selfEsteem.trim()) declared.selfEsteem = phys.selfEsteem.trim().toLowerCase().slice(0, 20);
+    const means = typeof r.means === "string" && CLOTHING_MEANS[r.means.trim().toLowerCase()] ? r.means.trim().toLowerCase() : null;
+    const job = typeof r.job === "string" && CLOTHING_JOBS[r.job.trim().toLowerCase()] ? r.job.trim().toLowerCase() : null;
+    return { climate: Weather.climateFor(r.climate !== undefined ? { type: r.climate, hemisphere: r.hemisphere } : null), declared, means, job };
+  }
+
+  // ---- Applying the actions ----
+
+  // Applies the actions of a turn to the wardrobe, in order. Each is checked by ClothingWear; a refusal changes nothing and
+  // is reported, and the next actions go on. place = the hero's place (reach depends on it).
+  // Returns { state, minutes, released, results: [{ action, ok, reason, minutes, ... }], refusals: [result] }.
+  function applyActions(w, actions, opts) {
+    const place = opts && opts.place;
+    let state = w;
+    let minutes = 0;
+    let released = 0;
+    const results = [];
+    const done = (res, a, extra) => { const r = Object.assign({ action: a.action, ok: !!res.ok, reason: res.reason || null, minutes: res.minutes || 0, blockedBy: res.blockedBy || null, where: res.where || null }, extra || {}); results.push(r); if (res.ok) { state = res.state; minutes += res.minutes; released += res.released || 0; } return r; };
+    for (const a of Array.isArray(actions) ? actions : []) {
+      const refuse = (reason, extra) => results.push(Object.assign({ action: a.action, ok: false, reason, minutes: 0 }, extra || {}));
+      if (a.action === "dress" || (a.action === "undress" && a.items)) {
+        const ids = [];
+        let bad = null;
+        for (const ref of a.items) { const r = resolveItem(state, ref); if (r.id) ids.push(r.id); else bad = bad || { reason: r.reason, ref }; }
+        if (bad && !ids.length) { refuse(bad.reason, { ref: bad.ref }); continue; }
+        const res = a.action === "dress" ? ClothingWear.dress(state, ids, { place }) : ClothingWear.undress(state, ids, { place });
+        const failed = res.results.find((x) => !x.ok);
+        state = res.state; minutes += res.minutes; released += res.released || 0;
+        results.push({ action: a.action, ok: res.ok && !bad, reason: failed ? failed.reason : bad ? bad.reason : null, minutes: res.minutes, ids, blockedBy: failed ? failed.blockedBy : null, failedItem: failed ? failed.id : null });
+        continue;
+      }
+      if (a.action === "undress") { const res = ClothingWear.undress(state, a.which, { place }); const failed = res.results.find((x) => !x.ok); state = res.state; minutes += res.minutes; released += res.released || 0; results.push({ action: "undress", ok: res.ok, reason: failed ? failed.reason : null, minutes: res.minutes, blockedBy: failed ? failed.blockedBy : null, failedItem: failed ? failed.id : null }); continue; }
+      const found = resolveItem(state, a.item);
+      if (!found.id) { refuse(found.reason, { ref: a.item, candidates: found.candidates }); continue; }
+      if (a.action === "wear") done(ClothingWear.wear(state, found.id, { place }), a, { item: found.id });
+      else if (a.action === "adjust") done(ClothingWear.adjust(state, found.id, a.key, a.value), a, { item: found.id, key: a.key });
+      else if (a.action === "remove") {
+        let to;
+        if (a.to) { const c = resolveContainer(state, a.to); if (!c.id) { refuse("unknown_container", { ref: a.to, item: found.id }); continue; } to = c.id; }
+        done(ClothingWear.remove(state, found.id, { place, to }), a, { item: found.id });
+      } else if (a.action === "move") {
+        const c = resolveContainer(state, a.to);
+        if (!c.id) { refuse("unknown_container", { ref: a.to, item: found.id }); continue; }
+        done(ClothingWear.move(state, found.id, c.id, { place }), a, { item: found.id, container: c.id });
+      }
+    }
+    return { state, minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10, results, refusals: results.filter((r) => !r.ok) };
+  }
+
+  // ---- Facts for the prompt ----
+
+  const label = (w, id) => (w.items[id] ? Clothing.label(w.items[id]) : "a garment");
+  // "are" for things that come in pairs or plurals (jeans, trousers, shoes, socks), "is" for the rest.
+  const isAre = (w, id) => { const n = w.items[id] ? CLOTHING_TYPE_BY_ID[w.items[id].type].name : ""; return /s$/.test(n) && !/(ss|dress)$/.test(n) ? "are" : "is"; };
+  const placeName = (key) => (key === "home" ? "at home" : key === "carried" ? "in the bag" : `at ${String(key).split(":")[1] || "another place"}`);
+
+  // One sentence per refusal, to tell the AI what could not be done at the last turn (no ids, no numbers).
+  function refusalsToPrompt(w, refusals) {
+    const out = [];
+    for (const r of (refusals || []).slice(0, CLOTHING_MAX_REFUSALS)) {
+      const what = r.item && w.items[r.item] ? label(w, r.item) : r.failedItem && w.items[r.failedItem] ? label(w, r.failedItem) : r.ref && r.ref.label ? `"${r.ref.label}"` : "that garment";
+      const blockers = (r.blockedBy || []).filter((id) => w.items[id]).map((id) => label(w, id)).slice(0, 2).join(" and ");
+      let text;
+      switch (r.reason) {
+        case "unknown_item": text = `There is no garment ${r.ref && r.ref.label ? `called "${r.ref.label}"` : "like that"} among the hero's clothes.`; break;
+        case "ambiguous": text = `"${r.ref && r.ref.label}" could mean several garments: ${(r.candidates || []).filter((id) => w.items[id]).map((id) => label(w, id)).join(", ")}.`; break;
+        case "unreachable": {
+          const c = r.container && w.containers[r.container];
+          const where = r.where || (c && c.place);
+          text = `The ${what} is ${where ? placeName(where) : "elsewhere"}, out of reach here.`;
+          break;
+        }
+        case "slot_taken": text = `The ${what} could not be put on: ${blockers || "something else"} is already worn there.`; break;
+        case "covered_by": text = `The ${what} could not be put on or taken off: ${blockers || "something"} is over it.`; break;
+        case "cannot_clear": text = `The ${what} could not be changed: ${blockers || "something"} is in the way.`; break;
+        case "already_worn": text = `The ${what} is already worn.`; break;
+        case "not_worn": text = `The ${what} is not worn.`; break;
+        case "worn_item": text = `The ${what} is worn: it must be taken off first.`; break;
+        case "full": text = "There is no room left there."; break;
+        case "same_container": text = `The ${what} is already there.`; break;
+        case "unknown_container": text = "There is no such place to put it."; break;
+        case "not_adjustable": text = `The ${what} cannot be adjusted that way.`; break;
+        case "bad_value": text = `The ${what} cannot be adjusted that way.`; break;
+        default: text = r.item || r.failedItem ? `The ${what} could not be handled.` : "That could not be done.";
+      }
+      out.push(text);
+    }
+    return out;
+  }
+
+  const COMFORT_WORDS = ["slightly uncomfortable", "uncomfortable", "painful"];
+  const THERMAL_WORDS = { freezing: "freezing", cold: "cold", cool: "a bit cool", warm: "warm", hot: "hot", sweltering: "sweltering hot" };
+
+  // The comfort of the clothes as facts: garments that hurt, cold or heat, wet clothes, sore skin. No numbers.
+  function comfortFacts(w, profile) {
+    const facts = [];
+    for (const n of profile.itemNotes) if (w.items[n.id]) facts.push(`the ${label(w, n.id)} ${isAre(w, n.id)} ${COMFORT_WORDS[n.level - 1]}`);
+    if (THERMAL_WORDS[profile.thermal.state]) facts.push(`the hero is ${THERMAL_WORDS[profile.thermal.state]}`);
+    if (profile.dampPerHour > 1) facts.push("some of the clothes are wet");
+    for (const zone of Object.keys(profile.skin)) {
+      const plural = zone !== "neck";
+      const state = profile.skin[zone];
+      facts.push(state === "a raw blister" ? `the ${zone} ${plural ? "have" : "has"} a raw blister` : `the ${zone} ${plural ? "are" : "is"} ${state}`);
+    }
+    return facts;
+  }
+
+  const EXPOSURE_WORDS = { nude: "The hero is not wearing anything.", underwear: "The hero is in underwear.", partly_clothed: "The hero is partly dressed.", clothed: "" };
+  const KEY_ZONES = ["shoulders", "chest", "back", "belly", "upperArms", "forearms", "hips", "buttocks", "groin", "thighs", "knees", "calves"];
+
+  // What is exposed, in words.
+  function exposureFacts(w) {
+    const d = ClothingWear.describeExposure(w);
+    const zones = ClothingWear.exposure(w);
+    const lines = [];
+    if (EXPOSURE_WORDS[d.level]) lines.push(EXPOSURE_WORDS[d.level]);
+    const show = KEY_ZONES.filter((z) => zones[z] !== "covered" && (d.level === "clothed" || d.level === "partly_clothed"));
+    const word = (z) => `${z.replace(/([A-Z])/g, " $1").toLowerCase()} (${zones[z] === "sheer" ? "seen through" : zones[z] === "partly" ? "partly" : "bare"})`;
+    if (show.length) lines.push("Visible: " + show.map(word).join(", ") + ".");
+    return lines;
+  }
+
+  // The garments within reach, with their ids, by container (the AI must use these ids). Worn ones first.
+  function reachLines(w, place) {
+    const lines = [];
+    const entry = (id) => `[${id}] ${label(w, id)}`;
+    const worn = wornIds(w);
+    lines.push("Wearing: " + (worn.length ? worn.map(entry).join("; ") : "nothing") + ".");
+    let budget = CLOTHING_MAX_LISTED;
+    const elsewhere = new Set();
+    for (const id of Object.keys(w.containers)) {
+      const c = w.containers[id];
+      if (!c.items.length) continue;
+      if (!ClothingWear.reachable(w, c, place)) { elsewhere.add(c.place); continue; }
+      const shown = c.items.slice(0, Math.max(0, budget));
+      budget -= shown.length;
+      const more = c.items.length - shown.length;
+      if (shown.length) lines.push(`In the ${c.name} (${c.id}): ${shown.map(entry).join("; ")}${more > 0 ? `; and more not listed` : ""}.`);
+      else lines.push(`In the ${c.name} (${c.id}): more clothes, not listed.`);
+    }
+    if (elsewhere.size) lines.push("Other clothes are " + [...elsewhere].map(placeName).join(" and ") + ", out of reach here.");
+    return lines;
+  }
+
+  // The block inserted in the narration prompt. ctx = { wardrobe, place, climate, seed, clockMs, sheet (looks), body, job,
+  // company, observer, activity, refusals (of the previous turn) }. Everything in it is a fact; it contains ids but no numbers.
+  function block(ctx) {
+    const w = ctx.wardrobe;
+    if (!w) return "";
+    const lines = ["# Clothes, weather and appearance (computed by the app: facts to respect)"];
+    const amb = ctx.climate ? Weather.ambient(ctx.climate, ctx.seed || 0, ctx.clockMs || 0, ctx.place) : null;
+    if (amb) lines.push("Weather: " + Weather.describe(amb));
+    lines.push(...reachLines(w, ctx.place));
+    lines.push(...exposureFacts(w));
+    const hero = ctx.body ? ctx.body.hero : undefined;
+    const profile = ClothingComfort.profile(w, { ambient: amb || undefined, activity: ctx.activity || "idle", hero });
+    const comfort = comfortFacts(w, profile);
+    if (comfort.length) lines.push("Comfort: " + comfort.join("; ") + ".");
+    if (ctx.sheet) {
+      const assessment = Appearance.assess({ sheet: ctx.sheet, wardrobe: w, place: ctx.place, job: ctx.job, company: ctx.company, observer: ctx.observer, thermal: profile.thermal });
+      lines.push(...Appearance.toPrompt(assessment, Appearance.selfView(ctx.sheet, assessment)));
+    }
+    const refusals = refusalsToPrompt(w, ctx.refusals);
+    if (refusals.length) lines.push("Last turn the app could not do: " + refusals.join(" "));
+    lines.push(
+      "",
+      "Rules for the clothes:",
+      "- The garments above are the only ones the hero has. Never invent a garment, a colour, a stain, a tattoo or a piece of jewellery, and do not describe the hero's clothes differently from the lists.",
+      "- If the player's action needs a garment that is not within reach or does not exist, the hero tries and fails, or does without; never produce it.",
+      "- Describe comfort, warmth and how the clothes look naturally from the facts; never give numbers.",
+      "- Report what changed in the footer \"clothing\", using the ids in brackets and the container ids in parentheses.",
+    );
+    return lines.join("\n");
+  }
+
+  // Footer additions (see src/prompts.js).
+  const jsonFields = ', "clothing": [{"action": <action>, "item": <id>}]';
+  const formatLines = [
+    "- clothing: the changes of clothes of your paragraph, in order (0 to " + CLOTHING_MAX_ACTIONS + " entries; [] if none). action is one of: wear (put on the item), remove (take the item off; optional \"to\": a container id), move (put the item in the container \"to\"), adjust (\"key\" and \"value\": buttons closed|open, sleeves down|rolled, tucked true|false), undress (\"which\": clothes or all), dress (\"items\": a list of ids). Use only the ids shown in the lists.",
+  ];
+  const initJsonFields = ', "climate": <climate>, "physique": {"age": <number>, "build": <build>, "heightCm": <number>, "presentation": <presentation>, "looks": <word>}, "means": <means>, "job": <job>';
+  const initFormatLines = [
+    "- climate: the climate of the setting among temperate, oceanic, mediterranean, continental, subarctic, tropical, arid (add \"hemisphere\": \"south\" if it applies).",
+    "- physique: only what the setup description states about the hero (age, build among slim, average, athletic, stocky, heavy; height in cm; presentation among feminine, masculine, mixed; looks as one word such as plain, attractive or striking); leave out anything that is not stated.",
+    "- means: tight, modest, comfortable or wealthy, and job: office, manual, student, retail or none, as far as the description tells.",
+  ];
+
+  return { block, jsonFields, formatLines, initJsonFields, initFormatLines, parseActions, parseInit, applyActions, resolveItem, resolveContainer, itemRef, refusalsToPrompt, comfortFacts, exposureFacts, reachLines };
+})();

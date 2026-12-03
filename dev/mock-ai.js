@@ -29,13 +29,38 @@
     return { segments: [Object.assign({ activity, minutes }, extra)], events };
   }
 
+  // Clothing (C5): the garments shown in the prompt, with their ids, and the actions the player's words imply.
+  function garments(prompt) {
+    const out = [];
+    for (const line of prompt.split("\n")) {
+      const worn = line.startsWith("Wearing:");
+      if (!worn && !line.startsWith("In the ")) continue;
+      const re = /\[(i\d+)\] ([^;\n]+)/g;
+      let m;
+      while ((m = re.exec(line))) out.push({ id: m[1], label: m[2].replace(/\.$/, ""), worn });
+    }
+    return out;
+  }
+  function clothingActions(action, prompt) {
+    const list = garments(prompt);
+    const actions = [];
+    const find = (word, worn) => list.find((g) => g.worn === worn && new RegExp(word, "i").test(g.label));
+    const off = /(?:take off|remove) (?:my |the )?([a-z\-]+)/i.exec(action);
+    if (off) { const g = find(off[1], true); if (g) actions.push({ action: "remove", item: g.id }); }
+    const on = /put on (?:my |the )?([a-z\-]+)/i.exec(action);
+    if (on) { const g = find(on[1], false); if (g) actions.push({ action: "wear", item: g.id }); }
+    if (/undress|get undressed/i.test(action)) actions.push({ action: "undress", which: "clothes" });
+    if (/roll up my sleeves/i.test(action)) { const g = list.find((x) => x.worn && /\b(shirt|blouse|jumper)\b/i.test(x.label)); if (g) actions.push({ action: "adjust", item: g.id, key: "sleeves", value: "rolled" }); }
+    return actions;
+  }
+
   function narration(prompt) {
     const isInit = /very first turn/.test(prompt);
     if (isInit) {
       const text =
         "I wake up with a start, my neck stiff against the cold window of a parked car. Rain drums on the roof and the harbour lights smear across the glass. " +
         "Somewhere nearby a foghorn sounds twice, and a man in a yellow coat glances at me from the pier before looking away.";
-      return text + "\n### STATE\n" + JSON.stringify(Object.assign({ startDateTime: "1962-11-09T21:40", durationMinutes: 3, update: ["hero", "characters", "locations", "plot"], adult: true, place: { kind: "street", name: "the harbour front" } }, bodyFields("", 3)));
+      return text + "\n### STATE\n" + JSON.stringify(Object.assign({ startDateTime: "1962-11-09T21:40", durationMinutes: 3, update: ["hero", "characters", "locations", "plot"], adult: true, place: { kind: "street", name: "the harbour front" }, climate: "oceanic", physique: { age: 40, build: "average", presentation: "mixed" }, means: "modest", job: "none" }, bodyFields("", 3)));
     }
     const action = between(prompt, "# Hero's action (final, narrate it as written)\n", "\n\n");
     const replies = [
@@ -46,7 +71,7 @@
     const reply = replies[(action.length + prompt.length) % replies.length];
     const minutes = Math.max(1, Math.round(action.split(/\s+/).length * 3));
     const update = /look|check|carry/i.test(action) ? ["hero"] : ["hero", "characters"];
-    return action + " " + reply + "\n### STATE\n" + JSON.stringify(Object.assign({ durationMinutes: minutes, update }, bodyFields(action, minutes)));
+    return action + " " + reply + "\n### STATE\n" + JSON.stringify(Object.assign({ durationMinutes: minutes, update }, bodyFields(action, minutes), { clothing: clothingActions(action, prompt) }));
   }
 
   function reply(prompt) {
