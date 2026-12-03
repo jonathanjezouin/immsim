@@ -168,7 +168,7 @@ const Shop = (() => {
       lines.push(kind.service[0] === "tailor" ? "The tailor mends zips, seams, holes and buttons and alters sizes (pro_repair; ready in about three days; the app prices it)." : "The cobbler mends heels and soles and polishes shoes (pro_repair; ready in about three days; the app prices it).");
       return lines;
     }
-    if (ctx.offers.length) lines.push("For sale (to buy, put the sku in the footer: buy; to try on: try; the app takes the money): " + ctx.offers.slice(0, CLOTHING_SHOP_MAX_LISTED).map((o) => offerLine(o, ctx.currency)).join("; ") + ".");
+    if (ctx.offers.length) lines.push("For sale (to buy, copy the sku exactly into the footer, for instance {\"action\": \"buy\", \"sku\": \"s7\"}; to try on: try; the app takes the money; the garment you narrate must be one of these, nothing else is sold here): " + ctx.offers.slice(0, CLOTHING_SHOP_MAX_LISTED).map((o) => offerLine(o, ctx.currency)).join("; ") + ".");
     else lines.push("Nothing is left for sale today.");
     if (kind.buys) lines.push("The shop buys decent second-hand clothes (sell) and takes donations (donate).");
     return lines;

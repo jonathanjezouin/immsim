@@ -196,3 +196,16 @@ test("tattoo studios and clinics are shops with their own hours", () => {
   assert.equal(Shop.hours("tattoo", SUN, 1995).open, false);
   assert.equal(Shop.hours("clinic", Date.UTC(1995, 2, 18, 11, 0), 1995).open, false);
 });
+
+test("a mark given by a description instead of an id is found only when exactly one mark fits", () => {
+  const healing = withMark({ id: "m1", state: "healing", healUntil: TUE + 5 * DAY });
+  const a = act([{ action: "tend", mark: "anchor_tattoo_left_forearm" }]);
+  assert.equal(a[0].mark, null);
+  const ok = Marks.applyActions(healing, a, ctx({ shop: null }));
+  assert.equal(ok.results[0].ok, true);
+  assert.equal(ok.results[0].mark, "m1");
+  const two = Object.assign(healing, {}); two.list.push(Object.assign({}, healing.list[0], { id: "m2" }));
+  assert.equal(Marks.applyActions(two, a, ctx({ shop: null })).results[0].reason, "unknown_mark");
+  assert.equal(Marks.applyActions(withMark({}), a, ctx({ shop: null })).results[0].reason, "unknown_mark", "a healed mark needs no care");
+  assert.equal(Marks.parseActions([{ action: "tend" }]).actions.length, 0, "nothing at all is still ignored");
+});

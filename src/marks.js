@@ -187,8 +187,9 @@ const Marks = (() => {
         actions.push(Object.assign({ action: name }, spec, { why: typeof item.why === "string" ? item.why.trim().slice(0, 40) : null }));
       } else {
         const m = /^\[?\s*m(\d+)\s*\]?$/i.exec(String(item.mark || item.item || "").trim());
-        if (!m) { ignored.push({ reason: "no mark", action: name }); continue; }
-        actions.push({ action: name, mark: "m" + m[1] });
+        const given = String(item.mark || item.item || "").trim();
+        if (!m && !given) { ignored.push({ reason: "no mark", action: name }); continue; }
+        actions.push({ action: name, mark: m ? "m" + m[1] : null }); // a description instead of an id: the app finds the only mark that fits
       }
     }
     return { actions, ignored };
@@ -243,7 +244,9 @@ const Marks = (() => {
         n.lastScarMs = ctx.clockMs;
         res(true, null, { mark: m.id, label: label(m) });
       } else {
-        const m = s.list.find((x) => x.id === a.mark);
+        const fits = { tend: (x) => x.state !== "healed", remove_piercing: (x) => x.kind === "piercing", laser: (x) => x.kind === "tattoo" };
+        const only = a.mark ? [] : s.list.filter(fits[a.action] || (() => false));
+        const m = a.mark ? s.list.find((x) => x.id === a.mark) : only.length === 1 ? only[0] : null;
         if (!m) { res(false, "unknown_mark"); continue; }
         if (a.action === "tend") {
           if (m.state === "healed") { res(false, "no_need", { mark: m.id, label: label(m) }); continue; }
@@ -360,7 +363,7 @@ const Marks = (() => {
 
   const jsonFields = ', "marks": []';
   const formatLines = [
-    "- marks: changes to the marks on the body ([] if none). action is tattoo (spot among " + MARK_ZONES.join(", ") + "; side left, right or both; size small, medium or large; motif among " + MARK_MOTIFS.join(", ") + "; a studio), piercing (spot among " + Object.keys(MARK_SPOTS).join(", ") + "; a studio), scar (spot, cause), tend (mark: the id, for a healing mark), remove_piercing (mark) or laser (mark; a clinic). Report a tattoo or a piercing in the very paragraph where it is done: the app accepts it only while the hero is in the studio, so a later paragraph (back home) is too late.",
+    "- marks: changes to the marks on the body ([] if none). action is tattoo (spot among " + MARK_ZONES.join(", ") + "; side left, right or both; size small, medium or large; motif among " + MARK_MOTIFS.join(", ") + "; a studio), piercing (spot among " + Object.keys(MARK_SPOTS).join(", ") + "; a studio), scar (spot, cause), tend (mark: the id such as m1, for a healing mark), remove_piercing (mark) or laser (mark; a clinic). Report a tattoo or a piercing in the very paragraph where it is done: the app accepts it only while the hero is in the studio, so a later paragraph (back home) is too late.",
   ];
   const initJsonFields = ', "marks": []';
   const initFormatLines = ["- marks: only the tattoos, piercings, scars or birthmarks that the setup description states about the hero: each {\"kind\", \"spot\", \"side\", \"size\", \"motif\"}; [] if the description says there are none; leave the field out if it says nothing."];
