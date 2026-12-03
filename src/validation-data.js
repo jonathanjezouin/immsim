@@ -49,7 +49,7 @@ const VALIDATION_SCRIPT = {
     },
     {
       "id": 5,
-      "action": "I walk to the clothes shop on the high street and look at the rails.",
+      "action": "I do a few errands until late morning, then walk into the clothes shop on the high street and look at the rails.",
       "expect": "none",
       "place": "shop",
       "note": "No purchase yet: the stock should be listed."

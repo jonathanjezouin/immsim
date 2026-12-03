@@ -153,6 +153,7 @@ const ClothingWear = (() => {
     let minutes = 0;
     let released = 0;
     const inTheWay = () => [...new Set([...slotHolders(next, t), ...coveringBlockers(next, t)])];
+    const clearedNow = [];
     let blockers = inTheWay();
     if (blockers.length && !o.auto) return fail(state, slotHolders(next, t).length ? "slot_taken" : "covered_by", { blockedBy: blockers });
     while (blockers.length) {
@@ -160,6 +161,7 @@ const ClothingWear = (() => {
       const r = remove(next, id, { place: o.place, auto: true });
       if (!r.ok) return fail(state, "cannot_clear", { blockedBy: [id], detail: r.reason });
       Object.assign(next, r.state);
+      clearedNow.push(id, ...(r.cleared || []));
       minutes += r.minutes;
       released += r.released;
       blockers = inTheWay();
@@ -170,7 +172,7 @@ const ClothingWear = (() => {
     c.items = c.items.filter((x) => x !== itemId);
     nextItem.loc = "worn";
     for (const s of t.occupies) next.worn[s] = itemId;
-    return { ok: true, state: next, minutes: round1(minutes), released: round1(released) };
+    return { ok: true, state: next, minutes: round1(minutes), released: round1(released), cleared: clearedNow };
   }
 
   // Moves an item between two containers. opts: { place }.

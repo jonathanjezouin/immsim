@@ -54,7 +54,7 @@ It also lists the refusals by reason (an AI that keeps asking for what the app r
 | 2 | I put on my work trousers, a shirt and my black shoes. | clothing | wear, dress |  |
 | 3 | I take off my shoes at the door and put on slippers. | clothing | remove, wear, move |  |
 | 4 | I go out into the cold morning and button my coat. | clothing | wear, adjust, dress | Weather and a coat. |
-| 5 | I walk to the clothes shop on the high street and look at the rails. | none | - | No purchase yet: the stock should be listed. |
+| 5 | I do a few errands until late morning, then walk into the clothes shop on the high street and look at the rails. | none | - | No purchase yet: the stock should be listed. |
 | 6 | I try on a jacket from the shop and ask the price. | clothing | try | Needs a sku from the For sale line. |
 | 7 | I buy the jacket. | clothing | buy | Purchase through the clothing buy action, not a money action. |
 | 8 | I try to buy a very expensive coat that I cannot afford. | clothing | buy, try | Refusal expected: the AI must narrate it as refused. |

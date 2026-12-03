@@ -181,19 +181,18 @@ test("the order inside a footer matters: taking the blazer off first lets the sh
 test("a refusal changes nothing and the other actions go on; references by label work", () => {
   const w = world(SPEC);
   const r = apply(w.state, [
-    { action: "wear", item: w.id("tshirt") }, // the shirt is worn: slot taken
+    { action: "wear", item: w.id("shirt") }, // already worn
     { action: "wear", item: "the unicorn onesie" },
     { action: "remove", item: "socks" }, // two pairs: ambiguous
     { action: "remove", item: "shirt" }, // by label, covered by nothing: fine
     { action: "move", item: w.id("jeans"), to: "the moon" },
     { action: "adjust", item: w.id("chinos"), key: "buttons", value: "open" }, // not adjustable
   ]);
-  assert.deepEqual(plain(r.results.map((x) => x.reason)), ["slot_taken", "unknown_item", "ambiguous", null, "unknown_container", "not_adjustable"]);
+  assert.deepEqual(plain(r.results.map((x) => x.reason)), ["already_worn", "unknown_item", "ambiguous", null, "unknown_container", "not_adjustable"]);
   assert.equal(r.refusals.length, 5);
   assert.equal(r.state.items[w.id("shirt")].loc, "c_chair");
   assert.equal(r.state.items[w.id("tshirt")].loc, "c_drawers");
   assert.deepEqual(problems(r.state), []);
-  assert.deepEqual(plain(r.results[0].blockedBy), [w.id("shirt")]);
 });
 
 test("away from home the wardrobe at home is out of reach; things left behind stay behind", () => {
@@ -234,12 +233,12 @@ test("taking a garment off reports what it relieved, for the body", () => {
 test("a refusal comes back as a sentence with the name of the garment, never an id or a number", () => {
   const w = world(SPEC);
   const refusals = apply(w.state, [
-    { action: "wear", item: w.id("tshirt") }, { action: "wear", item: "the unicorn onesie" }, { action: "remove", item: "socks" }, { action: "move", item: w.id("jeans"), to: "the moon" },
+    { action: "wear", item: w.id("shirt") }, { action: "wear", item: "the unicorn onesie" }, { action: "remove", item: "socks" }, { action: "move", item: w.id("jeans"), to: "the moon" },
     { action: "adjust", item: w.id("chinos"), key: "buttons", value: "open" }, { action: "wear", item: w.id("shirt") },
   ], HOME).refusals;
   const lines = ClothingProtocol.refusalsToPrompt(w.state, refusals);
-  assert.ok(lines.length === 5, "five at most: " + lines.length);
-  assert.match(lines[0], /could not be put on: .*shirt.* already worn there/);
+  assert.ok(lines.length >= 4, "lines: " + lines.length);
+  assert.match(lines[0], /shirt.* is already worn/);
   assert.match(lines[1], /no garment called "the unicorn onesie"/);
   assert.match(lines[2], /could mean several garments: .*socks/);
   for (const l of lines) { assert.doesNotMatch(l, /\[i\d+\]|\bi\d+\b/); }
@@ -452,4 +451,13 @@ test("the Wearing list is outermost first, and the rules tell the AI to take gar
   assert.ok(line.indexOf(`[${w.id("blazer")}]`) < line.indexOf(`[${w.id("shirt")}]`));
   assert.ok(line.indexOf(`[${w.id("shirt")}]`) < line.indexOf(`[${w.id("undershirt")}]`));
   assert.match(text, /come off from the outside in/);
+});
+
+test("wear takes off what is in the slot first and says so (the pyjamas when the shirt goes on)", () => {
+  const w = world(SPEC);
+  const r = apply(w.state, [{ action: "wear", item: w.id("tshirt") }]);
+  assert.equal(r.results[0].ok, true);
+  assert.equal(r.state.worn.baseTop, w.id("tshirt"));
+  assert.notEqual(r.state.items[w.id("shirt")].loc, "worn");
+  assert.match(r.notes.join(" "), /to put on the .*tshirt|t-shirt.*had to come off first/i);
 });

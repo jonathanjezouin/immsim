@@ -271,7 +271,13 @@ const ClothingProtocol = (() => {
         continue;
       }
       if (a.action === "discard") { done(ClothingCare.discard(state, found.id, { place }), a, { item: found.id }); continue; }
-      if (a.action === "wear") done(retry((pl) => ClothingWear.wear(state, found.id, { place: pl })), a, { item: found.id });
+      if (a.action === "wear") {
+        // What is in the way (the pyjamas when the shirt goes on) comes off first, as for a person: told in a note.
+        const before = state;
+        const r = done(retry((pl) => ClothingWear.wear(state, found.id, { place: pl, auto: true })), a, { item: found.id });
+        const cl = r.ok && r.cleared ? [...new Set(r.cleared)] : [];
+        if (cl.length) notes.push(`To put on the ${label(before, found.id)}, the ${cl.map((id) => label(before, id)).join(" and the ")} had to come off first: ${cl.length > 1 ? "they are" : "it is"} off now.`);
+      }
       else if (a.action === "adjust") done(ClothingWear.adjust(state, found.id, a.key, a.value), a, { item: found.id, key: a.key });
       else if (a.action === "remove") {
         let to;
@@ -440,7 +446,7 @@ const ClothingProtocol = (() => {
       "- Describe comfort, warmth and how the clothes look naturally from the facts; never give numbers.",
       "- Clothes are bought only in a place named as a clothes shop (a clothes shop, a department store, a boutique, a shoe shop, a sports shop, a market stall, a second-hand shop); a tailor or a cobbler repairs and alters. Only what is listed for sale exists there. When the app lists garments that can be ordered from home, one of them can also be ordered with the action order and arrives in a few days.",
       "- Report what changed in the footer \"clothing\", using the ids in brackets and the container ids in parentheses. The app only knows what the footer says: a garment you narrate putting on, taking off, washing, ironing, mending, buying or selling but leave out of the footer did not happen.",
-      "- Garments come off from the outside in (the Wearing list is outermost first): a coat before the jumper under it, the jumper before the shirt. List them in that order (the app takes off what is in the way, but you must narrate it). To change outfit use the action dress with the list of ids: it takes off what is in the way. wear only works on a free place; remove only works on what is worn now (see the lists).",
+      "- Garments come off from the outside in (the Wearing list is outermost first): a coat before the jumper under it, the jumper before the shirt. List them in that order (the app takes off what is in the way, but you must narrate it). To change outfit use the action dress with the list of ids: it takes off what is in the way. wear puts a garment on (the app takes off what is in its place); remove only works on what is worn now (see the lists).",
       "- To sell or give away a garment use the action sell or donate with its id, not a money entry.",
       "- To buy a garment, use the clothing action buy with the sku the shop lists for it (try for trying it on); do not report it as money, the app charges the price itself.",
     );
