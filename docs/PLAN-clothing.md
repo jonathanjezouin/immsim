@@ -15,7 +15,7 @@ Breaks `DESIGN-clothing.md` into milestones, in the same spirit as `PLAN-v1-body
 | **C1** | Items and generation (**done**) | Garment catalogue (types, layers, zones, registers, properties), item model, physique sheet, seeded generator, starting wardrobe from the hero's profile | Determinism by seed; plausible wardrobes (counts, mix, defects); no cliché (distribution tests over thousands of seeds); sizes vs physique |
 | **C2** | Containers and worn state (**done**) | Containers per place, moving items (time), wearing / removing with layer and slot rules, dressing time, adjustments, zone coverage and exposure | Rules (no shirt over a jacket, shoes after socks); time sums; exposure of each zone for a set of outfits; an item is always in exactly one place |
 | **C3** | Comfort, temperature, dirt (**done**) | Per-item discomfort rate integrated in `Body.integrate`, break-in, blisters, ambient temperature by season, insulation, sweat, rain, dirt and smell; **proper relief when an item is removed** | A day in tight shoes builds the discomfort of those shoes, and removing them removes exactly their share; heels vs sneakers; winter coat in summer; day regression tests |
-| **C4** | Appearance and perception | Registers, context expectations, impression tags, hero sheet (vanity, modesty, body shame by zone, knowledge of codes), events towards mood | Outfit × context matrix gives the expected impressions; condition lowers them; a minimal-modesty and a high-modesty hero feel differently |
+| **C4** | Appearance and perception (**done**) | Registers, context expectations, impression tags, hero sheet (vanity, modesty, body shame by zone, knowledge of codes), events towards mood; **looks sheet (beauty as dimensions, features, taste), grooming, fitness, overall appearance** | Outfit × context matrix gives the expected impressions; condition lowers them; a minimal-modesty and a high-modesty hero feel differently |
 | **C5** | AI protocol | Prompt block (wearing, exposed, comfort facts, appearance, within reach), footer `clothing` + `place`, tolerant parser and validator with refusal reasons, mock | Fuzzed footers never throw; refused actions come back as facts; prompt contains no internal numbers |
 | **C6** | Game and interface | Wardrobe in snapshots, undo, journal, export v3; wardrobe and "wearing" panels, comfort chips, debug view | Undo/regenerate/edit replay exactly; export round trip; smoke test in the browser |
 | **C7** | Upkeep and damage | Laundry, drying, ironing, dry-cleaning, repair as time tasks; durability, damage events; disposal | Task durations and states; damage probabilities by condition; a destroyed item is gone |
@@ -23,6 +23,13 @@ Breaks `DESIGN-clothing.md` into milestones, in the same spirit as `PLAN-v1-body
 | **C9** | Body modifications and jewellery | Tattoos, piercings, scars, hair; parlour; healing; visibility by outfit; jewellery with meaning, loss and theft | Visibility per zone and outfit; healing states; costs; irreversibility |
 | **C10** | Intimacy facts | Exposure scenes, per-zone feelings, adult gate, tone option, facts block for the AI (explicit scenes are written by the AI from the facts) | Adult gate cannot be bypassed; facts are complete and number-free; undressing order by layers |
 | **C11** | Validation with the real AI | Script of ~25 actions (dressing, shopping, laundry, shoes, weather, a wardrobe accident…), report tool as for M8, then a tuning pass on simulated days | Same gates as M8 for the clothing vocabulary |
+
+## Later, linked to the looks sheet
+
+- **NPC appearance**: the same sheet and generator for every NPC (with the NPC module), so that observers have a taste and the world is not made of attractive people.
+- **Makeovers and style choices** (hair, make-up, shaving, a new wardrobe) as activities that move grooming and the impression, with time and money.
+- **Body change over weeks**: fitness and weight as slow trackers tied to the habits module; ageing.
+- **Swimwear and sport kit** in the garment catalogue (the beach context expects bare skin).
 
 ## Notes
 
