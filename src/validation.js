@@ -5,7 +5,7 @@
 const Validation = (() => {
   const rate = (n, d) => (d ? n / d : null);
   const pct = (n, d) => (d ? Math.round((100 * n) / d) + "%" : "n/a");
-  const names = (list) => list.map((a) => a.action);
+  const names = (list) => list.map((a) => a.action || a.type); // clothing and marks have an action, money has a type
 
   // One turn -> its automatic scores. `exp` is the script entry of this turn, or null.
   function scoreTurn(turn, exp) {

@@ -70,3 +70,10 @@ test("the page's bundle and a plain export give the same report; manual verdicts
   assert.match(a.markdown, /fine   really/);
   assert.equal(Validation.gameOf(data), data);
 });
+
+test("money actions are read by their type (spend, earn), clothing and marks by their action", async () => {
+  const data = await play([reply({ money: [{ type: "spend", kind: "coffee", size: "small", what: "coffee" }] })]);
+  const s = Validation.scoreTurn(data.turns[1], { id: 14, expect: "money", money: ["spend"] });
+  assert.deepEqual([...s.money], ["spend"]);
+  assert.equal(s.hit, true);
+});

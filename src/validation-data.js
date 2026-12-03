@@ -130,12 +130,12 @@ const VALIDATION_SCRIPT = {
     },
     {
       "id": 13,
-      "action": "I pay the electricity bill online.",
+      "action": "I buy a newspaper and a train ticket at the station.",
       "expect": "money",
       "money": [
         "spend"
       ],
-      "note": "A money spend, kind bills."
+      "note": "A money spend (the app pays the regular bills itself: do not ask for those)."
     },
     {
       "id": 14,

@@ -251,7 +251,7 @@ const Money = (() => {
 
   const jsonFields = ', "money": [{"type": "spend", "kind": <kind>, "size": <size>, "what": "<text>"}]';
   const formatLines = [
-    "- money: every purchase or sum received in your paragraph ([] if none). type is spend or earn; kind for spend is one of " + Object.keys(MONEY_SPEND_KINDS).join(", ") + "; kind for earn is one of " + Object.keys(MONEY_EARN_KINDS).join(", ") + "; size is small, medium or large; \"what\" is a few words. The app prices it (use the usual prices); add \"amount\" (a number) only if the story fixed a different price. Do not report rent, bills or the weekly food: the app pays them.",
+    "- money: every purchase or sum received in your paragraph ([] if none). type is spend or earn; kind for spend is one of " + Object.keys(MONEY_SPEND_KINDS).join(", ") + "; kind for earn is one of " + Object.keys(MONEY_EARN_KINDS).join(", ") + "; size is small, medium or large; \"what\" is a few words. The app prices it (use the usual prices); add \"amount\" (a number) only if the story fixed a different price. Do not report rent, bills or the weekly food: the app pays them, nor a garment bought in a shop (use the clothing action buy). Everything else the hero pays or receives in your paragraph (a coffee, a ticket, an online bill, a tip) must be here.",
   ];
   const initJsonFields = ', "currency": "<symbol>"';
   const initFormatLines = ["- currency: the symbol of the money of the setting, such as $, €, £ or ¥ (a word of up to 4 characters if there is none)."];

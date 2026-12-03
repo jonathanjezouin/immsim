@@ -351,7 +351,7 @@ const Marks = (() => {
     }
     lines.push(
       "Rules for the marks:",
-      "- The hero has only the marks above. Never invent a tattoo, a piercing, a scar or a birthmark; a new tattoo or piercing is only given in a studio, through the footer \"marks\".",
+      "- The hero has only the marks above. Never invent a tattoo, a piercing, a scar or a birthmark; a new tattoo or piercing is only given in a studio, through the footer \"marks\", in the very paragraph where it is done (the app refuses it once the hero has left the studio).",
       "- A scar may be reported (action scar, spot, cause) only after a real, lasting injury in the story, and not more than once in five days.",
       "- A mark that is still healing needs care: tend it (action tend, mark id) or risk an infection.",
     );
@@ -360,7 +360,7 @@ const Marks = (() => {
 
   const jsonFields = ', "marks": []';
   const formatLines = [
-    "- marks: changes to the marks on the body ([] if none). action is tattoo (spot among " + MARK_ZONES.join(", ") + "; side left, right or both; size small, medium or large; motif among " + MARK_MOTIFS.join(", ") + "; a studio), piercing (spot among " + Object.keys(MARK_SPOTS).join(", ") + "; a studio), scar (spot, cause), tend (mark: the id, for a healing mark), remove_piercing (mark) or laser (mark; a clinic).",
+    "- marks: changes to the marks on the body ([] if none). action is tattoo (spot among " + MARK_ZONES.join(", ") + "; side left, right or both; size small, medium or large; motif among " + MARK_MOTIFS.join(", ") + "; a studio), piercing (spot among " + Object.keys(MARK_SPOTS).join(", ") + "; a studio), scar (spot, cause), tend (mark: the id, for a healing mark), remove_piercing (mark) or laser (mark; a clinic). Report a tattoo or a piercing in the very paragraph where it is done: the app accepts it only while the hero is in the studio, so a later paragraph (back home) is too late.",
   ];
   const initJsonFields = ', "marks": []';
   const initFormatLines = ["- marks: only the tattoos, piercings, scars or birthmarks that the setup description states about the hero: each {\"kind\", \"spot\", \"side\", \"size\", \"motif\"}; [] if the description says there are none; leave the field out if it says nothing."];

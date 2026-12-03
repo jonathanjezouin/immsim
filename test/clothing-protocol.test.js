@@ -350,7 +350,7 @@ test("the prompt additions describe the actions and the first-turn fields", () =
   assert.match(ClothingProtocol.initFormatLines.join(" "), /only what the setup description states/);
   const prompt = app.buildNarrationPrompt({ description: "x", bible: app.emptyBible(), clockMs: Date.UTC(2024, 0, 1), turns: [], action: "I wait.", isInit: false, body: { block: "# B", jsonFields: ClothingProtocol.jsonFields, formatLines: ClothingProtocol.formatLines } });
   assert.match(prompt, /"update": \[<section ids>\], "clothing": \[/);
-  assert.match(prompt, /- clothing: the changes of clothes/);
+  assert.match(prompt, /- clothing: EVERY change of clothes/);
 });
 
 test("the first-turn fields are read and checked: climate, physique, means, job", () => {
