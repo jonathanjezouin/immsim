@@ -92,3 +92,101 @@ test("undo restores the routine; export keeps it; an old export (version 5) gets
   env.Game.deleteLast();
   assert.deepEqual(plain(env.game.routine), before); // the routine does not change by itself (nothing to prune)
 });
+
+// ---- R3 ----
+
+const HOME = { kind: "home", name: "the flat" };
+const OFFICE = { kind: "work", name: "the office" };
+async function started(extra = {}, routes = []) {
+  const env = setup({ NARRATION: [init({ startDateTime: "1995-03-14T08:00", ...extra }), ...routes] });
+  await env.Game.begin("A quiet town.");
+  env.game.routine.job.hours = [{ days: [1, 2, 3, 4, 5], from: "09:00", to: "17:30" }];
+  env.game.routine.job.commute = 30;
+  env.game.routine.job.workplace = "the office";
+  env.game.routine.recurring = [];
+  return env;
+}
+const dayAt = (h) => ({ durationMinutes: h * 60, segments: [{ activity: "idle", minutes: h * 60 }] });
+
+test("R3: a workday spent at home is missed: the AI is told, the body worries, the strike counts; the next turn forgets it", async () => {
+  const env = await started({}, [turn("I stay in bed all day.", { ...dayAt(10), place: HOME }), turn("I get up.", { place: HOME })]);
+  await env.Game.submit("I stay in bed all day.");
+  assert.equal(env.game.turns[1].routine.missed.length, 1);
+  assert.equal(env.game.routine.strikes.length, 1);
+  assert.ok(env.game.routineInfo && /work at the office/.test(env.game.routineInfo.missed[0]));
+  assert.ok(env.game.body.offsets.some((o) => o.type === "worry"), "a worry event reached the body");
+  await env.Game.submit("I get up.");
+  const prompt = env.ai.callsFor("NARRATION")[2].instruction;
+  assert.match(prompt, /did not show up for: work at the office/);
+  assert.equal(env.game.routineInfo, null); // told once
+});
+
+test("R3: the same day at the office is not missed", async () => {
+  const env = await started({}, [turn("I go to work.", { ...dayAt(10), place: OFFICE })]);
+  await env.Game.submit("I go to work.");
+  assert.equal(env.game.turns[1].routine.missed.length, 0);
+  assert.equal(env.game.turns[1].routine.kept, 1);
+  assert.equal(env.game.routineInfo, null);
+});
+
+test("R3: pay is docked for a missed shift of a weekly-paid job, not of a monthly one", async () => {
+  const weekly = await started({ job: "retail" }, [turn("I stay home.", { ...dayAt(10), place: HOME })]);
+  assert.equal(weekly.game.money.every, "week");
+  const b0 = weekly.game.money.balance;
+  await weekly.Game.submit("I stay home.");
+  assert.ok(weekly.game.turns[1].routine.docked > 0);
+  assert.ok(weekly.game.money.balance < b0);
+  assert.ok(weekly.game.money.ledger.some((e) => e.k === "docked"));
+  const monthly = await started({ job: "office" }, [turn("I stay home.", { ...dayAt(10), place: HOME })]);
+  await monthly.Game.submit("I stay home.");
+  assert.equal(monthly.game.turns[1].routine.docked, 0);
+});
+
+test("R3: appointments, leave, a new job: the footer changes the agenda, the money and the profile follow; refusals come back as facts", async () => {
+  const env = await started({}, [
+    turn("Sam and I agree to meet.", { routine: [{ type: "appointment", label: "coffee with Sam", start: "1995-03-17T19:00", place: "the Corner Cafe", with: "Sam" }, { type: "appointment", label: "too late", start: "1990-01-01T10:00" }] }),
+    turn("I fall ill.", { routine: [{ type: "sick", days: 2 }] }),
+    turn("I take a new job.", { routine: [{ type: "new_job", job: "manual", title: "fitter", workplace: "the works" }] }),
+    turn("I look around.", {}),
+  ]);
+  await env.Game.submit("I meet Sam.");
+  assert.equal(env.game.routine.appointments.length, 1);
+  assert.match(env.game.routineInfo.notes[0], /too late/);
+  await env.Game.submit("I fall ill.");
+  assert.equal(env.Routine.at(env.game.routine, env.game.clockMs).state, "off");
+  const income0 = env.game.money.income;
+  await env.Game.submit("I take a new job.");
+  assert.equal(env.game.profile.job, "manual");
+  assert.equal(env.game.routine.job.title, "fitter");
+  assert.equal(env.game.money.every, "week");
+  assert.equal(env.game.routine.job.pay.every, "week");
+  assert.notEqual(env.game.money.income, income0);
+  await env.Game.submit("I look around.");
+  assert.match(env.ai.callsFor("NARRATION")[4].instruction, /Appointment: coffee with Sam with Sam at the Corner Cafe/);
+});
+
+test("R3: sick leave declared on the day excuses the duty; undo gives the agenda and the money back", async () => {
+  const env = await started({}, [turn("I call in sick and stay in bed.", { ...dayAt(10), place: HOME, routine: [{ type: "sick", days: 1 }] })]);
+  const before = plain(env.game.routine);
+  const moneyBefore = plain(env.game.money);
+  await env.Game.submit("I call in sick.");
+  assert.equal(env.game.turns[1].routine.missed.length, 0);
+  assert.equal(env.game.routine.leave.length, 1);
+  env.Game.deleteLast();
+  assert.deepEqual(plain(env.game.routine), before);
+  assert.deepEqual(plain(env.game.money), moneyBefore);
+  assert.equal(env.game.routineInfo, null);
+});
+
+test("R3: the agenda survives an export and an import, turn records included", async () => {
+  const env = await started({}, [turn("I stay home.", { ...dayAt(10), place: HOME, routine: [{ type: "appointment", label: "dentist", start: "1995-03-20T15:00", place: "the surgery", kind: "medical" }] })]);
+  await env.Game.submit("I stay home.");
+  const data = JSON.parse(env.Game.exportJson());
+  assert.ok(data.routineInfo);
+  assert.equal(data.turns[1].routine.missed.length, 1);
+  const other = setup({ NARRATION: [] });
+  other.Game.importJson(JSON.stringify(data));
+  assert.deepEqual(plain(other.game.routine), plain(env.game.routine));
+  assert.deepEqual(plain(other.game.routineInfo), plain(env.game.routineInfo));
+  assert.equal(other.game.turns[1].routine.missed.length, 1);
+});

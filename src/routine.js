@@ -40,7 +40,7 @@ const Routine = (() => {
     const o = Object.assign({ job: "none", means: "modest", year: 2024, age: 30, wakeHour: null, pay: null, title: null, workplace: null }, opts);
     const r = rng.fork("routine");
     const def = ROUTINE_JOBS[o.job] || null;
-    const state = { version: 1, job: null, noJob: null, recurring: [], appointments: [], leave: [], sleep: null };
+    const state = { version: 1, job: null, noJob: null, recurring: [], appointments: [], leave: [], sleep: null, seen: {}, strikes: [] };
     if (def) {
       const hours = clone(r.pick(def.patterns));
       const commute = roundTo(r.int(def.commute[0], def.commute[1]), 5);
@@ -216,6 +216,149 @@ const Routine = (() => {
     };
   }
 
+  // ---- Actions of the footer (R3) ----
+
+  const MAX_ACTIONS = 3;
+  const DAYS_AHEAD_MAX = 120;
+
+  // The `routine` field of a footer -> { actions, ignored }. A closed vocabulary; never throws.
+  //   { type: "appointment", label, start: "YYYY-MM-DDTHH:mm", durationMin?, kind?, place?, with? }
+  //   { type: "cancel", label }
+  //   { type: "holiday", days, from?: "YYYY-MM-DD..." }      { type: "sick", days }
+  //   { type: "new_job", job: office|manual|retail|student|none, title?, workplace? }      { type: "quit" }
+  function parseActions(raw) {
+    const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : [];
+    const actions = [];
+    const ignored = [];
+    for (const item of list.slice(0, 12)) {
+      if (actions.length >= MAX_ACTIONS) { ignored.push({ reason: "too many actions" }); break; }
+      if (!item || typeof item !== "object") { ignored.push({ reason: "not an object" }); continue; }
+      const type = typeof item.type === "string" ? item.type.trim().toLowerCase() : "";
+      if (type === "appointment") {
+        const label = cleanLabel(item.label, 80);
+        const startMs = Clock.parse(item.start);
+        if (!label || startMs === null) { ignored.push({ type, reason: "needs a label and a start" }); continue; }
+        actions.push({ type, label, startMs, durationMin: item.durationMin, kind: item.kind, place: item.place, withName: item.with });
+      } else if (type === "cancel") {
+        const label = cleanLabel(item.label, 80);
+        if (!label) { ignored.push({ type, reason: "needs a label" }); continue; }
+        actions.push({ type, label });
+      } else if (type === "holiday" || type === "sick") {
+        const days = Number.isFinite(item.days) ? Math.round(item.days) : type === "sick" ? 1 : null;
+        if (days === null || days < 1) { ignored.push({ type, reason: "needs a number of days" }); continue; }
+        const a = { type, days: clamp(days, 1, type === "sick" ? 14 : 28) };
+        if (type === "holiday" && item.from !== undefined) { const f = Clock.parse(`${String(item.from).slice(0, 10)}T00:00`); if (f !== null) a.fromMs = f; }
+        actions.push(a);
+      } else if (type === "new_job") {
+        const job = typeof item.job === "string" ? item.job.trim().toLowerCase() : "";
+        if (!["office", "manual", "retail", "student", "none"].includes(job)) { ignored.push({ type, reason: "unknown kind of job" }); continue; }
+        actions.push({ type, job, title: item.title, workplace: item.workplace });
+      } else if (type === "quit") actions.push({ type });
+      else ignored.push({ type, reason: "unknown action" });
+    }
+    return { actions, ignored };
+  }
+
+  // Applies the actions, in order, at `clockMs`. ctx = { rng, means, year, age, wakeHour, pay } (to draw a new job).
+  // Returns { state, results: [{ type, ok, text }], jobChange: null | { job } } (the game follows the money and the profile).
+  function applyActions(state0, actions, clockMs, ctx) {
+    let state = state0;
+    const results = [];
+    let jobChange = null;
+    for (const a of actions) {
+      if (a.type === "appointment") {
+        if (a.startMs < clockMs - 5 * 60000) { results.push({ type: a.type, ok: false, text: `the appointment "${a.label}" is in the past` }); continue; }
+        if (a.startMs > clockMs + DAYS_AHEAD_MAX * DAY) { results.push({ type: a.type, ok: false, text: `the appointment "${a.label}" is too far ahead` }); continue; }
+        const r = addAppointment(state, { label: a.label, kind: a.kind, place: a.place, startMs: a.startMs, durationMin: a.durationMin, withName: a.withName });
+        if (r.ok) state = r.state;
+        results.push({ type: a.type, ok: r.ok, text: r.ok ? `noted: ${a.label}` : `the appointment "${a.label}" could not be noted` });
+      } else if (a.type === "cancel") {
+        const needle = a.label.toLowerCase();
+        const hit = state.appointments.find((x) => x.label.toLowerCase().includes(needle) || needle.includes(x.label.toLowerCase()));
+        if (hit) { state = Object.assign(clone(state), { appointments: state.appointments.filter((x) => x.id !== hit.id) }); }
+        results.push({ type: a.type, ok: !!hit, text: hit ? `cancelled: ${hit.label}` : `no appointment matches "${a.label}"` });
+      } else if (a.type === "holiday" || a.type === "sick") {
+        const dayStart = dayIndex(clockMs) * DAY;
+        const fromMs = a.type === "sick" ? dayStart : a.fromMs !== undefined ? a.fromMs : dayStart + DAY;
+        const entry = { fromMs, toMs: fromMs + a.days * DAY, reason: a.type === "sick" ? "sick" : "holiday" };
+        const s = clone(state);
+        s.leave = s.leave.concat(entry).sort((x, y) => x.fromMs - y.fromMs).slice(-ROUTINE_MAX_LEAVE);
+        state = s;
+        results.push({ type: a.type, ok: true, text: `${entry.reason} for ${a.days} day${a.days > 1 ? "s" : ""}` });
+      } else if (a.type === "new_job" || a.type === "quit") {
+        const job = a.type === "quit" ? "none" : a.job;
+        if (job === (state.job ? state.job.id : "none") && !a.title && !a.workplace) { results.push({ type: a.type, ok: false, text: "that is already the hero's situation" }); continue; }
+        const fresh = generate(ctx.rng, { job, means: ctx.means, year: ctx.year, age: ctx.age, wakeHour: ctx.wakeHour, pay: ctx.pay, title: a.title, workplace: a.workplace });
+        const s = clone(state);
+        s.job = fresh.job;
+        s.noJob = fresh.noJob;
+        s.sleep = fresh.sleep;
+        s.seen = {};
+        s.strikes = [];
+        s.recurring = state.recurring.filter((c) => c.id !== "daily_life").concat(fresh.recurring.filter((c) => c.id === "daily_life"));
+        state = s;
+        jobChange = { job };
+        results.push({ type: a.type, ok: true, text: job === "none" ? "the hero has no regular job any more" : `the hero is now ${s.job.title} at ${s.job.workplace}` });
+      }
+    }
+    return { state, results, jobChange };
+  }
+
+  // ---- Missed duties (R3) ----
+
+  const sig = (text) => String(text || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !["the", "with", "that", "this"].includes(w));
+  const sameName = (a, b) => { const x = sig(a); const y = sig(b); return x.some((w) => y.includes(w)); };
+
+  // Is the hero at the place of this block, at one of the given places ({ kind, name })?
+  function present(state, block, places) {
+    for (const p of places) {
+      if (!p) continue;
+      if (block.kind === "work") {
+        const job = state.job;
+        if (p.kind === "work" || (job && job.kind === "shop" && p.kind === "shop") || (job && sameName(p.name, job.workplace))) return true;
+      } else if (block.place && (sameName(p.name, block.place) || p.name === block.place)) return true;
+    }
+    return false;
+  }
+
+  // Settles the interval of a turn: marks the duties the hero attended (the places at the start and at the end of the turn), and
+  // reports the ones that ended during the turn without the hero. Only work and placed appointments are judged.
+  //   Returns { state, missed: [{ kind, label, startMs, endMs, id?, hours }], kept: n }.
+  function settle(state0, fromMs, toMs, places) {
+    if (!(toMs > fromMs)) return { state: state0, missed: [], kept: 0 };
+    const state = clone(state0);
+    state.seen = state.seen || {};
+    state.strikes = (state.strikes || []).filter((t) => t > toMs - 30 * DAY);
+    const missed = [];
+    let kept = 0;
+    const last = dayIndex(toMs);
+    for (let d = Math.max(dayIndex(fromMs), last - 14); d <= last; d++) {
+      for (const b of dayBlocks(state, d * DAY)) {
+        if (b.kind !== "work" && b.kind !== "appointment") continue;
+        if (b.kind === "appointment" && !b.place) continue;
+        const startMs = d * DAY + b.from * 60000;
+        const endMs = d * DAY + b.to * 60000;
+        const key = b.kind === "appointment" ? `appt:${b.id}` : `${d}:${b.from}`;
+        if (startMs < toMs && endMs > fromMs && present(state, b, places)) state.seen[key] = 1;
+        if (endMs > fromMs && endMs <= toMs) {
+          if (state.seen[key]) kept++;
+          else {
+            missed.push({ kind: b.kind, label: b.label, startMs, endMs, id: b.id || null, hours: (b.to - b.from) / 60 });
+            if (b.kind === "work") state.strikes.push(endMs);
+          }
+          delete state.seen[key];
+        }
+      }
+    }
+    for (const k of Object.keys(state.seen)) if (/^\d+:/.test(k) && Number(k.split(":")[0]) < last - 20) delete state.seen[k];
+    return { state, missed, kept };
+  }
+
+  // Hours of work a week, and the pay lost for `hours` of a weekly-paid job (cents of the weekly pay `weeklyCents`). 0 for a monthly pay.
+  function weeklyHours(state) {
+    return state.job ? state.job.hours.reduce((n, h) => n + h.days.length * (toMin(h.to) - toMin(h.from)) / 60, 0) : 0;
+  }
+
   // ---- Text ----
 
   const hm = (m) => { const n = Math.max(0, Math.round(m)); return n >= 120 ? `${Math.floor(n / 60)} h${n % 60 ? " " + String(n % 60).padStart(2, "0") : ""}` : `${n} min`; };
@@ -229,7 +372,7 @@ const Routine = (() => {
   }
 
   // The routine block of the prompt: facts, never numbers of the engine. Empty if there is nothing to say.
-  function toPrompt(state, ms) {
+  function toPrompt(state, ms, info) {
     if (!state) return [];
     const now = at(state, ms);
     const lines = ["# Routine of the hero", jobLine(state)];
@@ -244,6 +387,11 @@ const Routine = (() => {
     }
     const soon = state.appointments.filter((a) => a.startMs > ms && a.startMs < ms + 7 * DAY).slice(0, 5);
     for (const a of soon) { const f = Clock.format(a.startMs); lines.push(`Appointment: ${a.label}${a.withName ? " with " + a.withName : ""}${a.place ? " at " + a.place : ""}, ${f.weekday} ${f.time}.`); }
+    const strikes = (state.strikes || []).filter((t) => t > ms - 30 * DAY).length;
+    if (state.job && strikes >= 2) lines.push(`The hero has missed work ${strikes} times in the last month: the employer has noticed${strikes >= 3 ? " and a warning, or worse, is likely" : ""}.`);
+    const missedLines = (info && info.missed) || [];
+    if (missedLines.length) lines.push("Since the last turn the hero did not show up for: " + missedLines.join("; ") + ". The people concerned notice and react when it fits the story (a call, a message, a remark, pay held back); do not narrate it twice.");
+    for (const n of (info && info.notes) || []) lines.push(n);
     lines.push("The routine is what is expected of the hero, not what happens: the hero may ignore it. If the player does, narrate the consequences (a boss who calls, a friend left waiting), never a refusal. Do not recite the routine every turn.");
     return lines;
   }
@@ -266,6 +414,12 @@ const Routine = (() => {
     };
   }
 
+  // Footer field and its rules, for the prompt.
+  const jsonFields = ', "routine": [{"type": "appointment", "label": "<text>", "start": "YYYY-MM-DDTHH:mm", "place": "<text>"}]';
+  const formatLines = [
+    "- routine: only changes of the hero's agenda, [] if none (at most " + MAX_ACTIONS + "). { \"type\": \"appointment\", \"label\", \"start\" (a future date and time), \"durationMin\", \"kind\" (" + ROUTINE_APPOINTMENT_KINDS.join(", ") + "), \"place\", \"with\" } when a meeting, a visit or a date is agreed for later; { \"type\": \"cancel\", \"label\" }; { \"type\": \"holiday\", \"days\" } and { \"type\": \"sick\", \"days\" } when the hero takes leave or falls ill; { \"type\": \"new_job\", \"job\" (office, manual, retail, student, none), \"title\", \"workplace\" } and { \"type\": \"quit\" } when the hero's work really changes. Do not report the usual routine.",
+  ];
+
   // ---- Persistence ----
 
   // Reads a stored routine tolerantly; null when it cannot be used.
@@ -274,7 +428,9 @@ const Routine = (() => {
     const okTime = (t) => toMin(t) !== null;
     const okDays = (d) => Array.isArray(d) && d.length > 0 && d.every((x) => Number.isInteger(x) && x >= 0 && x <= 6);
     const block = (b) => b && okDays(b.days) && okTime(b.from) && okTime(b.to) && toMin(b.from) < toMin(b.to);
-    const state = { version: 1, job: null, noJob: cleanLabel(raw.noJob, 80), recurring: [], appointments: [], leave: [], sleep: null };
+    const state = { version: 1, job: null, noJob: cleanLabel(raw.noJob, 80), recurring: [], appointments: [], leave: [], sleep: null, seen: {}, strikes: [] };
+    if (raw.seen && typeof raw.seen === "object" && !Array.isArray(raw.seen)) for (const k of Object.keys(raw.seen).slice(0, 60)) if (/^(\d+:\d+|appt:[\w:-]{1,40})$/.test(k)) state.seen[k] = 1;
+    if (Array.isArray(raw.strikes)) state.strikes = raw.strikes.filter((t) => Number.isFinite(t) && Math.abs(t) < 1e15).slice(-30).map(Math.round);
     const j = raw.job;
     if (j && typeof j === "object") {
       const def = ROUTINE_JOBS[j.id];
@@ -306,5 +462,5 @@ const Routine = (() => {
     return state;
   }
 
-  return { generate, at, next, alarm, panel, week, dayBlocks, addAppointment, prune, toPrompt, jobLine, dayText, sanitize, toMin, toText, hm };
+  return { generate, at, next, alarm, panel, week, parseActions, applyActions, settle, weeklyHours, jsonFields, formatLines, dayBlocks, addAppointment, prune, toPrompt, jobLine, dayText, sanitize, toMin, toText, hm };
 })();

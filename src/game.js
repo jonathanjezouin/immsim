@@ -35,6 +35,7 @@ const game = {
   appearanceKey: null, // outfit + context of the last turn: the hero's feelings about the look are only suggested when it changes
   money: null, // the balance, the recurring flows and the ledger (Money), created by the first turn
   moneyInfo: null, // { refusals } of the last turn, told to the AI at the next one
+  routineInfo: null, // { missed, notes } of the last turn (duties not attended, agenda actions refused), told to the AI at the next one
   routine: null, // the week of the hero: job and hours, commitments, appointments, sleep window (Routine), created by the first turn
   npcs: null, // the people the hero meets (Npc): who they are, how they stand with the hero, who is present
   intimacy: null, // { tone, scene }: the owner's tone option and the current intimate scene (Intimacy)
@@ -81,6 +82,7 @@ const Game = (() => {
       intimacy: clone(game.intimacy),
       npcs: clone(game.npcs),
       routine: clone(game.routine),
+      routineInfo: clone(game.routineInfo),
     };
   }
   function restore(snap) {
@@ -104,6 +106,7 @@ const Game = (() => {
     game.marks = snap.marks ? clone(snap.marks) : null;
     game.npcs = snap.npcs ? clone(snap.npcs) : null;
     game.routine = snap.routine ? clone(snap.routine) : null;
+    game.routineInfo = clone(snap.routineInfo);
     game.intimacy = snap.intimacy ? clone(snap.intimacy) : Intimacy.create(game.intimacy && game.intimacy.tone);
   }
 
@@ -150,6 +153,54 @@ const Game = (() => {
       job: p.job, means: p.means, year: new Date(game.clockMs).getUTCFullYear(), age: game.wardrobe.physique.age, wakeHour: BODY_START.usualWakeHour + (Number.isFinite(shift) ? shift : 0),
       pay: m ? { every: m.every, day: m.every === "month" ? m.payDay : 5 } : null, title: declared && declared.title, workplace: declared && declared.workplace,
     });
+  }
+
+  // The routine part of a turn: the `routine` actions of the footer, then the duties that ended during the interval. Changes
+  // game.routine, game.money (a new job, pay docked for a missed shift of a weekly-paid job) and game.profile. Returns
+  // { events (for the body), record (kept on the turn) }.
+  const DAY_MS = 86400000;
+  function settleRoutine(footer, result, placeEnd, out) {
+    ensureRoutine();
+    const from = game.clockMs;
+    const to = result.clockMs;
+    const parsed = Routine.parseActions(footer.raw && footer.raw.routine);
+    const p = game.profile || { means: "modest", job: "none" };
+    const shift = game.body && game.body.hero ? game.body.hero.chronotypeShiftHours : 0;
+    const applied = Routine.applyActions(game.routine, parsed.actions, from, {
+      rng: game.rng.fork("routine-turn"), means: p.means, year: new Date(from).getUTCFullYear(), age: game.wardrobe.physique.age,
+      wakeHour: BODY_START.usualWakeHour + (Number.isFinite(shift) ? shift : 0), pay: null,
+    });
+    let state = applied.state;
+    if (applied.jobChange) {
+      game.profile = Object.assign({}, game.profile, { job: applied.jobChange.job });
+      game.money = Money.changeJob(game.money, game.rng.fork("money-turn"), applied.jobChange.job);
+      state = Object.assign({}, state, state.job ? { job: Object.assign({}, state.job, { pay: { every: game.money.every, day: game.money.every === "month" ? game.money.payDay : 5 } }) } : {});
+    }
+    const settled = Routine.settle(state, from, to, [game.place, placeEnd || game.place]);
+    state = settled.state;
+    const events = [];
+    const missedLines = [];
+    for (const m of settled.missed) {
+      const f = Clock.format(m.startMs);
+      missedLines.push(`${m.label} (${f.weekday} ${f.time})`);
+    }
+    const missedWork = settled.missed.filter((m) => m.kind === "work");
+    const strikes = state.strikes.filter((t) => t > to - 30 * DAY_MS).length;
+    if (settled.missed.length) events.push({ type: "worry", intensity: strikes >= 3 ? 2 : 1 });
+    let docked = 0;
+    if (missedWork.length && state.job && state.job.pay.every === "week") {
+      const weekly = game.money.income / 4.33;
+      const hours = Routine.weeklyHours(state);
+      if (hours > 0) {
+        docked = Math.round(missedWork.reduce((n, m) => n + m.hours, 0) * weekly / hours);
+        if (docked > 0) game.money = Money.charge(game.money, docked, "docked", "pay docked for a missed shift", to, true).state;
+      }
+    }
+    game.routine = Routine.prune(state, to);
+    const notes = applied.results.filter((r) => !r.ok).map((r) => `The agenda could not be changed: ${r.text}.`);
+    if (docked > 0) notes.push("Pay was docked for the missed shift.");
+    game.routineInfo = missedLines.length || notes.length ? { missed: missedLines.slice(0, 4), notes: notes.slice(0, 4) } : null;
+    return { events, record: { results: applied.results, ignored: parsed.ignored, missed: settled.missed.map((m) => ({ kind: m.kind, label: m.label, startMs: m.startMs })), kept: settled.kept, docked } };
   }
 
   // The shop where `place` is, at `clockMs`: its kind, the stock of the day without what was bought, the hours. Null if there is none.
@@ -222,7 +273,8 @@ const Game = (() => {
     const withClothes = !isInit && !!game.wardrobe;
     const money = isInit || !game.money ? "" : Money.block({ money: game.money, clockMs: game.clockMs, refusals: game.moneyInfo && game.moneyInfo.refusals });
     const withMoney = !isInit && !!game.money;
-    const routineBlock = isInit || !game.routine ? "" : Routine.toPrompt(game.routine, game.clockMs).join("\n");
+    const withRoutine = !isInit && !!game.routine;
+    const routineBlock = isInit || !game.routine ? "" : Routine.toPrompt(game.routine, game.clockMs, game.routineInfo).join("\n");
     const shopKind = Shop.kindFor(game.place);
     const marksBlock = isInit || !game.marks ? "" : Marks.block({
       marks: game.marks, wardrobe: game.wardrobe, shop: ["tattoo", "clinic"].includes(shopKind) ? shopKind : null, clockMs: game.clockMs, year: new Date(game.clockMs).getUTCFullYear(),
@@ -235,8 +287,8 @@ const Game = (() => {
     const npcBlock = withNpcs ? Npc.block({ state: game.npcs }) : "";
     return {
       block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money, routineBlock, marksBlock, npcBlock, intimacyBlock].filter(Boolean).join("\n\n"),
-      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : "") + (withMarks ? Marks.jsonFields : "") + (withNpcs ? Npc.jsonFields : "") + (adultHero ? Intimacy.jsonFields : ""),
-      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : [], withMarks ? Marks.formatLines : [], withNpcs ? Npc.formatLines : [], adultHero ? Intimacy.formatLines : []),
+      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : "") + (withRoutine ? Routine.jsonFields : "") + (withMarks ? Marks.jsonFields : "") + (withNpcs ? Npc.jsonFields : "") + (adultHero ? Intimacy.jsonFields : ""),
+      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : [], withRoutine ? Routine.formatLines : [], withMarks ? Marks.formatLines : [], withNpcs ? Npc.formatLines : [], adultHero ? Intimacy.formatLines : []),
       initJsonFields: BodyProtocol.initJsonFields + ClothingProtocol.initJsonFields + Money.initJsonFields + Marks.initJsonFields,
       initFormatLines: BodyProtocol.initFormatLines.concat(ClothingProtocol.initFormatLines, Money.initFormatLines, Marks.initFormatLines),
     };
@@ -304,6 +356,14 @@ const Game = (() => {
       out.body = moneyEvents.state;
       result.crossings = result.crossings.concat(moneyEvents.crossings);
     }
+    // The agenda: what the footer changes (appointments, leave, a new job), then the duties of this turn's interval (attended or not).
+    const routineTurn = settleRoutine(footer, result, placeEnd, out);
+    if (routineTurn.events.length) {
+      const ev = Body.applyEvents(out.body, routineTurn.events, result.clockMs);
+      out.body = ev.state;
+      result.crossings = result.crossings.concat(ev.crossings);
+    }
+    turn.routine = routineTurn.record;
     game.body = out.body;
     game.wardrobe = out.wardrobe;
     // Parcels: what the hero ordered at this turn is on its way; what was due by now is at the door.
@@ -380,7 +440,6 @@ const Game = (() => {
     game.sheet = out.sheet;
     game.appearanceKey = out.key;
     game.clockMs = result.clockMs;
-    if (game.routine) game.routine = Routine.prune(game.routine, game.clockMs);
     game.bodyInfo = { crossings: result.crossings, interrupted: result.interrupted };
     turn.durationMinutes = result.elapsedMinutes; // the real elapsed time: a sleep can be cut short
     turn.interrupted = result.interrupted;
@@ -412,6 +471,7 @@ const Game = (() => {
       ensureWardrobe();
       ensureMoney();
       game.routine = null;
+      game.routineInfo = null;
       ensureRoutine({ title: init.jobTitle, workplace: init.workplace });
       game.marks = null;
       ensureMarks(Marks.parseInit(footer.raw && footer.raw.marks, game.wardrobe.physique.age));
@@ -613,7 +673,7 @@ const Game = (() => {
     AIClient.stopAll();
     Object.assign(game, {
       phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
-      wardrobe: null, sheet: null, routine: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, orders: [], marks: null, npcs: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
+      wardrobe: null, sheet: null, routine: null, routineInfo: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, orders: [], marks: null, npcs: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -646,11 +706,12 @@ const Game = (() => {
         intimacy: game.intimacy,
         npcs: game.npcs,
         routine: game.routine,
+        routineInfo: game.routineInfo,
         prefs: game.prefs,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
-          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing, money: t.money, marks: t.marks, intimacy: t.intimacy, npcs: t.npcs,
+          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing, money: t.money, marks: t.marks, intimacy: t.intimacy, npcs: t.npcs, routine: t.routine,
         })),
       },
       null,
@@ -710,6 +771,13 @@ const Game = (() => {
     for (const k of Object.keys(raw.log).slice(-16)) if (Array.isArray(raw.log[k])) log[k.slice(0, 120)] = raw.log[k].filter((x) => typeof x === "string" && /^s\d{1,3}$/.test(x)).slice(0, 30);
     return { log };
   }
+  function sanitizeRoutineInfo(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.length <= 200 && !/[\n\r]/.test(x)).slice(0, 4) : []);
+    const info = { missed: list(raw.missed), notes: list(raw.notes) };
+    return info.missed.length || info.notes.length ? info : null;
+  }
+
   function sanitizeMoneyInfo(raw) {
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.refusals)) return null;
     return { refusals: raw.refusals.filter((r) => r && typeof r === "object" && typeof r.what === "string" && Number.isFinite(r.amount)).slice(0, 4).map((r) => ({ kind: typeof r.kind === "string" ? r.kind.slice(0, 20) : "other", what: r.what.slice(0, 60), reason: "cannot_afford", amount: Math.round(r.amount) })) };
@@ -811,6 +879,7 @@ const Game = (() => {
         if (!before.npcs) throw new Error("Turn " + (i + 1) + " has invalid people.");
       }
       before.routine = Routine.sanitize(b && b.routine);
+      before.routineInfo = sanitizeRoutineInfo(b && b.routineInfo);
       before.intimacy = null;
       if (b && b.intimacy !== undefined && b.intimacy !== null) {
         before.intimacy = Intimacy.sanitize(b.intimacy);
@@ -841,6 +910,7 @@ const Game = (() => {
         marks: object(t.marks),
         intimacy: object(t.intimacy),
         npcs: object(t.npcs),
+        routine: object(t.routine),
       };
     });
     AIClient.stopAll();
@@ -869,6 +939,7 @@ const Game = (() => {
       intimacy,
       npcs,
       routine,
+      routineInfo: sanitizeRoutineInfo(data.routineInfo),
       turns, busy: false, status: "", notice: null,
     });
     ensureBody();

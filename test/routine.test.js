@@ -183,3 +183,116 @@ test("sanitize: junk gives null or safe defaults, never throws", () => {
     if (r) { Routine.at(r, MON(10)); Routine.week(r, MON(10)); Routine.toPrompt(r, MON(10)); }
   }
 });
+
+// ---- R3: footer actions, missed duties ----
+
+const CTX = () => ({ rng: Rng.create(7), means: "modest", year: 1997, age: 30, wakeHour: 7, pay: { every: "month", day: 27 } });
+const office = (over = {}) => { const r = gen(2, over); r.job.hours = [{ days: [1, 2, 3, 4, 5], from: "09:00", to: "17:30" }]; r.job.commute = 30; r.job.workplace = "the office"; r.recurring = []; return r; };
+
+test("parseActions: closed vocabulary, at most three, junk ignored, never throws", () => {
+  const p = (raw) => plain(Routine.parseActions(raw));
+  const ok = p([{ type: "appointment", label: "coffee with Sam", start: "1997-03-21T19:00", place: "the Corner Cafe", with: "Sam" }, { type: "sick", days: 2 }, { type: "quit" }, { type: "holiday", days: 5 }]);
+  assert.equal(ok.actions.length, 3);
+  assert.equal(ok.ignored.length, 1);
+  assert.equal(p([{ type: "appointment", label: "x", start: "tomorrow" }]).ignored.length, 1);
+  assert.equal(p([{ type: "holiday" }]).ignored.length, 1);
+  assert.equal(p([{ type: "new_job", job: "astronaut" }]).ignored.length, 1);
+  assert.equal(p({ type: "sick" }).actions[0].days, 1);
+  assert.equal(p([{ type: "sick", days: 400 }]).actions[0].days, 14);
+  for (const bad of [null, undefined, 5, "x", [null, 3, "x", {}, { type: 5 }]]) assert.doesNotThrow(() => Routine.parseActions(bad));
+});
+
+test("applyActions: appointments (future only), cancel, leave, new job, quit", () => {
+  const now = MON(10);
+  let r = office();
+  const run = (actions) => { const res = Routine.applyActions(r, actions, now, CTX()); r = res.state; return res; };
+  assert.equal(run(Routine.parseActions([{ type: "appointment", label: "dentist", start: "1997-03-19T15:00", place: "the dental surgery", kind: "medical" }]).actions).results[0].ok, true);
+  assert.equal(r.appointments.length, 1);
+  assert.equal(run(Routine.parseActions([{ type: "appointment", label: "old", start: "1997-03-10T15:00" }]).actions).results[0].ok, false);
+  assert.equal(r.appointments.length, 1);
+  assert.equal(run([{ type: "cancel", label: "Dentist" }]).results[0].ok, true);
+  assert.equal(r.appointments.length, 0);
+  assert.equal(run([{ type: "cancel", label: "nothing" }]).results[0].ok, false);
+  run([{ type: "sick", days: 2 }]);
+  assert.equal(Routine.at(r, MON(10)).state, "off");
+  assert.match(Routine.at(r, MON(10)).label, /sick/);
+  assert.equal(Routine.at(r, at(1997, 3, 19, 10)).state, "work");
+  const j = run([{ type: "new_job", job: "retail", title: "baker", workplace: "Marlow's" }]);
+  assert.equal(j.jobChange.job, "retail");
+  assert.equal(r.job.title, "baker");
+  assert.equal(r.job.workplace, "Marlow's");
+  const q = run([{ type: "quit" }]);
+  assert.equal(q.jobChange.job, "none");
+  assert.equal(r.job, null);
+  assert.equal(run([{ type: "quit" }]).results[0].ok, false); // already without a job
+});
+
+test("settle: a workday spent at home is missed; at the office it is kept; late arrival counts", () => {
+  const r = office();
+  const home = { kind: "home", name: "the flat" };
+  const work = { kind: "work", name: "the office" };
+  const missed = Routine.settle(r, MON(8), MON(18), [home, home]);
+  assert.equal(missed.missed.length, 1);
+  assert.equal(missed.missed[0].kind, "work");
+  assert.equal(missed.missed[0].hours, 8.5);
+  assert.equal(missed.state.strikes.length, 1);
+  assert.equal(Routine.settle(r, MON(8), MON(18), [home, work]).missed.length, 0);
+  assert.equal(Routine.settle(r, MON(8), MON(18), [home, work]).kept, 1);
+  // Attendance carries over turns: at the office in the morning, at home in the evening: not missed.
+  const am = Routine.settle(r, MON(8), MON(13), [home, work]);
+  assert.equal(am.missed.length, 0);
+  const pm = Routine.settle(am.state, MON(13), MON(19), [work, home]);
+  assert.equal(pm.missed.length, 0);
+  assert.equal(pm.kept, 1);
+  // Not judged before the duty ends, and not twice.
+  assert.equal(Routine.settle(r, MON(8), MON(12), [home, home]).missed.length, 0);
+  assert.equal(Routine.settle(missed.state, MON(18), MON(20), [home, home]).missed.length, 0);
+});
+
+test("settle: a placed appointment is judged by the place; an unplaced one is not; leave excuses", () => {
+  let r = office();
+  r = Routine.addAppointment(r, { label: "coffee with Sam", kind: "friend", place: "the Corner Cafe", startMs: MON(19), durationMin: 60 }).state;
+  r = Routine.addAppointment(r, { label: "call mum", kind: "family", startMs: MON(20), durationMin: 30 }).state;
+  const home = { kind: "home", name: "the flat" };
+  const cafe = { kind: "venue", name: "the corner cafe" };
+  const bad = Routine.settle(r, MON(17), MON(22), [home, home]);
+  assert.deepEqual(plain(bad.missed.map((m) => m.kind)).sort(), ["appointment", "work"]);
+  assert.ok(bad.missed.some((m) => m.kind === "appointment" && /Sam/.test(m.label)));
+  assert.ok(!bad.missed.some((m) => /mum/.test(m.label)));
+  const good = Routine.settle(r, MON(17), MON(22), [home, cafe]);
+  assert.ok(!good.missed.some((m) => /Sam/.test(m.label)));
+  r.leave = [{ fromMs: MON(0), toMs: MON(0) + 86400000, reason: "sick" }];
+  assert.equal(Routine.settle(r, MON(8), MON(18), [home, home]).missed.filter((m) => m.kind === "work").length, 0);
+});
+
+test("settle: a long turn over several days reports every missed shift once; the old ones are forgotten", () => {
+  const r = office();
+  const home = { kind: "home", name: "the flat" };
+  const week = Routine.settle(r, MON(8), MON(8) + 6 * 86400000, [home, home]);
+  assert.equal(week.missed.filter((m) => m.kind === "work").length, 5);
+  assert.equal(week.state.strikes.length, 5);
+  const much = Routine.settle(week.state, MON(8) + 6 * 86400000, MON(8) + 60 * 86400000, [home, home]);
+  assert.ok(much.missed.length <= 15 * 1); // at most the last 15 days are looked at
+  assert.ok(much.state.strikes.length <= 30);
+});
+
+test("prompt: what was missed and the employer's patience; the footer field is described", () => {
+  const r = office();
+  r.strikes = [MON(0) - 86400000, MON(0) - 2 * 86400000, MON(0) - 3 * 86400000];
+  const text = Routine.toPrompt(r, MON(10), { missed: ["work at the office (Mon 09:00)"], notes: ["The agenda could not be changed: x."] }).join("\n");
+  assert.match(text, /missed work 3 times/);
+  assert.match(text, /warning, or worse/);
+  assert.match(text, /did not show up for: work at the office/);
+  assert.match(text, /The agenda could not be changed/);
+  assert.match(Routine.jsonFields, /"routine"/);
+  assert.ok(Routine.formatLines.join(" ").includes("new_job"));
+});
+
+test("sanitize keeps seen and strikes, and drops junk", () => {
+  const r = office();
+  r.seen = { "9999:540": 1, "appt:a1": 1, "bad key": 1 };
+  r.strikes = [5, "x", NaN, 7];
+  const s = Routine.sanitize(plain(r));
+  assert.deepEqual(Object.keys(s.seen).sort(), ["9999:540", "appt:a1"]);
+  assert.equal(s.strikes.join(), "5,7");
+});

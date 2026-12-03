@@ -54,6 +54,19 @@ const Money = (() => {
     };
   }
 
+  // A new job (or none): the income and its cadence change, the rest of the money stays. job = a MONEY_JOBS id.
+  function changeJob(s0, rng, job) {
+    const s = clone(s0);
+    const m = MONEY_MEANS[s.means] || MONEY_MEANS.modest;
+    const def = MONEY_JOBS[job] || MONEY_JOBS.none;
+    const r = rng.fork("money-job");
+    const wage = (job === "none" && s.means === "wealthy") ? 6000 : def.monthly * m.income;
+    s.income = cents(wage * eraFactor(s.year) * r.range(0.9, 1.12));
+    s.every = def.every;
+    s.payDay = def.every === "month" ? r.int(25, 28) : 5;
+    return s;
+  }
+
   const outgoingsPerMonth = (s) => s.rent + s.bills + Math.round(s.living * 4.33);
 
   // How the balance reads now: { id, label }.
@@ -327,6 +340,6 @@ const Money = (() => {
 
   return {
     eraFactor, cleanCurrency, create, start, band, available, advance, upcoming, price, earning, dayWage, fmt, fmtRough, charge, earn,
-    parseActions, applyActions, refusalsToPrompt, panel, summary, debugText, block, jsonFields, formatLines, initJsonFields, initFormatLines, sanitize, outgoingsPerMonth,
+    parseActions, applyActions, refusalsToPrompt, panel, summary, changeJob, debugText, block, jsonFields, formatLines, initJsonFields, initFormatLines, sanitize, outgoingsPerMonth,
   };
 })();
