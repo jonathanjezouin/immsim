@@ -127,7 +127,7 @@ Requested by the owner: criteria on the beauty or ugliness of characters, the he
 1. **Hero place**: add a coarse place state (home / work / street / shop / other + name), declared by the AI in the footer and kept by the app? Needed for containers and shops. *Recommended: yes.*
 2. **Climate and temperature**: the AI declares a country or climate and the start place in the first footer, and the app generates the weather from season and chance? Or ignore temperature in v1? *Recommended: simple app-generated weather.*
 3. **Money**: build a small money module (balance, transactions, prices, income) before shops? *Recommended: yes, as a prerequisite of the shop milestone.*
-4. **Explicit tone**: how explicit and with which limits for the AI's scenes, and set once in the setup or per scene? To decide with the intimacy milestone.
+4. **Explicit tone**: decided in C10: an owner's option with three levels (veiled, sensual, explicit; default explicit), kept across games, with fixed limits (adults only, both willing, nobody under 18).
 5. **Physique**: declared by the AI from the setup (age, build, height) with the rest drawn by the app? *Recommended: yes.*
 6. **Pre-check call** for actions that mention an item that does not exist: yes (one more call per turn, only when the text mentions clothing) or only after-the-fact correction?
 7. **Granularity of containers**: "bedroom wardrobe / drawer / basket" (simple, a handful per place) or finer? *Recommended: simple.*

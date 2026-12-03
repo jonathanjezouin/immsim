@@ -35,6 +35,7 @@ const game = {
   appearanceKey: null, // outfit + context of the last turn: the hero's feelings about the look are only suggested when it changes
   money: null, // the balance, the recurring flows and the ledger (Money), created by the first turn
   moneyInfo: null, // { refusals } of the last turn, told to the AI at the next one
+  intimacy: null, // { tone, scene }: the owner's tone option and the current intimate scene (Intimacy)
   marks: null, // tattoos, piercings, scars and birthmarks of the hero (Marks), created by the first turn
   shops: null, // { log: { "<shop>|<day>": [skus already bought] } }: what was taken from the stock of a visit
   seed: null, // seed of the random generator of this game
@@ -72,6 +73,7 @@ const Game = (() => {
       moneyInfo: clone(game.moneyInfo),
       shops: clone(game.shops),
       marks: clone(game.marks),
+      intimacy: clone(game.intimacy),
     };
   }
   function restore(snap) {
@@ -92,6 +94,7 @@ const Game = (() => {
     game.moneyInfo = clone(snap.moneyInfo);
     game.shops = snap.shops ? clone(snap.shops) : null;
     game.marks = snap.marks ? clone(snap.marks) : null;
+    game.intimacy = snap.intimacy ? clone(snap.intimacy) : Intimacy.create(game.intimacy && game.intimacy.tone);
   }
 
   function randomSeed() { return Math.floor(Math.random() * 4294967296); }
@@ -144,6 +147,10 @@ const Game = (() => {
     for (const k of keys.slice(0, Math.max(0, keys.length - 16))) delete game.shops.log[k];
   }
 
+  function ensureIntimacy() { if (!game.intimacy) game.intimacy = Intimacy.create(); }
+  // The owner's option: how openly intimate scenes are written. Kept across games.
+  function setTone(tone) { ensureIntimacy(); game.intimacy = Object.assign({}, game.intimacy, { tone: Intimacy.cleanTone(tone) }); notify(); }
+
   // A game whose marks are missing gets the marks drawn from the seed, the age and the profile. `declared`: what the setup states.
   function ensureMarks(declared) {
     if (game.marks || !game.wardrobe || !Number.isFinite(game.clockMs)) return;
@@ -155,7 +162,8 @@ const Game = (() => {
 
   // What the prompts need to carry the body state, the place and the clothes, and to ask for segments, events and actions.
   function bodyPart(isInit) {
-    if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); ensureMarks(); }
+    if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); ensureMarks(); ensureIntimacy(); }
+    const adultHero = !isInit && !!(game.body && game.body.hero.adult);
     const clothes = isInit || !game.wardrobe ? "" : ClothingProtocol.block({
       wardrobe: game.wardrobe, place: game.place, climate: game.climate, seed: game.seed || 0, clockMs: game.clockMs, sheet: game.sheet, body: game.body,
       job: game.profile && game.profile.job, refusals: game.clothingInfo && game.clothingInfo.refusals, notes: game.clothingInfo && game.clothingInfo.notes,
@@ -170,10 +178,11 @@ const Game = (() => {
       currency: game.money ? game.money.currency : "$", adult: !!(game.body && game.body.hero.adult), isOpen: (ms) => Shop.hours(shopKind, ms, new Date(ms).getUTCFullYear()).open,
     });
     const withMarks = !isInit && !!game.marks;
+    const intimacyBlock = adultHero ? Intimacy.block({ state: game.intimacy, adult: true, wardrobe: game.wardrobe, sheet: game.sheet, body: game.body, marks: game.marks }) : "";
     return {
-      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money, marksBlock].filter(Boolean).join("\n\n"),
-      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : "") + (withMarks ? Marks.jsonFields : ""),
-      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : [], withMarks ? Marks.formatLines : []),
+      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money, marksBlock, intimacyBlock].filter(Boolean).join("\n\n"),
+      jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : "") + (withMarks ? Marks.jsonFields : "") + (adultHero ? Intimacy.jsonFields : ""),
+      formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : [], withMarks ? Marks.formatLines : [], adultHero ? Intimacy.formatLines : []),
       initJsonFields: BodyProtocol.initJsonFields + ClothingProtocol.initJsonFields + Money.initJsonFields + Marks.initJsonFields,
       initFormatLines: BodyProtocol.initFormatLines.concat(ClothingProtocol.initFormatLines, Money.initFormatLines, Marks.initFormatLines),
     };
@@ -244,6 +253,7 @@ const Game = (() => {
     game.wardrobe = out.wardrobe;
     // Marks: what the AI asked for (studio, scar, care), healing, the allergy; paid with the hero's money; pain and the like go to the body.
     ensureMarks();
+    ensureIntimacy();
     const year = new Date(result.clockMs).getUTCFullYear();
     const shopKind = Shop.kindFor(placeEnd || game.place);
     const parsedMarks = Marks.parseActions(footer.raw && footer.raw.marks);
@@ -262,6 +272,13 @@ const Game = (() => {
       result.crossings = result.crossings.concat(applied.crossings);
     }
     out.clothing.notes.push(...mk.notes, ...healed.notes, ...itch.notes, ...Marks.refusalsToPrompt(mk.results));
+    game.clothingInfo = { refusals: out.clothing.refusals.slice(0, 5), notes: out.clothing.notes.slice(0, 8) };
+    ensureIntimacy();
+    const parsedIntimacy = Intimacy.parse(footer.raw && footer.raw.intimacy, { adult: !!game.body.hero.adult, active: !!game.intimacy.scene });
+    const scene = Intimacy.apply(game.intimacy, parsedIntimacy, result.clockMs, !!game.body.hero.adult);
+    game.intimacy = scene.state;
+    out.clothing.notes.push(...scene.notes);
+    turn.intimacy = { action: parsedIntimacy.action, refused: parsedIntimacy.refused };
     game.clothingInfo = { refusals: out.clothing.refusals.slice(0, 5), notes: out.clothing.notes.slice(0, 8) };
     turn.marks = { results: mk.results, ignored: parsedMarks.ignored, notes: mk.notes.concat(healed.notes, itch.notes) };
     game.sheet = out.sheet;
@@ -495,7 +512,7 @@ const Game = (() => {
     AIClient.stopAll();
     Object.assign(game, {
       phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
-      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, marks: null,
+      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, marks: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -524,10 +541,11 @@ const Game = (() => {
         moneyInfo: game.moneyInfo,
         shops: game.shops,
         marks: game.marks,
+        intimacy: game.intimacy,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
-          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing, money: t.money, marks: t.marks,
+          footer: t.footer, footerSource: t.footerSource, place: t.place, clothing: t.clothing, money: t.money, marks: t.marks, intimacy: t.intimacy,
         })),
       },
       null,
@@ -620,6 +638,11 @@ const Game = (() => {
       money = Money.sanitize(data.money);
       if (!money) throw new Error("The export has an invalid money state.");
     }
+    let intimacy = null;
+    if (data.intimacy !== undefined && data.intimacy !== null) {
+      intimacy = Intimacy.sanitize(data.intimacy);
+      if (!intimacy) throw new Error("The export has an invalid intimacy state.");
+    }
     let marks = null;
     if (data.marks !== undefined && data.marks !== null) {
       marks = Marks.sanitize(data.marks);
@@ -662,6 +685,11 @@ const Game = (() => {
       }
       before.moneyInfo = sanitizeMoneyInfo(b && b.moneyInfo);
       before.shops = sanitizeShops(b && b.shops);
+      before.intimacy = null;
+      if (b && b.intimacy !== undefined && b.intimacy !== null) {
+        before.intimacy = Intimacy.sanitize(b.intimacy);
+        if (!before.intimacy) throw new Error("Turn " + (i + 1) + " has an invalid intimacy state.");
+      }
       before.marks = null;
       if (b && b.marks !== undefined && b.marks !== null) {
         before.marks = Marks.sanitize(b.marks);
@@ -685,6 +713,7 @@ const Game = (() => {
         clothing: object(t.clothing),
         money: object(t.money),
         marks: object(t.marks),
+        intimacy: object(t.intimacy),
       };
     });
     AIClient.stopAll();
@@ -708,12 +737,15 @@ const Game = (() => {
       moneyInfo: sanitizeMoneyInfo(data.moneyInfo),
       shops: sanitizeShops(data.shops),
       marks,
+      intimacy,
       turns, busy: false, status: "", notice: null,
     });
     ensureBody();
     ensureWardrobe();
     ensureMoney();
     ensureMarks();
+    ensureIntimacy();
+    if (!(game.body && game.body.hero.adult) && game.intimacy.scene) game.intimacy = Object.assign({}, game.intimacy, { scene: null }); // the adult gate holds for imported games too
     notify();
   }
 
@@ -726,6 +758,7 @@ const Game = (() => {
     return {
       wardrobe: game.wardrobe, place: game.place, ambient, profile, assessment, self: assessment ? Appearance.selfView(game.sheet, assessment) : null,
       sheet: game.sheet, climate: game.climate, profile_: game.profile, lastTurn: lastTurn(), shop: shopAt(game.place, game.clockMs), marks: game.marks,
+      intimacy: { adult: !!(game.body && game.body.hero.adult), tone: game.intimacy ? game.intimacy.tone : INTIMACY_DEFAULT_TONE, scene: game.intimacy && game.intimacy.scene ? game.intimacy.scene.partner : null },
     };
   }
 
@@ -736,6 +769,6 @@ const Game = (() => {
 
   return {
     hooks, begin, submit, regenerateLast, deleteLast, onNarrationEdited, commitEdits: commitEditsFromButton,
-    autocompleteLast, setBibleSection, newGame, exportJson, importJson, setSeed, stop, lastTurn, clothesNow,
+    autocompleteLast, setBibleSection, setTone, newGame, exportJson, importJson, setSeed, stop, lastTurn, clothesNow,
   };
 })();

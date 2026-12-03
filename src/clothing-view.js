@@ -62,6 +62,7 @@ const ClothingView = (() => {
       appearance: data.assessment ? Appearance.toPrompt(data.assessment, data.self) : [],
       containers: containers(w, data.place),
       marks: data.marks ? Marks.panel(data.marks, w) : [],
+      intimacy: data.intimacy && data.intimacy.adult ? { tone: data.intimacy.tone, scene: data.intimacy.scene } : null,
       shop: data.shop ? { kind: CLOTHING_SHOPS[data.shop.kind].label, hours: Shop.hoursWords(data.shop.kind, data.shop.clockMs, data.shop.year), open: data.shop.isOpen(data.shop.clockMs), offers: data.shop.offers.map((o) => Shop.offerLine(o, data.shop.currency)) } : null,
     };
   }

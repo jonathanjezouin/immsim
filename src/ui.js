@@ -148,6 +148,16 @@ const UI = (() => {
       for (const m of data.marks) ml.append(make("li", m.showing === "hidden" ? "note" : "", m.label + (m.showing === "hidden" ? " (hidden)" : m.showing === "partly" ? " (partly visible)" : "")));
       el.clothesBody.append(ml);
     }
+    if (data.intimacy) {
+      section("Intimate scenes (adults)");
+      const sel = make("select");
+      for (const t of Object.keys(INTIMACY_TONES)) { const o = make("option", "", t); o.value = t; if (t === data.intimacy.tone) o.selected = true; sel.append(o); }
+      sel.onchange = () => Game.setTone(sel.value);
+      const row = make("p", "note", "How openly they are written: ");
+      row.append(sel);
+      el.clothesBody.append(row);
+      if (data.intimacy.scene) el.clothesBody.append(make("p", "note", "A scene is under way with " + data.intimacy.scene + "."));
+    }
     section("The other clothes");
     for (const c of data.containers) {
       if (c.items.length === 0) continue;
