@@ -22,7 +22,7 @@ Breaks `DESIGN-clothing.md` into milestones, in the same spirit as `PLAN-v1-body
 | **C8** | Shops and buying (**done**, online orders left out) | Shops as places (hours, drawn stock, prices, try-on, second-hand, online delivery), buying with P2, selling and donating | Stock determinism; prices by tier; cannot buy without money; delivery delay |
 | **C9** | Body modifications and jewellery (**done**, hair and theft left out) | Tattoos, piercings, scars, hair; parlour; healing; visibility by outfit; jewellery with meaning, loss and theft | Visibility per zone and outfit; healing states; costs; irreversibility |
 | **C10** | Intimacy facts (**done**) | Exposure scenes, per-zone feelings, adult gate, tone option, facts block for the AI (explicit scenes are written by the AI from the facts) | Adult gate cannot be bypassed; facts are complete and number-free; undressing order by layers |
-| **C11** | Validation with the real AI | Script of ~25 actions (dressing, shopping, laundry, shoes, weather, a wardrobe accident…), report tool as for M8, then a tuning pass on simulated days | Same gates as M8 for the clothing vocabulary |
+| **C11** | Validation with the real AI (**tooling done; the run on Perchance is the owner's**) | Script of ~25 actions (dressing, shopping, laundry, shoes, weather, a wardrobe accident…), report tool as for M8, then a tuning pass on simulated days | Same gates as M8 for the clothing vocabulary |
 
 ## Later, linked to the looks sheet
 

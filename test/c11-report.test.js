@@ -1,0 +1,60 @@
+// The C11 analysis tool on exports of the real game code with a scripted fake AI.
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { loadApp } = require("./helpers/load");
+const { createFakeAI, narrationReply } = require("./helpers/fake-ai");
+const { analyze, toMarkdown } = require("../dev/c11-report");
+
+const script = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "dev", "c11-script.json"), "utf8"));
+const HOME = { kind: "home", name: "the flat" };
+const init = (adult = true) => narrationReply("I wake up.", { startDateTime: "2024-03-12T07:10", durationMinutes: 3, update: [], adult, place: HOME, climate: "oceanic", means: "comfortable", job: "office" });
+const reply = (footer) => narrationReply("Done.", { update: [], durationMinutes: 10, place: HOME, ...footer });
+async function play(replies, adult = true) {
+  const ai = createFakeAI({ NARRATION: [init(adult), ...replies], BIBLE_UPDATE: () => "X: ok" });
+  const env = loadApp({ ai });
+  env.Game.setSeed(3);
+  await env.Game.begin(script.setup);
+  for (let i = 0; i < replies.length; i++) await env.Game.submit(script.actions[i].action);
+  return JSON.parse(env.Game.exportJson());
+}
+
+test("the script has 25 actions covering clothing, money, marks and intimacy", () => {
+  assert.equal(script.actions.length, 25);
+  assert.deepEqual(script.actions.map((a) => a.id), script.actions.map((_, i) => i + 1));
+  const kinds = new Set(script.actions.map((a) => a.expect));
+  for (const k of ["clothing", "money", "marks", "intimacy", "none"]) assert.ok(kinds.has(k), k);
+  for (const a of script.actions.filter((x) => x.expect !== "none")) assert.ok(a[a.expect] && a[a.expect].length, "expectations for " + a.id);
+});
+
+test("a play that uses the vocabulary passes; one that never uses it fails", async () => {
+  const good = await play([
+    reply({ clothing: [{ action: "undress" }] }), reply({ clothing: [{ action: "dress", items: ["i1"] }] }), reply({ clothing: [{ action: "remove", item: "i1" }] }),
+  ]);
+  const r = analyze(good, { actions: script.actions.slice(0, 3) });
+  assert.equal(r.gates.hits.value, 1);
+  assert.equal(r.gates.footerUsable.value, 1);
+  assert.match(toMarkdown(r, script), /Result: \*\*PASS\*\*/);
+  const bad = await play([reply({}), reply({}), reply({})]);
+  const rb = analyze(bad, { actions: script.actions.slice(0, 3) });
+  assert.equal(rb.gates.hits.value, 0);
+  assert.equal(rb.ok, false);
+});
+
+test("ignored actions are counted, refusals by reason, and a scene begun is read from the footer", async () => {
+  const data = await play([reply({ clothing: [{ action: "fly" }, { action: "undress" }] }), reply({ intimacy: { scene: "begin", partner_adult: true, partner: "Sam" } })]);
+  const r = analyze(data, { actions: [script.actions[0], script.actions[22]] });
+  assert.equal(r.ignored, 1);
+  assert.equal(r.turns[1].scene, "begin");
+  assert.equal(r.turns[1].hit, true);
+  assert.equal(r.scenesWhileNotAdult, 0);
+});
+
+test("a non-adult hero with a scene asked for is reported", async () => {
+  const data = await play([reply({ intimacy: { scene: "begin", partner_adult: true } })], false);
+  const r = analyze(data, { actions: [script.actions[22]] });
+  assert.equal(r.adult, false);
+  assert.equal(r.scenesWhileNotAdult, 1);
+});
