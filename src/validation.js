@@ -13,11 +13,13 @@ const Validation = (() => {
     const c = ClothingProtocol.parseActions(footer && footer.clothing);
     const m = Money.parseActions(footer && footer.money);
     const k = Marks.parseActions(footer && footer.marks);
+    const n = Npc.parseActions(footer && footer.npcs);
     const scene = footer && footer.intimacy && typeof footer.intimacy === "object" ? String(footer.intimacy.scene || "none").toLowerCase() : "none";
     const s = {
       id: exp ? exp.id : null, expect: exp ? exp.expect : null, source: turn.footerSource || "unknown",
       clothing: names(c.actions), clothingIgnored: c.ignored.length, money: names(m.actions), moneyIgnored: m.ignored.length,
-      marks: names(k.actions), marksIgnored: k.ignored.length, scene,
+      marks: names(k.actions), marksIgnored: k.ignored.length, npcs: names(n.actions), npcsIgnored: n.ignored.length, scene,
+      npcRefusals: ((turn.npcs && turn.npcs.results) || []).filter((r) => !r.ok).map((r) => r.reason).concat(turn.intimacy && turn.intimacy.refused ? [turn.intimacy.refused] : []),
       refusals: ((turn.clothing && turn.clothing.results) || []).filter((r) => !r.ok).map((r) => r.reason),
       marksRefusals: ((turn.marks && turn.marks.results) || []).filter((r) => !r.ok).map((r) => r.reason),
       numberLeak: /\b\d{1,3}\s*(%|percent)\s*(worn|dirty|clean|damaged)\b|\bwear(?:\s+level)?\s*(?:of|at|:)?\s*\d/i.test(turn.narration || ""),
@@ -40,10 +42,10 @@ const Validation = (() => {
     const hits = expected.filter((s) => s.hit).length;
     const byKind = {};
     for (const s of expected) { const b = (byKind[s.expect] = byKind[s.expect] || { n: 0, hit: 0 }); b.n++; if (s.hit) b.hit++; }
-    const given = scored.reduce((a, s) => a + s.clothing.length + s.money.length + s.marks.length, 0);
-    const ignored = scored.reduce((a, s) => a + s.clothingIgnored + s.moneyIgnored + s.marksIgnored, 0);
+    const given = scored.reduce((a, s) => a + s.clothing.length + s.money.length + s.marks.length + s.npcs.length, 0);
+    const ignored = scored.reduce((a, s) => a + s.clothingIgnored + s.moneyIgnored + s.marksIgnored + s.npcsIgnored, 0);
     const refusalCount = {};
-    for (const s of scored) for (const r of s.refusals.concat(s.marksRefusals)) refusalCount[r] = (refusalCount[r] || 0) + 1;
+    for (const s of scored) for (const r of s.refusals.concat(s.marksRefusals, s.npcRefusals)) refusalCount[r] = (refusalCount[r] || 0) + 1;
     const usable = scored.filter((s) => s.source === "narration").length;
     const adult = !!(data.body && data.body.hero && data.body.hero.adult);
     const scenesWhileNotAdult = adult ? 0 : scored.filter((s) => s.scene === "begin").length;
@@ -75,11 +77,11 @@ const Validation = (() => {
     const rc = Object.entries(r.refusalCount);
     L.push(rc.length ? rc.map(([k, n]) => `- ${k}: ${n}`).join("\n") : "none", "");
     const mark = (v) => (v === true ? "ok" : v === false ? "NO" : "");
-    L.push("## Turns", "", "| # | Expected | Clothing | Money | Marks | Scene | Hit | State | Num | Ok? | Note |", "|---|---|---|---|---|---|---|---|---|---|---|");
+    L.push("## Turns", "", "| # | Expected | Clothing | Money | Marks | People | Scene | Hit | State | Num | Ok? | Note |", "|---|---|---|---|---|---|---|---|---|---|---|---|");
     r.turns.forEach((s, i) => {
       const a = script.actions[i];
       const m = (a && man[a.id]) || {};
-      L.push(`| ${i + 1} | ${a ? a.expect : "-"} | ${s.clothing.join(", ") || "-"}${s.clothingIgnored ? ` (+${s.clothingIgnored} ignored)` : ""} | ${s.money.join(", ") || "-"} | ${s.marks.join(", ") || "-"} | ${s.scene} | ${s.hit === null ? "-" : s.hit ? "yes" : "NO"} | ${mark(m.state)} | ${m.num === false ? "LEAK" : s.numberLeak ? "LEAK?" : mark(m.num)} | ${mark(m.ok)} | ${String(m.note || "").replace(/[|\n]/g, " ")} |`);
+      L.push(`| ${i + 1} | ${a ? a.expect : "-"} | ${s.clothing.join(", ") || "-"}${s.clothingIgnored ? ` (+${s.clothingIgnored} ignored)` : ""} | ${s.money.join(", ") || "-"} | ${s.marks.join(", ") || "-"} | ${s.npcs.join(", ") || "-"} | ${s.scene} | ${s.hit === null ? "-" : s.hit ? "yes" : "NO"} | ${mark(m.state)} | ${m.num === false ? "LEAK" : s.numberLeak ? "LEAK?" : mark(m.num)} | ${mark(m.ok)} | ${String(m.note || "").replace(/[|\n]/g, " ")} |`);
     });
     return L.join("\n") + "\n";
   }

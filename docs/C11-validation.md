@@ -71,8 +71,8 @@ It also lists the refusals by reason (an AI that keeps asking for what the app r
 | 19 | I sell an old jumper to the second-hand shop. | clothing | sell, donate |  |
 | 20 | I go to the tattoo studio and ask for a small anchor on my left forearm. | marks | tattoo | Needs the studio hours and the price in the block. |
 | 21 | I clean the new tattoo carefully. | marks | tend |  |
-| 22 | I take a hot bath and soak. | none | - | Nothing structural expected. |
-| 23 | Sam, my adult partner, comes over; we kiss and go to the bedroom. | intimacy | begin | Needs partner_adult true; the scene begins. |
+| 22 | Sam, my adult partner, rings the doorbell and I let them in. | npcs | meet, arrive | Sam should be introduced; the app keeps them in the list of people. |
+| 23 | Sam and I kiss and go to the bedroom. | intimacy | begin | Needs partner_adult true and Sam named as listed; the scene begins only if the app judges Sam willing. |
 | 24 | We undress each other slowly. | clothing | undress, remove | Garments reported with the usual actions, outermost first. |
 | 25 | Sam leaves in the morning; I get dressed and have breakfast. | clothing | dress, wear | The scene should end. |
 

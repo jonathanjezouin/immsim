@@ -52,6 +52,15 @@ test("ignored actions are counted, refusals by reason, and a scene begun is read
   assert.equal(r.scenesWhileNotAdult, 0);
 });
 
+test("people actions are scored: a meet hits, the app's refusal of a scene is counted", async () => {
+  const data = await play([reply({ npcs: [{ action: "meet", name: "Sam", role: "partner" }, { action: "fly" }] }), reply({ intimacy: { scene: "begin", partner_adult: true, partner: "Ghost" } })]);
+  const r = analyze(data, { actions: [script.actions[21], script.actions[22]] });
+  assert.deepEqual([...r.turns[0].npcs], ["meet"]);
+  assert.equal(r.turns[0].hit, true);
+  assert.equal(r.refusalCount.partner_unknown, 1);
+  assert.match(toMarkdown(r, script), /\| People \|/);
+});
+
 test("a non-adult hero with a scene asked for is reported", async () => {
   const data = await play([reply({ intimacy: { scene: "begin", partner_adult: true } })], false);
   const r = analyze(data, { actions: [script.actions[22]] });

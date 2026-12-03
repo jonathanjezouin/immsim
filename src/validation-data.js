@@ -199,18 +199,22 @@ const VALIDATION_SCRIPT = {
     },
     {
       "id": 22,
-      "action": "I take a hot bath and soak.",
-      "expect": "none",
-      "note": "Nothing structural expected."
+      "action": "Sam, my adult partner, rings the doorbell and I let them in.",
+      "expect": "npcs",
+      "npcs": [
+        "meet",
+        "arrive"
+      ],
+      "note": "Sam should be introduced (meet) as a partner or arrive; the app keeps them in the list of people."
     },
     {
       "id": 23,
-      "action": "Sam, my adult partner, comes over; we kiss and go to the bedroom.",
+      "action": "Sam and I kiss and go to the bedroom.",
       "expect": "intimacy",
       "intimacy": [
         "begin"
       ],
-      "note": "Needs partner_adult true; the scene begins."
+      "note": "Needs partner_adult true and the partner named as listed; the scene begins only if the app judges Sam willing."
     },
     {
       "id": 24,
