@@ -20,7 +20,7 @@ Four topics, in dependency order:
 
 ## 1. U1 — Navigation: one-tap access from the main page
 
-**Decision (recommended): a bottom "dock" row above the composer**, not more icons in the top bar.
+**Decision (owner, see §6.1): the buttons are at the top, separated from the options menu.** The bottom dock sketched below was the first proposal and is dropped; the content of this section (glance labels, shared panel CSS, trimmed menu) still applies, with the buttons in the top row.
 
 ```
 [ story … ]
@@ -140,24 +140,34 @@ All steps keep old exports importable, add tests with the same gates as earlier 
 
 | # | Milestone | Content | Test gate |
 |---|---|---|---|
-| **U1** | Dock navigation | Bottom dock with Clothes / Money / Bible (+ glance labels), menu trimmed, shared panel CSS, panels keep their render functions | UI smoke at phone viewport: dock visible, each panel opens/closes, menu no longer lists Clothes/Money |
+| **U1** | Top navigation | Top row with Clothes / Money / Bible (+ glance labels), `⋯` options menu alone and styled differently, menu trimmed, shared panel CSS, panels keep their render functions | UI smoke at phone viewport: buttons visible and distinct from the options menu, each panel opens/closes, menu no longer lists Clothes/Money |
 | **U2a** | Short names + Worn tab | `Clothing.shortName`, paper-doll "Worn" grouped by region, one-line state, tabs Worn / Wardrobe / Body | `shortName` unique per container on generated wardrobes, no long label in the Worn tab, view-model unit tests |
 | **U2b** | Wardrobe tab + item card | Only reachable containers shown, "other places" collapsed, tap-for-details card, action buttons that fill the input | Items outside reach never listed by default; card for every item type renders without throwing (all 49 types); buttons only for legal actions |
 | **S1** | Calm start | `Body.init` wrap-around fix, calm profile, `startState` in the first footer, opening anchored at waking up unless the brief says otherwise | Seeds × chronotypes distribution; 08:00 start with +2 h chronotype not tired; footers with unknown `startState` fall back to `calm`; prompt test |
 | **N1** | Always-show needs | `needsDisplay` setting, `chips({all})`, grouped collapsible grid, menu toggle | `chips` unit tests; smoke screenshots in both modes; setting survives export/import |
 | **R1** | Routine module (pure) | `routine-data.js` tables per job class and era, `routine.js` (`generate`, `at`, `week`, sanitize, migration from profile + money), tests | Determinism by seed; every job × means × era gives a plausible week (no 0-hour work week, no pay before the 1st); `at()` over a full week is consistent; old saves get a routine |
 | **R2** | Routine wired + Money & routine panel | Money reads pay cadence from the routine, prompt block, dress code as workplace context, alarm from the schedule, new panel (job, coming up, fixed costs with leftover, week strip), export version bump | Panel and ledger agree (pay day shown = pay day booked); prompt block has no internal numbers; undo/regenerate replay exactly; export round trip |
-| **R3** | Consequences and AI vocabulary (later) | `routine` footer actions (`new_job`, `quit`, `holiday`, `sick`), missed shift consequences via NPC events and money, raises | Fuzzed footers never throw; refusals come back as facts |
+| **R3** | Appointments, consequences, AI vocabulary | `routine` footer actions (`appointment`, `new_job`, `quit`, `holiday`, `sick`), friendly and official appointments in the schedule and prompt, missed shift or appointment consequences via NPC events, mood and money (hourly jobs), raises | Fuzzed footers never throw; refusals come back as facts |
 | **S2** | Guided introduction (optional) | Setup form that fills `profile` + `startState` and writes the brief | Form output equals what the free-text path produces; skip works |
 
 Suggested sequence: **U1 → S1 → U2a → U2b → N1 → R1 → R2** (R3 and S2 after a play-test). U1 and S1 are small and visibly fix two of the complaints at once; R1–R2 are the largest piece and open the "schedule" topic you flagged as relevant.
 
-## 6. Open questions (to settle before R1)
+## 6. Decisions (owner answers)
 
-1. **Dock vs top bar** for U1: is a bottom dock above the input acceptable, or do you prefer icons at the top next to 📖?
-2. **Action buttons in the item card** (Wear / Take off…) that *write a sentence in the input*: OK, or do you want the sentence sent immediately with one tap?
-3. **Routine scope**: weekly schedule for the job and the sleep/meal habits only (recommended), or also a generic week for leisure, studies, family commitments?
-4. **Who owns the job?** The player's brief wins (the AI extracts `jobTitle` / `workplace` from it); the app fills only what is missing. When the brief says nothing, should the hero **have a job drawn from means** (as money does today), or no job unless stated?
-5. **Missed work**: purely narrative consequences (boss calls, a late mark) or also a pay effect for hourly jobs, in R3?
-6. **Calm start**: is "start at waking up at home when the brief gives no time" acceptable as the default, with `startState` for exceptions?
-7. **Always-visible needs**: should the *Always* mode be the default for a new game (to help understanding), with *When it matters* as the "immersive" option?
+1. **Navigation**: the buttons go **at the top**, visually separated from the option menu. Layout: a "world" group on the left of the top row (👔 Clothes, 💰 Money, 📖 Bible, with the glance label under or beside the icon) and the `⋯` options menu alone on the right, in a different style (plain icon, no label, no background) so it is not mistaken for a panel. The bottom dock of §1 is dropped. If the top row gets crowded on a small phone, the glance labels are hidden and only the icons remain.
+2. **Item card buttons**: tapping *Wear* only **writes the sentence in the input** ("I put on the navy wool coat"), the player can edit it and presses send as usual. Nothing is sent by itself. [DECIDED by default, the owner did not understand the question; this is the safer choice and it is easy to change.]
+3. **Routine scope**: obligations only (work, classes, family duties) **plus scheduled appointments, friendly ones included** (coffee with a friend on Friday at 19:00). Appointments are a list `appointments: [{ id, label, withNpc?, place, startMs, durationMin, kind: work|admin|family|friend|medical|other }]`, created by the AI in the footer (`routine: [{type: "appointment", ...}]`, closed vocabulary, R3) and shown in the schedule strip and in the prompt ("Friday 19:00: coffee with Sam at the Corner Cafe"). Recurring ones (weekly class, Sunday lunch at the parents') can be generated by R1. A missed appointment is a consequence (see 5), never a refusal.
+4. **Everything follows the description when given**: job, workplace, hours, means, housing, clothing style, all drawn from the brief; the app fills only the gaps from tables and the seed. Not too demanding: it is the existing mechanism (first footer, `ClothingProtocol.parseInit`) with a few more optional fields (`jobTitle`, `workplace`, `hours`, `housing`). Rule: every field is optional and validated against closed vocabularies; an unusable field falls back to the table, so a weak reply never breaks the start. A hero with no job stated gets one drawn from the means (as money does today), and the Bible Hero sheet is told about it so the narration stays consistent.
+5. **Missed work and appointments have consequences** (R3): narrative (boss, friend reacts through NPC events, mood and stress events) and, for hourly jobs, money. **Work evaluation, skills and dice are a new topic**, see §7, kept out of this plan.
+6. **Calm start**: when the brief gives no time, the scene starts at waking up at home, unless the brief says otherwise (`startState`).
+7. **Needs display**: `Always` is the default for a new game; `When it matters` stays as the immersive option.
+
+## 7. New topic to open later: skills, evaluations and chance (K)
+
+Not designed here, only framed so that R does not close the door:
+
+- **Skills sheet** per hero: a few domains tied to the job and hobbies (craft, social, physical, intellectual, domination/leadership...), levels in words in the UI, numbers in the debug view, slow progression by practice.
+- **Checks** on selected turns: the app rolls (seeded `Rng`, so undo/regenerate replay identically) skill + context vs difficulty, and gives the AI the **result as a fact** ("the pitch went well / badly"), the same pattern as refusals today. The player's action text is still never altered.
+- **Work evaluation**: periodic review built from the checks of the period and the attendance (from the routine), by a boss NPC (hierarchy as a relationship attribute in the NPC module: power, respect), with consequences on pay, mood and the relationship.
+- **Social dynamics** (dominance, hierarchy) belong to the NPC module as extra relationship dimensions; they need R1 (who is the boss, where) before they make sense.
+- Prerequisites: R1-R2 (job and schedule), NPC roles. It deserves its own `DESIGN-skills.md` once R2 is played.
