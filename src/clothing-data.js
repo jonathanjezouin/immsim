@@ -181,6 +181,9 @@ const CLOTHING_DEFECTS = [
   { id: "small_hole", label: "a small hole", families: ["socks", "top", "knit", "bottom", "underBottom"], from: 0.6 },
   { id: "stretched", label: "stretched", families: ["top", "knit", "bottom", "socks", "underTop", "underBottom", "nightwear"], from: 0.5 },
   { id: "broken_zip", label: "a stiff zip", families: ["bottom", "outer", "knit", "dress"], from: 0.5 },
+  // Only come from wear and tear during play (C7), never drawn at the start.
+  { id: "split_seam", label: "a split seam", families: ["top", "bottom", "dress", "knit"], from: 0.3, damageOnly: true },
+  { id: "torn_sole", label: "a torn sole", families: ["shoes"], from: 0.8, damageOnly: true },
 ];
 
 // Sizes: index 0..6 for tops, bottoms and underwear (XS..3XL), EU numbers for shoes. Letters for labels.
@@ -214,6 +217,8 @@ const CLOTHING_HOME_CONTAINERS = [
   { id: "c_basket", name: "laundry basket", type: "pile", capacity: 40, access: 2 },
   { id: "c_chair", name: "chair", type: "pile", capacity: 8, access: 0 },
   { id: "c_floor", name: "floor", type: "floor", capacity: 99, access: 1 },
+  { id: "c_machine", name: "washing machine", type: "machine", capacity: 10, access: 1 },
+  { id: "c_rack", name: "drying rack", type: "rack", capacity: 12, access: 1 },
   // Carried with the hero (usable only while a bag is worn): reachable in every place.
   { id: "c_bag", name: "bag", type: "bag", capacity: 5, access: 1, place: "carried" },
 ];
@@ -298,7 +303,7 @@ const CLOTHING_COMFORT = {
   absorb: { cotton: 1, denim: 1, wool: 1, linen: 1, blend: 0.8, knit: 1, fleece: 0.7, polyester: 0.4, nylon: 0.3, silk: 0.8, leather: 0.3, metal: 0 },
   wetPerHour: 40, shoesWet: 0.7,
   dryPerHour: 22, dryOutdoors: 10, dryFabric: { cotton: 0.9, denim: 0.5, wool: 0.6, linen: 1, blend: 1, knit: 0.7, fleece: 1.2, polyester: 1.5, nylon: 1.6, silk: 1, leather: 0.6, metal: 3 },
-  dryContainer: { hanger: 1, rack: 1, pile: 0.5, floor: 0.5, drawer: 0.1, bag: 0.1 }, // when not worn (chair: pile)
+  dryContainer: { machine: 0.15, hanger: 1, rack: 1, pile: 0.5, floor: 0.5, drawer: 0.1, bag: 0.1 }, // when not worn (chair: pile)
   dirt: { base: 0.35, sweat: 1, mud: 2, underwearFactor: 1.6, outerFactor: 0.3 },
   wrinkle: { sitting: 2.5, walking: 1, standing: 1, active: 1, lying: 4, wet: 1.5 },
   smell: { sweat: 0.8, dirty: 0.5 },

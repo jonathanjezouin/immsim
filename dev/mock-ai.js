@@ -49,6 +49,9 @@
     if (off) { const g = find(off[1], true); if (g) actions.push({ action: "remove", item: g.id }); }
     const on = /put on (?:my |the )?([a-z\-]+)/i.exec(action);
     if (on) { const g = find(on[1], false); if (g) actions.push({ action: "wear", item: g.id }); }
+    if (/(do|start|put on) the (laundry|washing)/i.test(action)) actions.push({ action: "care", task: "wash", which: "basket" });
+    const iron = /iron (?:my |the )?([a-z\-]+)/i.exec(action);
+    if (iron) { const g = list.find((x) => !x.worn && new RegExp(iron[1], "i").test(x.label)); if (g) actions.push({ action: "care", task: "iron", item: g.id }); }
     if (/undress|get undressed/i.test(action)) actions.push({ action: "undress", which: "clothes" });
     if (/roll up my sleeves/i.test(action)) { const g = list.find((x) => x.worn && /\b(shirt|blouse|jumper)\b/i.test(x.label)); if (g) actions.push({ action: "adjust", item: g.id, key: "sleeves", value: "rolled" }); }
     return actions;

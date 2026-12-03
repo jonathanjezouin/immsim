@@ -26,6 +26,13 @@ const ClothingTurn = (() => {
     return index < count - 1 ? place0 : place1;
   }
 
+  // The posture that lasted longest in the turn (it decides how hard the clothes are worked).
+  function dominantPosture(segments) {
+    const by = {};
+    for (const seg of segments || []) { const p = (CLOTHING_ACTIVITY[seg.activity] || CLOTHING_ACTIVITY.idle).posture; by[p] = (by[p] || 0) + (seg.minutes || 0); }
+    return Object.keys(by).sort((a, b) => by[b] - by[a])[0] || "sitting";
+  }
+
   // A signature of what is worn (and how it is adjusted): when it changes, the hero looks at themselves again.
   function outfitKey(w, contextId) {
     const ids = [...new Set(Object.values(w.worn))].sort();
@@ -48,8 +55,23 @@ const ClothingTurn = (() => {
     let body = Body.restore(Body.snapshot(inp.body));
     let relief = 0;
 
+    // 0. what finished while the hero was elsewhere (the washing, the dry cleaner)
+    const care = inp.rng.fork("care");
+    const notes = [];
+    const finished = [];
+    const noteFinished = (list, w) => {
+      const kinds = { wash: [], tumble: [], dry_clean: [] };
+      for (const f of list) if (w.items[f.id]) kinds[f.kind].push(Clothing.label(w.items[f.id]));
+      if (kinds.wash.length) notes.push(`The washing is done in the machine: ${kinds.wash.slice(0, 4).join(", ")}${kinds.wash.length > 4 ? " and more" : ""}, clean and soaked.`);
+      if (kinds.tumble.length) notes.push(`The dryer is done: ${kinds.tumble.slice(0, 4).join(", ")}.`);
+      if (kinds.dry_clean.length) notes.push(`The dry cleaning is done: ${kinds.dry_clean.slice(0, 4).join(", ")} ${kinds.dry_clean.length > 1 ? "are" : "is"} back in the wardrobe at home.`);
+    };
+    const start = ClothingCare.advanceTasks(ClothingCare.ensureContainers(inp.wardrobe), inp.clockMs);
+    finished.push(...start.finished);
+    noteFinished(start.finished, start.state);
+
     // 1-2. before the activities
-    const r1 = ClothingProtocol.applyActions(inp.wardrobe, before, { place: place0, fallbackPlace: place1 });
+    const r1 = ClothingProtocol.applyActions(start.state, before, { place: place0, fallbackPlace: place1, clockMs: inp.clockMs, rng: care });
     results.push(...r1.results);
     minutes += r1.minutes;
     released += r1.released;
@@ -70,16 +92,25 @@ const ClothingTurn = (() => {
     body = ev.state;
     crossings.push(...ev.crossings);
 
-    // 5. after the activities
-    const r2 = ClothingProtocol.applyActions(played.wardrobe, after, { place: place1, fallbackPlace: place0 });
+    // 5. after the activities (and what the machines finished meanwhile)
+    const mid = ClothingCare.advanceTasks(played.wardrobe, result.clockMs);
+    finished.push(...mid.finished);
+    noteFinished(mid.finished, mid.state);
+    const r2 = ClothingProtocol.applyActions(mid.state, after, { place: place1, fallbackPlace: place0, clockMs: result.clockMs, rng: care });
     results.push(...r2.results);
     minutes += r2.minutes;
     released += r2.released;
     const relief2 = ClothingComfort.applyRelief(body, r2.released);
     relief += relief2.relieved;
 
+    // 5bis. wear and tear of what was worn during the turn: rolled by the app, told to the AI at the next turn
+    const posture = dominantPosture(inp.segments);
+    const dmg = ClothingCare.damage(r2.state, inp.rng.fork("damage"), { minutes: result.elapsedMinutes, posture });
+    for (const e of dmg.events) notes.push(`The ${e.label} got ${e.what}.`);
+    for (const d of dmg.destroyed) notes.push(`The ${d.label} fell apart: it is ruined and gone.`);
+
     // 6. the events of the app
-    const wardrobe = r2.state;
+    const wardrobe = dmg.state;
     const ambient = played.ambient;
     const context = Appearance.contextFor(place1, { job: inp.job, company: inp.company });
     const key = outfitKey(wardrobe, context.id);
@@ -110,9 +141,10 @@ const ClothingTurn = (() => {
         actions: parsed.actions.map((a) => ({ action: a.action, when: a.when })), ignored: parsed.ignored, results,
         refusals: results.filter((r) => !r.ok), minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10,
         relieved: Math.round(relief * 10) / 10, appearance, appEvents,
+        cost: Math.round((r1.cost + r2.cost) * 100) / 100, finished, damage: { events: dmg.events, destroyed: dmg.destroyed }, notes,
       },
     };
   }
 
-  return { run, placeForSegment, outfitKey };
+  return { run, placeForSegment, outfitKey, dominantPosture };
 })();

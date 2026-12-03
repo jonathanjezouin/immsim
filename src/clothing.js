@@ -147,7 +147,7 @@ const Clothing = (() => {
 
     const wf = durability > 0 ? wearHours / durability : 1;
     const defects = [];
-    const candidates = CLOTHING_DEFECTS.filter((d) => d.families.includes(t.family) && wf >= d.from * 0.7);
+    const candidates = CLOTHING_DEFECTS.filter((d) => !d.damageOnly && d.families.includes(t.family) && wf >= d.from * 0.7);
     if (candidates.length && rng.chance(clamp(0.04 + 0.6 * wf, 0, 0.7))) {
       const first = rng.pick(candidates);
       defects.push(first.id);
@@ -361,6 +361,7 @@ const Clothing = (() => {
       if (item.id !== id) problems.push(`item ${id} has id ${item.id}`);
       if (!CLOTHING_TYPE_BY_ID[item.type]) problems.push(`${id} has an unknown type`);
       if ((seen[id] || 0) !== 1) problems.push(`${id} is in ${seen[id] || 0} places`);
+      if (item.task !== undefined && !(item.task && typeof item.task.kind === "string" && Number.isFinite(item.task.doneMs))) problems.push(`${id} has a broken task`);
     }
     return problems;
   }

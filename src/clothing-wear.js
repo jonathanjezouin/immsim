@@ -140,6 +140,7 @@ const ClothingWear = (() => {
     const o = Object.assign({ place: null, auto: false }, opts);
     const item = state.items[itemId];
     if (!item) return fail(state, "unknown_item");
+    if (item.task) return fail(state, "busy");
     if (item.loc === "worn") return fail(state, "already_worn");
     const from = state.containers[item.loc];
     if (!reachable(state, from, o.place)) return fail(state, "unreachable", { container: item.loc, where: from ? from.place : null });
@@ -173,6 +174,7 @@ const ClothingWear = (() => {
     const o = Object.assign({ place: null }, opts);
     const item = state.items[itemId];
     if (!item) return fail(state, "unknown_item");
+    if (item.task) return fail(state, "busy");
     if (item.loc === "worn") return fail(state, "worn_item");
     const from = state.containers[item.loc];
     const to = state.containers[toId];

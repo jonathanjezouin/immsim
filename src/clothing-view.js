@@ -16,6 +16,7 @@ const ClothingView = (() => {
     if ((it.wet || 0) >= 50) words.push("wet");
     if ((it.smell || 0) >= 45) words.push("smelly");
     if (it.breakIn < 0.5 && t.breakIn > 0) words.push("not broken in");
+    if (it.task) words.push(it.task.kind === "dry_clean" ? "at the dry cleaner" : it.task.kind === "tumble" ? "drying" : "washing");
     return words;
   }
 

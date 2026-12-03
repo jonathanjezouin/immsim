@@ -31,7 +31,7 @@ const game = {
   sheet: null, // the looks sheet of the hero (Appearance)
   climate: null, // { type, hemisphere } (Weather), declared in the first footer
   profile: null, // { means, job, year, declared } used to draw the wardrobe
-  clothingInfo: null, // { refusals } of the last turn, told to the AI at the next one
+  clothingInfo: null, // { refusals, notes } of the last turn, told to the AI at the next one
   appearanceKey: null, // outfit + context of the last turn: the hero's feelings about the look are only suggested when it changes
   seed: null, // seed of the random generator of this game
   rng: null, // the generator itself (Rng); its state is part of every snapshot
@@ -110,7 +110,7 @@ const Game = (() => {
     if (!isInit) { ensureBody(); ensureWardrobe(); }
     const clothes = isInit || !game.wardrobe ? "" : ClothingProtocol.block({
       wardrobe: game.wardrobe, place: game.place, climate: game.climate, seed: game.seed || 0, clockMs: game.clockMs, sheet: game.sheet, body: game.body,
-      job: game.profile && game.profile.job, refusals: game.clothingInfo && game.clothingInfo.refusals,
+      job: game.profile && game.profile.job, refusals: game.clothingInfo && game.clothingInfo.refusals, notes: game.clothingInfo && game.clothingInfo.notes,
     });
     const withClothes = !isInit && !!game.wardrobe;
     return {
@@ -162,7 +162,7 @@ const Game = (() => {
     game.wardrobe = out.wardrobe;
     game.sheet = out.sheet;
     game.appearanceKey = out.key;
-    game.clothingInfo = { refusals: out.clothing.refusals.slice(0, 5) };
+    game.clothingInfo = { refusals: out.clothing.refusals.slice(0, 5), notes: out.clothing.notes.slice(0, 6) };
     game.clockMs = result.clockMs;
     game.bodyInfo = { crossings: result.crossings, interrupted: result.interrupted };
     turn.durationMinutes = result.elapsedMinutes; // the real elapsed time: a sleep can be cut short
@@ -450,10 +450,12 @@ const Game = (() => {
       item: typeof r.item === "string" ? r.item : undefined, failedItem: typeof r.failedItem === "string" ? r.failedItem : undefined,
       blockedBy: Array.isArray(r.blockedBy) ? r.blockedBy.filter((x) => typeof x === "string").slice(0, 4) : null, where: typeof r.where === "string" ? r.where : null,
       container: typeof r.container === "string" ? r.container : undefined,
+      task: typeof r.task === "string" ? r.task.slice(0, 20) : undefined, needs: typeof r.needs === "string" ? r.needs.slice(0, 40) : undefined,
       ref: r.ref && typeof r.ref === "object" && typeof r.ref.label === "string" ? { label: r.ref.label.slice(0, 80) } : undefined,
       candidates: Array.isArray(r.candidates) ? r.candidates.filter((x) => typeof x === "string").slice(0, 4) : undefined,
     }));
-    return { refusals };
+    const notes = Array.isArray(raw.notes) ? raw.notes.filter((n) => typeof n === "string").slice(0, 6).map((n) => n.slice(0, 200)) : [];
+    return { refusals, notes };
   }
 
   // Throws an Error with a readable message if the file is not a valid export. Version 1 files (no body state) are accepted:

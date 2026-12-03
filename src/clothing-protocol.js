@@ -7,7 +7,14 @@
 // The AI never invents a garment: it sees the garments with their ids, tells what happened in a closed vocabulary, and
 // whatever it says that cannot be done is refused and told back ("the black dress is not in the flat").
 
-const CLOTHING_ACTIONS = ["wear", "remove", "move", "adjust", "undress", "dress"]; // available now; wash, iron, repair, buy, discard come with C7-C8
+const CLOTHING_ACTIONS = ["wear", "remove", "move", "adjust", "undress", "dress", "care", "discard"]; // buy comes with C8
+// What the AI may call a care task, and the task it is.
+const CLOTHING_CARE_ALIASES = {
+  wash: "wash", laundry: "wash", machine_wash: "wash", do_laundry: "wash", hand_wash: "hand_wash", handwash: "hand_wash", wash_by_hand: "hand_wash",
+  tumble: "tumble", tumble_dry: "tumble", dry: "tumble", dry_clothes: "tumble", iron: "iron", press: "iron", ironing: "iron",
+  repair: "repair", mend: "repair", sew: "repair", fix: "repair", clean: "clean", wipe: "clean", polish: "clean", spot_clean: "clean",
+  dry_clean: "dry_clean", dry_cleaning: "dry_clean", dry_cleaner: "dry_clean",
+};
 const CLOTHING_MAX_ACTIONS = 8;
 const CLOTHING_MAX_LISTED = 40; // garments listed with ids in the prompt (what is worn is always listed)
 const CLOTHING_MAX_REFUSALS = 5;
@@ -77,11 +84,18 @@ const ClothingProtocol = (() => {
     for (const item of list) {
       if (!item || typeof item !== "object" || Array.isArray(item)) { ignored.push({ reason: "not an object" }); continue; }
       const action = typeof item.action === "string" ? item.action.trim().toLowerCase().replace(/[\s-]+/g, "_") : "";
-      const normalized = { put_on: "wear", wear: "wear", don: "wear", take_off: "remove", remove: "remove", doff: "remove", put_away: "move", move: "move", fetch: "move", adjust: "adjust", undress: "undress", dress: "dress", get_dressed: "dress", get_undressed: "undress" }[action];
+      const careTask = action === "care" ? CLOTHING_CARE_ALIASES[String(item.task || "").trim().toLowerCase().replace(/[\s-]+/g, "_")] : CLOTHING_CARE_ALIASES[action];
+      const normalized = careTask ? "care" : { discard: "discard", throw_away: "discard", bin: "discard", put_on: "wear", wear: "wear", don: "wear", take_off: "remove", remove: "remove", doff: "remove", put_away: "move", move: "move", fetch: "move", adjust: "adjust", undress: "undress", dress: "dress", get_dressed: "dress", get_undressed: "undress" }[action];
       if (!normalized) { ignored.push({ reason: "unknown action", action }); continue; }
       if (actions.length >= CLOTHING_MAX_ACTIONS) { ignored.push({ reason: "too many actions", action: normalized }); continue; }
       const a = { action: normalized, when: typeof item.when === "string" && item.when.trim().toLowerCase() === "after" ? "after" : "before" };
-      if (normalized === "dress") {
+      if (normalized === "care") {
+        a.task = careTask;
+        const refs = (Array.isArray(item.items) ? item.items : item.item !== undefined ? [item.item] : []).map(itemRef).filter(Boolean).slice(0, 12);
+        if (refs.length) a.items = refs;
+        else if (["basket", "dirty", "laundry"].includes(String(item.which || "").trim().toLowerCase())) a.which = "basket";
+        else { ignored.push({ reason: "no items", action: normalized }); continue; }
+      } else if (normalized === "dress") {
         const refs = (Array.isArray(item.items) ? item.items : item.item !== undefined ? [item.item] : []).map(itemRef).filter(Boolean).slice(0, 12);
         if (!refs.length) { ignored.push({ reason: "no items", action: normalized }); continue; }
         a.items = refs;
@@ -141,6 +155,7 @@ const ClothingProtocol = (() => {
     let state = w;
     let minutes = 0;
     let released = 0;
+    let cost = 0;
     const results = [];
     const retry = (fn) => { let r = fn(place); if (!r.ok && r.reason === "unreachable" && fallbackPlace) { const r2 = fn(fallbackPlace); if (r2.ok) r = r2; } return r; };
     const done = (res, a, extra) => { const r = Object.assign({ action: a.action, ok: !!res.ok, reason: res.reason || null, minutes: res.minutes || 0, blockedBy: res.blockedBy || null, where: res.where || null }, extra || {}); results.push(r); if (res.ok) { state = res.state; minutes += res.minutes; released += res.released || 0; } return r; };
@@ -158,9 +173,22 @@ const ClothingProtocol = (() => {
         results.push({ action: a.action, ok: res.ok && !bad, reason: failed ? failed.reason : bad ? bad.reason : null, minutes: res.minutes, ids, blockedBy: failed ? failed.blockedBy : null, failedItem: failed ? failed.id : null });
         continue;
       }
+      if (a.action === "care") {
+        let ids = [];
+        let bad = null;
+        if (a.items) for (const ref of a.items) { const r = resolveItem(state, ref); if (r.id) ids.push(r.id); else bad = bad || { reason: r.reason, ref }; }
+        else if (state.containers.c_basket) ids = state.containers.c_basket.items.slice(0, 8);
+        if (!ids.length) { refuse(bad ? bad.reason : "no_need", { ref: bad && bad.ref, task: a.task }); continue; }
+        const res = ClothingCare.perform(state, a.task, ids, { place, clockMs: opts && opts.clockMs, rng: opts && opts.rng });
+        const failed = res.failed && res.failed[0];
+        if (res.ok || (res.results && res.results.some((x) => x.ok))) { state = res.state; minutes += res.minutes; cost += res.cost || 0; }
+        results.push({ action: "care", task: a.task, ok: res.ok && !bad, reason: failed ? failed.reason : res.reason || (bad ? bad.reason : null), minutes: res.minutes || 0, ids, failedItem: failed ? failed.id : null, item: failed ? failed.id : ids[0], cost: res.cost || 0, readyMs: res.readyMs || null, needs: res.needs || null });
+        continue;
+      }
       if (a.action === "undress") { const res = ClothingWear.undress(state, a.which, { place: fallbackPlace && !place ? fallbackPlace : place }); const failed = res.results.find((x) => !x.ok); state = res.state; minutes += res.minutes; released += res.released || 0; results.push({ action: "undress", ok: res.ok, reason: failed ? failed.reason : null, minutes: res.minutes, blockedBy: failed ? failed.blockedBy : null, failedItem: failed ? failed.id : null }); continue; }
       const found = resolveItem(state, a.item);
       if (!found.id) { refuse(found.reason, { ref: a.item, candidates: found.candidates }); continue; }
+      if (a.action === "discard") { done(ClothingCare.discard(state, found.id, { place }), a, { item: found.id }); continue; }
       if (a.action === "wear") done(retry((pl) => ClothingWear.wear(state, found.id, { place: pl })), a, { item: found.id });
       else if (a.action === "adjust") done(ClothingWear.adjust(state, found.id, a.key, a.value), a, { item: found.id, key: a.key });
       else if (a.action === "remove") {
@@ -173,7 +201,7 @@ const ClothingProtocol = (() => {
         done(retry((pl) => ClothingWear.move(state, found.id, c.id, { place: pl })), a, { item: found.id, container: c.id });
       }
     }
-    return { state, minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10, results, refusals: results.filter((r) => !r.ok) };
+    return { state, minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10, cost, results, refusals: results.filter((r) => !r.ok) };
   }
 
   // ---- Facts for the prompt ----
@@ -202,6 +230,14 @@ const ClothingProtocol = (() => {
         case "slot_taken": text = `The ${what} could not be put on: ${blockers || "something else"} is already worn there.`; break;
         case "covered_by": text = `The ${what} could not be put on or taken off: ${blockers || "something"} is over it.`; break;
         case "cannot_clear": text = `The ${what} could not be changed: ${blockers || "something"} is in the way.`; break;
+        case "busy": text = `The ${what} is ${r.task === "dry_clean" ? "at the dry cleaner" : "in the machine"} and cannot be used until the task is done.`; break;
+        case "wrong_place": text = r.needs === "home" || !r.needs ? `The ${what} cannot be looked after here: it needs the hero's home.` : `That needs ${r.needs}, and the hero is not at one.`; break;
+        case "too_many": text = "That is too many garments for one task."; break;
+        case "care_label": text = `The ${what} cannot go through that: its care label says otherwise.`; break;
+        case "no_need": text = `The ${what} does not need that.`; break;
+        case "not_wet": text = `The ${what} is not wet: there is nothing to dry.`; break;
+        case "wet": text = `The ${what} is too wet to be ironed.`; break;
+        case "needs_specialist": text = `The ${what} needs a tailor or a cobbler: it cannot be mended at home.`; break;
         case "already_worn": text = `The ${what} is already worn.`; break;
         case "not_worn": text = `The ${what} is not worn.`; break;
         case "worn_item": text = `The ${what} is worn: it must be taken off first.`; break;
@@ -250,9 +286,13 @@ const ClothingProtocol = (() => {
   }
 
   // The garments within reach, with their ids, by container (the AI must use these ids). Worn ones first.
-  function reachLines(w, place) {
+  function reachLines(w, place, clockMs) {
     const lines = [];
-    const entry = (id) => `[${id}] ${label(w, id)}`;
+    const entry = (id) => {
+      const it = w.items[id];
+      const task = it && it.task ? ` (${it.task.kind === "dry_clean" ? "at the dry cleaner" : it.task.kind === "tumble" ? "in the dryer" : "in the wash"}, ready in ${ClothingCare.readyIn(it.task, clockMs || 0)})` : "";
+      return `[${id}] ${label(w, id)}${task}`;
+    };
     const worn = wornIds(w);
     lines.push("Wearing: " + (worn.length ? worn.map(entry).join("; ") : "nothing") + ".");
     let budget = CLOTHING_MAX_LISTED;
@@ -261,8 +301,10 @@ const ClothingProtocol = (() => {
       const c = w.containers[id];
       if (!c.items.length) continue;
       if (!ClothingWear.reachable(w, c, place)) { elsewhere.add(c.place); continue; }
-      const shown = c.items.slice(0, Math.max(0, budget));
-      budget -= shown.length;
+      // What is in a task (the wash, the dry cleaner) is always listed: the AI must be able to tell it is not available.
+      const busy = c.items.filter((i) => w.items[i] && w.items[i].task);
+      const shown = busy.concat(c.items.filter((i) => !busy.includes(i)).slice(0, Math.max(0, budget - busy.length)));
+      budget = Math.max(0, budget - shown.length);
       const more = c.items.length - shown.length;
       if (shown.length) lines.push(`In the ${c.name} (${c.id}): ${shown.map(entry).join("; ")}${more > 0 ? `; and more not listed` : ""}.`);
       else lines.push(`In the ${c.name} (${c.id}): more clothes, not listed.`);
@@ -279,7 +321,7 @@ const ClothingProtocol = (() => {
     const lines = ["# Clothes, weather and appearance (computed by the app: facts to respect)"];
     const amb = ctx.climate ? Weather.ambient(ctx.climate, ctx.seed || 0, ctx.clockMs || 0, ctx.place) : null;
     if (amb) lines.push("Weather: " + Weather.describe(amb));
-    lines.push(...reachLines(w, ctx.place));
+    lines.push(...reachLines(w, ctx.place, ctx.clockMs));
     lines.push(...exposureFacts(w));
     const hero = ctx.body ? ctx.body.hero : undefined;
     const profile = ClothingComfort.profile(w, { ambient: amb || undefined, activity: ctx.activity || "idle", hero });
@@ -291,6 +333,8 @@ const ClothingProtocol = (() => {
     }
     const refusals = refusalsToPrompt(w, ctx.refusals);
     if (refusals.length) lines.push("Last turn the app could not do: " + refusals.join(" "));
+    const notes = (ctx.notes || []).filter((n) => typeof n === "string").slice(0, 6);
+    if (notes.length) lines.push("Since the last paragraph, the app noted (tell it naturally, without changing it): " + notes.join(" "));
     lines.push(
       "",
       "Rules for the clothes:",
@@ -305,7 +349,7 @@ const ClothingProtocol = (() => {
   // Footer additions (see src/prompts.js).
   const jsonFields = ', "clothing": [{"action": <action>, "item": <id>}]';
   const formatLines = [
-    "- clothing: the changes of clothes of your paragraph, in order (0 to " + CLOTHING_MAX_ACTIONS + " entries; [] if none). action is one of: wear (put on the item), remove (take the item off; optional \"to\": a container id), move (put the item in the container \"to\"), adjust (\"key\" and \"value\": buttons closed|open, sleeves down|rolled, tucked true|false), undress (\"which\": clothes or all), dress (\"items\": a list of ids). Use only the ids shown in the lists. Entries are applied before the activities of the turn; add \"when\": \"after\" for a change that happens at the end of them (taking a coat off on arrival).",
+    "- clothing: the changes of clothes of your paragraph, in order (0 to " + CLOTHING_MAX_ACTIONS + " entries; [] if none). action is one of: wear (put on the item), remove (take the item off; optional \"to\": a container id), move (put the item in the container \"to\"), adjust (\"key\" and \"value\": buttons closed|open, sleeves down|rolled, tucked true|false), undress (\"which\": clothes or all), dress (\"items\": a list of ids), care (\"task\": wash, hand_wash, tumble, iron, repair, clean or dry_clean; \"items\": a list of ids, or \"which\": \"basket\" for the laundry basket), discard (throw the item away). Washing and drying take time: the garments stay in the machine until they are done. Use only the ids shown in the lists. Entries are applied before the activities of the turn; add \"when\": \"after\" for a change that happens at the end of them (taking a coat off on arrival).",
   ];
   const initJsonFields = ', "climate": <climate>, "physique": {"age": <number>, "build": <build>, "heightCm": <number>, "presentation": <presentation>, "looks": <word>}, "means": <means>, "job": <job>';
   const initFormatLines = [

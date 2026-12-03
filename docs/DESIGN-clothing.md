@@ -137,3 +137,10 @@ Requested by the owner: criteria on the beauty or ugliness of characters, the he
 - Turn order: parse actions; apply the `before` ones at the starting place (fallback: the ending place); give relief to the body; comfort per segment (`placeForSegment`: walking and exercise are the street, transit is transit, otherwise the starting place until the last segment, which is at the ending place); AI events; the `after` actions; app events (pleasure from relief, looks reactions when the outfit/context key changed; none at the first look).
 - State: `wardrobe`, `sheet`, `climate`, `profile`, `clothingInfo`, `appearanceKey` are snapshotted per turn; export version 4; import sanitizes them (invalid wardrobe or looks sheet is rejected).
 - UI: Clothes panel from the menu, comfort chips merged with the body chips, clothes numbers in the debug view only.
+
+### 8quinquies. As implemented in C7 (`clothing-care.js`)
+
+- Care tasks never change a garment by magic: machine tasks put it in `c_machine` with `task = { kind, doneMs }`, and `ClothingCare.advanceTasks(clock)` finishes them at the start of the next turn and in the middle of a turn (after the activities). A garment in a task cannot be worn or moved (`busy`).
+- Wear and tear: chance per hour = 0.0008 x (1 + 12 x (share of its life past 40 %)) x fit (snug 1.5, too small 4) x posture (lying 0.1 to active 2.5) x 1.4 if already flawed; new defects `split_seam` and `torn_sole` only come from wear. Past 100 % of its life a garment may fall apart (removed from the wardrobe and from the worn slots).
+- Simplifications: the dry cleaner's garment returns to the wardrobe at home by itself; no money is taken; no skill check for mending.
+

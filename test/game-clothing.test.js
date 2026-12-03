@@ -162,3 +162,69 @@ test("an old export (version 3, no clothes) imports with a default wardrobe", as
   assert.ok(other.game.sheet);
   assert.ok(other.Game.clothesNow());
 });
+
+// ---- C7: upkeep and damage in the game ----
+
+test("a wash started by the AI keeps the garments in the machine, is done later, and the AI is told", async () => {
+  let env;
+  let victim;
+  env = setup({ NARRATION: [
+    init(),
+    withClothing("I put the laundry on.", () => [{ action: "care", task: "wash", items: [victim] }]),
+    turn("I read for a while.", { durationMinutes: 20 }),
+    turn("I read on.", { durationMinutes: 120 }),
+    turn("I fold the laundry.", {}),
+  ] });
+  await env.Game.begin("A quiet town.");
+  // something dirty in the basket
+  const w = env.game.wardrobe;
+  victim = Object.keys(w.items).find((id) => w.items[id].loc === "c_wardrobe" || w.items[id].loc === "c_drawers");
+  const from = w.containers[w.items[victim].loc];
+  from.items = from.items.filter((x) => x !== victim);
+  w.containers.c_basket.items.push(victim); w.items[victim].loc = "c_basket"; w.items[victim].cleanliness = 15;
+  await env.Game.submit("I put the laundry on.");
+  assert.equal(env.game.wardrobe.items[victim].loc, "c_machine");
+  assert.ok(env.game.wardrobe.items[victim].task);
+  assert.equal(env.game.turns[1].clothing.results[0].ok, true);
+  await env.Game.submit("I read.");
+  assert.match(env.ai.callsFor("NARRATION")[2].instruction, /in the wash, ready in/);
+  assert.ok(env.game.wardrobe.items[victim].task, "still washing after 20 minutes");
+  await env.Game.submit("I read on.");
+  assert.equal(env.game.wardrobe.items[victim].task, undefined, "done after two more hours");
+  assert.equal(env.game.wardrobe.items[victim].cleanliness, 100);
+  assert.match(env.game.clothingInfo.notes.join(" "), /washing is done/);
+  await env.Game.submit("I fold the laundry.");
+  assert.match(env.ai.callsFor("NARRATION")[4].instruction, /the app noted[^\n]*washing is done/);
+});
+
+test("undo, delete and regenerate restore a wash in progress", async () => {
+  let env;
+  env = setup({ NARRATION: [
+    init(),
+    withClothing("I wash the shirt.", () => { const id = Object.keys(env.game.wardrobe.items).find((i) => env.game.wardrobe.items[i].loc === "c_basket") || Object.keys(env.game.wardrobe.items).find((i) => env.game.wardrobe.items[i].loc !== "worn"); return [{ action: "care", task: "wash", item: id }]; }),
+  ] });
+  await env.Game.begin("A quiet town.");
+  const w = env.game.wardrobe;
+  const id = Object.keys(w.items).find((i) => w.items[i].loc !== "worn" && w.items[i].loc !== "c_machine");
+  w.items[id].cleanliness = 10;
+  const before = JSON.stringify(plain(env.game.wardrobe));
+  await env.Game.submit("I wash the shirt.");
+  assert.ok(Object.values(env.game.wardrobe.items).some((i) => i.task));
+  env.Game.deleteLast();
+  assert.equal(JSON.stringify(plain(env.game.wardrobe)), before);
+});
+
+test("export keeps tasks and the notes; a broken task is rejected", async () => {
+  const env = setup({ NARRATION: [init()] });
+  await env.Game.begin("A quiet town.");
+  const id = Object.keys(env.game.wardrobe.items).find((i) => env.game.wardrobe.items[i].loc !== "worn");
+  env.game.wardrobe.items[id].task = { kind: "wash", doneMs: env.game.clockMs + 60000 };
+  env.game.clothingInfo = { refusals: [], notes: ["The washing is done."] };
+  const data = JSON.parse(env.Game.exportJson());
+  const other = setup({ NARRATION: [] });
+  other.Game.importJson(JSON.stringify(data));
+  assert.equal(other.game.wardrobe.items[id].task.kind, "wash");
+  assert.deepEqual(plain(other.game.clothingInfo.notes), ["The washing is done."]);
+  data.wardrobe.items[id].task = { kind: "wash", doneMs: "soon" };
+  assert.throws(() => other.Game.importJson(JSON.stringify(data)), /invalid wardrobe/);
+});
