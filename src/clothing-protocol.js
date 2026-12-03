@@ -74,7 +74,10 @@ const ClothingProtocol = (() => {
       return wanted === norm(t.name) || wanted === norm(`${it.colour} ${t.name}`) || wanted === norm(`${it.colour} ${CLOTHING_FABRICS[it.fabric].name} ${t.name}`);
     });
     const loose = all.filter((id) => norm(Clothing.label(w.items[id])).includes(wanted));
-    const found = exact.length ? exact : sameType.length ? sameType : loose;
+    // then every significant word of the reference found in the label, in any order ("sage shirt" for "sage linen shirt", "old jumper" for a jumper)
+    const words = wanted.split(" ").filter((x) => x.length > 1 && !["the", "my", "old", "new", "some", "pair", "of", "and"].includes(x));
+    const tokens = words.length ? all.filter((id) => { const l = " " + norm(Clothing.label(w.items[id])) + " "; return words.every((x) => l.includes(" " + x + " ") || l.includes(" " + x + "s ")); }) : [];
+    const found = exact.length ? exact : sameType.length ? sameType : loose.length ? loose : tokens;
     if (found.length === 1) return { id: found[0] };
     if (found.length > 1) return { reason: "ambiguous", candidates: found.slice(0, 4) };
     return { reason: "unknown_item" };

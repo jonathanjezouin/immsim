@@ -171,6 +171,17 @@ const BODY_ACTIVITIES = {
 };
 const BODY_ACTIVITY_IDS = Object.keys(BODY_ACTIVITIES);
 
+// Words the AI uses for an activity when it gives no id ("like": "walking", "shopping", "sell"): word -> activity id. The word is
+// lowercased and its endings (ing, ed, s) are tolerated by Body.normalizeSegments.
+const BODY_ACTIVITY_ALIASES = {
+  walk: "walk", stroll: "walk", hike: "walk", wander: "walk", commute: "transit", travel: "transit", ride: "transit", drive: "transit", bus: "transit", train: "transit",
+  shop: "shop", buy: "shop", sell: "shop", browse: "shop", errand: "shop", clean: "chores", wash: "chores", laundry: "chores", iron: "chores", tidy: "chores", repair: "chores", mend: "chores", fix: "chores",
+  talk: "chat_light", chat: "chat_light", converse: "chat_light", argue: "chat_tense", quarrel: "chat_tense", run: "exercise_hard", jog: "exercise_hard", train_hard: "exercise_hard", workout: "exercise_hard",
+  stretch: "exercise_light", yoga: "exercise_light", work: "desk_work", type: "desk_work", read: "study", learn: "study", watch: "screen_leisure", tv: "screen_leisure", game: "screen_leisure",
+  eat: "eat_meal", dine: "eat_meal", lunch: "eat_meal", breakfast: "eat_meal", dinner: "eat_meal", snack: "eat_snack", wait: "idle", rest: "idle", sit: "idle", relax: "idle", sleep: "sleep", nap: "nap",
+  bathe: "shower", wait_in_line: "idle", tattoo: "idle", piercing: "idle",
+};
+
 // The trackers moved by the integration in M2. `craving` and `mood` are derived in later milestones.
 const BODY_INTEGRATED_TRACKERS = ["hunger", "thirst", "bladder", "sleepiness", "discomfort", "boredom", "stress", "willpower"];
 

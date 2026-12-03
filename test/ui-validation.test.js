@@ -27,13 +27,13 @@ test("validation page: begins with the setup, sends the actions, scores them, ex
     await page.click("#validationBody .next button");
     await idle();
     assert.equal(await page.evaluate(() => game.turns.length), 1);
-    assert.match(await page.textContent("#validationBody"), /Step 1 of 25: I get out of bed/);
+    assert.match(await page.textContent("#validationBody"), /Step 1 of 34: I get out of bed/);
     await page.click("#validationBody .next button");
     await idle();
     await page.click("#validationBody .next button");
     await idle();
     assert.equal(await page.evaluate(() => game.turns.length), 3);
-    assert.match(await page.textContent("#validationBody"), /Step 3 of 25/);
+    assert.match(await page.textContent("#validationBody"), /Step 3 of 34/);
     assert.equal(await page.$$eval("#validationBody .step:not(.pending)", (n) => n.length), 2);
     // A manual verdict is kept and lands in the export.
     await page.check("#validationBody .step:not(.pending) input[type=checkbox]");
@@ -49,9 +49,9 @@ test("validation page: begins with the setup, sends the actions, scores them, ex
     const [auto] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click("#validationBody button:has-text('Run all')")]);
     assert.match(auto.suggestedFilename(), /^immsim-validation-\d+\.json$/);
     await page.waitForFunction(() => !document.querySelector("#validationBody button")?.textContent.includes("Stop"), null, { timeout: 15000 });
-    assert.equal(await page.evaluate(() => game.turns.length), 26);
-    assert.match(await page.textContent("#validationBody"), /All 25 actions are played/);
-    assert.equal(await page.$$eval("#validationBody .step:not(.pending)", (n) => n.length), 25);
+    assert.equal(await page.evaluate(() => game.turns.length), 35);
+    assert.match(await page.textContent("#validationBody"), /All 34 actions are played/);
+    assert.equal(await page.$$eval("#validationBody .step:not(.pending)", (n) => n.length), 34);
     await page.click("#validationCloseBtn");
     assert.equal(await page.isVisible("#validationPanel"), false);
     assert.deepEqual(errors, []);

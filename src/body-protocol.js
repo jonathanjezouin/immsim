@@ -82,10 +82,11 @@ const BodyProtocol = (() => {
       "Rules for the body:",
       "- Treat the lines above as facts. Describe the sensations naturally; never give numbers and do not quote the labels unless it sounds natural.",
       "- Do not make the hero comfortable, fed, rested or calm when the state says otherwise, and do not invent needs or urges that are not listed.",
+      "- Never exaggerate: a sensation is told in its own words and no stronger (a hero who is \"hungry\" is hungry, not starving or hollow). Mention at most two of them in a paragraph, the ones that matter for what the hero is doing, and not in every paragraph.",
       "- The hero's action stays exactly as the player wrote it. If the state makes it hard, the hero tries and it costs effort or fails; never refuse it.",
       "",
       "Activities (use these ids in the segments, typical durations in brackets): " + activityList() + ".",
-      "Events (use these ids): " + eventList() + ".",
+      "Events (use ONLY these ids; hunger, thirst, tiredness, the bladder and aches are states computed by the app, never events): " + eventList() + ".",
     );
     return lines.join("\n");
   }

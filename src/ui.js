@@ -484,7 +484,7 @@ const UI = (() => {
     while (validationAuto) {
       const started = game.turns.length > 0;
       const played = Math.max(0, game.turns.length - 1);
-      if (started && played >= script.actions.length) { validationMessage = "All 25 actions are played: the results were downloaded."; break; }
+      if (started && played >= script.actions.length) { validationMessage = `All ${script.actions.length} actions are played: the results were downloaded.`; break; }
       const ok = started ? await Game.submit(script.actions[played].action) : await Game.begin(script.setup);
       if (ok) { failures = 0; continue; }
       failures++;
@@ -508,7 +508,7 @@ const UI = (() => {
     const script = VALIDATION_SCRIPT;
     const started = game.turns.length > 0;
     const played = Math.max(0, game.turns.length - 1);
-    body.append(make("p", "note", "Plays the 25 actions of docs/C11-validation.md with the real AI, scores each footer with the app's own parsers, and exports everything in one file. Discreet: it only sends the same actions you could type."));
+    body.append(make("p", "note", "Plays the actions of docs/C11-validation.md with the real AI, scores each footer with the app's own parsers, and exports everything in one file. Discreet: it only sends the same actions you could type."));
     if (started && game.description !== script.setup) body.append(make("p", "miss", "This game was not started from the script's setup: the scores will not be meaningful. Start a new game, then use the button below."));
     const next = !started ? null : script.actions[played];
     const card = make("div", "next");
@@ -517,7 +517,7 @@ const UI = (() => {
     } else if (next) {
       card.append(make("p", "", `Step ${next.id} of ${script.actions.length}: ${next.action}`), make("p", "note", `Expects: ${next.expect}${next.note ? " — " + next.note : ""}`));
     } else {
-      card.append(make("p", "", "All 25 actions are played. Export the results below."));
+      card.append(make("p", "", `All ${script.actions.length} actions are played. Export the results below.`));
     }
     if (!started || next) {
       const go = make("button", "", game.busy ? "Waiting for the AI…" : !started ? "Begin with the setup" : "Send this action");
@@ -528,7 +528,7 @@ const UI = (() => {
     body.append(card);
 
     if (!started || next) {
-      const auto = make("button", "", validationAuto ? "Stop after this step" : started ? "Run all the remaining steps" : "Run everything (setup and the 25 actions)");
+      const auto = make("button", "", validationAuto ? "Stop after this step" : started ? "Run all the remaining steps" : `Run everything (setup and the ${script.actions.length} actions)`);
       auto.disabled = !validationAuto && !!game.busy;
       auto.onclick = () => { if (validationAuto) { validationAuto = false; validationMessage = "Stopping after the current step…"; renderValidation(); } else runValidation(); };
       body.append(auto);
@@ -550,7 +550,7 @@ const UI = (() => {
       const status = !s ? "" : s.hit === null ? "· " : s.hit ? "✓ " : "✗ ";
       row.append(make("p", s && s.hit === false ? "miss" : s && s.hit ? "hit" : "", `${status}${a.id}. ${a.action}`));
       if (s) {
-        const used = [s.clothing.length ? "clothing: " + s.clothing.join(", ") : "", s.money.length ? "money: " + s.money.join(", ") : "", s.marks.length ? "marks: " + s.marks.join(", ") : "", s.scene !== "none" ? "scene: " + s.scene : "", s.refusals.length || s.marksRefusals.length ? "refused: " + s.refusals.concat(s.marksRefusals).join(", ") : "", s.clothingIgnored + s.moneyIgnored + s.marksIgnored ? `${s.clothingIgnored + s.moneyIgnored + s.marksIgnored} ignored` : ""].filter(Boolean);
+        const used = [s.clothing.length ? "clothing: " + s.clothing.join(", ") : "", s.money.length ? "money: " + s.money.join(", ") : "", s.marks.length ? "marks: " + s.marks.join(", ") : "", s.routine.length ? "routine: " + s.routine.join(", ") : "", s.duty && (s.duty.missed.length || s.duty.kept) ? `duties: ${s.duty.kept ? "kept " + s.duty.kept : ""}${s.duty.missed.length ? " missed " + s.duty.missed.join("+") : ""}`.trim() : "", s.scene !== "none" ? "scene: " + s.scene : "", s.refusals.length || s.marksRefusals.length ? "refused: " + s.refusals.concat(s.marksRefusals).join(", ") : "", s.clothingIgnored + s.moneyIgnored + s.marksIgnored ? `${s.clothingIgnored + s.moneyIgnored + s.marksIgnored} ignored` : ""].filter(Boolean);
         row.append(make("p", "note", used.length ? used.join(" · ") : "no action in the footer"));
         const m = validationManual[a.id] || (validationManual[a.id] = { state: null, num: null, ok: null, note: "" });
         for (const [key, label] of [["state", "State fits"], ["num", "No numbers"], ["ok", "Ok"]]) {

@@ -296,3 +296,14 @@ test("sanitize keeps seen and strikes, and drops junk", () => {
   assert.deepEqual(Object.keys(s.seen).sort(), ["9999:540", "appt:a1"]);
   assert.equal(s.strikes.join(), "5,7");
 });
+
+test("sick and holiday accept a start date: off sick from tomorrow covers tomorrow, not today", () => {
+  const r = office();
+  const a = Routine.parseActions([{ type: "sick", days: 2, from: "1997-03-18" }]).actions;
+  assert.equal(a[0].fromMs, at(1997, 3, 18));
+  const s = Routine.applyActions(r, a, MON(18), CTX()).state;
+  assert.equal(Routine.at(s, MON(10)).state, "work");
+  assert.equal(Routine.at(s, at(1997, 3, 18, 10)).state, "off");
+  assert.equal(Routine.at(s, at(1997, 3, 19, 10)).state, "off");
+  assert.equal(Routine.at(s, at(1997, 3, 20, 10)).state, "work");
+});

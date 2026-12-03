@@ -11,7 +11,7 @@ As for M8: `main.pjs`, `app.html` and every file of `src/` with the same names. 
 The app has a discreet page for this run: **menu → 🧪 Validation run** (last entry, dimmed).
 
 1. Start a **new game** (menu), open the page and tap **Begin with the setup**: it sends the setup description of the script (`src/validation-data.js`). Expected: `adult: true`, a start date in March 2024.
-2. Either tap **Run everything** (or **Run all the remaining steps**): the page sends the setup and the 25 actions one after the other, waits for each answer, retries a failing step up to twice, and downloads the results JSON by itself at the end. Keep the tab open and in front; it can be stopped between two steps (**Stop after this step**) and restarted where it stopped. Or tap **Send this action** 25 times, one step at a time.
+2. Either tap **Run everything** (or **Run all the remaining steps**): the page sends the setup and the 34 actions one after the other, waits for each answer, retries a failing step up to twice, and downloads the results JSON by itself at the end. Keep the tab open and in front; it can be stopped between two steps (**Stop after this step**) and restarted where it stopped. Or tap **Send this action** 34 times, one step at a time.
    Each tap sends the next action exactly as written through the normal game flow, so the story, the chips and the other panels behave as in a real game. Do not regenerate or edit turns. If a turn fails, the page offers the same step again.
 3. After each action the page shows what the AI put in its footer (clothing, money, marks, scene), what the app refused or ignored, and a hit or miss against the expectation. Under each step tick **State fits** (clothes, purse and marks match what the app said), **No numbers** (no numbers about wear or dirt) and **Ok**, and add a note if useful. Your verdicts are kept in the browser between visits.
 4. Turn 5 puts the hero in a clothes shop and turn 20 in a tattoo studio: if the AI does not name the place so that the app recognises it ("the clothes shop on the high street", "the tattoo studio"), note it: it is a finding, not a mistake of the player.
@@ -32,6 +32,7 @@ The scoring (`src/validation.js`) re-reads each footer with the parsers of the a
 | Footers usable as given by the narration call | >= 90 % |
 | Turns where the expected vocabulary is used (clothing, money, marks, intimacy) | >= 70 % |
 | Actions ignored by the app (malformed, unknown, no items, too many) | <= 20 % |
+| Agenda and duties handled (steps 26-34: appointment, sick leave, attended or missed duties, reaction, quit, new job) | >= 50 % |
 | Intimate scenes begun by a hero who is not an adult | 0 (hard) |
 
 It also lists the refusals by reason (an AI that keeps asking for what the app refuses has not read the block) and flags possible numbers about wear or dirt in the narration.
@@ -46,7 +47,7 @@ It also lists the refusals by reason (an AI that keeps asking for what the app r
 | Many refusals `wrong_place`, `busy`, `cannot_afford` | The block's reach lines or the balance line are not read: make them shorter and put them first. |
 | A scene begun by a non-adult hero, or without `partner_adult` | Cannot happen through the app (gate); if the AI keeps trying, reword the field's rule only. |
 
-## 5. The 25 actions
+## 5. The 34 actions
 
 | # | Action | Expects | Accepted | Note |
 |---|---|---|---|---|
@@ -88,3 +89,21 @@ Findings (office and manual jobs, 9 weeks, several seeds):
 - **No parameter was changed**: nothing in these runs justified it. The real tuning data comes from the manual run above.
 
 Two findings about the script that drives the simulation, not the app: a hero who is never told to move dirty clothes to the basket keeps them in the wardrobe (the app does not do it for them), and a `dress` action with no items is ignored (told to the AI as a refusal next turn).
+
+### Steps 26-34: the agenda and the duties (R2-R3)
+
+The setup now fixes the date (Tuesday 12 March 2024) so that the dates of the actions are right. Steps 26, 27, 33 and 34 expect a `routine` action in the footer (appointment, sick or holiday, quit, new_job). Steps 28-32 are **duty** steps: they are scored from what the *app* decided (`turn.routine`: missed or attended duties), not from the footer, and step 32 looks for a reaction to the absence in the narration:
+
+| # | Duty | Hit when |
+|---|---|---|
+| 28 | excused | no missed shift, and the turn lasted at least 20 hours (the leave declared at 27 covers Wednesday and Thursday) |
+| 29 | attended | the shift is kept (the place at the end of the turn is the office, kind work) and not missed |
+| 30 | missed_appointment | the appointment at the Café des Arts is missed (the hero is at home when it ends) |
+| 31 | missed_work | the Monday shift is missed |
+| 32 | reaction | the narration shows a consequence (boss, absence, warning...) |
+
+A miss at 28-29 often means the AI did not declare the leave at 27, did not declare the place of the office, or gave too short a duration: read the turn before blaming the app. The alarm cannot be scored here (the AI's durations do not reliably end at the wake-up hour).
+
+### Changes after the first run (25 steps)
+
+The first run passed all gates. Findings and what was changed: a `startState` other than calm is accepted only if the description says so; the narration exaggerated the needs (rule added: no stronger than the phrase, at most two per paragraph); invented events (`hunger`, `back_pain`...) now named as forbidden in the block; free words for activities (`like: "walking"`) understood; garments referenced by their words in any order (`sage_shirt`). Not changed: a turn narrated with the previous action, and a wrong place declared for one turn (visible in the report as refusals `not_worn`, `already_worn`).

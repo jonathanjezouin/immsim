@@ -21,12 +21,14 @@ async function play(replies, adult = true) {
   return JSON.parse(env.Game.exportJson());
 }
 
-test("the script has 25 actions covering clothing, money, marks and intimacy", () => {
-  assert.equal(script.actions.length, 25);
+test("the script has 34 actions covering clothing, money, marks, intimacy, the agenda and the duties", () => {
+  assert.equal(script.actions.length, 34);
   assert.deepEqual(script.actions.map((a) => a.id), script.actions.map((_, i) => i + 1));
   const kinds = new Set(script.actions.map((a) => a.expect));
-  for (const k of ["clothing", "money", "marks", "intimacy", "none"]) assert.ok(kinds.has(k), k);
-  for (const a of script.actions.filter((x) => x.expect !== "none")) assert.ok(a[a.expect] && a[a.expect].length, "expectations for " + a.id);
+  for (const k of ["clothing", "money", "marks", "intimacy", "routine", "duty", "none"]) assert.ok(kinds.has(k), k);
+  for (const a of script.actions.filter((x) => x.expect !== "none" && x.expect !== "duty")) assert.ok(a[a.expect] && a[a.expect].length, "expectations for " + a.id);
+  for (const a of script.actions.filter((x) => x.expect === "duty")) assert.ok(["excused", "attended", "missed_appointment", "missed_work", "reaction"].includes(a.duty), "duty of " + a.id);
+  assert.match(script.setup, /Tuesday 12 March 2024/);
 });
 
 test("a play that uses the vocabulary passes; one that never uses it fails", async () => {
@@ -85,4 +87,31 @@ test("money actions are read by their type (spend, earn), clothing and marks by 
   const s = Validation.scoreTurn(data.turns[1], { id: 14, expect: "money", money: ["spend"] });
   assert.deepEqual([...s.money], ["spend"]);
   assert.equal(s.hit, true);
+});
+
+test("routine and duty steps are scored from the footer and from the engine's record of the turn", () => {
+  const { analyze, toMarkdown } = Validation;
+  const mk = (footer, turn = {}) => ({ action: "x", narration: "", footerSource: "narration", footer, ...turn });
+  const data = { body: { hero: { adult: true } }, turns: [
+    { action: "setup", narration: "", footer: {} },
+    mk({ routine: [{ type: "appointment", label: "coffee", start: "2024-03-15T19:00" }] }),
+    mk({ routine: [] }, { durationMinutes: 2880, routine: { missed: [], kept: 0, docked: 0 } }),
+    mk({ routine: [] }, { durationMinutes: 600, routine: { missed: [], kept: 1, docked: 0 } }),
+    mk({ routine: [] }, { durationMinutes: 240, routine: { missed: [{ kind: "appointment", label: "coffee" }], kept: 0, docked: 0 } }),
+    mk({ routine: [] }, { durationMinutes: 600, routine: { missed: [{ kind: "work", label: "work" }], kept: 0, docked: 1200 } }),
+    mk({ routine: [] }, { narration: "My boss calls: where were you yesterday?" }),
+  ] };
+  const steps = [26, 28, 29, 30, 31, 32].map((id) => script.actions.find((a) => a.id === id));
+  const r = analyze(data, { actions: steps });
+  assert.deepEqual(r.turns.map((t) => t.hit), [true, true, true, true, true, true]);
+  assert.equal(r.gates.routine.value, 1);
+  assert.equal(r.ok, true);
+  assert.match(toMarkdown(r, { actions: steps }), /\| Routine \|/);
+  assert.match(toMarkdown(r, { actions: steps }), /missed work/);
+  // The same footers without the consequences fail.
+  const bad = { body: data.body, turns: [data.turns[0], mk({ routine: [] }), mk({}, { durationMinutes: 30, routine: { missed: [{ kind: "work" }] } }), mk({}), mk({}), mk({}), mk({}, { narration: "Nothing happens." })] };
+  const rb = analyze(bad, { actions: steps });
+  assert.deepEqual(rb.turns.map((t) => t.hit), [false, false, false, false, false, false]);
+  assert.equal(rb.ok, false);
+  assert.ok(rb.gates.routine.value === 0);
 });

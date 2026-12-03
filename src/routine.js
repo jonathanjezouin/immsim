@@ -247,7 +247,7 @@ const Routine = (() => {
         const days = Number.isFinite(item.days) ? Math.round(item.days) : type === "sick" ? 1 : null;
         if (days === null || days < 1) { ignored.push({ type, reason: "needs a number of days" }); continue; }
         const a = { type, days: clamp(days, 1, type === "sick" ? 14 : 28) };
-        if (type === "holiday" && item.from !== undefined) { const f = Clock.parse(`${String(item.from).slice(0, 10)}T00:00`); if (f !== null) a.fromMs = f; }
+        if (item.from !== undefined) { const f = Clock.parse(`${String(item.from).slice(0, 10)}T00:00`); if (f !== null) a.fromMs = f; }
         actions.push(a);
       } else if (type === "new_job") {
         const job = typeof item.job === "string" ? item.job.trim().toLowerCase() : "";
@@ -279,7 +279,7 @@ const Routine = (() => {
         results.push({ type: a.type, ok: !!hit, text: hit ? `cancelled: ${hit.label}` : `no appointment matches "${a.label}"` });
       } else if (a.type === "holiday" || a.type === "sick") {
         const dayStart = dayIndex(clockMs) * DAY;
-        const fromMs = a.type === "sick" ? dayStart : a.fromMs !== undefined ? a.fromMs : dayStart + DAY;
+        const fromMs = a.fromMs !== undefined ? a.fromMs : a.type === "sick" ? dayStart : dayStart + DAY;
         const entry = { fromMs, toMs: fromMs + a.days * DAY, reason: a.type === "sick" ? "sick" : "holiday" };
         const s = clone(state);
         s.leave = s.leave.concat(entry).sort((x, y) => x.fromMs - y.fromMs).slice(-ROUTINE_MAX_LEAVE);
@@ -417,7 +417,7 @@ const Routine = (() => {
   // Footer field and its rules, for the prompt.
   const jsonFields = ', "routine": [{"type": "appointment", "label": "<text>", "start": "YYYY-MM-DDTHH:mm", "place": "<text>"}]';
   const formatLines = [
-    "- routine: only changes of the hero's agenda, [] if none (at most " + MAX_ACTIONS + "). { \"type\": \"appointment\", \"label\", \"start\" (a future date and time), \"durationMin\", \"kind\" (" + ROUTINE_APPOINTMENT_KINDS.join(", ") + "), \"place\", \"with\" } when a meeting, a visit or a date is agreed for later; { \"type\": \"cancel\", \"label\" }; { \"type\": \"holiday\", \"days\" } and { \"type\": \"sick\", \"days\" } when the hero takes leave or falls ill; { \"type\": \"new_job\", \"job\" (office, manual, retail, student, none), \"title\", \"workplace\" } and { \"type\": \"quit\" } when the hero's work really changes. Do not report the usual routine.",
+    "- routine: only changes of the hero's agenda, [] if none (at most " + MAX_ACTIONS + "). { \"type\": \"appointment\", \"label\", \"start\" (a future date and time), \"durationMin\", \"kind\" (" + ROUTINE_APPOINTMENT_KINDS.join(", ") + "), \"place\", \"with\" } when a meeting, a visit or a date is agreed for later; { \"type\": \"cancel\", \"label\" }; { \"type\": \"holiday\", \"days\", \"from\" (a date, default: tomorrow) } and { \"type\": \"sick\", \"days\", \"from\" (a date, default: today) } when the hero takes leave or falls ill (days counts the days off, the first one included); { \"type\": \"new_job\", \"job\" (office, manual, retail, student, none), \"title\", \"workplace\" } and { \"type\": \"quit\" } when the hero's work really changes. Do not report the usual routine.",
   ];
 
   // ---- Persistence ----

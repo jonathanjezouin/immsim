@@ -337,6 +337,19 @@ const Body = (() => {
 
   // ---- Time integration (M2) ----
 
+  // The activity a free word stands for ("walking" -> walk, "sold" is not guessed): an id, an alias, with the usual endings removed. Null if none.
+  function activityLike(text) {
+    const w = String(text || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (!w) return null;
+    if (BODY_ACTIVITIES[w]) return w;
+    const stems = [w, w.replace(/(ing|ed|es|s)$/, ""), w.replace(/ing$/, "e"), w.replace(/(.)\1(ing|ed)$/, "$1"), w.replace(/ied$/, "y")];
+    for (const t of stems) {
+      if (BODY_ACTIVITIES[t]) return t;
+      if (BODY_ACTIVITY_ALIASES[t]) return BODY_ACTIVITY_ALIASES[t];
+    }
+    return null;
+  }
+
   // Raw segments from the AI -> { segments, warnings }. A clean segment is
   // { activity, minutes, with: [ids], portion, amount }. Never throws.
   //   - unknown ids are replaced by `like` if it is a known id, else by "idle" (with a warning);
@@ -352,8 +365,7 @@ const Body = (() => {
       if (!Number.isFinite(minutes) || minutes <= 0) { warnings.push("segment ignored: no positive duration"); continue; }
       let id = typeof item.activity === "string" ? item.activity.trim() : "";
       if (!BODY_ACTIVITIES[id]) {
-        const like = typeof item.like === "string" ? item.like.trim() : "";
-        const fallback = BODY_ACTIVITIES[like] ? like : "idle";
+        const fallback = activityLike(item.like) || activityLike(id) || "idle";
         warnings.push(`unknown activity "${id}": using "${fallback}"`);
         id = fallback;
       }
