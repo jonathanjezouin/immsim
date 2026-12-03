@@ -60,10 +60,11 @@ const ClothingTurn = (() => {
     const notes = [];
     const finished = [];
     const noteFinished = (list, w) => {
-      const kinds = { wash: [], tumble: [], dry_clean: [] };
+      const kinds = { wash: [], tumble: [], dry_clean: [], pro_repair: [] };
       for (const f of list) if (w.items[f.id]) kinds[f.kind].push(Clothing.label(w.items[f.id]));
       if (kinds.wash.length) notes.push(`The washing is done in the machine: ${kinds.wash.slice(0, 4).join(", ")}${kinds.wash.length > 4 ? " and more" : ""}, clean and soaked.`);
       if (kinds.tumble.length) notes.push(`The dryer is done: ${kinds.tumble.slice(0, 4).join(", ")}.`);
+      if (kinds.pro_repair.length) notes.push(`The repair is done: ${kinds.pro_repair.slice(0, 4).join(", ")} ${kinds.pro_repair.length > 1 ? "are" : "is"} back at home.`);
       if (kinds.dry_clean.length) notes.push(`The dry cleaning is done: ${kinds.dry_clean.slice(0, 4).join(", ")} ${kinds.dry_clean.length > 1 ? "are" : "is"} back in the wardrobe at home.`);
     };
     const start = ClothingCare.advanceTasks(ClothingCare.ensureContainers(inp.wardrobe), inp.clockMs);
@@ -71,7 +72,7 @@ const ClothingTurn = (() => {
     noteFinished(start.finished, start.state);
 
     // 1-2. before the activities
-    const r1 = ClothingProtocol.applyActions(start.state, before, { place: place0, fallbackPlace: place1, clockMs: inp.clockMs, rng: care, budget: inp.budget });
+    const r1 = ClothingProtocol.applyActions(start.state, before, { place: place0, fallbackPlace: place1, clockMs: inp.clockMs, rng: care, budgetCents: inp.budgetCents, era: inp.era, shop: inp.shop0 });
     results.push(...r1.results);
     minutes += r1.minutes;
     released += r1.released;
@@ -96,7 +97,8 @@ const ClothingTurn = (() => {
     const mid = ClothingCare.advanceTasks(played.wardrobe, result.clockMs);
     finished.push(...mid.finished);
     noteFinished(mid.finished, mid.state);
-    const r2 = ClothingProtocol.applyActions(mid.state, after, { place: place1, fallbackPlace: place0, clockMs: result.clockMs, rng: care, budget: Number.isFinite(inp.budget) ? inp.budget - r1.cost : undefined });
+    const r2 = ClothingProtocol.applyActions(mid.state, after, { place: place1, fallbackPlace: place0, clockMs: result.clockMs, rng: care, budgetCents: Number.isFinite(inp.budgetCents) ? inp.budgetCents - r1.charges.reduce((a, c) => a + c.cents, 0) : undefined, era: inp.era, shop: inp.shop1 });
+    notes.push(...r1.notes, ...r2.notes);
     results.push(...r2.results);
     minutes += r2.minutes;
     released += r2.released;
@@ -141,7 +143,7 @@ const ClothingTurn = (() => {
         actions: parsed.actions.map((a) => ({ action: a.action, when: a.when })), ignored: parsed.ignored, results,
         refusals: results.filter((r) => !r.ok), minutes: Math.round(minutes * 10) / 10, released: Math.round(released * 10) / 10,
         relieved: Math.round(relief * 10) / 10, appearance, appEvents,
-        cost: Math.round((r1.cost + r2.cost) * 100) / 100, finished, damage: { events: dmg.events, destroyed: dmg.destroyed }, notes,
+        cost: Math.round((r1.cost + r2.cost) * 100) / 100, charges: r1.charges.concat(r2.charges), bought: { before: r1.bought, after: r2.bought }, finished, damage: { events: dmg.events, destroyed: dmg.destroyed }, notes,
       },
     };
   }

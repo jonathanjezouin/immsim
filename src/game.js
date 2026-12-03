@@ -35,6 +35,7 @@ const game = {
   appearanceKey: null, // outfit + context of the last turn: the hero's feelings about the look are only suggested when it changes
   money: null, // the balance, the recurring flows and the ledger (Money), created by the first turn
   moneyInfo: null, // { refusals } of the last turn, told to the AI at the next one
+  shops: null, // { log: { "<shop>|<day>": [skus already bought] } }: what was taken from the stock of a visit
   seed: null, // seed of the random generator of this game
   rng: null, // the generator itself (Rng); its state is part of every snapshot
   bodyInfo: null, // { crossings, interrupted } of the last turn: "since last turn" for the next prompt
@@ -68,6 +69,7 @@ const Game = (() => {
       appearanceKey: game.appearanceKey,
       money: clone(game.money),
       moneyInfo: clone(game.moneyInfo),
+      shops: clone(game.shops),
     };
   }
   function restore(snap) {
@@ -86,6 +88,7 @@ const Game = (() => {
     game.appearanceKey = snap.appearanceKey || null;
     game.money = snap.money ? clone(snap.money) : null;
     game.moneyInfo = clone(snap.moneyInfo);
+    game.shops = snap.shops ? clone(snap.shops) : null;
   }
 
   function randomSeed() { return Math.floor(Math.random() * 4294967296); }
@@ -119,12 +122,32 @@ const Game = (() => {
     game.money = Money.start(Money.create(game.rng.fork("money"), { year: new Date(game.clockMs).getUTCFullYear(), means: p.means, job: p.job, currency: p.currency }), game.clockMs);
   }
 
+  // The shop where `place` is, at `clockMs`: its kind, the stock of the day without what was bought, the hours. Null if there is none.
+  function shopAt(place, clockMs) {
+    const kind = Shop.kindFor(place);
+    if (!kind || !game.wardrobe) return null;
+    const year = new Date(clockMs).getUTCFullYear();
+    const p = game.profile || {};
+    const key = Shop.keyFor(place) + "|" + Math.floor(clockMs / 86400000);
+    const sold = (game.shops && game.shops.log[key]) || [];
+    const offers = Shop.stock(kind, { seed: game.seed || 0, place, clockMs, year, physique: game.wardrobe.physique, job: p.job, means: p.means }).filter((o) => !sold.includes(o.sku));
+    return { kind, key, offers, sold, year, buys: !!CLOTHING_SHOPS[kind].buys, place, clockMs, currency: game.money ? game.money.currency : "$", isOpen: (ms) => Shop.hours(kind, ms, year).open };
+  }
+  function recordBought(key, skus) {
+    if (!skus.length) return;
+    if (!game.shops) game.shops = { log: {} };
+    game.shops.log[key] = (game.shops.log[key] || []).concat(skus);
+    const keys = Object.keys(game.shops.log);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 16))) delete game.shops.log[k];
+  }
+
   // What the prompts need to carry the body state, the place and the clothes, and to ask for segments, events and actions.
   function bodyPart(isInit) {
     if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); }
     const clothes = isInit || !game.wardrobe ? "" : ClothingProtocol.block({
       wardrobe: game.wardrobe, place: game.place, climate: game.climate, seed: game.seed || 0, clockMs: game.clockMs, sheet: game.sheet, body: game.body,
       job: game.profile && game.profile.job, refusals: game.clothingInfo && game.clothingInfo.refusals, notes: game.clothingInfo && game.clothingInfo.notes,
+      shop: shopAt(game.place, game.clockMs),
     });
     const withClothes = !isInit && !!game.wardrobe;
     const money = isInit || !game.money ? "" : Money.block({ money: game.money, clockMs: game.clockMs, refusals: game.moneyInfo && game.moneyInfo.refusals });
@@ -172,8 +195,11 @@ const Game = (() => {
       body: game.body, wardrobe: game.wardrobe, sheet: game.sheet, place0: game.place, place1: placeEnd || game.place, climate: game.climate, seed: game.seed || 0,
       clockMs: game.clockMs, segments: report.segments, events: report.events, actionsRaw: footer.raw && footer.raw.clothing, rng: game.rng,
       job: game.profile && game.profile.job, lastKey: game.appearanceKey,
-      budget: game.money ? Money.available(game.money) / 100 / Money.eraFactor(game.money.year) : undefined, // in the units of the garment prices
+      budgetCents: game.money ? Money.available(game.money) : undefined, era: game.money ? Money.eraFactor(game.money.year) : 1,
+      shop0: shopAt(game.place, game.clockMs), shop1: shopAt(placeEnd || game.place, game.clockMs + (report.durationMinutes || 0) * 60000),
     });
+    recordBought(out.clothing.bought.before.length ? shopAt(game.place, game.clockMs).key : "", out.clothing.bought.before);
+    if (out.clothing.bought.after.length) { const s1 = shopAt(placeEnd || game.place, game.clockMs + (report.durationMinutes || 0) * 60000); if (s1) recordBought(s1.key, out.clothing.bought.after); }
     const result = out.result;
     // Money: pay, rent and bills of the days that passed, what the AI reported, the cost of the care tasks.
     ensureMoney();
@@ -182,10 +208,10 @@ const Game = (() => {
     const spent = Money.applyActions(adv.state, parsedMoney.actions, result.clockMs);
     let money = spent.state;
     const entries = adv.entries.concat(spent.entries);
-    if (out.clothing.cost > 0) {
-      const c = Math.round(out.clothing.cost * 100 * Money.eraFactor(money.year));
-      money = Money.charge(money, c, "clothes_care", "dry cleaning", result.clockMs, true).state;
-      entries.push({ t: result.clockMs, c: -c, k: "clothes_care", w: "dry cleaning" });
+    for (const ch of out.clothing.charges) { // what the clothes cost (care, buying) or brought (selling)
+      if (ch.cents >= 0) money = Money.charge(money, ch.cents, ch.kind, ch.text, result.clockMs, true).state;
+      else { money = JSON.parse(JSON.stringify(money)); Money.earn(money, -ch.cents, ch.kind, ch.text, result.clockMs); }
+      entries.push({ t: result.clockMs, c: -ch.cents, k: ch.kind, w: ch.text });
     }
     game.money = money;
     game.moneyInfo = { refusals: spent.refusals.slice(0, 4) };
@@ -426,7 +452,7 @@ const Game = (() => {
     AIClient.stopAll();
     Object.assign(game, {
       phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
-      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null,
+      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -453,6 +479,7 @@ const Game = (() => {
         appearanceKey: game.appearanceKey,
         money: game.money,
         moneyInfo: game.moneyInfo,
+        shops: game.shops,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
@@ -501,6 +528,12 @@ const Game = (() => {
     }));
     const notes = Array.isArray(raw.notes) ? raw.notes.filter((n) => typeof n === "string").slice(0, 6).map((n) => n.slice(0, 200)) : [];
     return { refusals, notes };
+  }
+  function sanitizeShops(raw) {
+    if (!raw || typeof raw !== "object" || !raw.log || typeof raw.log !== "object" || Array.isArray(raw.log)) return null;
+    const log = {};
+    for (const k of Object.keys(raw.log).slice(-16)) if (Array.isArray(raw.log[k])) log[k.slice(0, 120)] = raw.log[k].filter((x) => typeof x === "string" && /^s\d{1,3}$/.test(x)).slice(0, 30);
+    return { log };
   }
   function sanitizeMoneyInfo(raw) {
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.refusals)) return null;
@@ -579,6 +612,7 @@ const Game = (() => {
         if (!before.money) throw new Error("Turn " + (i + 1) + " has an invalid money state.");
       }
       before.moneyInfo = sanitizeMoneyInfo(b && b.moneyInfo);
+      before.shops = sanitizeShops(b && b.shops);
       const object = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
       return {
         action: t.action,
@@ -617,6 +651,7 @@ const Game = (() => {
       appearanceKey: typeof data.appearanceKey === "string" ? data.appearanceKey : null,
       money,
       moneyInfo: sanitizeMoneyInfo(data.moneyInfo),
+      shops: sanitizeShops(data.shops),
       turns, busy: false, status: "", notice: null,
     });
     ensureBody();
@@ -633,7 +668,7 @@ const Game = (() => {
     const assessment = game.sheet ? Appearance.assess({ sheet: game.sheet, wardrobe: game.wardrobe, place: game.place, job: game.profile && game.profile.job, thermal: profile.thermal }) : null;
     return {
       wardrobe: game.wardrobe, place: game.place, ambient, profile, assessment, self: assessment ? Appearance.selfView(game.sheet, assessment) : null,
-      sheet: game.sheet, climate: game.climate, profile_: game.profile, lastTurn: lastTurn(),
+      sheet: game.sheet, climate: game.climate, profile_: game.profile, lastTurn: lastTurn(), shop: shopAt(game.place, game.clockMs),
     };
   }
 

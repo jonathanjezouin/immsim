@@ -16,7 +16,7 @@ const ClothingView = (() => {
     if ((it.wet || 0) >= 50) words.push("wet");
     if ((it.smell || 0) >= 45) words.push("smelly");
     if (it.breakIn < 0.5 && t.breakIn > 0) words.push("not broken in");
-    if (it.task) words.push(it.task.kind === "dry_clean" ? "at the dry cleaner" : it.task.kind === "tumble" ? "drying" : "washing");
+    if (it.task) words.push(it.task.kind === "dry_clean" ? "at the dry cleaner" : it.task.kind === "pro_repair" ? "being repaired" : it.task.kind === "tumble" ? "drying" : "washing");
     return words;
   }
 
@@ -61,6 +61,7 @@ const ClothingView = (() => {
       comfort: ClothingProtocol.comfortFacts(w, data.profile),
       appearance: data.assessment ? Appearance.toPrompt(data.assessment, data.self) : [],
       containers: containers(w, data.place),
+      shop: data.shop ? { kind: CLOTHING_SHOPS[data.shop.kind].label, hours: Shop.hoursWords(data.shop.kind, data.shop.clockMs, data.shop.year), open: data.shop.isOpen(data.shop.clockMs), offers: data.shop.offers.map((o) => Shop.offerLine(o, data.shop.currency)) } : null,
     };
   }
 

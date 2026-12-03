@@ -11,7 +11,7 @@
 // Simplifications until the shops of C8: a garment given to the dry cleaner is back in the wardrobe at home when it is done; the
 // cost of a task is returned (`cost`) but nothing is charged until the money module exists.
 
-const CLOTHING_CARE_TASKS = ["wash", "hand_wash", "tumble", "iron", "repair", "clean", "dry_clean"];
+const CLOTHING_CARE_TASKS = ["wash", "hand_wash", "tumble", "iron", "repair", "clean", "dry_clean", "pro_repair"];
 
 const CLOTHING_CARE = {
   wash: { max: 8, hands: 4, perItem: 0.6, delayMin: 95 },
@@ -20,6 +20,8 @@ const CLOTHING_CARE = {
   iron: { minWrinkle: 15, base: 3, perDress: 1.4, maxWet: 40 },
   clean: { perItem: 4, cleanBy: 35, smellBy: 30, stainChance: 0.65, scuffChance: 0.7 },
   dry_clean: { max: 6, hands: 4, perItem: 1, delayMin: 2880, kinds: ["shop", "street"], base: 4, priceShare: 0.18 },
+  // The tailor and the cobbler (C8): what they mend, what they alter, the delay and the price.
+  pro_repair: { max: 4, hands: 4, perItem: 2, delayMin: 4320, base: 6, priceShare: 0.15, perDefect: 4, alter: 10, tailor: ["broken_zip", "small_hole", "split_seam", "missing_button", "loose_thread"], cobbler: ["worn_heel", "torn_sole", "scuffed"], alterMax: 2 },
   // What a needle does at home, in minutes; the rest needs a tailor, a cobbler (C8).
   repairable: { loose_thread: 4, missing_button: 8, small_hole: 22, split_seam: 28, scuffed: 8 },
   specialist: ["broken_zip", "worn_heel", "torn_sole"],
@@ -36,7 +38,7 @@ const ClothingCare = (() => {
   const HOME = "c_machine";
 
   function ensureContainers(w) {
-    if (w.containers.c_machine && w.containers.c_rack) return w;
+    if (CLOTHING_HOME_CONTAINERS.every((c) => w.containers[c.id])) return w;
     const next = clone(w);
     for (const c of CLOTHING_HOME_CONTAINERS) if (!next.containers[c.id]) next.containers[c.id] = { ...c, place: c.place || "home", items: [] };
     return next;
@@ -68,7 +70,7 @@ const ClothingCare = (() => {
   // Does a task on a list of garments. opts = { place, clockMs, rng }. Garments that cannot be handled are listed in `failed`
   // ({ id, reason }) and the others are done: ok is true only when all were.
   function perform(w0, task, ids, opts) {
-    const o = Object.assign({ place: null, clockMs: 0, rng: null, budget: Infinity }, opts); // budget: what the hero can pay, in the units of the item prices
+    const o = Object.assign({ place: null, clockMs: 0, rng: null, budget: Infinity, shop: null }, opts); // budget: what the hero can pay, in the units of the item prices
     if (!CLOTHING_CARE_TASKS.includes(task)) return fail(w0, "unknown_task");
     const list = [...new Set(ids)];
     if (!list.length) return fail(w0, "unknown_item");
@@ -76,6 +78,7 @@ const ClothingCare = (() => {
     if (spec.max && list.length > spec.max) return fail(w0, "too_many", { max: spec.max });
     const home = atHome(o.place);
     if (["wash", "hand_wash", "tumble", "iron", "repair"].includes(task) && !home) return fail(w0, "wrong_place", { needs: "home" });
+    if (task === "pro_repair" && !["tailor", "cobbler"].includes(o.shop)) return fail(w0, "wrong_place", { needs: "a tailor or a cobbler" });
     if (task === "dry_clean" && (!o.place || !C.dry_clean.kinds.includes(o.place.kind))) return fail(w0, "wrong_place", { needs: "a dry cleaner" });
     const next = ensureContainers(w0) === w0 ? clone(w0) : ensureContainers(w0);
     const failed = [];
@@ -150,6 +153,21 @@ const ClothingCare = (() => {
             it.task = { kind: "dry_clean", doneMs, away: true }; minutes += C.dry_clean.perItem; cost += itemCost;
           }
           break;
+        case "pro_repair": {
+          const P = C.pro_repair;
+          const fixable = P[o.shop];
+          const fix = it.defects.filter((d) => fixable.includes(d));
+          const sizeKind = CLOTHING_FAMILIES[t.family].sizeKind;
+          const delta = o.shop === "tailor" && !["one", "shoe"].includes(sizeKind) ? it.size - w0.physique.sizes[sizeKind] : 0;
+          const alter = delta !== 0 && Math.abs(delta) <= P.alterMax;
+          if (o.shop === "cobbler" && t.family !== "shoes") { reason = "no_need"; break; }
+          if (!fix.length && !alter) { reason = "no_need"; break; }
+          const itemCost = P.base + Math.round(it.price * P.priceShare) + P.perDefect * fix.length + (alter ? P.alter : 0);
+          if (cost + itemCost > o.budget) { reason = "cannot_afford"; break; }
+          it.task = { kind: "pro_repair", doneMs, away: true, fix, size: alter ? w0.physique.sizes[sizeKind] : null };
+          minutes += P.perItem; cost += itemCost;
+          break;
+        }
         default: reason = "unknown_task";
       }
       if (reason) failed.push({ id, reason }); else done.push(id);
@@ -174,9 +192,11 @@ const ClothingCare = (() => {
       const kind = it.task.kind;
       if (kind === "wash") { it.cleanliness = 100; it.smell = 0; it.wet = 100; it.wrinkle = t.iron ? Math.min(100, it.wrinkle + C.washWrinkle) : Math.min(100, it.wrinkle + C.washWrinkleEasy); }
       else if (kind === "tumble") { it.wet = 0; it.wrinkle = Math.min(100, it.wrinkle + (t.iron ? C.tumbleWrinkle : 0)); }
-      else if (kind === "dry_clean") {
-        it.cleanliness = 100; it.smell = 0; it.wet = 0; it.wrinkle = 0;
-        const dest = next.containers.c_wardrobe.items.length < next.containers.c_wardrobe.capacity ? "c_wardrobe" : "c_floor";
+      else if (kind === "dry_clean" || kind === "pro_repair") {
+        if (kind === "dry_clean") { it.cleanliness = 100; it.smell = 0; it.wet = 0; it.wrinkle = 0; }
+        else { it.defects = it.defects.filter((d) => !it.task.fix.includes(d)); if (it.task.size !== null && it.task.size !== undefined) it.size = it.task.size; }
+        const home = t.family === "shoes" ? "c_shoes" : "c_wardrobe";
+        const dest = next.containers[home].items.length < next.containers[home].capacity ? home : "c_floor";
         moveTo(next, id, dest);
       }
       delete it.task;

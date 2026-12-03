@@ -138,6 +138,10 @@ const UI = (() => {
     for (const line of data.exposure) el.clothesBody.append(make("p", "note", line));
     if (data.comfort.length) { section("How it feels"); el.clothesBody.append(make("p", "", data.comfort.join("; ") + ".")); }
     if (data.appearance.length) { section("How it looks"); for (const line of data.appearance) el.clothesBody.append(make("p", "", line)); }
+    if (data.shop) {
+      section(`In this ${data.shop.kind} (${data.shop.hours})`);
+      if (data.shop.open && data.shop.offers.length) { const l = make("ul"); for (const o of data.shop.offers) l.append(make("li", "", o)); el.clothesBody.append(l); }
+    }
     section("The other clothes");
     for (const c of data.containers) {
       if (c.items.length === 0) continue;

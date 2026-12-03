@@ -81,3 +81,17 @@ test("view: chips are phrases with no numbers; panel lists wearing, containers a
   assert.match(ClothingView.debugText({ wardrobe: out.wardrobe, profile, climate: {}, ambient: out.ambient, sheet: f.sheet }), /^CLOTHES/);
   assert.match(ClothingView.debugText({ wardrobe: null }), /No clothes yet/);
 });
+
+test("view: the panel shows the shop, its hours and what is for sale", () => {
+  const f = fresh();
+  const place = { kind: "shop", name: "the clothes shop" };
+  const clockMs = Date.UTC(1995, 2, 14, 11, 0);
+  const offers = app.Shop.stock("chain", { seed: 1, place, clockMs, year: 1995, physique: f.wardrobe.physique, job: "office" });
+  const shop = { kind: "chain", offers, clockMs, year: 1995, currency: "£", isOpen: (ms) => app.Shop.hours("chain", ms, 1995).open };
+  const profile = app.ClothingComfort.profile(f.wardrobe, { activity: "idle" });
+  const panel = ClothingView.panel({ wardrobe: f.wardrobe, place, ambient: null, profile, assessment: null, self: null, shop });
+  assert.equal(panel.shop.kind, "clothes shop");
+  assert.match(panel.shop.hours, /open until/);
+  assert.equal(panel.shop.offers.length, offers.length);
+  assert.equal(ClothingView.panel({ wardrobe: f.wardrobe, place, ambient: null, profile, assessment: null, self: null }).shop, null);
+});

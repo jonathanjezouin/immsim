@@ -170,6 +170,9 @@ const Money = (() => {
     return { ok: true, state: n, reason: null };
   }
 
+  // Adds `amount` cents to a money state IN PLACE (a sale, a pay): the ledger keeps it.
+  function earn(s, amount, kind, text, ms) { addEntry(s, ms, amount, kind, text); return s; }
+
   // The `money` field of a footer -> { actions, ignored }. Never throws. Kinds and sizes are the closed vocabulary.
   function parseActions(raw) {
     const actions = [];
@@ -303,7 +306,7 @@ const Money = (() => {
   }
 
   return {
-    eraFactor, cleanCurrency, create, start, band, available, advance, upcoming, price, earning, dayWage, fmt, fmtRough, charge,
+    eraFactor, cleanCurrency, create, start, band, available, advance, upcoming, price, earning, dayWage, fmt, fmtRough, charge, earn,
     parseActions, applyActions, refusalsToPrompt, panel, debugText, block, jsonFields, formatLines, initJsonFields, initFormatLines, sanitize, outgoingsPerMonth,
   };
 })();

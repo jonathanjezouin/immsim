@@ -113,16 +113,19 @@ const Clothing = (() => {
     return w;
   }
 
-  // Draws one item of a type. `ctx` = { means, physique, id }.
+  // Draws one item of a type. `ctx` = { means, physique, id, origin?, tier? } (origin and tier are imposed by a shop).
   function makeItem(rng, typeId, ctx) {
     const t = CLOTHING_TYPE_BY_ID[typeId];
     const means = CLOTHING_MEANS[ctx.means] || CLOTHING_MEANS.modest;
     const meansIndex = Math.max(0, MEANS_IDS.indexOf(ctx.means));
     const family = CLOTHING_FAMILIES[t.family];
 
-    let origin = pickWeighted(rng, Object.keys(CLOTHING_ORIGINS).map((k) => [k, CLOTHING_ORIGINS[k].w[meansIndex]]));
-    if (origin !== "second_hand" && rng.chance(means.secondHand * 0.5)) origin = "second_hand";
-    let tier = pickWeighted(rng, Object.keys(means.tiers).map((k) => [k, means.tiers[k]]));
+    let origin = ctx.origin;
+    if (!origin) {
+      origin = pickWeighted(rng, Object.keys(CLOTHING_ORIGINS).map((k) => [k, CLOTHING_ORIGINS[k].w[meansIndex]]));
+      if (origin !== "second_hand" && rng.chance(means.secondHand * 0.5)) origin = "second_hand";
+    }
+    let tier = ctx.tier || pickWeighted(rng, Object.keys(means.tiers).map((k) => [k, means.tiers[k]]));
     const cap = CLOTHING_TIER_CAP[t.family];
     if (cap && CLOTHING_TIER_ORDER.indexOf(tier) > CLOTHING_TIER_ORDER.indexOf(cap)) tier = cap;
     const fabric = rng.pick(t.fabrics);

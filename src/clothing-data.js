@@ -167,6 +167,7 @@ const CLOTHING_ORIGINS = {
   hand_me_down: { label: "handed down", w: [0.08, 0.05, 0.03, 0.02], fresh: false },
   occasion: { label: "bought for an occasion", w: [0.02, 0.05, 0.08, 0.1], fresh: true },
   unworn_gift: { label: "a gift never worn", w: [0.0, 0.0, 0.02, 0.05], fresh: true },
+  shop_new: { label: "bought new", w: [0, 0, 0, 0], fresh: true }, // only from the shops (C8), never drawn for a starting wardrobe
 };
 
 // Defects (condition faults). `families`: where they can happen. `from`: wear fraction from which they become likely.
@@ -219,6 +220,8 @@ const CLOTHING_HOME_CONTAINERS = [
   { id: "c_floor", name: "floor", type: "floor", capacity: 99, access: 1 },
   { id: "c_machine", name: "washing machine", type: "machine", capacity: 10, access: 1 },
   { id: "c_rack", name: "drying rack", type: "rack", capacity: 12, access: 1 },
+  // What the hero buys and carries home: reachable everywhere, until it is put away.
+  { id: "c_shopping", name: "shopping bag", type: "bag", capacity: 8, access: 1, place: "carried_always" },
   // Carried with the hero (usable only while a bag is worn): reachable in every place.
   { id: "c_bag", name: "bag", type: "bag", capacity: 5, access: 1, place: "carried" },
 ];

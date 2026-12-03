@@ -31,6 +31,7 @@ const ClothingWear = (() => {
 
   function reachable(state, container, place) {
     if (!container) return false;
+    if (container.place === "carried_always") return true;
     if (container.place === "carried") return !!state.worn.bag;
     return container.place === placeKey(place);
   }
