@@ -94,7 +94,7 @@ test("export keeps the marks, an old export gets some, and corrupt marks are rej
   env.game.money.balance = 500000;
   await env.Game.submit("I get a tattoo.");
   const data = JSON.parse(env.Game.exportJson());
-  assert.equal(data.version, 5);
+  assert.equal(data.version, 6);
   const other = setup({ NARRATION: [] });
   other.Game.importJson(JSON.stringify(data));
   assert.deepEqual(plain(other.game.marks), plain(env.game.marks));

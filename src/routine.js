@@ -154,6 +154,18 @@ const Routine = (() => {
     return null;
   }
 
+  // The next wake-up by the alarm: the wake time of the next day (within 3) that starts with a duty, after `ms`. Null if there is none.
+  function alarm(state, ms) {
+    if (!state || !state.job) return null;
+    const wake = toMin(state.sleep.wake);
+    for (let d = 0; d < 3; d++) {
+      const dayStart = (dayIndex(ms) + d) * DAY;
+      const t = dayStart + wake * 60000;
+      if (t > ms && dayBlocks(state, dayStart).some((b) => b.kind === "work")) return t;
+    }
+    return null;
+  }
+
   // The week from the day of `ms`: [{ dayMs, weekday, today, blocks (without commutes), pay }]. `pay`: the day pay arrives.
   function week(state, ms, days) {
     const n = days || 7;
@@ -236,6 +248,24 @@ const Routine = (() => {
     return lines;
   }
 
+  // ---- Panel ----
+
+  // The "Money & routine" panel, as phrases: { job, status, next, regular: [text], week: [{ label, today, pay, leave, items: [text] }] }.
+  function panel(state, ms) {
+    if (!state) return null;
+    const now = at(state, ms);
+    const status = now.state === "free" ? "Free for now" : now.state === "sleep" ? "Night: usually asleep" : now.label.charAt(0).toUpperCase() + now.label.slice(1);
+    const nxt = now.next ? `${now.next.label.charAt(0).toUpperCase() + now.next.label.slice(1)}, in ${hm(now.next.inMin)}` : null;
+    const regular = state.recurring.filter((c) => c.id !== "daily_life").map((c) => `${c.label}: ${dayText(c.days)} ${c.from}–${c.to}`);
+    if (state.noJob && !state.recurring.some((c) => c.id === "daily_life")) regular.unshift(state.noJob.charAt(0).toUpperCase() + state.noJob.slice(1));
+    return {
+      job: jobLine(state), status, next: nxt, regular, sleep: `${state.sleep.bed} to ${state.sleep.wake}`,
+      week: week(state, ms, 7).map((d) => {
+        return { label: `${d.weekday} ${new Date(d.dayMs).getUTCDate()}`, today: d.today, pay: d.pay, leave: d.leave, items: d.blocks.map((b) => `${toText(b.from)}–${toText(b.to)} ${b.label}`) };
+      }),
+    };
+  }
+
   // ---- Persistence ----
 
   // Reads a stored routine tolerantly; null when it cannot be used.
@@ -276,5 +306,5 @@ const Routine = (() => {
     return state;
   }
 
-  return { generate, at, next, week, dayBlocks, addAppointment, prune, toPrompt, jobLine, dayText, sanitize, toMin, toText, hm };
+  return { generate, at, next, alarm, panel, week, dayBlocks, addAppointment, prune, toPrompt, jobLine, dayText, sanitize, toMin, toText, hm };
 })();

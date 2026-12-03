@@ -67,7 +67,7 @@ test("export carries the place; versions 1, 2 and 3 import without one", async (
   await env.Game.submit("I leave.");
   const json = env.Game.exportJson();
   const data = JSON.parse(json);
-  assert.equal(data.version, 5);
+  assert.equal(data.version, 6);
   assert.deepEqual(data.place, { kind: "work", name: "the office" });
   assert.deepEqual(data.turns[1].place, { kind: "work", name: "the office" });
   assert.deepEqual(data.turns[1].before.place, { kind: "home", name: "the bedroom" });

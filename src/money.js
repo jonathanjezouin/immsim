@@ -275,6 +275,25 @@ const Money = (() => {
     };
   }
 
+  const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10 > 3 ? 0 : n % 10]}`;
+
+  // The monthly picture, for the "Money & routine" panel: what comes in, what goes out, what is left.
+  //   { pay: "£1,950 a month, on the 27th", costs: [{ label, text }], outgoings: text, leftover: text, positive: bool }
+  function summary(s) {
+    if (!s) return null;
+    const month = s.income;
+    const pay = s.income <= 0 ? "No regular income"
+      : s.every === "month" ? `${fmt(s.income, s.currency)} a month, paid on the ${ordinal(s.payDay)}`
+        : `${fmt(Math.round(s.income / 4.33), s.currency)} a week, paid on Fridays (about ${fmt(s.income, s.currency)} a month)`;
+    const costs = [];
+    if (s.rent > 0) costs.push({ label: s.housing === "owned" ? "Mortgage" : "Rent", text: `${fmt(s.rent, s.currency)} a month, on the 1st` });
+    if (s.bills > 0) costs.push({ label: "Bills", text: `${fmt(s.bills, s.currency)} a month, on the 10th` });
+    if (s.living > 0) costs.push({ label: "Food and household", text: `${fmt(s.living, s.currency)} a week, on Saturdays (about ${fmt(Math.round(s.living * 4.33), s.currency)} a month)` });
+    const out = outgoingsPerMonth(s);
+    const left = month - out;
+    return { pay, costs, outgoings: `${fmt(out, s.currency)} a month`, leftover: `${left < 0 ? "−" : "+"}${fmt(Math.abs(left), s.currency)} a month`, positive: left >= 0 };
+  }
+
   function debugText(s, clockMs) {
     if (!s) return "MONEY\nNo money yet.";
     const up = upcoming(s, clockMs);
@@ -308,6 +327,6 @@ const Money = (() => {
 
   return {
     eraFactor, cleanCurrency, create, start, band, available, advance, upcoming, price, earning, dayWage, fmt, fmtRough, charge, earn,
-    parseActions, applyActions, refusalsToPrompt, panel, debugText, block, jsonFields, formatLines, initJsonFields, initFormatLines, sanitize, outgoingsPerMonth,
+    parseActions, applyActions, refusalsToPrompt, panel, summary, debugText, block, jsonFields, formatLines, initJsonFields, initFormatLines, sanitize, outgoingsPerMonth,
   };
 })();

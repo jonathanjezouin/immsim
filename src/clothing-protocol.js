@@ -161,7 +161,8 @@ const ClothingProtocol = (() => {
     if (typeof phys.selfEsteem === "string" && phys.selfEsteem.trim()) declared.selfEsteem = phys.selfEsteem.trim().toLowerCase().slice(0, 20);
     const means = typeof r.means === "string" && CLOTHING_MEANS[r.means.trim().toLowerCase()] ? r.means.trim().toLowerCase() : null;
     const job = typeof r.job === "string" && CLOTHING_JOBS[r.job.trim().toLowerCase()] ? r.job.trim().toLowerCase() : null;
-    return { climate: Weather.climateFor(r.climate !== undefined ? { type: r.climate, hemisphere: r.hemisphere } : null), declared, means, job };
+    const text = (t) => (typeof t === "string" && t.trim() && t.length <= 60 && !/[\n\r\[\]{}"]/.test(t) ? t.trim() : null);
+    return { climate: Weather.climateFor(r.climate !== undefined ? { type: r.climate, hemisphere: r.hemisphere } : null), declared, means, job, jobTitle: text(r.jobTitle), workplace: text(r.workplace) };
   }
 
   // ---- Applying the actions ----
@@ -458,11 +459,12 @@ const ClothingProtocol = (() => {
   const formatLines = [
     "- clothing: EVERY change of clothes of your paragraph, in order (0 to " + CLOTHING_MAX_ACTIONS + " entries): each garment put on, taken off, moved, adjusted, washed, dried, ironed, mended, thrown away, tried, bought or sold. [] only if no garment at all changed or was handled. Example: [{\"action\": \"wear\", \"item\": \"i12\"}, {\"action\": \"care\", \"task\": \"iron\", \"items\": [\"i7\"]}]. action is one of: wear (put on the item), remove (take the item off; optional \"to\": a container id), move (put the item in the container \"to\"), adjust (\"key\" and \"value\": buttons closed|open, sleeves down|rolled, tucked true|false), undress (\"which\": clothes or all), dress (\"items\": a list of ids), care (\"task\": wash, hand_wash, tumble, iron, repair, clean or dry_clean; \"items\": a list of ids, or \"which\": \"basket\" for the laundry basket), discard (throw the item away), buy (\"sku\": the sku of an item for sale, optional \"wear\": true to put it on at once), order (\"sku\": a sku offered for ordering from home; it arrives in a few days), try (\"sku\"), sell and donate (\"item\": an id; second-hand shops only); care also takes the task pro_repair at a tailor or a cobbler. Washing and drying take time: the garments stay in the machine until they are done. Use only the ids shown in the lists. Entries are applied before the activities of the turn; add \"when\": \"after\" for a change that happens at the end of them (taking a coat off on arrival).",
   ];
-  const initJsonFields = ', "climate": <climate>, "physique": {"age": <number>, "build": <build>, "heightCm": <number>, "presentation": <presentation>, "looks": <word>}, "means": <means>, "job": <job>';
+  const initJsonFields = ', "climate": <climate>, "physique": {"age": <number>, "build": <build>, "heightCm": <number>, "presentation": <presentation>, "looks": <word>}, "means": <means>, "job": <job>, "jobTitle": <text>, "workplace": <text>';
   const initFormatLines = [
     "- climate: the climate of the setting among temperate, oceanic, mediterranean, continental, subarctic, tropical, arid (add \"hemisphere\": \"south\" if it applies).",
     "- physique: only what the setup description states about the hero (age, build among slim, average, athletic, stocky, heavy; height in cm; presentation among feminine, masculine, mixed; looks as one word such as plain, attractive or striking); leave out anything that is not stated.",
     "- means: tight, modest, comfortable or wealthy, and job: office, manual, student, retail or none, as far as the description tells.",
+    "- jobTitle and workplace: only if the description names them (\"baker\", \"Marlow's bakery\"); otherwise leave them out. Never invent them.",
   ];
 
   return { block, jsonFields, formatLines, initJsonFields, initFormatLines, parseActions, parseInit, applyActions, resolveItem, resolveContainer, itemRef, refusalsToPrompt, comfortFacts, exposureFacts, reachLines };

@@ -1,6 +1,6 @@
 # Interface, routine and calm start — design and plan
 
-Status: **[PROPOSED]**, partly validated. **Done: U1, S1, U2a, U2b, N1** (U2a also lists only what is within reach in the Wardrobe tab; the tap-for-details card is U2b). In S1 the app does not clamp `startDateTime`: the prompt asks the AI to open at waking up when the brief gives no time of day, and the wrap-around fix makes any early start coherent. Written after reading the current `main` (menu in `app.html`, `renderClothes` / `renderMoney` in `src/ui.js`, `src/clothing-view.js`, `src/money.js`, `Body.init`).
+Status: **[PROPOSED]**, partly validated. **Done: U1, S1, U2a, U2b, N1, R1, R2** (U2a also lists only what is within reach in the Wardrobe tab; the tap-for-details card is U2b). In S1 the app does not clamp `startDateTime`: the prompt asks the AI to open at waking up when the brief gives no time of day, and the wrap-around fix makes any early start coherent. Written after reading the current `main` (menu in `app.html`, `renderClothes` / `renderMoney` in `src/ui.js`, `src/clothing-view.js`, `src/money.js`, `Body.init`).
 
 Four topics, in dependency order:
 
@@ -171,3 +171,10 @@ Not designed here, only framed so that R does not close the door:
 - **Work evaluation**: periodic review built from the checks of the period and the attendance (from the routine), by a boss NPC (hierarchy as a relationship attribute in the NPC module: power, respect), with consequences on pay, mood and the relationship.
 - **Social dynamics** (dominance, hierarchy) belong to the NPC module as extra relationship dimensions; they need R1 (who is the boss, where) before they make sense.
 - Prerequisites: R1-R2 (job and schedule), NPC roles. It deserves its own `DESIGN-skills.md` once R2 is played.
+
+## Implementation notes (R1, R2)
+
+- **Done**: `src/routine.js` and `routine-data.js` (job classes office / manual / retail / student, rota patterns, commute, regular commitments, a day structure for "no job", sleep window placed before the first duty, `at`, `week`, `alarm`, `panel`, `toPrompt`, `sanitize`); game wiring (first footer `jobTitle` and `workplace`, snapshots and undo, export version 6, old saves get a routine drawn from the profile, prompt block, alarm passed to the body so that a sleep is cut on a working morning, appointments pruned after their day); the "Money and routine" panel (job and income, coming up, fixed costs with the monthly left over, the week, latest entries).
+- **Not done yet (R3)**: the `routine` footer vocabulary (`appointment`, `new_job`, `quit`, `holiday`, `sick`) and the consequences of a missed duty. The module already stores and validates appointments and leave (`addAppointment`, `leave`), and the prompt tells the AI that the player may ignore the routine.
+- **Not wired on purpose**: declared hours and housing from the brief (only title and workplace are read; hours come from the job class table); the dress code of the job already reaches the clothes through `profile.job`, so no second path was added.
+- A bug of the old Money panel is fixed on the way: a weekly pay was shown with the monthly amount.

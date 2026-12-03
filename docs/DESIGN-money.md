@@ -10,3 +10,7 @@ Files: `src/money-data.js` (tables), `src/money.js` (pure module), game wiring i
 - **Clothes**: dry cleaning is paid (units × era) and refused when the hero cannot afford it (`cannot_afford`). Shops (C8) will use `Money.charge`.
 - **UI**: a Money panel (balance and its words, what is coming, regular flows, latest entries); numbers in the debug view.
 - **Not here yet**: debts and their consequences (arrears, eviction), changing jobs and raises, savings and interest, taxes. Going past the overdraft only happens for forced charges (dry cleaning is checked first).
+
+## Routine link (R2)
+
+The hero has a routine (`docs/DESIGN-ui-routine.md`, `src/routine.js`): `routine.job.pay` copies the cadence of the money state (`every`, pay day), so the panel and the booked flows cannot differ. The amounts stay here. `Money.summary` gives the monthly picture shown in the "Money and routine" panel (income, fixed costs, left over); a weekly pay is shown as a weekly amount (the stored `income` is always monthly).

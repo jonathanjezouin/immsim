@@ -17,8 +17,8 @@
 // the relief of what is taken off goes to the body, and the refusals come back as facts at the next turn (src/clothing-turn.js).
 
 const EXPORT_FORMAT = "immsim";
-const EXPORT_VERSION = 5;
-const IMPORTABLE_VERSIONS = [1, 2, 3, 4, 5]; // version 1 has no body state, 2 has no place, 3 has no clothes, 4 has no money
+const EXPORT_VERSION = 6;
+const IMPORTABLE_VERSIONS = [1, 2, 3, 4, 5, 6]; // version 1 has no body state, 2 has no place, 3 has no clothes, 4 has no money, 5 has no routine
 
 const game = {
   phase: "setup", // "setup" until the first turn exists, then "playing"
@@ -35,6 +35,7 @@ const game = {
   appearanceKey: null, // outfit + context of the last turn: the hero's feelings about the look are only suggested when it changes
   money: null, // the balance, the recurring flows and the ledger (Money), created by the first turn
   moneyInfo: null, // { refusals } of the last turn, told to the AI at the next one
+  routine: null, // the week of the hero: job and hours, commitments, appointments, sleep window (Routine), created by the first turn
   npcs: null, // the people the hero meets (Npc): who they are, how they stand with the hero, who is present
   intimacy: null, // { tone, scene }: the owner's tone option and the current intimate scene (Intimacy)
   marks: null, // tattoos, piercings, scars and birthmarks of the hero (Marks), created by the first turn
@@ -79,6 +80,7 @@ const Game = (() => {
       marks: clone(game.marks),
       intimacy: clone(game.intimacy),
       npcs: clone(game.npcs),
+      routine: clone(game.routine),
     };
   }
   function restore(snap) {
@@ -101,6 +103,7 @@ const Game = (() => {
     game.orders = snap.orders ? clone(snap.orders) : [];
     game.marks = snap.marks ? clone(snap.marks) : null;
     game.npcs = snap.npcs ? clone(snap.npcs) : null;
+    game.routine = snap.routine ? clone(snap.routine) : null;
     game.intimacy = snap.intimacy ? clone(snap.intimacy) : Intimacy.create(game.intimacy && game.intimacy.tone);
   }
 
@@ -133,6 +136,20 @@ const Game = (() => {
     if (!game.rng) game.rng = Rng.create(game.seed != null ? game.seed : 0);
     const p = game.profile || { means: "modest", job: "none" };
     game.money = Money.start(Money.create(game.rng.fork("money"), { year: new Date(game.clockMs).getUTCFullYear(), means: p.means, job: p.job, currency: p.currency }), game.clockMs);
+  }
+
+  // The routine of a hero without one (a new game, or a save from before it): drawn from the profile, the money (the cadence of the pay),
+  // the age and the hero's own wake-up hour. `declared` = { title, workplace } when the setup names them.
+  function ensureRoutine(declared) {
+    if (game.routine || !Number.isFinite(game.clockMs) || !game.wardrobe) return;
+    if (!game.rng) game.rng = Rng.create(game.seed != null ? game.seed : 0);
+    const p = game.profile || { means: "modest", job: "none" };
+    const m = game.money;
+    const shift = game.body && game.body.hero ? game.body.hero.chronotypeShiftHours : 0;
+    game.routine = Routine.generate(game.rng.fork("routine"), {
+      job: p.job, means: p.means, year: new Date(game.clockMs).getUTCFullYear(), age: game.wardrobe.physique.age, wakeHour: BODY_START.usualWakeHour + (Number.isFinite(shift) ? shift : 0),
+      pay: m ? { every: m.every, day: m.every === "month" ? m.payDay : 5 } : null, title: declared && declared.title, workplace: declared && declared.workplace,
+    });
   }
 
   // The shop where `place` is, at `clockMs`: its kind, the stock of the day without what was bought, the hours. Null if there is none.
@@ -190,7 +207,7 @@ const Game = (() => {
 
   // What the prompts need to carry the body state, the place and the clothes, and to ask for segments, events and actions.
   function bodyPart(isInit) {
-    if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); ensureMarks(); ensureIntimacy(); ensureNpcs(); }
+    if (!isInit) { ensureBody(); ensureWardrobe(); ensureMoney(); ensureRoutine(); ensureMarks(); ensureIntimacy(); ensureNpcs(); }
     const adultHero = !isInit && !!(game.body && game.body.hero.adult);
     const lastAction = !isInit && game.turns.length ? game.turns[game.turns.length - 1].action : "";
     const onlineNow = isInit || !game.wardrobe ? null : onlineAt(game.clockMs);
@@ -205,6 +222,7 @@ const Game = (() => {
     const withClothes = !isInit && !!game.wardrobe;
     const money = isInit || !game.money ? "" : Money.block({ money: game.money, clockMs: game.clockMs, refusals: game.moneyInfo && game.moneyInfo.refusals });
     const withMoney = !isInit && !!game.money;
+    const routineBlock = isInit || !game.routine ? "" : Routine.toPrompt(game.routine, game.clockMs).join("\n");
     const shopKind = Shop.kindFor(game.place);
     const marksBlock = isInit || !game.marks ? "" : Marks.block({
       marks: game.marks, wardrobe: game.wardrobe, shop: ["tattoo", "clinic"].includes(shopKind) ? shopKind : null, clockMs: game.clockMs, year: new Date(game.clockMs).getUTCFullYear(),
@@ -216,7 +234,7 @@ const Game = (() => {
     const withNpcs = !isInit && !!game.npcs;
     const npcBlock = withNpcs ? Npc.block({ state: game.npcs }) : "";
     return {
-      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money, marksBlock, npcBlock, intimacyBlock].filter(Boolean).join("\n\n"),
+      block: [BodyProtocol.block(isInit ? null : game.body, game.bodyInfo || {}), Place.block(isInit ? null : game.place), clothes, money, routineBlock, marksBlock, npcBlock, intimacyBlock].filter(Boolean).join("\n\n"),
       jsonFields: BodyProtocol.jsonFields + Place.jsonFields + (withClothes ? ClothingProtocol.jsonFields : "") + (withMoney ? Money.jsonFields : "") + (withMarks ? Marks.jsonFields : "") + (withNpcs ? Npc.jsonFields : "") + (adultHero ? Intimacy.jsonFields : ""),
       formatLines: BodyProtocol.formatLines.concat(Place.formatLines, withClothes ? ClothingProtocol.formatLines : [], withMoney ? Money.formatLines : [], withMarks ? Marks.formatLines : [], withNpcs ? Npc.formatLines : [], adultHero ? Intimacy.formatLines : []),
       initJsonFields: BodyProtocol.initJsonFields + ClothingProtocol.initJsonFields + Money.initJsonFields + Marks.initJsonFields,
@@ -260,7 +278,7 @@ const Game = (() => {
       clockMs: game.clockMs, segments: report.segments, events: report.events, actionsRaw: footer.raw && footer.raw.clothing, rng: game.rng,
       job: game.profile && game.profile.job, lastKey: game.appearanceKey,
       budgetCents: game.money ? Money.available(game.money) : undefined, era: game.money ? Money.eraFactor(game.money.year) : 1,
-      marks: game.marks, online: onlineAt(game.clockMs),
+      marks: game.marks, online: onlineAt(game.clockMs), options: { alarmMs: Routine.alarm(game.routine, game.clockMs) },
       shop0: shopAt(game.place, game.clockMs), shop1: shopAt(placeEnd || game.place, game.clockMs + (report.durationMinutes || 0) * 60000),
     });
     recordBought(out.clothing.bought.before.length ? shopAt(game.place, game.clockMs).key : "", out.clothing.bought.before);
@@ -362,6 +380,7 @@ const Game = (() => {
     game.sheet = out.sheet;
     game.appearanceKey = out.key;
     game.clockMs = result.clockMs;
+    if (game.routine) game.routine = Routine.prune(game.routine, game.clockMs);
     game.bodyInfo = { crossings: result.crossings, interrupted: result.interrupted };
     turn.durationMinutes = result.elapsedMinutes; // the real elapsed time: a sleep can be cut short
     turn.interrupted = result.interrupted;
@@ -392,6 +411,8 @@ const Game = (() => {
       game.sheet = null;
       ensureWardrobe();
       ensureMoney();
+      game.routine = null;
+      ensureRoutine({ title: init.jobTitle, workplace: init.workplace });
       game.marks = null;
       ensureMarks(Marks.parseInit(footer.raw && footer.raw.marks, game.wardrobe.physique.age));
       game.wardrobe = Marks.syncJewellery(game.marks, game.wardrobe, game.rng.fork("jewel-init"), { starter: true, prune: true }).wardrobe; // jewels follow the piercings
@@ -399,6 +420,7 @@ const Game = (() => {
       ensureBody();
       ensureWardrobe();
       ensureMoney();
+      ensureRoutine();
       ensureMarks();
     }
     applyBody(turn, footer, placeEnd);
@@ -591,7 +613,7 @@ const Game = (() => {
     AIClient.stopAll();
     Object.assign(game, {
       phase: "setup", description: "", clockMs: null, bible: emptyBible(), body: null, place: null, seed: null, rng: null, bodyInfo: null,
-      wardrobe: null, sheet: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, orders: [], marks: null, npcs: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
+      wardrobe: null, sheet: null, routine: null, climate: null, profile: null, clothingInfo: null, appearanceKey: null, money: null, moneyInfo: null, shops: null, orders: [], marks: null, npcs: null, intimacy: game.intimacy ? Intimacy.create(game.intimacy.tone) : null,
       turns: [], busy: false, status: "", notice: null,
     });
     notify();
@@ -623,6 +645,7 @@ const Game = (() => {
         marks: game.marks,
         intimacy: game.intimacy,
         npcs: game.npcs,
+        routine: game.routine,
         prefs: game.prefs,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
@@ -728,6 +751,7 @@ const Game = (() => {
       money = Money.sanitize(data.money);
       if (!money) throw new Error("The export has an invalid money state.");
     }
+    const routine = Routine.sanitize(data.routine); // a missing or unusable routine is drawn again below
     let npcs = null;
     if (data.npcs !== undefined && data.npcs !== null) {
       npcs = Npc.sanitize(data.npcs);
@@ -786,6 +810,7 @@ const Game = (() => {
         before.npcs = Npc.sanitize(b.npcs);
         if (!before.npcs) throw new Error("Turn " + (i + 1) + " has invalid people.");
       }
+      before.routine = Routine.sanitize(b && b.routine);
       before.intimacy = null;
       if (b && b.intimacy !== undefined && b.intimacy !== null) {
         before.intimacy = Intimacy.sanitize(b.intimacy);
@@ -843,11 +868,13 @@ const Game = (() => {
       marks,
       intimacy,
       npcs,
+      routine,
       turns, busy: false, status: "", notice: null,
     });
     ensureBody();
     ensureWardrobe();
     ensureMoney();
+    ensureRoutine();
     ensureMarks();
     ensureIntimacy();
     ensureNpcs();

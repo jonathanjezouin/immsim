@@ -100,7 +100,7 @@ test("export keeps the money; old exports get a default; a corrupt one is reject
   await env.Game.begin("A quiet town.");
   await env.Game.submit("I buy a coffee.");
   const data = JSON.parse(env.Game.exportJson());
-  assert.equal(data.version, 5);
+  assert.equal(data.version, 6);
   assert.ok(data.money && data.turns[1].before.money && data.turns[1].money);
   const other = setup({ NARRATION: [] });
   other.Game.importJson(JSON.stringify(data));

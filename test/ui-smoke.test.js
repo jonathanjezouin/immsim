@@ -121,7 +121,9 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     await page.click("#moneyBtn");
     assert.equal(await page.isVisible("#moneyPanel"), true);
     assert.match(await page.textContent("#moneyBody"), /£\d/);
-    assert.match(await page.textContent("#moneyBody"), /Regular/);
+    const moneyText = await page.textContent("#moneyBody");
+    for (const heading of ["Job and income", "Coming up", "Fixed costs", "Left over", "This week"]) assert.match(moneyText, new RegExp(heading));
+    assert.doesNotMatch(moneyText, /NaN|undefined|\[object/);
     assert.match(await page.textContent("#debugText"), /MONEY/);
     await shot("money");
     await page.click("#moneyCloseBtn");
@@ -133,7 +135,7 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
 
     // Export, new game, import: the chips come back (the debug state is not part of the export).
     const json = await page.evaluate(() => Game.exportJson());
-    assert.equal(JSON.parse(json).version, 5);
+    assert.equal(JSON.parse(json).version, 6);
     assert.doesNotMatch(json, /debugNumbers/);
     await page.evaluate(() => Game.newGame());
     assert.deepEqual(await chipIds(), []);

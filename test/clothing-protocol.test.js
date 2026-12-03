@@ -357,8 +357,11 @@ test("the prompt additions describe the actions and the first-turn fields", () =
 test("the first-turn fields are read and checked: climate, physique, means, job", () => {
   const p = (raw) => plain(ClothingProtocol.parseInit(raw));
   const full = p({ climate: "mediterranean", hemisphere: "south", physique: { age: 15, build: "Heavy", heightCm: 168, presentation: "masculine", looks: "Plain", selfEsteem: "Shy" }, means: "Tight", job: "student" });
-  assert.deepEqual(full, { climate: { type: "mediterranean", hemisphere: "south" }, declared: { age: 15, build: "heavy", heightCm: 168, presentation: "masculine", looks: "plain", selfEsteem: "shy" }, means: "tight", job: "student" });
-  assert.deepEqual(p({}), { climate: { type: "temperate", hemisphere: "north" }, declared: {}, means: null, job: null });
+  assert.deepEqual(full, { climate: { type: "mediterranean", hemisphere: "south" }, declared: { age: 15, build: "heavy", heightCm: 168, presentation: "masculine", looks: "plain", selfEsteem: "shy" }, means: "tight", job: "student", jobTitle: null, workplace: null });
+  assert.deepEqual(p({}), { climate: { type: "temperate", hemisphere: "north" }, declared: {}, means: null, job: null, jobTitle: null, workplace: null });
+  assert.deepEqual([p({ jobTitle: " baker ", workplace: "Marlow's bakery" }).jobTitle, p({ jobTitle: " baker ", workplace: "Marlow's bakery" }).workplace], ["baker", "Marlow's bakery"]);
+  assert.equal(p({ jobTitle: "a\nb", workplace: 5 }).jobTitle, null);
+  assert.equal(p({ jobTitle: "a\nb", workplace: 5 }).workplace, null);
   const junk = p({ climate: 5, physique: { age: "old", build: "gigantic", heightCm: 5000, presentation: "other", looks: "gorgeous" }, means: "rich", job: "astronaut" });
   assert.deepEqual(junk.declared, { heightCm: 220 });
   assert.equal(junk.means, null);

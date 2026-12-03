@@ -164,16 +164,49 @@ const UI = (() => {
     return now || { wardrobe: null };
   }
 
-  // The Money panel: the balance with its words, what is coming, the regular flows, the latest entries.
+  // The "Money & routine" panel: the balance, where it comes from (the job and its hours), what is coming, the fixed costs and
+  // what is left each month, the week, the latest entries. Phrases only; the numbers are money, not engine values.
   function renderMoney() {
-    el.moneyBody.textContent = "";
+    const body = el.moneyBody;
+    body.textContent = "";
     const data = Money.panel(game.money, game.clockMs);
-    if (!data) { el.moneyBody.append(make("p", "note", "The money is created by the first turn.")); return; }
-    el.moneyBody.append(make("p", "big", data.balance), make("p", "", data.band), make("p", "note", data.overdraft));
-    if (data.soon.length) { el.moneyBody.append(make("h3", "", "Soon")); for (const l of data.soon) el.moneyBody.append(make("p", "", l)); }
-    el.moneyBody.append(make("h3", "", "Regular"));
-    for (const l of data.regular) el.moneyBody.append(make("p", "note", l));
-    if (data.ledger.length) { el.moneyBody.append(make("h3", "", "Latest")); for (const l of data.ledger) el.moneyBody.append(make("p", "note", l)); }
+    if (!data) { body.append(make("p", "note", "The money is created by the first turn.")); return; }
+    const sum = Money.summary(game.money);
+    const rt = game.routine ? Routine.panel(game.routine, game.clockMs) : null;
+    const section = (title) => body.append(make("h3", "", title));
+    body.append(make("p", "big", data.balance), make("p", "", data.band), make("p", "note", data.overdraft));
+    section(game.routine && game.routine.job && game.routine.job.learning ? "Studies and income" : "Job and income");
+    if (rt) body.append(make("p", "", rt.job));
+    body.append(make("p", "", "Income: " + sum.pay + "."));
+    if (rt) {
+      body.append(make("p", "note", `Right now: ${rt.status}.` + (rt.next ? ` Next: ${rt.next}.` : "")));
+      if (rt.regular.length) for (const l of rt.regular) body.append(make("p", "note", l));
+    }
+    section("Coming up");
+    for (const l of data.soon) body.append(make("p", "", l));
+    if (!data.soon.length) body.append(make("p", "note", "Nothing due soon."));
+    section("Fixed costs");
+    const table = make("div", "costs");
+    for (const c of sum.costs) { const row = make("div", "costRow"); row.append(make("span", "", c.label), make("span", "note", c.text)); table.append(row); }
+    const total = make("div", "costRow total"); total.append(make("span", "", "Total"), make("span", "", sum.outgoings));
+    const left = make("div", "costRow total"); left.append(make("span", "", "Left over"), make("span", sum.positive ? "pos" : "neg", sum.leftover));
+    table.append(total, left);
+    body.append(table);
+    if (rt) {
+      section("This week");
+      for (const d of rt.week) {
+        const row = make("div", "weekRow" + (d.today ? " today" : ""));
+        row.append(make("span", "weekDay", d.label + (d.pay ? " 💰" : "")));
+        const items = make("span", "weekItems");
+        if (d.leave) items.append(make("div", "note", `on leave (${d.leave})`));
+        for (const t of d.items) items.append(make("div", "", t));
+        if (!d.items.length && !d.leave) items.append(make("div", "note", "nothing planned"));
+        row.append(items);
+        body.append(row);
+      }
+      body.append(make("p", "note", `Usual sleep: ${rt.sleep}.`));
+    }
+    if (data.ledger.length) { section("Latest"); for (const l of data.ledger) body.append(make("p", "note", l)); }
   }
 
   // The Clothes panel, in three tabs: Worn (by region, outermost first, short names, one line of state), Wardrobe (only what is

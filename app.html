@@ -136,6 +136,16 @@
   #moneyBody h3 { margin: 16px 0 6px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
   #moneyBody p { margin: 4px 0; line-height: 1.4; }
   #moneyBody .big { font-size: 1.6rem; font-weight: 600; }
+  #moneyBody .costs { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 4px 10px; }
+  #moneyBody .costRow { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); line-height: 1.3; }
+  #moneyBody .costRow:last-child { border-bottom: none; }
+  #moneyBody .costRow .note { text-align: right; font-size: 0.8rem; }
+  #moneyBody .costRow.total { font-weight: 600; }
+  #moneyBody .pos { color: #4fae7b; } #moneyBody .neg { color: var(--danger); }
+  #moneyBody .weekRow { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+  #moneyBody .weekRow.today { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 6px; padding-left: 6px; }
+  #moneyBody .weekDay { flex: none; width: 5.6em; color: var(--text-dim); font-size: 0.82rem; }
+  #moneyBody .weekItems { flex: 1; }
   #moneyBody .note { color: var(--text-dim); font-size: 0.85rem; }
   #clothesPanel h2 { margin: 0; font-size: 1.05rem; }
   #clothesBody h3 { margin: 16px 0 6px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
@@ -231,7 +241,7 @@
 
 <div id="moneyPanel" hidden>
   <header>
-    <h2>Money</h2>
+    <h2>Money and routine</h2>
     <button id="moneyCloseBtn" class="iconBtn" title="Close">✕</button>
   </header>
   <div id="moneyBody"></div>

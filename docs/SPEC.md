@@ -89,6 +89,7 @@ Two app-managed modules exist: time and the **body / mood** state (`docs/DESIGN-
 | `src/marks-data.js`, `src/marks.js` | Body marks (C9): tattoos, piercings, scars, birthmarks; visibility from what is worn; social stance by milieu; studio and clinic actions; healing, complications, nickel allergy. |
 | `src/intimacy-data.js`, `src/intimacy.js` | Intimate scenes (C10): adult gate, scene state, facts block for the AI (layers, bare zones, marks, feelings, desire), tone option. |
 | `src/validation-data.js`, `src/validation.js` | Validation run (C11): the script of 25 actions and the scoring of a played game; the page lives in `ui.js`. |
+| `src/routine-data.js`, `src/routine.js` | Routine (R1-R2): job and hours by class, commute, regular commitments, appointments and leave (declared later), sleep window, `at()` (what is expected now), the week, alarm, prompt block, panel phrases, tolerant reading. See `docs/DESIGN-ui-routine.md`. |
 | `src/shop.js` | Shops (C8): kind of shop from the words of the place name, opening hours by era, stock drawn per shop and day, prices, buying, trying on, selling, tailor and cobbler services, prompt lines. |
 | `src/clothing-care.js` | Upkeep as time tasks (wash, tumble dry, iron, repair, clean, dry clean, discard) and wear and tear (defects, garments falling apart); copy-on-write on the wardrobe. |
 | `src/clothing-turn.js` | Orchestrates the clothes of one turn: actions before/after the activities, relief to the body, comfort per segment with the right place, AI events, app events (pleasure from relief, looks reactions). |
