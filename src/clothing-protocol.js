@@ -186,7 +186,7 @@ const ClothingProtocol = (() => {
     const wallet = () => (opts && Number.isFinite(opts.budgetCents) ? opts.budgetCents - cents - Math.round(cost * 100 * era) : Infinity);
     const results = [];
     const retry = (fn) => { let r = fn(place); if (!r.ok && r.reason === "unreachable" && fallbackPlace) { const r2 = fn(fallbackPlace); if (r2.ok) r = r2; } return r; };
-    const done = (res, a, extra) => { const r = Object.assign({ action: a.action, ok: !!res.ok, reason: res.reason || null, minutes: res.minutes || 0, blockedBy: res.blockedBy || null, where: res.where || null }, extra || {}); results.push(r); if (res.ok) { state = res.state; minutes += res.minutes; released += res.released || 0; } return r; };
+    const done = (res, a, extra) => { const r = Object.assign({ action: a.action, ok: !!res.ok, reason: res.reason || null, minutes: res.minutes || 0, blockedBy: res.blockedBy || null, where: res.where || null, cleared: res.cleared || null }, extra || {}); results.push(r); if (res.ok) { state = res.state; minutes += res.minutes; released += res.released || 0; } return r; };
     for (const a of Array.isArray(actions) ? actions : []) {
       const refuse = (reason, extra) => results.push(Object.assign({ action: a.action, ok: false, reason, minutes: 0 }, extra || {}));
       if (a.action === "dress" || (a.action === "undress" && a.items)) {
@@ -276,7 +276,11 @@ const ClothingProtocol = (() => {
       else if (a.action === "remove") {
         let to;
         if (a.to) { const c = resolveContainer(state, a.to); if (!c.id) { refuse("unknown_container", { ref: a.to, item: found.id }); continue; } to = c.id; }
-        done(retry((pl) => ClothingWear.remove(state, found.id, { place: pl, to })), a, { item: found.id });
+        // What is over the garment comes off first, as it would for a person (the AI often forgets the order): told in a note.
+        const before = state;
+        const r = done(retry((pl) => ClothingWear.remove(state, found.id, { place: pl, to, auto: true })), a, { item: found.id });
+        const cl = r.ok && r.cleared ? r.cleared : [];
+        if (cl.length) notes.push(`To take off the ${label(before, found.id)}, the ${cl.map((id) => label(before, id)).join(" and the ")} had to come off first: ${cl.length > 1 ? "they are" : "it is"} off now.`);
       } else if (a.action === "move") {
         const c = resolveContainer(state, a.to);
         if (!c.id) { refuse("unknown_container", { ref: a.to, item: found.id }); continue; }
@@ -383,7 +387,8 @@ const ClothingProtocol = (() => {
       const task = it && it.task ? ` (${it.task.kind === "dry_clean" ? "at the dry cleaner" : it.task.kind === "pro_repair" ? "being repaired" : it.task.kind === "tumble" ? "in the dryer" : "in the wash"}, ready in ${ClothingCare.readyIn(it.task, clockMs || 0)})` : "";
       return `[${id}] ${label(w, id)}${task}`;
     };
-    const worn = wornIds(w);
+    const layer = (id) => Math.max(...CLOTHING_TYPE_BY_ID[w.items[id].type].occupies.map((s) => CLOTHING_SLOTS[s]));
+    const worn = wornIds(w).sort((a, b) => layer(b) - layer(a)); // outermost first: that is the order to take them off
     lines.push("Wearing: " + (worn.length ? worn.map(entry).join("; ") : "nothing") + ".");
     let budget = CLOTHING_MAX_LISTED;
     const elsewhere = new Set();
@@ -435,7 +440,7 @@ const ClothingProtocol = (() => {
       "- Describe comfort, warmth and how the clothes look naturally from the facts; never give numbers.",
       "- Clothes are bought only in a place named as a clothes shop (a clothes shop, a department store, a boutique, a shoe shop, a sports shop, a market stall, a second-hand shop); a tailor or a cobbler repairs and alters. Only what is listed for sale exists there. When the app lists garments that can be ordered from home, one of them can also be ordered with the action order and arrives in a few days.",
       "- Report what changed in the footer \"clothing\", using the ids in brackets and the container ids in parentheses. The app only knows what the footer says: a garment you narrate putting on, taking off, washing, ironing, mending, buying or selling but leave out of the footer did not happen.",
-      "- To change outfit use the action dress with the list of ids: it takes off what is in the way. wear only works on a free place; remove only works on what is worn now (see the lists).",
+      "- Garments come off from the outside in (the Wearing list is outermost first): a coat before the jumper under it, the jumper before the shirt. List them in that order (the app takes off what is in the way, but you must narrate it). To change outfit use the action dress with the list of ids: it takes off what is in the way. wear only works on a free place; remove only works on what is worn now (see the lists).",
       "- To sell or give away a garment use the action sell or donate with its id, not a money entry.",
       "- To buy a garment, use the clothing action buy with the sku the shop lists for it (try for trying it on); do not report it as money, the app charges the price itself.",
     );

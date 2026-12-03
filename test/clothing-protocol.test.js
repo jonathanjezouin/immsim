@@ -169,8 +169,10 @@ test("actions are applied in order, with times and relief, and the wardrobe stay
 
 test("the order inside a footer matters: taking the blazer off first lets the shirt come off", () => {
   const w = world({ worn: ["undershirt", "shirt", "chinos", "blazer"], c_drawers: ["tshirt"] });
-  const wrong = apply(w.state, [{ action: "remove", item: w.id("shirt") }]);
-  assert.equal(wrong.results[0].reason, "covered_by");
+  const wrong = apply(w.state, [{ action: "remove", item: w.id("shirt") }]); // the wrong order still works: what is over it comes off first, and the AI is told
+  assert.equal(wrong.results[0].ok, true);
+  assert.equal(wrong.state.items[w.id("blazer")].loc !== "worn", true);
+  assert.match(wrong.notes.join(" "), /blazer.*had to come off first/);
   const right = apply(w.state, [{ action: "remove", item: w.id("blazer") }, { action: "remove", item: w.id("shirt") }, { action: "wear", item: w.id("tshirt") }]);
   assert.equal(right.refusals.length, 0);
   assert.equal(right.state.worn.baseTop, w.id("tshirt"));
@@ -243,8 +245,8 @@ test("a refusal comes back as a sentence with the name of the garment, never an 
   for (const l of lines) { assert.doesNotMatch(l, /\[i\d+\]|\bi\d+\b/); }
   const away = apply(w.state, [{ action: "wear", item: w.id("coat") }], WORK).refusals;
   assert.match(ClothingProtocol.refusalsToPrompt(w.state, away)[0], /The .*coat is at home, out of reach here\./);
-  const covered = apply(world({ worn: ["undershirt", "shirt", "blazer"] }).state, [{ action: "remove", item: "shirt" }]).refusals;
-  assert.match(ClothingProtocol.refusalsToPrompt(world({ worn: ["undershirt", "shirt", "blazer"] }).state, covered)[0], /blazer is over it/);
+  const cw = world({ worn: ["undershirt", "shirt", "blazer"] });
+  assert.match(ClothingProtocol.refusalsToPrompt(cw.state, [{ action: "wear", reason: "covered_by", blockedBy: [cw.id("blazer")], item: cw.id("shirt") }])[0], /blazer is over it/);
   assert.deepEqual(plain(ClothingProtocol.refusalsToPrompt(w.state, [])), []);
   assert.deepEqual(plain(ClothingProtocol.refusalsToPrompt(w.state, undefined)), []);
   assert.equal(ClothingProtocol.refusalsToPrompt(w.state, [{ reason: "something odd" }])[0], "That could not be done.");
@@ -441,4 +443,13 @@ test("dev/mock-ai.js reads the ids in the prompt and answers with clothing actio
   assert.equal(init.declared.age, 40);
   assert.equal(init.means, "modest");
   assert.equal(init.job, "none");
+});
+
+test("the Wearing list is outermost first, and the rules tell the AI to take garments off from the outside in", () => {
+  const w = world({ worn: ["undershirt", "shirt", "chinos", "blazer"] });
+  const text = ClothingProtocol.block(ctxFor(w.state));
+  const line = text.split("\n").find((l) => l.startsWith("Wearing:"));
+  assert.ok(line.indexOf(`[${w.id("blazer")}]`) < line.indexOf(`[${w.id("shirt")}]`));
+  assert.ok(line.indexOf(`[${w.id("shirt")}]`) < line.indexOf(`[${w.id("undershirt")}]`));
+  assert.match(text, /come off from the outside in/);
 });

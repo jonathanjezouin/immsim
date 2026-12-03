@@ -112,12 +112,14 @@ const ClothingWear = (() => {
     let minutes = 0;
     let released = 0;
     let blockers = coveringBlockers(next, t);
+    const cleared = [];
     if (blockers.length && !o.auto) return fail(state, "covered_by", { blockedBy: blockers });
     while (blockers.length) {
       const id = blockers.sort((a, b) => layerOf(typeOf(next, b)) - layerOf(typeOf(next, a)))[0];
       const r = remove(next, id, { place: o.place, auto: true });
       if (!r.ok) return fail(state, "cannot_clear", { blockedBy: [id], detail: r.reason });
       Object.assign(next, r.state);
+      cleared.push(id, ...(r.cleared || []));
       minutes += r.minutes;
       released += r.released;
       blockers = coveringBlockers(next, t);
@@ -133,7 +135,7 @@ const ClothingWear = (() => {
     released += next.items[itemId].strain || 0; // the discomfort this garment caused is relieved with it (ClothingComfort.applyRelief)
     next.items[itemId].strain = 0;
     takeOff(next, itemId, dest);
-    return { ok: true, state: next, minutes: round1(minutes), to: dest, released: round1(released) };
+    return { ok: true, state: next, minutes: round1(minutes), to: dest, released: round1(released), cleared };
   }
 
   // Puts an item on. opts: { place, auto (take off what is in the way first) }.
