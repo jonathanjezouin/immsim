@@ -327,6 +327,60 @@ const Marks = (() => {
 
   // ---- Prompt ----
 
+  // ---- Piercing jewellery ----
+
+  // The places the hero is pierced: "ears:left", "ears:right", "nose"... (a healing piercing counts).
+  function piercedSpots(s) {
+    const out = [];
+    for (const m of (s && s.list) || []) {
+      if (m.kind !== "piercing") continue;
+      if (MARK_SPOTS[m.spot].paired) { if (m.side !== "right") out.push(m.spot + ":left"); if (m.side !== "left") out.push(m.spot + ":right"); } else out.push(m.spot);
+    }
+    return out;
+  }
+  // Keeps the wardrobe in line with the piercings. Sets `wardrobe.pierced` (the wear rule reads it), takes off worn jewels whose
+  // piercing is gone, and with opts.starter gives each pierced spot its jewel when the hero owns none (the studio's first one).
+  // opts.prune also drops owned jewels that need a piercing the hero has not (used once, at the start). Returns { wardrobe, notes }.
+  function syncJewellery(marks, wardrobe, rng, opts) {
+    const o = Object.assign({ starter: false, prune: false }, opts);
+    const w = clone(wardrobe);
+    const spots = piercedSpots(marks);
+    const has = (spot) => spots.some((x) => x === spot || x.startsWith(spot + ":"));
+    const notes = [];
+    w.pierced = spots;
+    for (const id of Object.keys(w.items)) {
+      const t = CLOTHING_TYPE_BY_ID[w.items[id].type];
+      if (!t.pierce || has(t.pierce)) continue;
+      if (o.prune) {
+        const c = w.containers[w.items[id].loc];
+        if (c) c.items = c.items.filter((x) => x !== id);
+        for (const slot of Object.keys(w.worn)) if (w.worn[slot] === id) delete w.worn[slot];
+        delete w.items[id];
+      } else if (w.items[id].loc === "worn") {
+        for (const slot of Object.keys(w.worn)) if (w.worn[slot] === id) delete w.worn[slot]; // taken out: no time, no place needed
+        w.items[id].loc = "c_drawers";
+        w.containers.c_drawers.items.push(id);
+        notes.push(`The ${t.name} was taken out: nothing is pierced there any more.`);
+      }
+    }
+    if (o.starter) {
+      for (const spot of Object.keys(MARK_SPOT_JEWEL)) {
+        const typeId = MARK_SPOT_JEWEL[spot];
+        const t = CLOTHING_TYPE_BY_ID[typeId];
+        if (!has(spot) || Object.values(w.items).some((it) => it.type === typeId)) continue;
+        if (t.occupies.some((s) => w.worn[s])) continue;
+        const item = Clothing.makeItem(rng.fork("jewel|" + spot), typeId, { means: w.profile.means, physique: w.physique, id: "i" + w.nextId++, tier: "budget" });
+        item.defects = [];
+        w.items[item.id] = item;
+        item.loc = "c_drawers";
+        w.containers.c_drawers.items.push(item.id);
+        Clothing.wearInto(w, item.id);
+        notes.push(`The hero got a ${t.name} with the piercing.`);
+      }
+    }
+    return { wardrobe: w, notes };
+  }
+
   // ctx = { marks, wardrobe, place, shop (kind), clockMs, year, currency, age, adult, isOpen }
   function block(ctx) {
     const s = ctx.marks;
@@ -348,7 +402,7 @@ const Marks = (() => {
     const cur = ctx.currency;
     if (ctx.shop === "tattoo") {
       const open = ctx.isOpen ? ctx.isOpen(ctx.clockMs) : true;
-      if (open) lines.push(`In the studio, tattoo: small ${Money.fmt(Math.round(MARK_TATTOO.price.small * 100 * era), cur)}, medium ${Money.fmt(Math.round(MARK_TATTOO.price.medium * 100 * era), cur)}, large ${Money.fmt(Math.round(MARK_TATTOO.price.large * 100 * era), cur)}; piercing from ${Money.fmt(Math.round(MARK_SPOTS.ears.price * 100 * era), cur)} (spots: ears, nose, lip, eyebrow, navel${ctx.adult ? ", nipple" : ""}). To get one, use the footer "marks" (tattoo or piercing, spot, side, size, motif); 18 or older for all but the ears.`);
+      if (open) lines.push(`In the studio, tattoo: small ${Money.fmt(Math.round(MARK_TATTOO.price.small * 100 * era), cur)}, medium ${Money.fmt(Math.round(MARK_TATTOO.price.medium * 100 * era), cur)}, large ${Money.fmt(Math.round(MARK_TATTOO.price.large * 100 * era), cur)}; piercing from ${Money.fmt(Math.round(MARK_SPOTS.ears.price * 100 * era), cur)} (spots: ears, nose, lip, eyebrow, navel${ctx.adult ? ", nipple" : ""}). To get one, use the footer "marks" (tattoo or piercing, spot, side, size, motif); 18 or older for all but the ears. A new piercing comes with its first jewel.`);
     } else if (ctx.shop === "clinic") {
       if (!ctx.isOpen || ctx.isOpen(ctx.clockMs)) lines.push(`In the clinic, laser removal of a tattoo: ${Money.fmt(Math.round(MARK_LASER.price.small * 100 * era), cur)} to ${Money.fmt(Math.round(MARK_LASER.price.large * 100 * era), cur)} a session, one session a month at most (footer "marks": laser, mark id).`);
     }
@@ -373,7 +427,7 @@ const Marks = (() => {
     const text = {
       no_studio: "The hero is not in a tattoo studio: nothing was done.", closed: "The place is closed: nothing was done.", too_young: "The hero is too young for that: it was refused.",
       full: "There is no room for another mark.", occupied: "That spot already has a mark there: it was refused.", cannot_afford: "The hero could not afford it: nothing was done.",
-      too_soon: "That is too soon: the hero has to wait.", unknown_mark: "There is no such mark.", no_need: "That mark does not need care.", not_a_piercing: "That is not a piercing.",
+      too_soon: "That is too soon: the hero has to wait.", unknown_mark: "There is no such mark.", no_need: "That mark does not need care.", not_a_piercing: "That is not a piercing.", unknown_spot: "That spot cannot be pierced.",
       not_a_tattoo: "That is not a tattoo.", no_clinic: "The hero is not in a clinic: nothing was done.",
     };
     return (results || []).filter((r) => !r.ok).slice(0, 4).map((r) => text[r.reason] || "That could not be done.");
@@ -416,7 +470,7 @@ const Marks = (() => {
   }
 
   return {
-    create, label, zoneOf, showing, visibility, forAssess, impression, selfEvents, drawInitial, parseInit, cleanSpec, parseActions, applyActions, advance, irritation,
+    create, label, zoneOf, showing, visibility, forAssess, impression, selfEvents, drawInitial, parseInit, cleanSpec, parseActions, applyActions, advance, irritation, piercedSpots, syncJewellery,
     block, jsonFields, formatLines, initJsonFields, initFormatLines, refusalsToPrompt, sanitize, panel, debugText, priceOf,
   };
 })();

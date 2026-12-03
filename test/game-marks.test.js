@@ -122,3 +122,18 @@ test("marks that show change the impression by milieu (tattooed forearms bare vs
   const forAssess = env.Marks.forAssess(env.game.marks, w);
   assert.equal(forAssess.length, vis === "hidden" ? 0 : 1);
 });
+
+test("a piercing in a studio comes with its jewel, which cannot be worn elsewhere; taking the piercing out takes the jewel off", async () => {
+  const NOSE = { action: "piercing", spot: "nose", side: "centre" };
+  const env = setup({ NARRATION: [init({ marks: [] }), turn("The needle clicks.", { marks: [NOSE] }), turn("I take it out.", { marks: [{ action: "remove_piercing", mark: "m1" }] })] });
+  await env.Game.begin("A quiet town.");
+  env.game.money.balance = 500000;
+  await env.Game.submit("I get my nose pierced.");
+  const stud = () => Object.values(env.game.wardrobe.items).find((it) => it.type === "nose_stud");
+  assert.equal(stud().loc, "worn");
+  assert.match(env.game.clothingInfo.notes.join(" "), /nose stud/);
+  await env.Game.submit("I take it out.");
+  assert.equal(env.game.marks.list.length, 0);
+  assert.equal(stud().loc, "c_drawers");
+  assert.deepEqual([...env.game.wardrobe.pierced], []);
+});

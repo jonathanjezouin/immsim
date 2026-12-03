@@ -293,6 +293,7 @@ const ClothingProtocol = (() => {
           text = `The ${what} is ${where ? placeName(where) : "elsewhere"}, out of reach here.`;
           break;
         }
+        case "not_pierced": text = `The ${what} could not be put on: the hero has no piercing for it (no pierced ${r.spot === "ears" ? "ear" : r.spot || "spot"}).`; break;
         case "slot_taken": text = `The ${what} could not be put on: ${blockers || "something else"} is already worn there.`; break;
         case "covered_by": text = `The ${what} could not be put on or taken off: ${blockers || "something"} is over it.`; break;
         case "cannot_clear": text = `The ${what} could not be changed: ${blockers || "something"} is in the way.`; break;

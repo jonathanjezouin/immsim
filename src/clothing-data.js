@@ -11,7 +11,7 @@ const CLOTHING_ZONES = [
 const CLOTHING_SLOTS = {
   underTop: 0, underBottom: 0, socks: 0,
   baseTop: 1, baseBottom: 1, shoes: 1,
-  midTop: 2, head: 2, neck: 2, hands: 2, waist: 2, wrist: 2, wristJewel: 2, finger: 2, ear: 2, neckJewel: 2,
+  midTop: 2, head: 2, neck: 2, hands: 2, waist: 2, wrist: 2, wristJewel: 2, finger: 2, ear: 2, neckJewel: 2, noseJewel: 2, lipJewel: 2, browJewel: 2, navelJewel: 2, nippleJewel: 2,
   outer: 3, bag: 4,
 };
 
@@ -112,7 +112,13 @@ const CLOTHING_TYPES = [
   type("watch", "watch", "jewellery", ["wrist"], [], { reg: ["casual", "smart_casual", "formal"], f: 3, warm: 0, breath: 0, stiff: 0.8, dress: 0.3, hours: 20000, price: 70, pool: [0.4, 0.6, 0.5], fabrics: ["metal", "leather"], colours: { neutral: 0.7, earth: 0.3 } }),
   type("ring", "ring", "jewellery", ["finger"], [], { reg: ["casual", "smart_casual", "formal", "evening"], f: 3, warm: 0, breath: 0, stiff: 0.9, dress: 0.2, hours: 50000, price: 60, pool: [0.5, 0.3, 0.4], fabrics: ["metal"], colours: { neutral: 0.7, earth: 0.3 } }),
   type("necklace", "necklace", "jewellery", ["neckJewel"], ["neck"], { reg: ["smart_casual", "formal", "evening", "casual"], f: 3, warm: 0, breath: 0, stiff: 0.8, dress: 0.3, hours: 50000, price: 55, pool: [0.6, 0.1, 0.35], fabrics: ["metal"], colours: { neutral: 0.7, earth: 0.3 } }),
-  type("earrings", "earrings", "jewellery", ["ear"], [], { reg: ["smart_casual", "formal", "evening", "casual"], f: 3, warm: 0, breath: 0, stiff: 0.9, dress: 0.3, hours: 50000, price: 35, pool: [0.6, 0.08, 0.35], fabrics: ["metal"], colours: { neutral: 0.7, earth: 0.3 } }),
+  // Piercing jewellery: worn only where the hero is pierced (`pierce` = the spot of marks-data.js; the app checks it).
+  type("nose_stud", "nose stud", "jewellery", ["noseJewel"], [], { pierce: "nose", from: 1985, reg: ["casual", "smart_casual", "evening", "party"], f: 2, warm: 0, breath: 0, stiff: 0.9, dress: 0.2, hours: 50000, price: 18, pool: [0.12, 0.08, 0.12], fabrics: ["metal"], colours: { neutral: 0.8, earth: 0.2 } }),
+  type("lip_ring", "lip ring", "jewellery", ["lipJewel"], [], { pierce: "lip", from: 1990, reg: ["casual", "party"], f: 1, warm: 0, breath: 0, stiff: 0.9, dress: 0.2, hours: 50000, price: 16, pool: [0.06, 0.08, 0.08], fabrics: ["metal"], colours: { neutral: 0.8, earth: 0.2 } }),
+  type("brow_bar", "eyebrow bar", "jewellery", ["browJewel"], [], { pierce: "eyebrow", from: 1990, reg: ["casual", "party"], f: 1, warm: 0, breath: 0, stiff: 0.9, dress: 0.2, hours: 50000, price: 16, pool: [0.06, 0.08, 0.08], fabrics: ["metal"], colours: { neutral: 0.8, earth: 0.2 } }),
+  type("navel_bar", "belly bar", "jewellery", ["navelJewel"], [], { pierce: "navel", from: 1990, reg: ["casual", "beach", "party", "evening"], f: 1, warm: 0, breath: 0, stiff: 0.9, dress: 0.2, hours: 50000, price: 22, pool: [0.12, 0.02, 0.08], fabrics: ["metal"], colours: { neutral: 0.8, earth: 0.2 } }),
+  type("nipple_bar", "nipple bar", "jewellery", ["nippleJewel"], [], { pierce: "nipple", from: 1990, reg: ["party"], f: 0, warm: 0, breath: 0, stiff: 0.9, dress: 0.2, hours: 50000, price: 20, pool: [0, 0, 0], fabrics: ["metal"], colours: { neutral: 1 } }),
+  type("earrings", "earrings", "jewellery", ["ear"], [], { pierce: "ears", reg: ["smart_casual", "formal", "evening", "casual"], f: 3, warm: 0, breath: 0, stiff: 0.9, dress: 0.3, hours: 50000, price: 35, pool: [0.6, 0.08, 0.35], fabrics: ["metal"], colours: { neutral: 0.7, earth: 0.3 } }),
   type("bracelet", "bracelet", "jewellery", ["wristJewel"], [], { reg: ["casual", "smart_casual", "evening"], f: 2.5, warm: 0, breath: 0, stiff: 0.8, dress: 0.2, hours: 50000, price: 30, pool: [0.5, 0.2, 0.35], fabrics: ["metal", "leather", "cotton"] }),
 ];
 const CLOTHING_TYPE_BY_ID = Object.fromEntries(CLOTHING_TYPES.map((t) => [t.id, t]));

@@ -44,5 +44,6 @@ const MARK_TAGS = { tattooed: "visibly tattooed", pierced: "visibly pierced", sc
 const MARK_STUDIO_HOURS = { tattoo: { week: [11, 19], sat: [11, 19], sun: null, closed: [1] }, clinic: { week: [9, 17], sat: null, sun: null } };
 const MARK_MAX = 14; // marks of one hero
 const MARK_MAX_ACTIONS = 3;
-const MARK_ALLERGY = { chance: 0.06, perHour: 8, from: 40, decayPerHour: 10, cheapTiers: ["unbranded", "budget"], zones: ["neckJewel", "ear", "wristJewel", "finger", "wrist"] };
+const MARK_ALLERGY = { chance: 0.06, perHour: 8, from: 40, decayPerHour: 10, cheapTiers: ["unbranded", "budget"], zones: ["neckJewel", "ear", "wristJewel", "finger", "wrist", "noseJewel", "lipJewel", "browJewel", "navelJewel", "nippleJewel"] };
+const MARK_SPOT_JEWEL = { ears: "earrings", nose: "nose_stud", lip: "lip_ring", eyebrow: "brow_bar", navel: "navel_bar", nipple: "nipple_bar" }; // the jewel the studio puts in a new piercing
 const MARK_LOSS = { perHour: 0.00018, posture: { lying: 0, sitting: 0.3, standing: 0.6, walking: 1, active: 2.5 } };

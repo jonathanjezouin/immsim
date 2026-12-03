@@ -125,7 +125,7 @@ test("buy refusals: closed, not in a shop, cannot afford, unknown sku, bag full"
   full.containers.c_shopping.capacity = 0;
   assert.equal(ClothingProtocol.applyActions(full, act([{ action: "buy", sku: "s1" }]), { place: SHOP, clockMs: TUE, shop: shopCtx("chain", w, offers), budgetCents: 1e6, era: 1 }).results[0].reason, "full");
   // the money spent in one call counts for the next purchase
-  const two = run([{ action: "buy", sku: "s1" }, { action: "buy", sku: "s2" }], { budgetCents: offers[0].cents + 1 });
+  const two = run([{ action: "buy", sku: "s1" }, { action: "buy", sku: "s2" }], { budgetCents: offers.find((o) => o.sku === "s1").cents + 1 });
   assert.deepEqual(plain(two.results.map((x) => x.ok)), [true, false]);
   assert.match(ClothingProtocol.refusalsToPrompt(w, two.refusals).join(" "), /could not afford/);
   assert.match(ClothingProtocol.refusalsToPrompt(w, run([{ action: "buy", sku: "s1" }], { shop: null }).refusals).join(" "), /not in a clothes shop/);

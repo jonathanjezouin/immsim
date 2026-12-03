@@ -146,6 +146,7 @@ const ClothingWear = (() => {
     const from = state.containers[item.loc];
     if (!reachable(state, from, o.place)) return fail(state, "unreachable", { container: item.loc, where: from ? from.place : null });
     const t = CLOTHING_TYPE_BY_ID[item.type];
+    if (t.pierce && Array.isArray(state.pierced) && !state.pierced.some((x) => x === t.pierce || x.startsWith(t.pierce + ":"))) return fail(state, "not_pierced", { spot: t.pierce });
     const next = clone(state);
     let minutes = 0;
     let released = 0;

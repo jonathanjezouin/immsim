@@ -31,7 +31,7 @@ test("the catalogue is consistent: zones, slots, registers, fabrics, sizes", () 
     assert.ok(t.fabrics.length >= 1 && t.fabrics.every((f) => CLOTHING_FABRICS[f]), t.id + " fabrics");
     for (const g of Object.keys(t.colours)) assert.ok(CLOTHING_COLOURS[g], t.id + " colour group " + g);
     assert.ok(t.f >= 0 && t.f <= 5 && t.warm >= 0 && t.warm <= 1 && t.breath >= 0 && t.breath <= 1 && t.stiff >= 0 && t.stiff <= 1 && t.tight >= 0 && t.tight <= 1, t.id + " scales");
-    assert.ok(t.pool.length === 3 && t.pool.every((w) => w >= 0) && Math.max(...t.pool) > 0, t.id + " pool");
+    assert.ok(t.pool.length === 3 && t.pool.every((w) => w >= 0) && (Math.max(...t.pool) > 0 || t.pierce), t.id + " pool");
     assert.ok(t.hours > 0 && t.price > 0 && t.dress >= 0, t.id);
     assert.ok(t.from <= t.to);
     assert.ok(t.avoid.every((c) => Object.values(CLOTHING_COLOURS).some((list) => list.includes(c))), t.id + " avoid");

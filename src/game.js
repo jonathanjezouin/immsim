@@ -249,6 +249,7 @@ const Game = (() => {
   // Integrates the activities, events and clothing actions of the turn into the body, the wardrobe and the looks, and moves the
   // clock by the real elapsed time (see ClothingTurn for the order).
   function applyBody(turn, footer, placeEnd) {
+    if (game.marks && game.wardrobe) game.wardrobe = Marks.syncJewellery(game.marks, game.wardrobe, game.rng.fork("jewel-start"), {}).wardrobe; // old saves: tells the wear rule where the hero is pierced
     const report = BodyProtocol.parseReport(footer.raw, footer.durationMinutes) || BodyProtocol.safeReport();
     const out = ClothingTurn.run({
       body: game.body, wardrobe: game.wardrobe, sheet: game.sheet, place0: game.place, place1: placeEnd || game.place, climate: game.climate, seed: game.seed || 0,
@@ -314,6 +315,9 @@ const Game = (() => {
     const healed = Marks.advance(mk.state, result.clockMs - result.elapsedMinutes * 60000, result.clockMs, game.rng.fork("marks-heal"));
     const itch = Marks.irritation(healed.state, game.wardrobe, result.elapsedMinutes);
     game.marks = itch.state;
+    const jewels = Marks.syncJewellery(game.marks, game.wardrobe, game.rng.fork("jewel"), { starter: true });
+    game.wardrobe = jewels.wardrobe;
+    out.clothing.notes.push(...jewels.notes);
     for (const ch of mk.charges) { game.money = Money.charge(game.money, ch.cents, ch.kind, ch.text, result.clockMs, true).state; entries.push({ t: result.clockMs, c: -ch.cents, k: ch.kind, w: ch.text }); }
     const marksEvents = mk.events.concat(healed.events, itch.events).slice(0, 4);
     if (marksEvents.length) {
@@ -385,6 +389,7 @@ const Game = (() => {
       ensureMoney();
       game.marks = null;
       ensureMarks(Marks.parseInit(footer.raw && footer.raw.marks, game.wardrobe.physique.age));
+      game.wardrobe = Marks.syncJewellery(game.marks, game.wardrobe, game.rng.fork("jewel-init"), { starter: true, prune: true }).wardrobe; // jewels follow the piercings
     } else {
       ensureBody();
       ensureWardrobe();
