@@ -33,6 +33,7 @@ const Intimacy = (() => {
       const text = {
         partner_not_adult: "No intimate scene was started: the app needs the other person to be stated as an adult.",
         partner_unknown: `No intimate scene was started: ${who} is not in the list of people. Introduce them first (npcs meet) and let the story build the relationship.`,
+        partner_absent: `No intimate scene was started: ${who} is not here (npcs arrive first).`,
         partner_minor: `No intimate scene was started: ${who} is under 18 according to the app. This never happens.`,
         partner_unwilling: `No intimate scene was started: ${who} is not willing (not enough closeness, attraction or trust, or not interested). Show them declining in the story.`,
       };

@@ -76,3 +76,17 @@ test("a willing partner begins the scene; a decline ends it; a minor is never ac
   assert.equal(kid.game.intimacy.scene, null);
   assert.equal(plain(kid.game.turns[2].intimacy.refused), "partner_minor");
 });
+
+test("a scene needs the partner to be here, and ends when they leave", async () => {
+  const BEGIN = { scene: "begin", partner_adult: true, partner: "Sam" };
+  const env = setup({ NARRATION: [init(), turn("Sam arrives.", { npcs: [MEET] }), turn("Sam steps out.", { npcs: [{ action: "leave", name: "Sam" }], intimacy: BEGIN }), turn("Sam returns.", { npcs: [{ action: "arrive", name: "Sam" }], intimacy: BEGIN }), turn("Sam goes home.", { npcs: [{ action: "leave", name: "Sam" }] })] });
+  await env.Game.begin("A quiet town.");
+  await env.Game.submit("Sam arrives.");
+  willing(env);
+  await env.Game.submit("Sam steps out.");
+  assert.equal(plain(env.game.turns[2].intimacy.refused), "partner_absent");
+  await env.Game.submit("Sam returns.");
+  assert.equal(env.game.intimacy.scene.partner, "Sam");
+  await env.Game.submit("Sam goes home.");
+  assert.equal(env.game.intimacy.scene, null);
+});

@@ -340,14 +340,15 @@ const Game = (() => {
     const parsedIntimacy = Intimacy.parse(footer.raw && footer.raw.intimacy, { adult: !!game.body.hero.adult, active: !!game.intimacy.scene });
     if (parsedIntimacy.action === "begin") {
       const c = Npc.consent(game.npcs, parsedIntimacy.partner, hero);
-      if (c.ok) parsedIntimacy.partner = c.npc.name;
+      if (c.ok && !c.npc.present) { parsedIntimacy.action = null; parsedIntimacy.refused = "partner_absent"; }
+      else if (c.ok) parsedIntimacy.partner = c.npc.name;
       else { parsedIntimacy.action = null; parsedIntimacy.refused = c.reason; }
     }
     let scene = Intimacy.apply(game.intimacy, parsedIntimacy, result.clockMs, !!game.body.hero.adult);
     if (scene.state.scene) { // a running scene stops when the partner declines or is no longer willing
       const p = Npc.find(game.npcs, scene.state.scene.partner);
-      const gone = !p || !Npc.consent(game.npcs, p.name, hero).ok || people.withdrew.some((n) => Npc.find(game.npcs, n) === p);
-      if (gone && parsedIntimacy.action !== "begin") scene = { state: Object.assign({}, scene.state, { scene: null }), notes: scene.notes.concat(`${p ? p.name : "The partner"} is no longer willing: the scene ends.`) };
+      const gone = !p || !p.present || !Npc.consent(game.npcs, p.name, hero).ok || people.withdrew.some((n) => Npc.find(game.npcs, n) === p);
+      if (gone && parsedIntimacy.action !== "begin") scene = { state: Object.assign({}, scene.state, { scene: null }), notes: scene.notes.concat(`${p ? p.name : "The partner"} is no longer willing or has left: the scene ends.`) };
     }
     game.intimacy = scene.state;
     out.clothing.notes.push(...scene.notes);

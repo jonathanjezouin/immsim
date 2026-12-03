@@ -46,6 +46,19 @@ const ClothingProtocol = (() => {
     return /^c_[\w:.\- ]+$/i.test(t) ? { id: t.toLowerCase() } : { label: t };
   };
 
+  // The sku of the one offer a name stands for ("navy blazer"), or null when none or several fit.
+  function skuByName(offers, said) {
+    const w = norm(said);
+    if (!w) return null;
+    const names = (o) => [norm(Clothing.label(o.item)), norm(CLOTHING_TYPE_BY_ID[o.item.type].name), norm(`${o.item.colour} ${CLOTHING_TYPE_BY_ID[o.item.type].name}`)];
+    for (const test of [(n) => n === w, (n) => n.includes(w) || w.includes(n)]) {
+      const hit = offers.filter((o) => names(o).some(test));
+      if (hit.length === 1) return hit[0].sku;
+      if (hit.length > 1) return null;
+    }
+    return null;
+  }
+
   // Finds the item the AI means among the garments of the wardrobe. Returns { id } or { reason, candidates? }.
   function resolveItem(w, ref) {
     if (!ref) return { reason: "unknown_item" };
@@ -92,8 +105,9 @@ const ClothingProtocol = (() => {
       const a = { action: normalized, when: typeof item.when === "string" && item.when.trim().toLowerCase() === "after" ? "after" : "before" };
       if (normalized === "buy" || normalized === "try" || normalized === "order") {
         const m = /^\[?\s*s(\d+)\s*\]?$/i.exec(String(item.sku !== undefined ? item.sku : item.item !== undefined ? item.item : "").trim());
-        if (!m) { ignored.push({ reason: "no sku", action: normalized }); continue; }
-        a.sku = "s" + m[1];
+        const said = String(item.sku !== undefined ? item.sku : item.item !== undefined ? item.item : item.label !== undefined ? item.label : "").trim().replace(/[_\s]+/g, " ").slice(0, 60);
+        if (!m && (!said || /^\d+$/.test(said))) { ignored.push({ reason: "no sku", action: normalized }); continue; }
+        if (m) a.sku = "s" + m[1]; else { a.sku = null; a.label = said; } // a name instead of a sku: matched against the offers when applied
         if (normalized === "buy" && item.wear === true) a.wear = true;
       } else if (normalized === "care") {
         a.task = careTask;
@@ -191,6 +205,7 @@ const ClothingProtocol = (() => {
         const mk = (ok, reason, extra) => results.push(Object.assign({ action: a.action, ok, reason, minutes: ok ? 4 : 0, sku: a.sku }, extra || {}));
         if (!shop || !shop.offers) { mk(false, "no_shop"); continue; }
         if (shop.isOpen && !shop.isOpen(opts.clockMs)) { mk(false, "closed"); continue; }
+        if (!a.sku && a.label) a.sku = skuByName(shop.offers.filter((o) => !bought.includes(o.sku)), a.label);
         const offer = shop.offers.find((o) => o.sku === a.sku && !bought.includes(o.sku));
         if (!offer) { mk(false, shop.sold && shop.sold.includes(a.sku) ? "sold" : "unknown_sku"); continue; }
         const lab = Clothing.label(offer.item);
@@ -209,6 +224,7 @@ const ClothingProtocol = (() => {
         const online = opts && opts.online;
         const mk = (ok, reason, extra) => results.push(Object.assign({ action: "order", ok, reason, minutes: ok ? 2 : 0, sku: a.sku }, extra || {}));
         if (!online || !online.mode) { mk(false, "no_online"); continue; }
+        if (!a.sku && a.label) a.sku = skuByName(online.offers.filter((o) => !ordered.some((x) => x.sku === o.sku)), a.label);
         const offer = online.offers.find((o) => o.sku === a.sku && !ordered.some((x) => x.sku === o.sku));
         if (!offer) { mk(false, online.sold && online.sold.includes(a.sku) ? "sold" : "unknown_sku"); continue; }
         const lab = Clothing.label(offer.item);

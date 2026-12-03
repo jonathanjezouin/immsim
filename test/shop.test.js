@@ -208,7 +208,20 @@ test("prompt: a shop lists what is for sale with skus, prices and hours; closed 
 
 test("parse: buy, try, sell, donate and the tailor aliases; bad skus are ignored", () => {
   const p = ClothingProtocol.parseActions([{ action: "buy", sku: "[s3]", wear: true }, { action: "purchase", item: "S4" }, { action: "try_on", sku: 2 }, { action: "buy", sku: "shirt" }, { action: "sell", item: "i5" }, { action: "give away", item: "i6" }, { action: "tailor", item: "i7" }, { action: "care", task: "alter", items: ["i8"] }]);
-  assert.deepEqual(plain(p.actions.map((a) => a.action + (a.sku ? ":" + a.sku : "") + (a.task ? ":" + a.task : ""))), ["buy:s3", "buy:s4", "sell", "donate", "care:pro_repair", "care:pro_repair"]);
+  assert.deepEqual(plain(p.actions.map((a) => a.action + (a.sku ? ":" + a.sku : "") + (a.task ? ":" + a.task : ""))), ["buy:s3", "buy:s4", "buy", "sell", "donate", "care:pro_repair", "care:pro_repair"]);
   assert.equal(p.actions[0].wear, true);
-  assert.equal(p.ignored.length, 2);
+  assert.equal(p.ignored.length, 1);
+});
+
+test("a garment named instead of a sku is matched to the one offer it stands for, else refused", () => {
+  const w = wardrobe();
+  const offers = stockOf("chain", w);
+  const one = offers[0];
+  const name = CLOTHING_TYPE_BY_ID[one.item.type].name;
+  const same = offers.filter((o) => o.item.type === one.item.type).length;
+  const run = (raw) => ClothingProtocol.applyActions(w, ClothingProtocol.parseActions(raw).actions, { place: SHOP, clockMs: TUE, shop: shopCtx("chain", w, offers), budgetCents: 1e6, era: 1 });
+  const r = run([{ action: "buy", item: name.replace(/ /g, "_") }]);
+  assert.equal(r.results[0].ok, same === 1);
+  if (same > 1) assert.equal(r.results[0].reason, "unknown_sku");
+  assert.equal(run([{ action: "buy", item: "unicorn_cape" }]).results[0].reason, "unknown_sku");
 });
