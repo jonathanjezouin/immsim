@@ -53,9 +53,24 @@ test("an unknown start state is calm; every declared state has a profile", () =>
   for (const s of BODY_START_STATES) assert.ok(Body.init(Rng.create(1), { clockMs: at(8), startState: s }));
 });
 
-test("parseStartState reads the first footer tolerantly", () => {
-  assert.equal(BodyProtocol.parseStartState({ startState: " Tired " }), "tired");
-  assert.equal(BodyProtocol.parseStartState({ startState: "angry" }), "calm");
+test("a state other than calm keeps every other need calm", () => {
+  for (const st of ["tired", "rushed"]) {
+    const b = Body.init(Rng.create(7), { clockMs: at(7, 10), startState: st });
+    for (const id of ["hunger", "thirst", "bladder"]) assert.ok(b.values[id] < 20, `${st} ${id} ${b.values[id]}`);
+  }
+});
+
+test("parseStartState reads the first footer tolerantly; a state other than calm needs the setup description to say so", () => {
+  const brief = "I am Claire, a 29-year-old accountant. It is a Tuesday morning, around 7:10, and I have just woken up.";
+  assert.equal(BodyProtocol.parseStartState({ startState: "tired" }, brief), "calm"); // the case of the real run
+  assert.equal(BodyProtocol.parseStartState({ startState: "tired" }, "I barely slept last night and my alarm just rang."), "tired");
+  assert.equal(BodyProtocol.parseStartState({ startState: "tired" }, "Je n'ai pas dormi de la nuit."), "tired");
+  assert.equal(BodyProtocol.parseStartState({ startState: "hungover" }, "A Sunday after a heavy night out."), "hungover");
+  assert.equal(BodyProtocol.parseStartState({ startState: "hungry" }, "I skipped breakfast."), "hungry");
+  assert.equal(BodyProtocol.parseStartState({ startState: "rushed" }, "I am running late for a meeting."), "rushed");
+  assert.equal(BodyProtocol.parseStartState({ startState: "rushed" }, "A calm morning."), "calm");
+  assert.equal(BodyProtocol.parseStartState({ startState: " Tired " }, "I am exhausted."), "tired");
+  assert.equal(BodyProtocol.parseStartState({ startState: "angry" }, "I am angry"), "calm");
   assert.equal(BodyProtocol.parseStartState({ startState: 5 }), "calm");
   assert.equal(BodyProtocol.parseStartState(null), "calm");
   assert.ok(BodyProtocol.initJsonFields.includes("startState"));

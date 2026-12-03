@@ -105,10 +105,19 @@ const BodyProtocol = (() => {
     '- startState: how the hero feels when the story opens. Use "calm" (rested, fed, relaxed) unless the setup description clearly says otherwise (an all-nighter: "tired"; late for something: "rushed"; skipped meals: "hungry"; a heavy night out: "hungover").',
   ];
 
-  // The start state of the first footer; anything unknown or missing is "calm".
-  function parseStartState(raw) {
+  // The start state of the first footer. Anything unknown or missing is "calm". A real run showed the AI declaring "tired" for a hero
+  // who "has just woken up": a state other than calm is therefore accepted only when the player's setup description itself says so
+  // (words in English or French); otherwise it stays "calm".
+  const START_STATE_WORDS = {
+    tired: /\b(tired|exhaust\w*|sleep-?deprived|sleepless|insomnia|all-?nighter|barely slept|no sleep|didn'?t sleep|fatigu\w*|crev\w*|épuisé\w*|pas dormi|nuit blanche|insomnie|mal dormi)\b/i,
+    rushed: /\b(late for|running late|in a rush|rushing|hurr(y|ied|ying)|no time|en retard|pressé\w*|précipit\w*|à la course)\b/i,
+    hungry: /\b(hungry|starving|famished|skipped (a |the )?(meal|breakfast|lunch|dinner)|haven'?t eaten|not eaten|faim|affamé\w*|à jeun|pas mangé)\b/i,
+    hungover: /\b(hungover|hang-?over|drunk last night|too much to drink|heavy night|gueule de bois|lendemain de (fête|soirée)|trop bu)\b/i,
+  };
+  function parseStartState(raw, description) {
     const v = raw && typeof raw.startState === "string" ? raw.startState.trim().toLowerCase() : "";
-    return BODY_START_STATES.includes(v) ? v : "calm";
+    if (!BODY_START_STATES.includes(v) || v === "calm") return "calm";
+    return START_STATE_WORDS[v] && START_STATE_WORDS[v].test(String(description || "")) ? v : "calm";
   }
 
   // ---- Parsing the reply ----

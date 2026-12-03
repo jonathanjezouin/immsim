@@ -640,12 +640,13 @@ const Body = (() => {
       willpower: 80 + jitter() * 2,
       mood: jitter(),
     };
-    // The start state: calm keeps the hour-based value but never above its range; the others set what the setup describes.
-    const profile = BODY_START_PROFILES[state0];
-    for (const id of Object.keys(profile)) {
-      const [lo, hi] = profile[id];
-      startValues[id] = state0 === "calm" ? clamp(startValues[id], lo, hi) : rng.range(lo, hi);
+    // The start state: every state begins from the calm values (the hour-based values kept within the calm ranges), then the state sets
+    // what the setup describes (tired: sleepiness, hungover: thirst and aches...).
+    for (const id of Object.keys(BODY_START_PROFILES.calm)) {
+      const [lo, hi] = BODY_START_PROFILES.calm[id];
+      startValues[id] = clamp(startValues[id], lo, hi);
     }
+    if (state0 !== "calm") for (const [id, [lo, hi]] of Object.entries(BODY_START_PROFILES[state0])) startValues[id] = rng.range(lo, hi);
     const strength = (id) => BODY_APPETITE_STRENGTH[hero.appetites[id]] || 0;
     startValues.craving = (startValues.hunger * 0.3 + jitter()) * strength("craving");
     startValues.desire = (10 + jitter()) * strength("desire");

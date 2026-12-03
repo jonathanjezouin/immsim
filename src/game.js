@@ -458,7 +458,7 @@ const Game = (() => {
     if (turn.isInit) {
       game.clockMs = footer.startMs == null ? Clock.DEFAULT_START_MS : footer.startMs;
       const adult = !!(footer.raw && footer.raw.adult === true); // when the AI does not say so, the hero is not an adult
-      game.body = Body.init(game.rng.fork("hero"), { clockMs: game.clockMs, adult, startState: BodyProtocol.parseStartState(footer.raw) });
+      game.body = Body.init(game.rng.fork("hero"), { clockMs: game.clockMs, adult, startState: BodyProtocol.parseStartState(footer.raw, game.description) });
       // The clothes: what the setup states (climate, physique, means, job) and the seed give the wardrobe, the looks and the weather.
       const init = ClothingProtocol.parseInit(footer.raw);
       game.place = placeEnd || null;
