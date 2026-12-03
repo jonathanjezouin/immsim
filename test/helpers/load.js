@@ -11,7 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const SRC_DIR = path.join(__dirname, "..", "..", "src");
-const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "place.js", "rng.js", "body-data.js", "body.js", "body-protocol.js", "body-view.js", "weather.js", "clothing-data.js", "clothing.js", "clothing-wear.js", "clothing-comfort.js", "clothing-care.js", "appearance-data.js", "appearance.js", "clothing-protocol.js", "clothing-turn.js", "clothing-view.js", "money-data.js", "money.js", "marks-data.js", "shop.js", "marks.js", "npc-data.js", "npc.js", "intimacy-data.js", "intimacy.js", "validation-data.js", "validation.js", "prompts.js", "game.js"];
+const DEFAULT_FILES = ["ai.js", "clock.js", "bible.js", "place.js", "rng.js", "body-data.js", "body.js", "body-protocol.js", "body-view.js", "weather.js", "clothing-data.js", "clothing.js", "clothing-wear.js", "clothing-comfort.js", "clothing-care.js", "appearance-data.js", "appearance.js", "clothing-protocol.js", "clothing-turn.js", "clothing-view.js", "money-data.js", "money.js", "routine-data.js", "routine.js", "marks-data.js", "shop.js", "marks.js", "npc-data.js", "npc.js", "intimacy-data.js", "intimacy.js", "validation-data.js", "validation.js", "prompts.js", "game.js"];
 
 const EXPORTED_NAMES = [
   "AIClient", "Clock", "Rng", "Place", "PLACE_KINDS", "Weather", "WEATHER_CLIMATES", "WEATHER_BANDS", "WEATHER_EXPOSURE", "WEATHER_ALIASES",
@@ -24,7 +24,7 @@ const EXPORTED_NAMES = [
   "BODY_MAX_EVENTS", "BODY_MOOD_TURN_CAP", "BODY_TRACKER_TURN_CAP", "BODY_REPEAT_HOURS", "BODY_REPEAT_FACTOR", "BODY_NEGATIVE_AMPLIFY",
   "BODY_AMPLIFY_FROM", "BODY_MOOD", "BODY_EVENTS", "BODY_EVENT_IDS", "BODY_EVENT_MEANINGS", "Body", "BodyProtocol", "BodyView",
   "BIBLE_SECTIONS", "BIBLE_SECTION_IDS", "emptyBible", "sanitizeBible", "bibleToPrompt",
-  "MAX_HISTORY_TURNS", "STATE_DELIMITER", "buildNarrationPrompt", "buildAnalysisPrompt", "buildBibleUpdatePrompt",
+  "Routine", "ROUTINE_JOBS", "ROUTINE_NO_JOB", "ROUTINE_SLEEP", "MAX_HISTORY_TURNS", "STATE_DELIMITER", "buildNarrationPrompt", "buildAnalysisPrompt", "buildBibleUpdatePrompt",
   "buildContinuePrompt", "visibleNarration", "parseNarrationReply", "extractJson", "normalizeFooter", "cleanBibleText",
   "EXPORT_FORMAT", "EXPORT_VERSION", "game", "Game",
 ];
