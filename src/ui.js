@@ -14,6 +14,7 @@ const UI = (() => {
   let debugOpen = false;
   let debugNumbers = false; // numbers on the chips (debug only, never saved)
   let clothesOpen = false;
+  let moneyOpen = false;
   let selectedChip = null; // the tracker whose phrase is shown under the top bar
 
   function $(id) { return document.getElementById(id); }
@@ -27,7 +28,7 @@ const UI = (() => {
   function init() {
     for (const id of ["clock", "clockDay", "clockTime", "trackers", "shortcuts", "story", "statusBar", "input", "sendBtn", "regenBtn",
       "deleteBtn", "stopBtn", "menu", "menuBtn", "bibleBtn", "biblePanel", "bibleBody", "bibleCloseBtn", "exportBtn", "importBtn",
-      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesPanel", "clothesBody", "clothesCloseBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
+      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesPanel", "clothesBody", "clothesCloseBtn", "moneyBtn", "moneyPanel", "moneyBody", "moneyCloseBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
 
     Game.hooks.onChange = render;
     Game.hooks.onStream = updateStreaming;
@@ -53,6 +54,8 @@ const UI = (() => {
     el.bibleCloseBtn.addEventListener("click", () => { bibleOpen = false; el.biblePanel.hidden = true; });
 
     el.clothesBtn.addEventListener("click", () => { el.menu.hidden = true; clothesOpen = true; renderClothes(); el.clothesPanel.hidden = false; });
+    el.moneyBtn.addEventListener("click", () => { el.menu.hidden = true; moneyOpen = true; renderMoney(); el.moneyPanel.hidden = false; });
+    el.moneyCloseBtn.addEventListener("click", () => { moneyOpen = false; el.moneyPanel.hidden = true; });
     el.clothesCloseBtn.addEventListener("click", () => { clothesOpen = false; el.clothesPanel.hidden = true; });
     el.debugBtn.addEventListener("click", () => { el.menu.hidden = true; debugOpen = true; renderDebug(); el.debugPanel.hidden = false; });
     el.debugCloseBtn.addEventListener("click", () => { debugOpen = false; el.debugPanel.hidden = true; });
@@ -73,6 +76,7 @@ const UI = (() => {
     if (bibleOpen && !el.biblePanel.contains(document.activeElement)) renderBible();
     if (debugOpen) renderDebug();
     if (clothesOpen) renderClothes();
+    if (moneyOpen) renderMoney();
   }
 
   // The chips of the top bar: only what the hero feels (signifiers), never numbers (unless the debug option is on).
@@ -98,12 +102,24 @@ const UI = (() => {
     el.debugText.textContent = BodyView.debugText({
       body: game.body, bodyInfo: game.bodyInfo, seed: game.seed, rngState: game.rng ? game.rng.getState() : null,
       clockMs: game.clockMs, lastTurn: Game.lastTurn(),
-    }) + "\n\n" + ClothingView.debugText(clothesData());
+    }) + "\n\n" + ClothingView.debugText(clothesData()) + "\n\n" + Money.debugText(game.money, game.clockMs);
   }
 
   function clothesData() {
     const now = Game.clothesNow();
     return now || { wardrobe: null };
+  }
+
+  // The Money panel: the balance with its words, what is coming, the regular flows, the latest entries.
+  function renderMoney() {
+    el.moneyBody.textContent = "";
+    const data = Money.panel(game.money, game.clockMs);
+    if (!data) { el.moneyBody.append(make("p", "note", "The money is created by the first turn.")); return; }
+    el.moneyBody.append(make("p", "big", data.balance), make("p", "", data.band), make("p", "note", data.overdraft));
+    if (data.soon.length) { el.moneyBody.append(make("h3", "", "Soon")); for (const l of data.soon) el.moneyBody.append(make("p", "", l)); }
+    el.moneyBody.append(make("h3", "", "Regular"));
+    for (const l of data.regular) el.moneyBody.append(make("p", "note", l));
+    if (data.ledger.length) { el.moneyBody.append(make("h3", "", "Latest")); for (const l of data.ledger) el.moneyBody.append(make("p", "note", l)); }
   }
 
   // The Clothes panel: what the hero wears, how it feels, how it looks, and where the other clothes are. Phrases only.

@@ -128,13 +128,13 @@ test("same seed and same script give the same wardrobe, sheet and body", async (
   assert.equal(await run(), await run());
 });
 
-test("export is version 4 with the wardrobe; it imports back identically; corrupt clothes are rejected", async () => {
+test("export is version 5 with the wardrobe; it imports back identically; corrupt clothes are rejected", async () => {
   const env = setup({ NARRATION: [init(), turn("I walk.", { place: { kind: "street", name: "the road" } })] });
   await env.Game.begin("A quiet town.");
   await env.Game.submit("I walk.");
   const json = env.Game.exportJson();
   const data = JSON.parse(json);
-  assert.equal(data.version, 4);
+  assert.equal(data.version, 5);
   assert.ok(data.wardrobe && data.sheet && data.climate && data.profile);
   assert.ok(data.turns[1].before.wardrobe);
   const other = setup({ NARRATION: [] });

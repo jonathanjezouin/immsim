@@ -5,7 +5,7 @@ Breaks `DESIGN-clothing.md` into milestones, in the same spirit as `PLAN-v1-body
 ## Prerequisites
 
 - **P1 – Hero place** (question 1): a coarse place state, declared in the footer, in snapshots and exports. Small, used by clothing, shops and later modules.
-- **P2 – Money** (question 3, before the shops milestone): balance, transactions with a reason, prices, a trivial income, inertia (recurring costs) left for later. Pure module with the same pattern (data, journal, tests).
+- **P2 – Money (**done**)** (question 3, before the shops milestone): balance, transactions with a reason, prices, a trivial income, inertia (recurring costs) left for later. Pure module with the same pattern (data, journal, tests).
 
 ## Milestones
 

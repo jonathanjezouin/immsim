@@ -71,7 +71,7 @@ const ClothingTurn = (() => {
     noteFinished(start.finished, start.state);
 
     // 1-2. before the activities
-    const r1 = ClothingProtocol.applyActions(start.state, before, { place: place0, fallbackPlace: place1, clockMs: inp.clockMs, rng: care });
+    const r1 = ClothingProtocol.applyActions(start.state, before, { place: place0, fallbackPlace: place1, clockMs: inp.clockMs, rng: care, budget: inp.budget });
     results.push(...r1.results);
     minutes += r1.minutes;
     released += r1.released;
@@ -96,7 +96,7 @@ const ClothingTurn = (() => {
     const mid = ClothingCare.advanceTasks(played.wardrobe, result.clockMs);
     finished.push(...mid.finished);
     noteFinished(mid.finished, mid.state);
-    const r2 = ClothingProtocol.applyActions(mid.state, after, { place: place1, fallbackPlace: place0, clockMs: result.clockMs, rng: care });
+    const r2 = ClothingProtocol.applyActions(mid.state, after, { place: place1, fallbackPlace: place0, clockMs: result.clockMs, rng: care, budget: Number.isFinite(inp.budget) ? inp.budget - r1.cost : undefined });
     results.push(...r2.results);
     minutes += r2.minutes;
     released += r2.released;

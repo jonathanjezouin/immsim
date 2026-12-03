@@ -90,15 +90,30 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     await shot("clothes");
     await page.click("#clothesCloseBtn");
     assert.equal(await page.isVisible("#clothesPanel"), false);
+    // Money panel: the balance, what is coming, the latest entries; a purchase shows up.
+    await page.click("#menuBtn");
+    await page.click("#moneyBtn");
+    assert.equal(await page.isVisible("#moneyPanel"), true);
+    assert.match(await page.textContent("#moneyBody"), /£\d/);
+    assert.match(await page.textContent("#moneyBody"), /Regular/);
+    assert.match(await page.textContent("#debugText"), /MONEY/);
+    await shot("money");
+    await page.click("#moneyCloseBtn");
+    assert.equal(await page.isVisible("#moneyPanel"), false);
+    const balance = await page.evaluate(() => game.money.balance);
+    await play("I buy a coffee at the kiosk.");
+    assert.ok((await page.evaluate(() => game.money.balance)) < balance);
+    assert.match(await page.evaluate(() => game.money.ledger.map((e) => e.w).join("|")), /a coffee/);
+
     // Export, new game, import: the chips come back (the debug state is not part of the export).
     const json = await page.evaluate(() => Game.exportJson());
-    assert.equal(JSON.parse(json).version, 4);
+    assert.equal(JSON.parse(json).version, 5);
     assert.doesNotMatch(json, /debugNumbers/);
     await page.evaluate(() => Game.newGame());
     assert.deepEqual(await chipIds(), []);
     await page.evaluate((text) => Game.importJson(text), json);
     assert.deepEqual(await chipIds(), ["hunger"]);
-    assert.equal(await page.$$eval(".turn", (n) => n.length), 4);
+    assert.equal(await page.$$eval(".turn", (n) => n.length), 5);
 
     // A cut sleep shows a short info notice in the status bar.
     await page.evaluate(() => {

@@ -102,6 +102,14 @@
   .bibleSection .hint { font-size: 0.78rem; color: var(--text-dim); margin-bottom: 6px; }
   .bibleSection textarea { width: 100%; min-height: 110px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.9rem; line-height: 1.4; resize: vertical; }
   .bibleNote { font-size: 0.78rem; color: var(--text-dim); }
+  #moneyPanel { position: fixed; inset: 0; z-index: 25; background: var(--bg); display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
+  #moneyPanel header { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  #moneyPanel h2 { margin: 0; font-size: 1.05rem; }
+  #moneyBody { flex: 1; overflow-y: auto; padding: 12px 14px 24px; }
+  #moneyBody h3 { margin: 16px 0 6px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+  #moneyBody p { margin: 4px 0; line-height: 1.4; }
+  #moneyBody .big { font-size: 1.6rem; font-weight: 600; }
+  #moneyBody .note { color: var(--text-dim); font-size: 0.85rem; }
   #clothesPanel { position: fixed; inset: 0; z-index: 25; background: var(--bg); display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
   #clothesPanel header { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
   #clothesPanel h2 { margin: 0; font-size: 1.05rem; }
@@ -156,6 +164,7 @@
   <button id="exportBtn">💾 Export game (JSON)</button>
   <button id="importBtn">📂 Import game (JSON)</button>
   <button id="clothesBtn">👔 Clothes</button>
+  <button id="moneyBtn">💰 Money</button>
   <button id="debugBtn">🔧 Debug view</button>
   <button id="newGameBtn">✨ New game</button>
 </div>
@@ -175,6 +184,14 @@
     <button id="clothesCloseBtn" class="iconBtn" title="Close">✕</button>
   </header>
   <div id="clothesBody"></div>
+</div>
+
+<div id="moneyPanel" hidden>
+  <header>
+    <h2>Money</h2>
+    <button id="moneyCloseBtn" class="iconBtn" title="Close">✕</button>
+  </header>
+  <div id="moneyBody"></div>
 </div>
 
 <div id="debugPanel" hidden>
@@ -206,6 +223,8 @@
 <script src="src/clothing-protocol.js"></script>
 <script src="src/clothing-turn.js"></script>
 <script src="src/clothing-view.js"></script>
+<script src="src/money-data.js"></script>
+<script src="src/money.js"></script>
 <script src="src/prompts.js"></script>
 <script src="src/game.js"></script>
 <script src="src/ui.js"></script>

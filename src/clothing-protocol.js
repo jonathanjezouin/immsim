@@ -179,7 +179,7 @@ const ClothingProtocol = (() => {
         if (a.items) for (const ref of a.items) { const r = resolveItem(state, ref); if (r.id) ids.push(r.id); else bad = bad || { reason: r.reason, ref }; }
         else if (state.containers.c_basket) ids = state.containers.c_basket.items.slice(0, 8);
         if (!ids.length) { refuse(bad ? bad.reason : "no_need", { ref: bad && bad.ref, task: a.task }); continue; }
-        const res = ClothingCare.perform(state, a.task, ids, { place, clockMs: opts && opts.clockMs, rng: opts && opts.rng });
+        const res = ClothingCare.perform(state, a.task, ids, { place, clockMs: opts && opts.clockMs, rng: opts && opts.rng, budget: opts && Number.isFinite(opts.budget) ? opts.budget - cost : Infinity });
         const failed = res.failed && res.failed[0];
         if (res.ok || (res.results && res.results.some((x) => x.ok))) { state = res.state; minutes += res.minutes; cost += res.cost || 0; }
         results.push({ action: "care", task: a.task, ok: res.ok && !bad, reason: failed ? failed.reason : res.reason || (bad ? bad.reason : null), minutes: res.minutes || 0, ids, failedItem: failed ? failed.id : null, item: failed ? failed.id : ids[0], cost: res.cost || 0, readyMs: res.readyMs || null, needs: res.needs || null });
@@ -232,6 +232,7 @@ const ClothingProtocol = (() => {
         case "cannot_clear": text = `The ${what} could not be changed: ${blockers || "something"} is in the way.`; break;
         case "busy": text = `The ${what} is ${r.task === "dry_clean" ? "at the dry cleaner" : "in the machine"} and cannot be used until the task is done.`; break;
         case "wrong_place": text = r.needs === "home" || !r.needs ? `The ${what} cannot be looked after here: it needs the hero's home.` : `That needs ${r.needs}, and the hero is not at one.`; break;
+        case "cannot_afford": text = `The hero could not afford to have the ${what} dry cleaned.`; break;
         case "too_many": text = "That is too many garments for one task."; break;
         case "care_label": text = `The ${what} cannot go through that: its care label says otherwise.`; break;
         case "no_need": text = `The ${what} does not need that.`; break;

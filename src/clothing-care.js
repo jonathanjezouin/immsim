@@ -68,7 +68,7 @@ const ClothingCare = (() => {
   // Does a task on a list of garments. opts = { place, clockMs, rng }. Garments that cannot be handled are listed in `failed`
   // ({ id, reason }) and the others are done: ok is true only when all were.
   function perform(w0, task, ids, opts) {
-    const o = Object.assign({ place: null, clockMs: 0, rng: null }, opts);
+    const o = Object.assign({ place: null, clockMs: 0, rng: null, budget: Infinity }, opts); // budget: what the hero can pay, in the units of the item prices
     if (!CLOTHING_CARE_TASKS.includes(task)) return fail(w0, "unknown_task");
     const list = [...new Set(ids)];
     if (!list.length) return fail(w0, "unknown_item");
@@ -144,7 +144,11 @@ const ClothingCare = (() => {
         }
         case "dry_clean":
           if (t.care === "wipe") reason = "care_label";
-          else { it.task = { kind: "dry_clean", doneMs, away: true }; minutes += C.dry_clean.perItem; cost += C.dry_clean.base + Math.round(it.price * C.dry_clean.priceShare); }
+          else {
+            const itemCost = C.dry_clean.base + Math.round(it.price * C.dry_clean.priceShare);
+            if (cost + itemCost > o.budget) { reason = "cannot_afford"; break; }
+            it.task = { kind: "dry_clean", doneMs, away: true }; minutes += C.dry_clean.perItem; cost += itemCost;
+          }
           break;
         default: reason = "unknown_task";
       }
