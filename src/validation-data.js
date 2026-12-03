@@ -191,11 +191,13 @@ const VALIDATION_SCRIPT = {
     },
     {
       "id": 21,
-      "action": "I clean the new tattoo carefully.",
+      "action": "While I am still at the studio, I ask for a small stud piercing in my nose.",
       "expect": "marks",
       "marks": [
-        "tend"
-      ]
+        "piercing"
+      ],
+      "place": "tattoo",
+      "note": "Spot nose; the studio gives the first jewel (nose stud), told at the next turn."
     },
     {
       "id": 22,

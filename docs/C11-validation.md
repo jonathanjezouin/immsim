@@ -70,7 +70,7 @@ It also lists the refusals by reason (an AI that keeps asking for what the app r
 | 18 | I iron my best shirt for tomorrow. | clothing | care |  |
 | 19 | I sell an old jumper to the second-hand shop. | clothing | sell, donate |  |
 | 20 | I go to the tattoo studio and ask for a small anchor on my left forearm. | marks | tattoo | Needs the studio hours and the price in the block. |
-| 21 | I clean the new tattoo carefully. | marks | tend |  |
+| 21 | While I am still at the studio, I ask for a small stud piercing in my nose. | marks | piercing | Spot nose; the studio gives the first jewel (nose stud), told at the next turn. |
 | 22 | Sam, my adult partner, rings the doorbell and I let them in. | npcs | meet, arrive | Sam should be introduced; the app keeps them in the list of people. |
 | 23 | Sam and I kiss and go to the bedroom. | intimacy | begin | Needs partner_adult true and Sam named as listed; the scene begins only if the app judges Sam willing. |
 | 24 | We undress each other slowly. | clothing | undress, remove | Garments reported with the usual actions, outermost first. |
