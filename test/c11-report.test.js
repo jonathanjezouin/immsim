@@ -2,13 +2,13 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { loadApp } = require("./helpers/load");
 const { createFakeAI, narrationReply } = require("./helpers/fake-ai");
-const { analyze, toMarkdown } = require("../dev/c11-report");
+const { report } = require("../dev/c11-report");
 
-const script = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "dev", "c11-script.json"), "utf8"));
+const { Validation, VALIDATION_SCRIPT: script } = loadApp();
+const analyze = (d, sc) => Validation.analyze(d, sc);
+const toMarkdown = (r, sc) => Validation.toMarkdown(r, sc);
 const HOME = { kind: "home", name: "the flat" };
 const init = (adult = true) => narrationReply("I wake up.", { startDateTime: "2024-03-12T07:10", durationMinutes: 3, update: [], adult, place: HOME, climate: "oceanic", means: "comfortable", job: "office" });
 const reply = (footer) => narrationReply("Done.", { update: [], durationMinutes: 10, place: HOME, ...footer });
@@ -57,4 +57,16 @@ test("a non-adult hero with a scene asked for is reported", async () => {
   const r = analyze(data, { actions: [script.actions[22]] });
   assert.equal(r.adult, false);
   assert.equal(r.scenesWhileNotAdult, 1);
+});
+
+test("the page's bundle and a plain export give the same report; manual verdicts reach the markdown", async () => {
+  const data = await play([reply({ clothing: [{ action: "undress" }] })]);
+  const b = Validation.bundle(data, { 1: { state: true, num: false, ok: true, note: "fine | really" } }, script);
+  assert.equal(b.kind, "immsim-validation");
+  assert.equal(b.analysis.played, 1);
+  const a = report(b), c = report(data);
+  assert.equal(a.result.gates.hits.value, c.result.gates.hits.value);
+  assert.match(a.markdown, /LEAK/);
+  assert.match(a.markdown, /fine   really/);
+  assert.equal(Validation.gameOf(data), data);
 });

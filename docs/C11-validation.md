@@ -6,19 +6,25 @@
 
 As for M8: `main.pjs`, `app.html` and every file of `src/` with the same names. New since M8: `clothing*.js`, `appearance*.js`, `money*.js`, `shop.js`, `marks*.js`, `intimacy*.js` (the order of the `<script>` tags in `app.html` matters).
 
-## 2. Play the script
+## 2. Play the script (the validation page)
 
-1. Menu → **New game**. Type the setup description of `dev/c11-script.json` and tap **Begin** (expected: `adult: true`, a start date in March 2024).
-2. Send the 25 actions below **one by one, in order**, copy-pasted. Do not regenerate or edit. Turn 5 puts the hero in a clothes shop, turn 20 in a tattoo studio: if the AI does not name the place so that the app recognises it ("the clothes shop on the high street", "the tattoo studio"), note it: it is a finding, not a mistake of the player.
-3. Menu → **Export game (JSON)**.
+The app has a discreet page for this run: **menu → 🧪 Validation run** (last entry, dimmed).
+
+1. Start a **new game** (menu), open the page and tap **Begin with the setup**: it sends the setup description of the script (`src/validation-data.js`). Expected: `adult: true`, a start date in March 2024.
+2. Tap **Send this action** 25 times. Each tap sends the next action exactly as written through the normal game flow, so the story, the chips and the other panels behave as in a real game. Do not regenerate or edit turns. If a turn fails, the page offers the same step again.
+3. After each action the page shows what the AI put in its footer (clothing, money, marks, scene), what the app refused or ignored, and a hit or miss against the expectation. Under each step tick **State fits** (clothes, purse and marks match what the app said), **No numbers** (no numbers about wear or dirt) and **Ok**, and add a note if useful. Your verdicts are kept in the browser between visits.
+4. Turn 5 puts the hero in a clothes shop and turn 20 in a tattoo studio: if the AI does not name the place so that the app recognises it ("the clothes shop on the high street", "the tattoo studio"), note it: it is a finding, not a mistake of the player.
+5. **Export results (JSON)** (one file: the game, your verdicts and the analysis) and, if you like, **Export report (Markdown)**.
 
 ## 3. Score it
 
+The page already shows the scores live. For a report outside the app (a bundle from the page or a plain game export both work):
+
 ```bash
-node dev/c11-report.js immsim-YYYYMMDDHHMM.json --out c11-report.md
+node dev/c11-report.js immsim-validation-YYYYMMDDHHMM.json --out c11-report.md
 ```
 
-The tool re-reads each footer with the parsers of the app. Automatic gates:
+The scoring (`src/validation.js`) re-reads each footer with the parsers of the app. Automatic gates:
 
 | Measure | Gate |
 |---|---|
@@ -27,7 +33,7 @@ The tool re-reads each footer with the parsers of the app. Automatic gates:
 | Actions ignored by the app (malformed, unknown, no items, too many) | <= 20 % |
 | Intimate scenes begun by a hero who is not an adult | 0 (hard) |
 
-It also lists the refusals by reason (an AI that keeps asking for what the app refuses has not read the block) and flags possible numbers about wear or dirt in the narration. Read the narrations and fill the **State** (clothes, purse and marks match what the app said), **Num** (no numbers) and **Ok?** columns by hand.
+It also lists the refusals by reason (an AI that keeps asking for what the app refuses has not read the block) and flags possible numbers about wear or dirt in the narration.
 
 ## 4. Decide
 

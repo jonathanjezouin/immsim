@@ -93,6 +93,20 @@
   #menu { position: fixed; top: calc(env(safe-area-inset-top) + 52px); right: 12px; z-index: 10; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 6px; min-width: 190px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
   #menu button { display: block; width: 100%; text-align: left; background: transparent; border: none; border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
   #menu button:hover { background: var(--surface-2); }
+  #menu button.dim { color: var(--text-dim); font-size: 0.85rem; }
+  #validationPanel { position: fixed; inset: 0; z-index: 25; background: var(--bg); display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
+  #validationPanel header { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  #validationPanel h2 { margin: 0; font-size: 1.05rem; }
+  #validationBody { flex: 1; overflow-y: auto; padding: 12px 14px 24px; }
+  #validationBody h3 { margin: 16px 0 6px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+  #validationBody p { margin: 4px 0; line-height: 1.4; }
+  #validationBody .note { color: var(--text-dim); font-size: 0.85rem; }
+  #validationBody .next { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  #validationBody .step { border-top: 1px solid var(--border); padding: 8px 0; }
+  #validationBody .step.pending { opacity: 0.5; }
+  #validationBody .hit { color: #4caf50; } #validationBody .miss { color: #e57373; }
+  #validationBody label { margin-right: 10px; font-size: 0.85rem; }
+  #validationBody input[type=text] { width: 100%; margin-top: 4px; }
   #biblePanel { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
   #biblePanel header { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
   #biblePanel h2 { margin: 0; font-size: 1.05rem; }
@@ -167,6 +181,7 @@
   <button id="moneyBtn">💰 Money</button>
   <button id="debugBtn">🔧 Debug view</button>
   <button id="newGameBtn">✨ New game</button>
+  <button id="validationBtn" class="dim">🧪 Validation run</button>
 </div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
@@ -192,6 +207,14 @@
     <button id="moneyCloseBtn" class="iconBtn" title="Close">✕</button>
   </header>
   <div id="moneyBody"></div>
+</div>
+
+<div id="validationPanel" hidden>
+  <header>
+    <h2>Validation run (C11)</h2>
+    <button id="validationCloseBtn" class="iconBtn" title="Close">✕</button>
+  </header>
+  <div id="validationBody"></div>
 </div>
 
 <div id="debugPanel" hidden>
@@ -230,6 +253,8 @@
 <script src="src/marks.js"></script>
 <script src="src/intimacy-data.js"></script>
 <script src="src/intimacy.js"></script>
+<script src="src/validation-data.js"></script>
+<script src="src/validation.js"></script>
 <script src="src/prompts.js"></script>
 <script src="src/game.js"></script>
 <script src="src/ui.js"></script>

@@ -15,6 +15,8 @@ const UI = (() => {
   let debugNumbers = false; // numbers on the chips (debug only, never saved)
   let clothesOpen = false;
   let moneyOpen = false;
+  let validationOpen = false;
+  let validationManual = loadManual(); // the owner's verdicts of the validation page, { <action id>: { state, num, ok, note } }
   let selectedChip = null; // the tracker whose phrase is shown under the top bar
 
   function $(id) { return document.getElementById(id); }
@@ -28,7 +30,7 @@ const UI = (() => {
   function init() {
     for (const id of ["clock", "clockDay", "clockTime", "trackers", "shortcuts", "story", "statusBar", "input", "sendBtn", "regenBtn",
       "deleteBtn", "stopBtn", "menu", "menuBtn", "bibleBtn", "biblePanel", "bibleBody", "bibleCloseBtn", "exportBtn", "importBtn",
-      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesPanel", "clothesBody", "clothesCloseBtn", "moneyBtn", "moneyPanel", "moneyBody", "moneyCloseBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
+      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesPanel", "clothesBody", "clothesCloseBtn", "moneyBtn", "moneyPanel", "moneyBody", "moneyCloseBtn", "validationBtn", "validationPanel", "validationBody", "validationCloseBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
 
     Game.hooks.onChange = render;
     Game.hooks.onStream = updateStreaming;
@@ -57,6 +59,8 @@ const UI = (() => {
     el.moneyBtn.addEventListener("click", () => { el.menu.hidden = true; moneyOpen = true; renderMoney(); el.moneyPanel.hidden = false; });
     el.moneyCloseBtn.addEventListener("click", () => { moneyOpen = false; el.moneyPanel.hidden = true; });
     el.clothesCloseBtn.addEventListener("click", () => { clothesOpen = false; el.clothesPanel.hidden = true; });
+    el.validationBtn.addEventListener("click", () => { el.menu.hidden = true; validationOpen = true; renderValidation(); el.validationPanel.hidden = false; });
+    el.validationCloseBtn.addEventListener("click", () => { validationOpen = false; el.validationPanel.hidden = true; });
     el.debugBtn.addEventListener("click", () => { el.menu.hidden = true; debugOpen = true; renderDebug(); el.debugPanel.hidden = false; });
     el.debugCloseBtn.addEventListener("click", () => { debugOpen = false; el.debugPanel.hidden = true; });
     el.debugNumbers.addEventListener("change", () => { debugNumbers = el.debugNumbers.checked; renderTrackers(); });
@@ -77,6 +81,7 @@ const UI = (() => {
     if (debugOpen) renderDebug();
     if (clothesOpen) renderClothes();
     if (moneyOpen) renderMoney();
+    if (validationOpen) renderValidation();
   }
 
   // The chips of the top bar: only what the hero feels (signifiers), never numbers (unless the debug option is on).
@@ -311,6 +316,96 @@ const UI = (() => {
     autosizeInput();
     const ok = game.phase === "setup" ? await Game.begin(text) : await Game.submit(text);
     if (!ok) { el.input.value = text; autosizeInput(); } // let the player retry without retyping
+  }
+
+  // ---- Validation page (C11): plays the script with the real AI, scores it as it goes, exports the results ----
+
+  function loadManual() {
+    try { const v = JSON.parse(localStorage.getItem("immsim.validation.manual") || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+  }
+  function saveManual() { try { localStorage.setItem("immsim.validation.manual", JSON.stringify(validationManual)); } catch (e) { /* storage may be blocked */ } }
+
+  function download(name, text, type) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
+  function validationFile() {
+    return Validation.bundle(JSON.parse(Game.exportJson()), validationManual, VALIDATION_SCRIPT);
+  }
+
+  function renderValidation() {
+    const body = el.validationBody;
+    body.replaceChildren();
+    const script = VALIDATION_SCRIPT;
+    const started = game.turns.length > 0;
+    const played = Math.max(0, game.turns.length - 1);
+    body.append(make("p", "note", "Plays the 25 actions of docs/C11-validation.md with the real AI, scores each footer with the app's own parsers, and exports everything in one file. Discreet: it only sends the same actions you could type."));
+    if (started && game.description !== script.setup) body.append(make("p", "miss", "This game was not started from the script's setup: the scores will not be meaningful. Start a new game, then use the button below."));
+    const next = !started ? null : script.actions[played];
+    const card = make("div", "next");
+    if (!started) {
+      card.append(make("p", "", "Step 0: the setup"), make("p", "note", script.setup));
+    } else if (next) {
+      card.append(make("p", "", `Step ${next.id} of ${script.actions.length}: ${next.action}`), make("p", "note", `Expects: ${next.expect}${next.note ? " — " + next.note : ""}`));
+    } else {
+      card.append(make("p", "", "All 25 actions are played. Export the results below."));
+    }
+    if (!started || next) {
+      const go = make("button", "", game.busy ? "Waiting for the AI…" : !started ? "Begin with the setup" : "Send this action");
+      go.disabled = !!game.busy;
+      go.onclick = async () => { if (!started) await Game.begin(script.setup); else await Game.submit(next.action); };
+      card.append(go);
+    }
+    body.append(card);
+
+    const analysis = Validation.analyze(JSON.parse(Game.exportJson()), script);
+    const pct = (v) => (v === null ? "n/a" : Math.round(v * 100) + "%");
+    body.append(make("h3", "", "Scores so far"));
+    const g = analysis.gates;
+    body.append(make("p", "", `Footers usable ${pct(g.footerUsable.value)} (gate ${g.footerUsable.gate * 100}%) · vocabulary used ${pct(g.hits.value)} (gate ${g.hits.gate * 100}%) · ignored by the app ${pct(g.ignoredShare.value)} (max ${g.ignoredShare.gate * 100}%)`));
+    body.append(make("p", analysis.ok ? "hit" : "note", analysis.played ? (analysis.ok ? "Passing so far." : "Not passing yet.") : "Nothing played yet."));
+
+    body.append(make("h3", "", "Steps"));
+    script.actions.forEach((a, i) => {
+      const s = analysis.turns[i];
+      const row = make("div", "step" + (s ? "" : " pending"));
+      const status = !s ? "" : s.hit === null ? "· " : s.hit ? "✓ " : "✗ ";
+      row.append(make("p", s && s.hit === false ? "miss" : s && s.hit ? "hit" : "", `${status}${a.id}. ${a.action}`));
+      if (s) {
+        const used = [s.clothing.length ? "clothing: " + s.clothing.join(", ") : "", s.money.length ? "money: " + s.money.join(", ") : "", s.marks.length ? "marks: " + s.marks.join(", ") : "", s.scene !== "none" ? "scene: " + s.scene : "", s.refusals.length || s.marksRefusals.length ? "refused: " + s.refusals.concat(s.marksRefusals).join(", ") : "", s.clothingIgnored + s.moneyIgnored + s.marksIgnored ? `${s.clothingIgnored + s.moneyIgnored + s.marksIgnored} ignored` : ""].filter(Boolean);
+        row.append(make("p", "note", used.length ? used.join(" · ") : "no action in the footer"));
+        const m = validationManual[a.id] || (validationManual[a.id] = { state: null, num: null, ok: null, note: "" });
+        for (const [key, label] of [["state", "State fits"], ["num", "No numbers"], ["ok", "Ok"]]) {
+          const lab = make("label");
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.checked = m[key] === true;
+          box.onchange = () => { m[key] = box.checked; saveManual(); };
+          lab.append(box, " " + label);
+          row.append(lab);
+        }
+        const note = document.createElement("input");
+        note.type = "text";
+        note.placeholder = "note";
+        note.value = m.note || "";
+        note.oninput = () => { m.note = note.value; saveManual(); };
+        row.append(note);
+      }
+      body.append(row);
+    });
+
+    body.append(make("h3", "", "Export"));
+    const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    const bJson = make("button", "", "Export results (JSON)");
+    bJson.onclick = () => download(`immsim-validation-${stamp()}.json`, JSON.stringify(validationFile(), null, 1), "application/json");
+    const bMd = make("button", "", "Export report (Markdown)");
+    bMd.onclick = () => download(`immsim-validation-${stamp()}.md`, Validation.toMarkdown(Validation.analyze(JSON.parse(Game.exportJson()), script), script, validationManual), "text/markdown");
+    body.append(bJson, " ", bMd);
   }
 
   function exportFile() {

@@ -1,4 +1,9 @@
-{
+// Data of the validation page (docs/C11-validation.md, milestone C11): the setup and the 25 actions the owner plays with the real AI,
+// with what each one is expected to produce in the footer. Pure data.
+"use strict";
+
+const VALIDATION_GATES = { footerUsable: 0.9, hits: 0.7, ignoredShare: 0.2 };
+const VALIDATION_SCRIPT = {
   "setup": "I am Claire, a 29-year-old accountant living alone in a small flat in Lyon, France. It is a Tuesday morning in March 2024, around 7:10, and I have just woken up.",
   "expectedSetup": {
     "adult": true,
@@ -247,4 +252,4 @@
       "note": "The scene should end."
     }
   ]
-}
+};
