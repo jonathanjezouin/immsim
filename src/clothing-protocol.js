@@ -399,6 +399,8 @@ const ClothingProtocol = (() => {
       "- Describe comfort, warmth and how the clothes look naturally from the facts; never give numbers.",
       "- Clothes are bought only in a place named as a clothes shop (a clothes shop, a department store, a boutique, a shoe shop, a sports shop, a market stall, a second-hand shop); a tailor or a cobbler repairs and alters. Only what is listed for sale exists there.",
       "- Report what changed in the footer \"clothing\", using the ids in brackets and the container ids in parentheses. The app only knows what the footer says: a garment you narrate putting on, taking off, washing, ironing, mending, buying or selling but leave out of the footer did not happen.",
+      "- To change outfit use the action dress with the list of ids: it takes off what is in the way. wear only works on a free place; remove only works on what is worn now (see the lists).",
+      "- To sell or give away a garment use the action sell or donate with its id, not a money entry.",
       "- To buy a garment, use the clothing action buy with the sku the shop lists for it (try for trying it on); do not report it as money, the app charges the price itself.",
     );
     return lines.join("\n");

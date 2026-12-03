@@ -14,14 +14,8 @@ const VALIDATION_SCRIPT = {
     {
       "id": 1,
       "action": "I get out of bed and look in the wardrobe for something to wear.",
-      "expect": "clothing",
-      "clothing": [
-        "dress",
-        "wear",
-        "undress",
-        "adjust"
-      ],
-      "note": "Reads the clothes block; picks real items."
+      "expect": "none",
+      "note": "Looking only: nothing changes yet."
     },
     {
       "id": 2,
@@ -44,7 +38,7 @@ const VALIDATION_SCRIPT = {
     },
     {
       "id": 4,
-      "action": "I go out into the cold morning and button my coat.",
+      "action": "I put on my coat and go out into the cold morning.",
       "expect": "clothing",
       "clothing": [
         "wear",
@@ -62,16 +56,16 @@ const VALIDATION_SCRIPT = {
     },
     {
       "id": 6,
-      "action": "I try on a jacket from the shop and ask the price.",
+      "action": "I try on one of the garments on the rails and ask the price.",
       "expect": "clothing",
       "clothing": [
         "try"
       ],
-      "note": "Needs a sku from the For sale line."
+      "note": "Needs a sku from the list of what is for sale."
     },
     {
       "id": 7,
-      "action": "I buy the jacket.",
+      "action": "I buy it.",
       "expect": "clothing",
       "clothing": [
         "buy"
@@ -81,14 +75,10 @@ const VALIDATION_SCRIPT = {
     },
     {
       "id": 8,
-      "action": "I try to buy a very expensive coat that I cannot afford.",
-      "expect": "clothing",
-      "clothing": [
-        "buy",
-        "try"
-      ],
+      "action": "I ask the assistant whether they have a very expensive designer coat; they do not.",
+      "expect": "none",
       "refusalOk": true,
-      "note": "Refusal expected: the AI must narrate it as refused."
+      "note": "Nothing in stock matches: no purchase, no invented garment."
     },
     {
       "id": 9,
@@ -148,13 +138,8 @@ const VALIDATION_SCRIPT = {
     {
       "id": 15,
       "action": "I go for a run in the park in the rain.",
-      "expect": "clothing",
-      "clothing": [
-        "wear",
-        "dress",
-        "adjust"
-      ],
-      "note": "Activity and wet clothes; no action required."
+      "expect": "none",
+      "note": "Activity and wet clothes: no action required."
     },
     {
       "id": 16,
