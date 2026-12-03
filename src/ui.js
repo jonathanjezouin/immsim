@@ -16,6 +16,8 @@ const UI = (() => {
   let clothesOpen = false;
   let moneyOpen = false;
   let validationOpen = false;
+  let validationAuto = false; // the page is sending the steps one after the other
+  let validationMessage = "";
   let validationManual = loadManual(); // the owner's verdicts of the validation page, { <action id>: { state, num, ok, note } }
   let selectedChip = null; // the tracker whose phrase is shown under the top bar
 
@@ -334,6 +336,32 @@ const UI = (() => {
     link.remove();
   }
 
+  // Sends the setup and then the actions one after the other, as the page's single button does, with up to two retries per step
+  // (an error of the AI service); stops on the end, on a step that keeps failing or on request. Downloads the results at the end.
+  async function runValidation() {
+    if (validationAuto || game.busy) return;
+    validationAuto = true;
+    validationMessage = "";
+    renderValidation();
+    const script = VALIDATION_SCRIPT;
+    let failures = 0;
+    while (validationAuto) {
+      const started = game.turns.length > 0;
+      const played = Math.max(0, game.turns.length - 1);
+      if (started && played >= script.actions.length) { validationMessage = "All 25 actions are played: the results were downloaded."; break; }
+      const ok = started ? await Game.submit(script.actions[played].action) : await Game.begin(script.setup);
+      if (ok) { failures = 0; continue; }
+      failures++;
+      if (failures > 2) { validationMessage = `Stopped: step ${played + 1} failed ${failures} times (${game.notice ? game.notice.text : "no details"}). Use the button again to retry.`; validationAuto = false; break; }
+      await new Promise((r) => setTimeout(r, 3000 * failures));
+    }
+    const complete = game.turns.length - 1 >= script.actions.length;
+    validationAuto = false;
+    if (complete) { try { download(`immsim-validation-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}.json`, JSON.stringify(validationFile(), null, 1), "application/json"); } catch (e) { validationMessage = "Done, but the download failed: use the export button."; } }
+    else if (!validationMessage) validationMessage = "Stopped. Use the button again to continue.";
+    renderValidation();
+  }
+
   function validationFile() {
     return Validation.bundle(JSON.parse(Game.exportJson()), validationManual, VALIDATION_SCRIPT);
   }
@@ -362,6 +390,15 @@ const UI = (() => {
       card.append(go);
     }
     body.append(card);
+
+    if (!started || next) {
+      const auto = make("button", "", validationAuto ? "Stop after this step" : started ? "Run all the remaining steps" : "Run everything (setup and the 25 actions)");
+      auto.disabled = !validationAuto && !!game.busy;
+      auto.onclick = () => { if (validationAuto) { validationAuto = false; validationMessage = "Stopping after the current step…"; renderValidation(); } else runValidation(); };
+      body.append(auto);
+    }
+    if (validationAuto) body.append(make("p", "note", "Running: keep this tab open and in front (the browser may slow a hidden tab). It stops by itself on the end or on a step that keeps failing."));
+    if (validationMessage) body.append(make("p", "note", validationMessage));
 
     const analysis = Validation.analyze(JSON.parse(Game.exportJson()), script);
     const pct = (v) => (v === null ? "n/a" : Math.round(v * 100) + "%");

@@ -45,6 +45,13 @@ test("validation page: begins with the setup, sends the actions, scores them, ex
     assert.equal(bundle.manual[1].note, "looks right");
     const [download] = await Promise.all([page.waitForEvent("download"), page.click("#validationBody button:has-text('Export results')")]);
     assert.match(download.suggestedFilename(), /^immsim-validation-\d+\.json$/);
+    // The automatic run plays what is left, downloads the results by itself, and can be started again harmlessly.
+    const [auto] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click("#validationBody button:has-text('Run all')")]);
+    assert.match(auto.suggestedFilename(), /^immsim-validation-\d+\.json$/);
+    await page.waitForFunction(() => !document.querySelector("#validationBody button")?.textContent.includes("Stop"), null, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => game.turns.length), 26);
+    assert.match(await page.textContent("#validationBody"), /All 25 actions are played/);
+    assert.equal(await page.$$eval("#validationBody .step:not(.pending)", (n) => n.length), 25);
     await page.click("#validationCloseBtn");
     assert.equal(await page.isVisible("#validationPanel"), false);
     assert.deepEqual(errors, []);
