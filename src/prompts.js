@@ -70,7 +70,7 @@ function buildNarrationPrompt({ description, bible, clockMs, turns, action, isIn
   } else {
     lines.push(
       'JSON: {"durationMinutes": <whole number>, "update": [<section ids>]' + (body ? body.jsonFields : "") + "}",
-      "- durationMinutes: how many minutes REALLY elapsed in the story during the action and its consequences, as narrated in your paragraph.",
+      "- durationMinutes: how many minutes REALLY elapsed in the story during the action and its consequences, as narrated in your paragraph. If the player names a time, a wait or a day (\"until noon\", \"the next morning\", \"all day\"), the duration must reach it.",
       "- update: the ids of the world state sections that your paragraph changes or must change, chosen among: " + SECTION_IDS_TEXT + ". Use [] if none.",
     );
   }
@@ -98,7 +98,7 @@ function buildAnalysisPrompt({ description, bible, clockMs, turns, turn, body = 
   }
   if (body) lines.push(...body.formatLines, ...(turn.isInit ? body.initFormatLines || [] : []));
   lines.push(
-    "- durationMinutes: how many minutes REALLY elapsed in the story during this turn.",
+    "- durationMinutes: how many minutes REALLY elapsed in the story during this turn. If the player names a time, a wait or a day (\"until noon\", \"the next morning\", \"all day\"), the duration must reach it.",
     "- update: ids of the world state sections that this turn changes, chosen among: " + SECTION_IDS_TEXT + ". Use [] if none." +
       (turn.isInit ? " For the opening scene, list all of them." : ""),
     turn.isInit ? "- startDateTime: when the story starts (real calendar), consistent with the setup description and the narration." : "",
