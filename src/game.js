@@ -40,6 +40,7 @@ const game = {
   marks: null, // tattoos, piercings, scars and birthmarks of the hero (Marks), created by the first turn
   orders: [], // parcels ordered from home and not yet delivered: [{ id, sku, label, item, cents, mode, placedMs, arriveMs }]
   shops: null, // { log: { "<shop>|<day>": [skus already bought] } }: what was taken from the stock of a visit
+  prefs: { needsDisplay: "always" }, // view options kept with the game and across new games: needsDisplay "always" | "relevant"
   seed: null, // seed of the random generator of this game
   rng: null, // the generator itself (Rng); its state is part of every snapshot
   bodyInfo: null, // { crossings, interrupted } of the last turn: "since last turn" for the next prompt
@@ -173,6 +174,9 @@ const Game = (() => {
   }
   function ensureIntimacy() { if (!game.intimacy) game.intimacy = Intimacy.create(); }
   // The owner's option: how openly intimate scenes are written. Kept across games.
+  function setPref(key, value) {
+    if (key === "needsDisplay" && (value === "always" || value === "relevant")) { game.prefs = Object.assign({}, game.prefs, { needsDisplay: value }); notify(); }
+  }
   function setTone(tone) { ensureIntimacy(); game.intimacy = Object.assign({}, game.intimacy, { tone: Intimacy.cleanTone(tone) }); notify(); }
 
   // A game whose marks are missing gets the marks drawn from the seed, the age and the profile. `declared`: what the setup states.
@@ -619,6 +623,7 @@ const Game = (() => {
         marks: game.marks,
         intimacy: game.intimacy,
         npcs: game.npcs,
+        prefs: game.prefs,
         turns: game.turns.map((t) => ({
           action: t.action, isInit: t.isInit, narration: t.narration, durationMinutes: t.durationMinutes,
           updated: t.updated, before: t.before, report: t.report, journal: t.journal, interrupted: t.interrupted,
@@ -830,6 +835,7 @@ const Game = (() => {
       profile: sanitizeProfile(data.profile),
       clothingInfo: sanitizeClothingInfo(data.clothingInfo),
       appearanceKey: typeof data.appearanceKey === "string" ? data.appearanceKey : null,
+      prefs: { needsDisplay: data.prefs && data.prefs.needsDisplay === "relevant" ? "relevant" : "always" },
       money,
       moneyInfo: sanitizeMoneyInfo(data.moneyInfo),
       shops: sanitizeShops(data.shops),
@@ -871,6 +877,6 @@ const Game = (() => {
 
   return {
     hooks, begin, submit, regenerateLast, deleteLast, onNarrationEdited, commitEdits: commitEditsFromButton,
-    autocompleteLast, setBibleSection, setTone, newGame, exportJson, importJson, setSeed, stop, lastTurn, clothesNow,
+    autocompleteLast, setBibleSection, setTone, setPref, newGame, exportJson, importJson, setSeed, stop, lastTurn, clothesNow,
   };
 })();

@@ -15,6 +15,7 @@ const UI = (() => {
   let debugNumbers = false; // numbers on the chips (debug only, never saved)
   let clothesOpen = false;
   let moneyOpen = false;
+  let needsFolded = false; // the grid of needs is folded to its chips that matter
   let clothesTab = "worn"; // the tab of the Clothes panel
   let validationOpen = false;
   let validationAuto = false; // the page is sending the steps one after the other
@@ -33,7 +34,7 @@ const UI = (() => {
   function init() {
     for (const id of ["clock", "clockDay", "clockTime", "trackers", "shortcuts", "story", "statusBar", "input", "sendBtn", "regenBtn",
       "deleteBtn", "stopBtn", "menu", "menuBtn", "bibleBtn", "biblePanel", "bibleBody", "bibleCloseBtn", "exportBtn", "importBtn",
-      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesGlance", "moneyGlance", "clothesPanel", "clothesBody", "clothesCloseBtn", "moneyBtn", "moneyPanel", "moneyBody", "moneyCloseBtn", "validationBtn", "validationPanel", "validationBody", "validationCloseBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
+      "importFile", "newGameBtn", "clockPlace", "trackerDetail", "clothesBtn", "clothesGlance", "moneyGlance", "clothesPanel", "clothesBody", "clothesCloseBtn", "moneyBtn", "moneyPanel", "moneyBody", "moneyCloseBtn", "validationBtn", "validationPanel", "validationBody", "validationCloseBtn", "needsBtn", "debugBtn", "debugPanel", "debugText", "debugCloseBtn", "debugNumbers"]) el[id] = $(id);
 
     Game.hooks.onChange = render;
     Game.hooks.onStream = updateStreaming;
@@ -64,6 +65,7 @@ const UI = (() => {
     el.clothesCloseBtn.addEventListener("click", () => { clothesOpen = false; el.clothesPanel.hidden = true; });
     el.validationBtn.addEventListener("click", () => { el.menu.hidden = true; validationOpen = true; renderValidation(); el.validationPanel.hidden = false; });
     el.validationCloseBtn.addEventListener("click", () => { validationOpen = false; el.validationPanel.hidden = true; });
+    el.needsBtn.addEventListener("click", () => { el.menu.hidden = true; Game.setPref("needsDisplay", game.prefs.needsDisplay === "always" ? "relevant" : "always"); });
     el.debugBtn.addEventListener("click", () => { el.menu.hidden = true; debugOpen = true; renderDebug(); el.debugPanel.hidden = false; });
     el.debugCloseBtn.addEventListener("click", () => { debugOpen = false; el.debugPanel.hidden = true; });
     el.debugNumbers.addEventListener("change", () => { debugNumbers = el.debugNumbers.checked; renderTrackers(); });
@@ -77,6 +79,7 @@ const UI = (() => {
   function render() {
     renderClock();
     renderGlance();
+    el.needsBtn.textContent = game.prefs && game.prefs.needsDisplay === "always" ? "👁 Needs: always shown (tap for: when it matters)" : "👁 Needs: when it matters (tap for: always)";
     renderTrackers();
     renderStory();
     renderComposer();
@@ -89,19 +92,51 @@ const UI = (() => {
   }
 
   // The chips of the top bar: only what the hero feels (signifiers), never numbers (unless the debug option is on).
+  // "relevant" shows only the trackers that left their neutral band; "always" (the default) shows all of them in three
+  // groups, the neutral ones quietly, so that the player can see what the game follows. The grid can be folded.
   function renderTrackers() {
-    const now = Game.clothesNow();
-    const chips = BodyView.chips(game.body, game.bodyInfo, { numbers: debugNumbers }).concat(now ? ClothingView.chips(now.wardrobe, now.profile) : []);
-    el.trackers.textContent = "";
-    for (const chip of chips) {
+    const always = game.prefs && game.prefs.needsDisplay === "always";
+    const options = { numbers: debugNumbers };
+    const clothesChips = (() => { const now = Game.clothesNow(); return now ? ClothingView.chips(now.wardrobe, now.profile) : []; })();
+    const all = always ? BodyView.allChips(game.body, game.bodyInfo, options) : [];
+    const chips = always ? all : BodyView.chips(game.body, game.bodyInfo, options);
+    const everyChip = chips.concat(clothesChips);
+    const chipNode = (chip) => {
       const text = `${chip.icon} ${chip.name}${debugNumbers ? " " + chip.value : ""}${BodyView.arrow(chip.trend)}`;
       const b = make("button", "bchip" + (chip.tone ? " t-" + chip.tone : "") + (selectedChip === chip.id ? " selected" : ""), text);
       b.dataset.tracker = chip.id;
       b.title = chip.label;
       b.addEventListener("click", () => { selectedChip = selectedChip === chip.id ? null : chip.id; renderTrackers(); });
-      el.trackers.append(b);
+      return b;
+    };
+    el.trackers.textContent = "";
+    el.trackers.classList.toggle("grid", always && !needsFolded);
+    if (always && all.length) {
+      const watch = all.filter((c) => !c.neutral).length + clothesChips.length;
+      const fold = make("button", "foldBtn", (needsFolded ? "▸ Needs" : "▾ Needs") + (needsFolded && watch ? ` (${watch} to watch)` : ""));
+      fold.id = "needsFold";
+      fold.addEventListener("click", () => { needsFolded = !needsFolded; renderTrackers(); });
+      el.trackers.append(fold);
     }
-    const shown = chips.find((c) => c.id === selectedChip);
+    if (always && !needsFolded && all.length) {
+      for (const g of BodyView.GROUPS) {
+        const members = all.filter((c) => c.group === g.id);
+        if (!members.length) continue;
+        const row = make("div", "ngroup");
+        row.append(make("span", "ngName", g.name));
+        for (const chip of members) row.append(chipNode(chip));
+        el.trackers.append(row);
+      }
+      if (clothesChips.length) {
+        const row = make("div", "ngroup");
+        row.append(make("span", "ngName", "Clothes"));
+        for (const chip of clothesChips) row.append(chipNode(chip));
+        el.trackers.append(row);
+      }
+    } else {
+      for (const chip of (always ? all.filter((c) => !c.neutral) : chips).concat(clothesChips)) el.trackers.append(chipNode(chip));
+    }
+    const shown = everyChip.find((c) => c.id === selectedChip);
     if (!shown) selectedChip = null;
     el.trackerDetail.hidden = !shown;
     el.trackerDetail.textContent = shown ? BodyView.chipDetail(shown) : "";

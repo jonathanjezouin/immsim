@@ -356,3 +356,24 @@ test("new game forgets the body, the generator and the seed", async () => {
   assert.equal(env.game.seed, null);
   assert.equal(env.game.bodyInfo, null);
 });
+
+test("N1: the needs display is a preference: always by default, kept in the export, kept across a new game", async () => {
+  const { loadApp: load } = require("./helpers/load");
+  const { createFakeAI: mk, narrationReply: nr } = require("./helpers/fake-ai");
+  const env = load({ ai: mk([nr({ text: "Morning.", footer: { startDateTime: "1995-03-14T07:30", durationMinutes: 5, update: [] } })]) });
+  const { Game, game } = env;
+  assert.equal(game.prefs.needsDisplay, "always");
+  Game.setPref("needsDisplay", "relevant");
+  Game.setPref("needsDisplay", "bogus");
+  assert.equal(game.prefs.needsDisplay, "relevant");
+  const json = Game.exportJson();
+  assert.equal(JSON.parse(json).prefs.needsDisplay, "relevant");
+  Game.newGame();
+  assert.equal(game.prefs.needsDisplay, "relevant");
+  Game.setPref("needsDisplay", "always");
+  Game.importJson(json);
+  assert.equal(game.prefs.needsDisplay, "relevant");
+  const old = JSON.parse(json); delete old.prefs;
+  Game.importJson(JSON.stringify(old));
+  assert.equal(game.prefs.needsDisplay, "always"); // an export without the option gets the default
+});

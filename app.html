@@ -53,6 +53,13 @@
   .bchip.t-strong { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 22%, var(--surface-2)); }
   .bchip.t-critical { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 25%, var(--surface-2)); }
   .bchip.t-good { border-color: #4fae7b; background: color-mix(in srgb, #4fae7b 20%, var(--surface-2)); }
+  .bchip.t-ok { color: var(--text-dim); background: transparent; opacity: 0.85; }
+  #trackers.grid { flex-direction: column; overflow-x: visible; gap: 4px; }
+  .ngroup { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .ngroup::-webkit-scrollbar { display: none; }
+  .ngName { flex: none; width: 4.4em; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
+  .foldBtn { align-self: flex-start; background: transparent; border: none; color: var(--text-dim); font-size: 0.72rem; padding: 0 2px; }
+  #trackers:not(.grid) .foldBtn { flex: none; }
   .bchip.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
   #trackerDetail { margin-top: 6px; font-size: 0.85rem; color: var(--text-dim); }
   /* World buttons (Clothes, Money, Bible) sit next to the clock; the options menu is a plain, separate icon on the far right. */
@@ -195,6 +202,7 @@
 <div id="menu" hidden>
   <button id="exportBtn">💾 Export game (JSON)</button>
   <button id="importBtn">📂 Import game (JSON)</button>
+  <button id="needsBtn">👁 Needs</button>
   <button id="debugBtn">🔧 Debug view</button>
   <button id="newGameBtn">✨ New game</button>
   <button id="validationBtn" class="dim">🧪 Validation run</button>

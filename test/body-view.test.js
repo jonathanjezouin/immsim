@@ -177,3 +177,34 @@ test("the game posts a short info notice when a sleep is cut, and none on an une
   assert.ok(env.game.notice === null || env.game.notice.type === "info"); // a new turn starts from a clean notice
   assert.doesNotMatch(env.game.notice ? env.game.notice.text : "", /Woke up/);
 });
+
+// ---- N1: every need, always ----
+
+test("allChips lists every tracker the hero has, neutral ones with a quiet tone, in three groups", () => {
+  const chips = BodyView.allChips(makeBody({ hunger: 63.7 }));
+  assert.equal(chips.length, BODY_TRACKER_IDS.length); // the hero of makeBody has every appetite
+  const hunger = chips.find((c) => c.id === "hunger");
+  assert.equal(hunger.neutral, false);
+  assert.match(hunger.label, /hunger/);
+  const thirst = chips.find((c) => c.id === "thirst");
+  assert.equal(thirst.neutral, true);
+  assert.equal(thirst.tone, "ok");
+  assert.equal(thirst.label, "not thirsty");
+  assert.deepEqual(new Set(chips.map((c) => c.group)), new Set(["body", "mind", "wants"]));
+  for (const c of chips) assert.ok(c.label && c.name && c.icon, c.id);
+});
+
+test("allChips leaves out the appetites the hero does not have, and agrees with chips on what matters", () => {
+  const state = makeBody({ hunger: 63.7, stress: 45 });
+  state.hero.appetites = { craving: "none", desire: "none", contactNeed: "normal", solitudeNeed: "none", viceUrge: "none" };
+  const ids = BodyView.allChips(state).map((c) => c.id);
+  for (const id of ["craving", "desire", "solitudeNeed", "viceUrge"]) assert.ok(!ids.includes(id), id);
+  assert.ok(ids.includes("contactNeed"));
+  const matters = BodyView.allChips(state).filter((c) => !c.neutral).map((c) => c.id);
+  assert.deepEqual(matters, BodyView.chips(state).map((c) => c.id));
+});
+
+test("allChips adds values only with the numbers option", () => {
+  assert.equal(BodyView.allChips(makeBody({ hunger: 10 })).find((c) => c.id === "hunger").value, undefined);
+  assert.equal(BodyView.allChips(makeBody({ hunger: 10 }), null, { numbers: true }).find((c) => c.id === "hunger").value, 10);
+});

@@ -26,7 +26,7 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
 
     const idle = () => page.waitForFunction(() => !game.busy && !document.querySelector("#statusBar .spinner"), null, { timeout: 15000 });
     const play = async (text) => { await page.fill("#input", text); await page.click("#sendBtn"); await idle(); };
-    const chipIds = () => page.$$eval("#trackers .bchip", (nodes) => nodes.map((n) => n.dataset.tracker).filter((id) => !["cold", "heat", "wet", "garment", "skin"].includes(id)));
+    const chipIds = () => page.$$eval("#trackers .bchip:not(.t-ok)", (nodes) => nodes.map((n) => n.dataset.tracker).filter((id) => !["cold", "heat", "wet", "garment", "skin"].includes(id)));
     const clothesChipIds = () => page.$$eval("#trackers .bchip", (nodes) => nodes.map((n) => n.dataset.tracker).filter((id) => ["cold", "heat", "wet", "garment", "skin"].includes(id)));
     const shot = async (name) => { if (SHOT_DIR) { fs.mkdirSync(SHOT_DIR, { recursive: true }); await page.screenshot({ path: path.join(SHOT_DIR, name + ".png") }); } };
 
@@ -59,6 +59,16 @@ test("interface smoke: play, chips follow the state, debug view, export and impo
     assert.equal(await page.isVisible("#trackerDetail"), false);
     await page.evaluate(() => { Body.set(game.body, "hunger", 0); Body.set(game.body, "stress", 0); Game.hooks.onChange(); });
     assert.deepEqual(await chipIds(), []);
+
+    // Needs display: all the needs by default (neutral ones quiet), only what matters on request, the grid can be folded.
+    assert.ok((await page.$$eval("#trackers .bchip.t-ok", (n) => n.length)) >= 8);
+    await page.click("#needsFold");
+    assert.equal(await page.$$eval("#trackers .ngroup", (n) => n.length), 0);
+    await page.click("#needsFold");
+    await page.evaluate(() => Game.setPref("needsDisplay", "relevant"));
+    assert.equal(await page.$$eval("#trackers .bchip.t-ok", (n) => n.length), 0);
+    await page.evaluate(() => Game.setPref("needsDisplay", "always"));
+    assert.ok((await page.$$eval("#trackers .bchip.t-ok", (n) => n.length)) >= 8);
 
     // Debug view: numbers, hero sheet, journal; the numbers on the chips are an option.
     await page.evaluate(() => { Body.set(game.body, "hunger", 63.7); Game.hooks.onChange(); });

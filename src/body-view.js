@@ -58,6 +58,37 @@ const BodyView = (() => {
     return out;
   }
 
+  // What a tracker reads when it is in its neutral band (the "always" display), and the group it belongs to.
+  const NEUTRAL = {
+    hunger: "not hungry", thirst: "not thirsty", bladder: "comfortable", sleepiness: "rested", discomfort: "comfortable",
+    boredom: "engaged", stress: "calm", craving: "no craving", desire: "at ease", contactNeed: "content with company",
+    solitudeNeed: "fine among people", viceUrge: "no urge", willpower: "steady", mood: "even",
+  };
+  const GROUPS = [
+    { id: "body", name: "Body", ids: ["hunger", "thirst", "bladder", "sleepiness", "discomfort"] },
+    { id: "mind", name: "Mind", ids: ["mood", "stress", "boredom", "willpower"] },
+    { id: "wants", name: "Wants", ids: ["craving", "desire", "contactNeed", "solitudeNeed", "viceUrge"] },
+  ];
+
+  // Every tracker the hero has, neutral ones included, for the "always" display: the same shape as `chips`, plus `neutral`
+  // (true when nothing is displayed for it), `group`, and tone "ok" for a neutral one. Appetites the hero does not have are left out.
+  function allChips(state, info, options) {
+    if (!state) return [];
+    const shown = {};
+    for (const c of chips(state, info, options)) shown[c.id] = c;
+    const out = [];
+    for (const g of GROUPS) {
+      for (const id of g.ids) {
+        if (BODY_APPETITE_IDS.includes(id) && !(BODY_APPETITE_STRENGTH[state.hero.appetites[id]] > 0)) continue;
+        const meta = NAMES[id];
+        const c = shown[id] || { id, name: meta.name, icon: meta.icon, label: NEUTRAL[id], band: 0, tone: "ok", trend: trendOf(info, id) };
+        if (options && options.numbers && c.value === undefined) c.value = Math.round(state.values[id]);
+        out.push(Object.assign({}, c, { neutral: !shown[id], group: g.id }));
+      }
+    }
+    return out;
+  }
+
   // The line shown when a chip is tapped.
   function chipDetail(chip) {
     const trend = chip.trend === "up" ? " (rising)" : chip.trend === "down" ? " (easing)" : "";
@@ -171,5 +202,5 @@ const BodyView = (() => {
     return lines.join("\n");
   }
 
-  return { NAMES, chips, chipDetail, arrow, trendOf, turnNotice, journalLines, debugText };
+  return { NAMES, chips, allChips, GROUPS, chipDetail, arrow, trendOf, turnNotice, journalLines, debugText };
 })();
