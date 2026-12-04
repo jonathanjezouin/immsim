@@ -1,6 +1,6 @@
 # Skills, training, studies, missions, evaluation and hierarchy (K) — design
 
-Status: **design validated on the main points, nothing implemented**. Open questions are in §11.
+Status: **design validated (decisions in §15), nothing implemented yet**.
 Builds on: routine (`src/routine.js`: job, hours, attendance), NPC module (`docs/DESIGN-npc.md`), body (`src/body.js`), money (`src/money.js`), marks, clothing. Frame set in `docs/DESIGN-ui-routine.md` §7.
 
 Owner decisions so far: skills are **broad and open every kind of job and action** (combat, sport, charisma… and particular things such as football or dance); a **specialty list that is known but extensible** (capped); being under-qualified can **get the hero refused**; **injuries are real** (they live in the body); **studies** work like work evaluation; **tasks, goals and missions** animate jobs and studies.
@@ -38,7 +38,7 @@ The AI proposes at most one per turn (two for explicit cases) in the footer:
 The app accepts only if the skill exists, the action can really fail and a cooldown allows it. Trivial or descriptive actions are never checked (footer rule + validation gate).
 
 ```
-score = domain*12 + specialtyBonus + modifiers(body, injuries, mood, clothes, context) + rng.int(-20, +20)
+score = domain*12 + specialtyBonus + modifiers(body, injuries, mood, clothes, context) + rng.triangular(15)   // two rolls, about ±15
 margin = score - difficulty          // difficulty from stakes, or from the opponent (§4)
 result = critical_success | success | partial | failure | critical_failure
 ```
@@ -154,13 +154,13 @@ About 10 new steps: a risky action (the footer carries a valid check), a trivial
 - **Prompt length**: skills, missions, injuries and NPC power all add prompt lines; each block is shown only when relevant (an injury, an open mission, a present NPC).
 - **Scope**: K is large. The phase table allows stopping after K6, then K7-K8, then K9-K10.
 
-## 15. Open questions
+## 15. Decisions (owner answers)
 
-1. **Domains.** 8 listed (combat, athletics, charisma, intellect, craft, stealth, care, creative): add or remove?
-2. **Check timing.** Result at the next turn (recommended, no extra call), or pre-roll in the same turn?
-3. **Randomness.** ±20 dice against 12 per level: more or less luck?
-4. **Fitness link.** Should regular sport or bodybuilding change the visible body (toned, slimmer, stronger) and clothing fit? (Option; recommended later.)
-5. **UI home.** Tab in the Money and routine panel (recommended) or a fourth top button?
-6. **Severity of fights.** Fractures and concussions possible, or capped at sprains and bruises unless the player asks for more?
-7. **Missions.** How often should the app propose them: only at job/study start and key dates (recommended), or also random events (an unexpected urgent task)?
-8. **Studies.** Which levels: school, college, degree, vocational course, evening class all, or start with a subset (degree and vocational course)?
+1. **Domains**: the 8 listed are kept (combat, athletics, charisma, intellect, craft, stealth, care, creative).
+2. **Check timing**: the result is applied at the **next turn** (no extra AI call).
+3. **Randomness**: competence counts but leaves some luck. Decision: the dice are a **triangular** draw (sum of two seeded rolls, range about ±15, most draws near 0) against 12 points per level, so a higher level wins most of the time and surprises stay rare. Tunable in `skills-data.js` (`SKILL_DICE_SPREAD`); to be tuned after play.
+4. **Fitness link** (sport changes the visible body and the clothing fit): **later**, after K5.
+5. **UI home**: a tab in the Money and routine panel.
+6. **Fight severity**: everything is possible (fractures, concussions included), by margin and stakes; still capped by the app per outcome.
+7. **Missions**: proposed at job or study start and on key dates only; no random urgent tasks for now.
+8. **Studies**: whichever level is the most logical for the player's introduction (the brief, age and job decide: school for a teenager, college or degree for a young adult, vocational course or evening class for an adult changing path). All levels are in the table; the app picks by default from the brief.
