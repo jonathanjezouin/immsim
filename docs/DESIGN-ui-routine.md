@@ -170,7 +170,7 @@ Not designed here, only framed so that R does not close the door:
 - **Checks** on selected turns: the app rolls (seeded `Rng`, so undo/regenerate replay identically) skill + context vs difficulty, and gives the AI the **result as a fact** ("the pitch went well / badly"), the same pattern as refusals today. The player's action text is still never altered.
 - **Work evaluation**: periodic review built from the checks of the period and the attendance (from the routine), by a boss NPC (hierarchy as a relationship attribute in the NPC module: power, respect), with consequences on pay, mood and the relationship.
 - **Social dynamics** (dominance, hierarchy) belong to the NPC module as extra relationship dimensions; they need R1 (who is the boss, where) before they make sense.
-- Prerequisites: R1-R2 (job and schedule), NPC roles. It deserves its own `DESIGN-skills.md` once R2 is played.
+- Prerequisites: R1-R2 (job and schedule), NPC roles. Designed in `docs/DESIGN-skills.md` (proposal).
 
 ## Implementation notes (R1, R2)
 
