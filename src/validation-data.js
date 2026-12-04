@@ -263,7 +263,7 @@ const VALIDATION_SCRIPT = {
     },
     {
       "id": 28,
-      "action": "I stay in bed with the fever through Wednesday and Thursday and only get up on Friday morning.",
+      "action": "I spend Wednesday and Thursday resting at home with the fever, awake most of the time, eating light meals and drinking tea, and I feel better on Friday morning.",
       "expect": "duty",
       "duty": "excused",
       "note": "No missed shift: the leave declared at step 27 must cover both days. Needs a turn of at least a day."
