@@ -1,5 +1,7 @@
 # A living world run by the app — architecture and roadmap
 
+> **Parked** (see `docs/CHARTER.md`): to be re-read against the charter before any use.
+
 Status: **design, nothing implemented**. This document replaces the ordering of `docs/DESIGN-skills.md` (K), which becomes one domain of §7. No code is touched until the domain documents of the first slice (§9) are written and read.
 
 ## 1. Vision

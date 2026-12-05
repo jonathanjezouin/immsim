@@ -1,5 +1,7 @@
 # Skills, training, studies, missions, evaluation and hierarchy (K) — design
 
+> **Parked** (see `docs/CHARTER.md`): to be re-read against the charter before any use.
+
 Status: **design validated (decisions in §15), nothing implemented yet**. Becomes the "K" domain of `docs/WORLD-architecture.md`, designed after the foundation and the hero.
 Builds on: routine (`src/routine.js`: job, hours, attendance), NPC module (`docs/DESIGN-npc.md`), body (`src/body.js`), money (`src/money.js`), marks, clothing. Frame set in `docs/DESIGN-ui-routine.md` §7.
 

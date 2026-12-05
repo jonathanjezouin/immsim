@@ -1,5 +1,7 @@
 # The complete hero (H) — design
 
+> **Parked** (see `docs/CHARTER.md`): to be re-read against the charter before any use.
+
 Status: **design, nothing implemented**. First domain of the slice defined in `docs/WORLD-architecture.md` §9. Clothing v2 (`CL`) and the foundations (`F`) have their own documents; this one says what the hero *is* and how the player creates and reads it.
 
 Decisions applied (owner): appearance by region as **hidden dimensions with words shown**; identities **chosen by the player or proposed from the brief (both)**; sexual preferences as a **descriptive sheet for adults**, never a way around a refusal; creation menu with a **short path by default and an advanced mode**; **one default culture first**, structured so that others can be added.
