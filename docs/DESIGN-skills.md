@@ -1,6 +1,6 @@
 # Skills, training, studies, missions, evaluation and hierarchy (K) — design
 
-Status: **design validated (decisions in §15), nothing implemented yet**.
+Status: **design validated (decisions in §15), nothing implemented yet**. Becomes the "K" domain of `docs/WORLD-architecture.md`, designed after the foundation and the hero.
 Builds on: routine (`src/routine.js`: job, hours, attendance), NPC module (`docs/DESIGN-npc.md`), body (`src/body.js`), money (`src/money.js`), marks, clothing. Frame set in `docs/DESIGN-ui-routine.md` §7.
 
 Owner decisions so far: skills are **broad and open every kind of job and action** (combat, sport, charisma… and particular things such as football or dance); a **specialty list that is known but extensible** (capped); being under-qualified can **get the hero refused**; **injuries are real** (they live in the body); **studies** work like work evaluation; **tasks, goals and missions** animate jobs and studies.
