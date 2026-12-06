@@ -116,4 +116,4 @@ The turn engine, undo and regenerate, export/import, seeded chance, the typed fo
 
 1. Classify the existing code and documents against this charter (keep, generalise, set aside).
 2. Design the core in detail: state and entity format, the tracker library, objects, dice table, time and cut turns, norms and consequences, context selection, the AI formats.
-3. Build the core as a small playable loop with one module (the body), measure it with the real AI, then add modules and content one by one.
+3. Build the core as a small playable loop (technical reference: `docs/TECH-SPEC.md`) with one module (the body), measure it with the real AI, then add modules and content one by one.
