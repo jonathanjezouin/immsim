@@ -42,6 +42,14 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.14.1 — Incompatible traits
+
+- One rule, `simTraitsClash()` (`src/sim-catalog.js`): opposites, a flaw and what replaces it, and
+  a short list of contradictory pairs. It is used by the start menu, the draws, the pages and the end
+  of a struggle. Someone's front (`frontOf`) stays an opposite on purpose.
+- On a page, the trait written last wins and the player is told. Older stories are repaired.
+- A trait beaten by a struggle no longer comes back from the page.
+
 ## v2.14.0 — Wardrobe and places
 
 - **Wardrobe** (`src/sim-wardrobe.js`): written once, after the Hero, Life and World pages: 15 to

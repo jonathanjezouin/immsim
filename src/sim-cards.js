@@ -22,7 +22,10 @@ function changeSimByHand(change) {
     setSimBlockLine(lines, 0, lines.length, "Needs", writeSimNeedValues(sim, values));
     hero.content = lines.join("\n");
   }
-  if((storySoFarEl.value || "").trim() || sim.started) syncSimPages(data);
+  if((storySoFarEl.value || "").trim() || sim.started) {
+    let lost = syncSimPages(data);
+    if(lost.length) showStoryDriveNotice(lost.slice(0, 3).join("\n"));
+  }
   setNotebookDataForScope("bible", data);
   rememberSimNeeds();
   showBiblePagesAfterChange();
@@ -317,12 +320,12 @@ function renderSimNeedForm(id) {
 
 // ── Hero ──
 function renderSimSetup(sim) {
-  let pick = (list, count, choices, label, def) => `<b>${label}</b>${Array.from({length: count}, (_, i) => `<select class="simWide" aria-label="${label} ${i + 1}" onchange="pickSimStart('${list}',${i},this.value)">${simOptions(choices, sim[list][i], simT("🎲 au hasard", "🎲 random"))}</select>${sim[list][i] ? `<div class="simNote">${escapeHtml(def(sim[list][i]))}</div>` : ""}`).join("")}`;
+  let pick = (list, count, choices, label, def) => `<b>${label}</b>${Array.from({length: count}, (_, i) => `<select class="simWide" aria-label="${label} ${i + 1}" onchange="pickSimStart('${list}',${i},this.value)">${simOptions(list === "heroPick" ? choices.filter(([id]) => !sim[list].some((x, k) => k !== i && (x === id || simTraitsClash(x, id)))) : choices, sim[list][i], simT("🎲 au hasard", "🎲 random"))}</select>${sim[list][i] ? `<div class="simNote">${escapeHtml(def(sim[list][i]))}</div>` : ""}`).join("")}`;
   let fresh = !(storySoFarEl.value || "").trim();
   return `<section><h4>${simT("Préparer mon héros (facultatif)", "Prepare my hero (optional)")}</h4>
     <div class="simNote">${simT("L'histoire s'écrit sur la page principale ; ici, tu peux préciser qui est ton héros. Tout ce que tu laisses est tiré au sort, ou déduit de ta présentation. Deux traits et une aspiration de plus resteront cachés, à découvrir en jouant. Les besoins, plus bas, s'ajoutent quand tu veux.", "The story is written on the main page; here you may specify who your hero is. Whatever you leave is drawn at random, or taken from your overview. Two more traits and one aspiration stay hidden, to be discovered by playing. Needs, below, can be added at any time.")}</div>
     ${fresh ? `<div class="simButtons"><button class="btn" onclick="beginSimStory()">${simT("▶ Commencer l'histoire", "▶ Begin the story")}</button></div>` : ""}
-    ${pick("heroPick", 3, simTraitChoices(t => t.family !== "drive" && t.family !== "flaw"), simT("Traits connus", "Known traits"), simTraitDef)}
+    ${pick("heroPick", 3, simTraitChoices(t => t.family !== "drive" && t.family !== "flaw"), simT("Traits connus (compatibles entre eux)", "Known traits (compatible with each other)"), simTraitDef)}
     ${pick("aimsPick", 1, SIM_AIMS.map(a => [a.id, simT(a.fr, a.en)]), simT("Aspiration", "Aspiration"), id => simT(simAimInfo(id).defFr, simAimInfo(id).defEn))}
     <details${getSimUi().setup ? " open" : ""} ontoggle="getSimUi().setup=this.open"><summary>${simT("🎲 Traits cachés acceptés", "🎲 Accepted hidden traits")} (${sim.pool ? sim.pool.length : SIM_TRAITS.filter(t => t.family !== "drive").length})</summary>
       ${sim.pool && sim.pool.length < SIM_MIN_POOL ? `<div class="simNote isWarning">${simT(`Coche au moins ${SIM_MIN_POOL} traits, sinon tous sont possibles.`, `Tick at least ${SIM_MIN_POOL} traits, else all are possible.`)}</div>` : ""}

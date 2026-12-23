@@ -52,16 +52,32 @@ function readSimTraitsLine(value) {
   return {own, sure};
 }
 
-// A trait written by the player is a fact: it takes the place of a hidden one.
+// A trait written by the player is a fact: it takes the place of those it contradicts, else of a hidden one.
+// Returns the names of the pairs [removed, kept] the player could see.
 function adoptSimTraits(entries, ids) {
-  for(let id of ids) {
+  let lost = [];
+  let drop = (out, by) => {
+    if(by && ["known", "found"].includes(out.state)) lost.push([out.id, by]);
+    entries.splice(0, entries.length, ...entries.filter(x => x !== out && x.frontOf !== out.id));
+  };
+  for(let id of simCompatibleTraits([...ids].reverse()).reverse()) { // of two that clash, the last written wins
     let e = entries.find(x => x.id === id);
-    if(e) { if(["hidden", "suspected"].includes(e.state)) e.state = "known"; continue; }
-    let {family, opposite} = simTrait(id);
-    let out = entries.find(x => x.id === opposite) || entries.find(x => x.state === "hidden" && !x.frontOf && simTrait(x.id).family === family) || entries.find(x => x.state === "hidden" && !x.frontOf);
-    if(out) entries.splice(0, entries.length, ...entries.filter(x => x !== out && x.frontOf !== out.id));
+    if(e && !["hidden", "suspected"].includes(e.state)) continue;
+    if(e) { e.state = "known"; delete e.frontOf; } // written by the player: not a front any more
+    let out = entries.filter(x => simTraitsClash(x.id, id));
+    for(let x of out) drop(x, id);
+    if(e) continue;
+    let hidden = entries.filter(x => x.state === "hidden" && !x.frontOf);
+    if(!out.length && hidden.length) drop(hidden.find(x => simTrait(x.id).family === simTrait(id).family) || hidden[0]);
     entries.push({id, state: "known", clues: []});
   }
+  // Stories begun before this rule. The best established stays; the front of someone is an opposite on purpose.
+  let rank = x => ["known", "found", "suspected", "hidden"].indexOf(x.state), kept = [];
+  for(let x of entries.filter(x => !x.frontOf).sort((a, b) => rank(a) - rank(b))) {
+    let by = kept.find(k => simTraitsClash(k.id, x.id));
+    if(by) drop(x, by.id); else kept.push(x);
+  }
+  return lost;
 }
 
 function writeSimTraitsLine(own, entries, gender) {
@@ -85,17 +101,19 @@ function getSimCastBlocks(lines) {
 }
 
 // Pages and sheets agree: draws the hero and the new people, writes the Traits and Needs lines.
-// hints: person key -> what the scene showed of them.
+// hints: person key -> what the scene showed of them. Returns what to tell the player.
 function syncSimPages(data, hints) {
-  if(!simOn()) return;
+  if(!simOn()) return [];
   let sim = getLifeSim(), now = getSimNow(data);
   let hero = getSimTab(data, "<Hero>"), cast = getSimTab(data, "<Cast>");
+  let lost = [], note = (entries, ids, who, gender) => { for(let [out, by] of adoptSimTraits(entries, ids)) lost.push(simT(`${who}${simTraitName(out, gender)} : retiré, incompatible avec ${simTraitName(by, gender)}.`, `${who}${simTraitName(out, gender)}: removed, incompatible with ${simTraitName(by, gender)}.`)); };
   let {own, sure} = readSimTraitsLine(lifeLineValue(hero?.content || "", "Traits"));
   if(!sim.started) {
-    if(!(hero?.content || "").trim()) return; // the hero is drawn once the story says who they are
-    adoptSimTraits(sim.hero.traits, sure);
+    if(!(hero?.content || "").trim()) return []; // the hero is drawn once the story says who they are
+    note(sim.hero.traits, sure, "", sim.hero.gender);
     simDrawHero(sim, own.length > 0);
-  } else adoptSimTraits(sim.hero.traits, sure);
+  } else note(sim.hero.traits, sure, "", sim.hero.gender);
+  sim.struggles = sim.struggles.filter(s => sim.hero.traits.some(x => x.id === s.from));
   if((hero?.content || "").trim()) {
     let lines = hero.content.split("\n");
     let values = getSimHeroValues(hero.content);
@@ -113,7 +131,7 @@ function syncSimPages(data, hints) {
     setSimBlockLine(lines, 0, to, "Needs", sim.needs.length ? writeSimNeedValues(sim, values) : null);
     hero.content = lines.join("\n");
   }
-  if(!(cast?.content || "").trim()) return;
+  if(!(cast?.content || "").trim()) return lost;
   let lines = cast.content.split("\n"), blocks = getSimCastBlocks(lines);
   // Same number of people, one name gone and one new: someone was renamed.
   let keys = blocks.map(b => simNpcKey(b.name)), here = Object.keys(sim.npcs).filter(k => !sim.npcs[k].away);
@@ -124,24 +142,26 @@ function syncSimPages(data, hints) {
   for(let b of blocks.reverse()) {
     let key = simNpcKey(b.name), line = lines.slice(b.from, b.to).find(l => canonicalBibleLabel(splitBibleLine(l).label) === "Traits");
     let read = readSimTraitsLine(line ? splitBibleLine(line).value : "");
-    let npc = sim.npcs[key] || simDrawNpc(sim, b.name, {...(hints || {})[key], not: [...((hints || {})[key]?.not || []), ...read.sure.map(id => simTrait(id).opposite)]}, now);
+    let npc = sim.npcs[key] || simDrawNpc(sim, b.name, {...(hints || {})[key], not: [...((hints || {})[key]?.not || []), ...read.sure.flatMap(simClashesOf)]}, now);
     if(!npc) continue;
     npc.name = b.name;
-    adoptSimTraits(npc.traits, read.sure);
+    note(npc.traits, read.sure, b.name + simT(" : ", ": "), npc.gender);
     let end = b.to;
     while(end > b.from + 1 && !lines[end - 1].trim()) end--;
     setSimBlockLine(lines, b.from, end, "Traits", writeSimTraitsLine(read.own, npc.traits, npc.gender));
   }
   cast.content = lines.join("\n");
+  return lost;
 }
 
 // After a change made in the cards.
 function syncSimPagesByHand() {
   syncOpenBiblePage();
   let data = getNotebookDataForScope("bible");
-  syncSimPages(data);
+  let lost = syncSimPages(data);
   setNotebookDataForScope("bible", data);
   showBiblePagesAfterChange();
+  if(lost.length) showStoryDriveNotice(lost.slice(0, 3).join("\n"));
   requestSaveCurrentStory({debounceMs: 400});
 }
 
@@ -223,7 +243,8 @@ function getBibleCreationPrompt(title, storyText, extra) {
 function addSimCreatedPage(data, title) {
   let tab = getSimTab(data, title), sim = getLifeSim(), hints = {};
   if(title === "<Hero>") {
-    let ids = sim.started || sim.heroPick.length ? [] : readSimTraitsLine(lifeLineValue(tab.content, "Traits")).sure.slice(0, 3);
+    let ids = sim.started || sim.heroPick.length ? [] : readSimTraitsLine(lifeLineValue(tab.content, "Traits")).sure;
+    ids = simCompatibleTraits(ids).slice(0, 3);
     let skills = readSimSkillsLine(lifeLineValue(tab.content, "Skills")).filter(s => s.band >= 0).slice(0, 5);
     let size = readSimBodyLine(lifeLineValue(tab.content, "Body")), marks = lifeLineValue(tab.content, "Marks");
     let lines = tab.content.split("\n").filter(l => !isSimOwnedLine(title, l));
@@ -390,7 +411,15 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     applySimSheets(sim, a.sheets, data);
     applySimLooks(sim, data, time.minutes - time.asleep, t);
     sim.denied = (time.trades?.names || []).slice(0, 5);
-    for(let s of list(a.struggles)) { let to = sim.struggles.find(x => x.from === s.id)?.to; news.push(["struggle", to, simStruggleStep(sim, s.id, Number(s.dir) || 0, t)]); }
+    for(let s of list(a.struggles)) { let to = sim.struggles.find(x => x.from === s.id)?.to; let step = simStruggleStep(sim, s.id, Number(s.dir) || 0, t);
+      news.push(["struggle", to, step]);
+      if(step !== "done") continue;
+      // The page still shows the old trait: read again, it would chase the new one.
+      let tab = getSimTab(data, "<Hero>"), lines = (tab?.content || "").split("\n"), {own} = readSimTraitsLine(lifeLineValue(tab?.content || "", "Traits"));
+      if(!tab?.content) continue;
+      setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own, sim.hero.traits, sim.hero.gender));
+      tab.content = lines.join("\n");
+    }
     for(let c of list(a.trust)) simTrustChange(sim, c.who, c.change, t);
     for(let s of list(a.signs)) {
       let isHero = normalizeForMatch(s.who) === "hero" || normalizeForMatch(s.who) === "heros";
@@ -405,8 +434,8 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     }
     simDrawEvent(sim, time.minutes / 60, t, getSimContext(data));
   }
-  syncSimPages(data, hints);
-  let said = describeSimNews(news.filter(n => n[2])), moved = sim.mood - sim.before;
+  let lost = syncSimPages(data, hints);
+  let said = [...describeSimNews(news.filter(n => n[2])), ...lost.slice(0, 3)], moved = sim.mood - sim.before;
   if(titles.includes("<Life>") && time.start && Math.abs(moved) >= 12) {
     let why = getSimTopCauses(sim, time.start + time.minutes * 60000).find(c => Math.sign(c.d) === Math.sign(moved))?.w;
     said.push((moved < 0 ? simT("Ton moral chute", "Your mood drops") : simT("Ton moral remonte", "Your mood lifts")) + (why ? simT(" : ", ": ") + why : "") + ".");

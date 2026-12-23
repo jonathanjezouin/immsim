@@ -55,7 +55,7 @@ function normalizeLifeSim(raw, hasStory) {
   for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = {name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits)};
   return {
     v: 1, on: raw ? !!r.on : !hasStory, legacy: !!r.legacy, wardrobe: !!r.wardrobe, started: !!r.started, level: simOneOf(r.level, Object.keys(SIM_LEVELS), "normal"),
-    heroPick: (Array.isArray(r.heroPick) ? r.heroPick : []).filter(simTrait).slice(0, 3),
+    heroPick: simCompatibleTraits((Array.isArray(r.heroPick) ? r.heroPick : []).filter(simTrait)).slice(0, 3),
     aimsPick: (Array.isArray(r.aimsPick) ? r.aimsPick : []).filter(simAimInfo).slice(0, 1),
     pool: Array.isArray(r.pool) ? [...new Set(r.pool)].filter(id => simTrait(id) && simTrait(id).family !== "drive") : null,
     needs,
@@ -108,9 +108,9 @@ function simRestore(sim, snap) {
 }
 
 // ── Drawing people ──
-// A trait that fits: accepted family, not already there, not the opposite of one already there.
+// A trait that fits: accepted family, not already there, not incompatible with one already there.
 function simDrawTrait(have, families, allowed) {
-  let ok = SIM_TRAITS.filter(t => families.includes(t.family) && (!allowed || allowed.includes(t.id)) && !have.some(id => id === t.id || id === t.opposite));
+  let ok = SIM_TRAITS.filter(t => families.includes(t.family) && (!allowed || allowed.includes(t.id)) && !have.some(id => id === t.id || simTraitsClash(id, t.id)));
   return ok.length ? simPick(ok).id : "";
 }
 
@@ -119,7 +119,7 @@ function simDrawHero(sim, hasOwnWords) {
   if(sim.started) return;
   let have = () => sim.hero.traits.map(t => t.id);
   let add = (id, state) => { if(id && !have().includes(id)) sim.hero.traits.push({id, state, clues: []}); };
-  for(let id of sim.heroPick) if(!have().includes(simTrait(id).opposite)) add(id, "known");
+  for(let id of sim.heroPick) if(!have().some(x => simTraitsClash(x, id))) add(id, "known");
   if(!hasOwnWords) while(have().length < 3) add(simDrawTrait(have(), ["temper", "social", "value"]), "known");
   let pool = sim.pool && sim.pool.length >= SIM_MIN_POOL ? sim.pool : null;
   let all = ["temper", "social", "value", "flaw"];
@@ -144,9 +144,9 @@ function simDrawNpc(sim, name, hint, t) {
   if(!key || sim.npcs[key]) return sim.npcs[key] || null;
   hint = hint || {};
   let ids = v => (Array.isArray(v) ? v : []).filter(simTrait);
-  let not = [...ids(hint.not), ...ids(hint.shown).map(id => simTrait(id).opposite)];
+  let shown = simCompatibleTraits(ids(hint.shown)).slice(0, 2);
+  let not = [...ids(hint.not), ...shown.flatMap(simClashesOf)];
   let npc = {name: simText(name, 60), gender: simOneOf(hint.gender, ["f", "m", "x"], ""), trust: [22, 38, 58, 74][Math.round(simNum(hint.close, 0, 3, 0))], traits: []};
-  let shown = ids(hint.shown).slice(0, 2);
   for(let family of ["temper", "social", "value", "drive", "flaw"]) {
     let seen = shown.find(id => simTrait(id).family === family);
     let allowed = SIM_TRAITS.map(x => x.id).filter(id => !not.includes(id));
@@ -472,7 +472,7 @@ function simSetStance(sim, id, stance) {
   if(!tr) return false;
   tr.stance = simOneOf(stance, ["accept", "fight"], "");
   sim.struggles = sim.struggles.filter(s => s.from !== id);
-  let to = simTrait(id).opposite || {fear_abandonment: "independence", fear_ridicule: "audacity", fear_failure: "optimism", jealousy: "generosity", guilt: "lenience", pride: "frankness", control: "trusting", fear_intimacy: "warmth"}[id];
+  let to = simTrait(id).opposite || SIM_WAY_OUT[id];
   if(tr.stance === "fight" && to) sim.struggles.push({from: id, to, stage: 0, points: 0, t: 0});
   return true;
 }
@@ -490,7 +490,8 @@ function simStruggleStep(sim, from, dir, t) {
   if(s.stage < SIM_STAGES.length - 1) return "stage";
   // Integrated: the new way replaces the old one.
   sim.struggles = sim.struggles.filter(x => x !== s);
-  sim.hero.traits = sim.hero.traits.filter(x => x.id !== s.from && x.id !== s.to);
+  sim.hero.traits = sim.hero.traits.filter(x => x.id !== s.from && x.id !== s.to && !simTraitsClash(x.id, s.to));
+  sim.struggles = sim.struggles.filter(x => sim.hero.traits.some(e => e.id === x.from));
   sim.hero.traits.push({id: s.to, state: "found", clues: [], stance: "accept"});
   simFeel(sim, "achievement", 3, simTraitName(s.to, sim.hero.gender).toLowerCase(), t);
   return "done";

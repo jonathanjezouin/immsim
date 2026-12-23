@@ -279,7 +279,7 @@ test("cards: everything shown is escaped, secrets are hidden until revealed, bot
     app.renderSimUi();
     assert.match(app.simCardsEl.innerHTML, /pickSimStart/);
     await app.turn("Rien.");
-    const secret = app.simTraitName(app.sim().hero.traits.find(t => t.state === "hidden").id);
+    const secret = app.simTraitName(app.sim().hero.traits.find(t => t.state === "hidden").id).replace(/[()]/g, "\\$&");
     for (const t of ["<Hero>", "<Cast>", "<Life>"]) {
       app.show(t);
       app.simUi = { hud: "sang", item: "h0", need: "sang" };
@@ -375,4 +375,47 @@ test("aspirations: one known, one hidden and true; older stories keep three; a c
   const before = app.getSimFulfilment(swap);
   Object.assign(swap.aims[0], { id: "love", real: true, progress: 0 });
   assert.ok(app.getSimFulfilment(swap) >= before);
+});
+
+test("incompatible traits: never together, whatever the way they arrive", async () => {
+  const app = loadApp(), clash = app.simTraitsClash;
+  const { traits, pairs } = require("vm").runInContext("({traits: SIM_TRAITS, pairs: [...SIM_CLASHES, ...Object.entries(SIM_WAY_OUT)]})", app);
+  for (const p of pairs) for (const id of p) assert.ok(app.simTrait(id), id);
+  for (const a of traits) for (const b of traits) assert.equal(clash(a.id, b.id), clash(b.id, a.id));
+  assert.ok(!traits.some(t => clash(t.id, t.id)) && !clash("warmth", "distrust"));
+  const coherent = l => { const ids = l.filter(x => !x.frontOf).map(x => x.id); assert.ok(!ids.some(a => ids.some(b => clash(a, b))), ids.join()); return ids.length; };
+  for (let i = 0; i < 400; i++) {
+    const sim = app.normalizeLifeSim({ on: true, heroPick: ["prudence", "audacity", "warmth"] });
+    assert.equal(J(sim.heroPick), J(["prudence", "warmth"]));
+    app.simDrawHero(sim, false);
+    assert.equal(coherent(sim.hero.traits), 5);
+    assert.equal(coherent(app.simDrawNpc(sim, "Léo", { shown: ["body_shame", "unashamed"] }, 0).traits), 5);
+  }
+
+  const known = ids => ids.map(id => ({ id, state: "known" }));
+  const page = (t, more) => startSim({ tabs: { ...TABS(), "<Hero>": "Nom : Maya\n  Traits : " + t }, sim: { started: true, ...more } });
+  let g = page("Prudente ; Franche ; Impulsive", { hero: { gender: "f", traits: [...known(["prudence", "frankness"]), { id: "composure", state: "hidden" }] } });
+  g.syncSimPagesByHand();
+  assert.match(g.page("<Hero>"), /Traits : Franche ; Impulsive$/m);
+  assert.match(g.notices.join(), /Prudente : retiré, incompatible avec Impulsive/);
+  g = page("Prudente ; Audacieuse", { hero: { gender: "f", traits: known(["prudence", "audacity"]) }, struggles: [{ from: "audacity", to: "prudence" }] });
+  g.syncSimPagesByHand();
+  assert.match(g.page("<Hero>"), /Traits : Prudente$/m, "older story");
+  assert.equal(g.sim().struggles.length, 0);
+  g.sim().heroPick = ["prudence"];
+  assert.equal((g.renderSimSetup(g.sim()).match(/value="audacity"/g) || []).length, 1, "only in the list of the trait itself");
+
+  // An NPC and their front are left alone.
+  g = startSim({ tabs: { ...TABS(), "<Cast>": "Léo : ami" }, sim: { started: true, npcs: { leo: { name: "Léo", traits: [{ id: "coldness", state: "found" }, { id: "warmth", state: "found", frontOf: "coldness" }] } } } });
+  g.syncSimPagesByHand(); g.syncSimPagesByHand();
+  assert.equal(g.sim().npcs.leo.traits.length, 2);
+});
+
+test("a struggle that is won: the old trait does not come back from the page", async () => {
+  const app = startSim({ tabs: { ...TABS(), "<Hero>": "Nom : Maya\n  Traits : Rancunière" }, sim: { started: true, hero: { gender: "f", traits: [{ id: "grudge", state: "known", stance: "fight" }] }, struggles: [{ from: "grudge", to: "lenience", stage: 0, points: 1 }] },
+    answers: [{ time: { minutes: 5 }, sim: { struggles: [{ id: "grudge", dir: 1, quote: "Maya pardonne" }] } }] });
+  app.sim().struggles[0].stage = require("vm").runInContext("SIM_STAGES.length", app) - 2;
+  await app.turn("Maya pardonne à Léo.");
+  assert.equal(J(app.sim().hero.traits.map(t => t.id)), J(["lenience"]));
+  assert.match(app.page("<Hero>"), /Traits : Indulgente/);
 });

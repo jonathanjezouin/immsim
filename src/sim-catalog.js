@@ -151,6 +151,18 @@ const SIM_EVENTS = [
 // Identity change: one step at a time (fr, en).
 const SIM_STAGES = [["curieux", "curious"], ["essaie en secret", "secretly trying"], ["intermittent", "intermittent"], ["à moitié assumé", "half-claimed"], ["public", "public"], ["intégré", "integrated"]];
 
+// What replaces a flaw that is fought successfully: having both at once makes no sense.
+const SIM_WAY_OUT = {fear_abandonment: "independence", fear_ridicule: "audacity", fear_failure: "optimism", jealousy: "generosity", guilt: "lenience", pride: "frankness", control: "trusting", fear_intimacy: "warmth", body_shame: "unashamed"};
+// Other pairs whose behaviours contradict each other. Mere tensions (warm but distrustful) stay possible.
+const SIM_CLASHES = [["prudence", "impulsiveness"], ["composure", "impulsiveness"], ["anxiety", "audacity"], ["anxiety", "optimism"], ["warmth", "indifference"], ["effacement", "rebellion"], ["effacement", "power"], ["effacement", "pride"], ["effacement", "control"],
+  ["casualness", "control"], ["careless_looks", "brands"], ["greed", "brands"], ["lenience", "revenge"], ["indifference", "guilt"], ["distrust", "dependence"], ["fear_abandonment", "freedom"]];
+function simTraitsClash(a, b) {
+  return simTrait(a)?.opposite === b || SIM_WAY_OUT[a] === b || SIM_WAY_OUT[b] === a || SIM_CLASHES.some(p => p.includes(a) && p.includes(b) && a !== b);
+}
+function simClashesOf(id) { return SIM_TRAITS.map(t => t.id).filter(x => simTraitsClash(id, x)); }
+// The first ones win.
+function simCompatibleTraits(ids) { return ids.reduce((kept, id) => kept.includes(id) || kept.some(k => simTraitsClash(k, id)) ? kept : [...kept, id], []); }
+
 function simTrait(id) { return SIM_TRAITS.find(t => t.id === id) || null; }
 // gender: "f", "m", or anything else when unknown
 function simTraitName(id, gender) { let t = simTrait(id); return t ? simT(gender === "f" ? t.frF : gender === "m" ? t.frM : t.fr, t.en) : ""; }
