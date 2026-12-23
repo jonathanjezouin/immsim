@@ -388,6 +388,8 @@ async function generateBibleSection(options) {
       if(result !== null) {
         let data = getNotebookDataForScope("bible");
         let tab = data.tabs.find(t => t.title === title);
+        result = placeTrackerLines(result, title, getBibleTrackers());
+        editor.value = result;
         tab.content = result;
         tab.lastEditedTime = Date.now();
         noteBibleTabChanged(tab, originalText);
@@ -477,8 +479,9 @@ function getBibleAutoUpdatePrompt() {
   return (getUiLanguage() === "fr" ? bibleAutoUpdatePromptFr : bibleAutoUpdatePrompt).evaluateItem;
 }
 
-function bibleSectionFormat(section) {
-  if (codeDebug) console.log("bibleSectionFormat");
+// The usual labels of a page. bibleSectionFormat (src/bible-trackers.js) adapts them to the tracking list.
+function bibleSectionBaseFormat(section) {
+  if (codeDebug) console.log("bibleSectionBaseFormat");
   let lines = [];
   let frMode = getUiLanguage() === "fr";
   if(frMode) {
@@ -584,9 +587,9 @@ function bibleSectionFormat(section) {
   
   lines = lines.filter(l => l); // filter out `null` lines
   let text = lines.join("\n")
-    .replace(/^### /gm, "    ") // 4 spaces
-    .replace(/^## /gm, "  ")    // 2 spaces
-    .replace(/^# /gm, "");      // 0 spaces (parent);
+    .replace(/^[ \t]*### /gm, "    ") // 4 spaces
+    .replace(/^[ \t]*## /gm, "  ")    // 2 spaces
+    .replace(/^[ \t]*# /gm, "");      // 0 spaces (parent);
   return text;
 }
 

@@ -110,6 +110,7 @@ function normalizeStoryData(data) {
     storySoFar: migratedBible.text,
     bibleCursors: migratedBible.cursors,
     bibleLastReading: normalizeBibleReading(data.bibleLastReading),
+    bibleTrackers: normalizeBibleTrackers(data.bibleTrackers),
     whatHappensNext: (data.whatHappensNext ?? ""),
     paragraphLimit,
     backgroundVisual: (data.backgroundVisual ?? ""),
@@ -216,6 +217,7 @@ function getCurrentStoryDataForStorage() {
     storyDrive: window.currentStoryDrive || null,
     bibleCursors: window.currentBibleCursors || {},
     bibleLastReading: window.lastBibleReading || null,
+    bibleTrackers: getBibleTrackers(),
     welcomeComplete: localStorage.welcomeComplete,
     shortcutButtons: JSON.parse(localStorage.shortcutButtons || "[]"),
   });

@@ -22,6 +22,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `summaries.js` | background summaries of long stories |
 | `bible.js` | Story Bible pages, read cursors, change notices, creation of an empty page |
 | `bible-reading.js` | how the bible follows the story: AI reports changes, the app checks and applies |
+| `bible-trackers.js` | tracking list: what the bible follows in each story |
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
 | `import-export.js` | loading a story, import, export, shared links |
@@ -71,6 +72,27 @@ To add a language: add a locale to `UI_I18N` in `src/i18n.js`, its bible
 vocabulary in `src/bible-lang.js`, add the
 `<option>`, and extend `getUiLanguage()`/`onUiLanguageSelectChange` (currently
 `fr` vs `en` only).
+
+## v2.7.0 — Tracking list: free choice, strict updates
+
+`src/bible-trackers.js`, « Suivi » / "Track" button. Each story has its own list
+(`bibleTrackers`, saved with it). A tracker = page + label + type + optional rule;
+its value stays a normal line of the page.
+
+- The usual fields are trackers too (`BIBLE_BASE_TRACKERS`) and can only be paused.
+  Paused: line kept, never changed by the AI nor by the clock. Name and Clock are
+  always kept.
+- Types: text, list, gauge (0-100 %, optional change per day), level (+/-1 per
+  report), amount. For numbers the AI reports a difference (`changes`), the app computes;
+  gauges and levels cannot be edited as text. Skills use one level line:
+  `Compétences : Cuisine 2 ; Épée 4`.
+- The reading refuses anything paused or with a label outside the list. World
+  and Plot entries, and items under a followed list, are free.
+- Filled by a sentence (AI call, validated by the app) or by hand. On <Cast> a tracker
+  gives one line per person. Adding a tracker turns on auto-update for its page.
+- Older stories: labels the player wrote on Hero, Cast, Outfit and Life join the
+  list by themselves (`auto`), pages are not modified.
+- `bibleSectionFormat()` = usual labels (`bibleSectionBaseFormat`) adapted to the list.
 
 ## v2.6.0 — The bible follows the story strictly
 

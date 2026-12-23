@@ -60,6 +60,7 @@ function refreshUiLanguageDynamicTexts() {
   try { updateLifeHud(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { renderStoryDriveModal(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { renderTrackersModal(""); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { renderNotepadTabs(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { renderMediaSelectOptions(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { updateFateUI(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }

@@ -86,12 +86,12 @@ function applyLifeClockTick(data, fromDate, toDate, sleeping) {
   if(lifeTab) {
     let content = (lifeTab.content || "").toString();
     let orig = content;
-    if(dateChanged && lifeLineValue(content, "Today") && !window.BibleLang.isNone(lifeLineValue(content, "Today"))) {
+    if(dateChanged && isBibleTracked("<Life>", "Today") && lifeLineValue(content, "Today") && !window.BibleLang.isNone(lifeLineValue(content, "Today"))) {
       let beforeToday = content;
       content = window.BibleLang.setLineValue(content, "Today", window.BibleLang.isFrenchLine(content, "Today") ? "aucun" : "none");
       if(content !== beforeToday) notes.push(_frTick ? "La ligne Aujourd'hui de la veille a été effacée (nouvelle date — elle est reconstruite depuis Emploi du temps à la prochaine mise à jour de <Vie>)" : "Yesterday's Today was cleared (new date — Today is rebuilt from Schedule on the next <Life> update)");
     }
-    let duties = lifeLineValue(content, "Duties");
+    let duties = isBibleTracked("<Life>", "Duties") && lifeLineValue(content, "Duties");
     if(duties) {
       let ticked = window.BibleLang.tickDuties(duties, toDate, window.BibleLang.isFrenchLine(content, "Duties"));
       if(ticked.changed) {
@@ -110,7 +110,7 @@ function applyLifeClockTick(data, fromDate, toDate, sleeping) {
   if(heroTab) {
     let content = (heroTab.content || "").toString();
     let orig = content;
-    let needs = lifeLineValue(content, "Needs");
+    let needs = isBibleTracked("<Hero>", "Needs") && lifeLineValue(content, "Needs");
     if(needs) {
       let tickedNeeds = tickNeedsValue(needs, elapsedH, sleeping, toDate.getTime());
       if(tickedNeeds.changed) {
@@ -119,7 +119,7 @@ function applyLifeClockTick(data, fromDate, toDate, sleeping) {
         if(content !== beforeNeeds) notes.push(_frTick ? (sleeping ? ("Besoins ajustés pour " + elapsedTxt + "h de sommeil (Énergie restaurée, Satiété/Hygiène en baisse)") : ("Besoins en décroissance pour " + elapsedTxt + "h éveillé (Énergie/Satiété/Hygiène en baisse)")) : (sleeping ? ("Needs ticked for " + elapsedTxt + "h of sleep (Energy restored, Food/Hygiene eased down)") : ("Needs decayed for " + elapsedTxt + "h awake (Energy/Food/Hygiene down)")));
       }
     }
-    let status = lifeLineValue(content, "Status");
+    let status = isBibleTracked("<Hero>", "Status") && lifeLineValue(content, "Status");
     if(status) {
       let tickedStatus = window.BibleLang.tickStatus(status, toDate, elapsedH, window.BibleLang.isFrenchLine(content, "Status"));
       if(tickedStatus.changed) {
@@ -134,6 +134,7 @@ function applyLifeClockTick(data, fromDate, toDate, sleeping) {
       changedTitles.push("<Hero>");
     }
   }
+  for(let title of tickBibleGauges(data, fromDate, toDate)) if(!changedTitles.includes(title)) changedTitles.push(title);
   return { changedTitles, notes };
 }
 
