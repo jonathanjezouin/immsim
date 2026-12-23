@@ -52,7 +52,7 @@ function normalizeLifeSim(raw, hasStory) {
   let traits = v => list(v).filter(x => simTrait(x.id)).map(normalizeSimEntry);
   let needs = list(r.needs).map(normalizeSimNeed).filter(n => n.name).slice(0, 12);
   let npcs = {};
-  for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = {name: simText(n.name, 60), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits)};
+  for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = {name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits)};
   return {
     v: 1, on: raw ? !!r.on : !hasStory, started: !!r.started, level: simOneOf(r.level, Object.keys(SIM_LEVELS), "normal"),
     heroPick: (Array.isArray(r.heroPick) ? r.heroPick : []).filter(simTrait).slice(0, 3),
@@ -61,7 +61,7 @@ function normalizeLifeSim(raw, hasStory) {
     needs,
     bonds: list(r.bonds).filter(b => simBondInfo(b.kind) && needs.some(n => n.id === b.need)).map(b => ({...normalizeSimEntry(b), maybe: !!b.maybe, active: b.active !== false})),
     projects: list(r.projects).map(p => ({id: simId(p.id) || "p" + Math.floor(Math.random() * 1e9).toString(36), name: simText(p.name, 60), sessions: Math.round(simNum(p.sessions, 1, 1000, 20)), done: Math.round(simNum(p.done, 0, 1000, 0)), last: Number(p.last) || 0, aim: simAimInfo(p.aim) ? p.aim : ""})).filter(p => p.name).slice(0, 6),
-    hero: {traits: traits(r.hero?.traits)},
+    hero: {gender: simOneOf(r.hero?.gender, ["f", "m", "x"], ""), traits: traits(r.hero?.traits)},
     aims: list(r.aims).filter(a => simAimInfo(a.id)).map(a => ({...normalizeSimEntry(a), real: a.real !== false, progress: simNum(a.progress, 0, 100, 0)})),
     npcs,
     mood: simNum(r.mood, 0, 100, 58), balance: simNum(r.balance, 0, 100, 52), will: simNum(r.will, 0, 100, 80), before: simNum(r.before, 0, 100, 58),
@@ -84,8 +84,9 @@ function simSnapshot(sim) {
 // Puts the live part back. What the player decided since (settings, stance on a trait) stays.
 function simRestore(sim, snap) {
   if(!snap || typeof snap !== "object") return;
-  let stances = sim.hero.traits.filter(t => t.stance), struggles = sim.struggles;
+  let stances = sim.hero.traits.filter(t => t.stance), struggles = sim.struggles, gender = sim.hero.gender;
   for(let k of SIM_LIVE) if(snap[k] !== undefined) sim[k] = simClone(snap[k]);
+  if(gender) sim.hero.gender = gender;
   for(let old of stances) {
     let t = sim.hero.traits.find(x => x.id === old.id && ["known", "found"].includes(x.state));
     if(!t) continue;
@@ -135,7 +136,7 @@ function simDrawNpc(sim, name, hint, t) {
   hint = hint || {};
   let ids = v => (Array.isArray(v) ? v : []).filter(simTrait);
   let not = [...ids(hint.not), ...ids(hint.shown).map(id => simTrait(id).opposite)];
-  let npc = {name: simText(name, 60), trust: [22, 38, 58, 74][Math.round(simNum(hint.close, 0, 3, 0))], traits: []};
+  let npc = {name: simText(name, 60), gender: simOneOf(hint.gender, ["f", "m", "x"], ""), trust: [22, 38, 58, 74][Math.round(simNum(hint.close, 0, 3, 0))], traits: []};
   let shown = ids(hint.shown).slice(0, 2);
   for(let family of ["temper", "social", "value", "drive", "flaw"]) {
     let seen = shown.find(id => simTrait(id).family === family);
@@ -479,7 +480,7 @@ function simStruggleStep(sim, from, dir, t) {
   sim.struggles = sim.struggles.filter(x => x !== s);
   sim.hero.traits = sim.hero.traits.filter(x => x.id !== s.from && x.id !== s.to);
   sim.hero.traits.push({id: s.to, state: "found", clues: [], stance: "accept"});
-  simFeel(sim, "achievement", 3, simTraitName(s.to).toLowerCase(), t);
+  simFeel(sim, "achievement", 3, simTraitName(s.to, sim.hero.gender).toLowerCase(), t);
   return "done";
 }
 
@@ -504,4 +505,15 @@ function getSimTrustWord(x) {
   let w = simT("Hostile,Distant,Prudent,Confiant,Proche,Intime", "Hostile,Distant,Careful,Trusting,Close,Intimate").split(",");
   return w[[12, 30, 45, 60, 78].filter(n => x >= n).length];
 }
-function getSimArrow(d) { return d <= -8 ? "↘↘" : d < -1.5 ? "↘" : d >= 8 ? "↗↗" : d > 1.5 ? "↗" : "→"; }
+// What just happened to the mood ("" = nothing much), and whether it will last.
+function getSimMoodMove(sim) {
+  let d = sim.mood - sim.before;
+  return d <= -8 ? simT("en forte baisse", "dropping fast") : d < -1.5 ? simT("en baisse", "going down") : d >= 8 ? simT("en forte hausse", "rising fast") : d > 1.5 ? simT("en hausse", "going up") : "";
+}
+function getSimMoodOutlook(sim) {
+  let gap = sim.balance - sim.mood;
+  if(sim.mood < 38 && sim.balance < 38) return simT("Ce n'est pas qu'un mauvais moment : c'est ta vie en général qui pèse. Attendre ne suffira pas.", "Not just a bad moment: your life in general weighs. Waiting will not be enough.");
+  if(gap >= 6) return simT("Un coup de mou : cela remontera de soi-même dans les prochains jours.", "A low moment: it will lift by itself in the coming days.");
+  if(gap <= -6) return simT("Un bon moment : l'effet passera peu à peu.", "A good moment: the effect will slowly fade.");
+  return simT("Ton niveau habituel ces temps-ci.", "Your usual level these days.");
+}

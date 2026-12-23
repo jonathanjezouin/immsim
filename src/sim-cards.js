@@ -85,6 +85,19 @@ function chooseSimStance(id, stance) {
   changeSimByHand(sim => simSetStance(sim, id, old === stance ? "" : stance));
 }
 
+function setSimHeroGender(g) { changeSimByHand(sim => { sim.hero.gender = simOneOf(g, ["f", "m", "x"], ""); }); }
+
+// Another known aspiration. If it was the hidden one, another is drawn in secret: nothing is given away.
+function changeSimAim(from, to) {
+  changeSimByHand(sim => {
+    let i = sim.aims.findIndex(a => a.id === from && a.state === "known"), old = sim.aims[i];
+    if(!old || !simAimInfo(to) || sim.aims.some(a => a.id === to && a.state !== "hidden")) return;
+    sim.aims[i] = {id: to, state: "known", real: old.doubt ? true : old.real, progress: 0, clues: []};
+    let secret = sim.aims.find(a => a.state === "hidden" && a.id === to);
+    if(secret) Object.assign(secret, {id: simPick(SIM_AIMS.filter(x => x.id !== from && !sim.aims.some(a => a.id === x.id))).id, progress: 0, clues: []});
+  });
+}
+
 // ── Needs form ──
 // "new" = the need being written. Nothing is filled in for the player.
 function getSimNeedDraft(id) { return id === "new" ? window.simNeedDraft || (window.simNeedDraft = {}) : getLifeSim().needs.find(n => n.id === id); }
@@ -180,18 +193,32 @@ function openSimSetup() {
   renderSimCards(true);
 }
 
+function beginSimStory() {
+  closeNotepadPanel();
+  continueStory({storyBegin: true});
+}
+
 // ── Pieces of HTML ──
 function simOptions(list, selected, empty) {
   return (empty !== undefined ? `<option value="">${escapeHtml(empty)}</option>` : "") + list.map(([v, l]) => `<option value="${v}"${String(v) === String(selected ?? "") ? " selected" : ""}>${escapeHtml(l)}</option>`).join("");
 }
 function simTraitChoices(filter) {
-  return Object.keys(SIM_FAMILIES).flatMap(f => SIM_TRAITS.filter(t => t.family === f && filter(t))).map(t => [t.id, simT(t.fr, t.en)]);
+  return Object.keys(SIM_FAMILIES).flatMap(f => SIM_TRAITS.filter(t => t.family === f && filter(t))).map(t => [t.id, simTraitName(t.id, getLifeSim().hero.gender)]);
 }
 
 function renderSimCauses(sim, now) {
   let list = getSimTopCauses(sim, now);
   if(!list.length) return `<div class="simNote">${simT("Rien ne pèse ni ne porte particulièrement en ce moment.", "Nothing weighs or lifts in particular right now.")}</div>`;
-  return `<ul class="simCauses">${list.map(c => `<li>${getSimArrow(c.d === 0 ? 0 : c.d < 0 ? Math.min(c.d, -2) : Math.max(c.d, 2))} ${escapeHtml(c.w)}</li>`).join("")}</ul>`;
+  let row = (label, causes) => causes.length ? `<div class="simLine"><span>${label}</span> ${causes.map(c => escapeHtml(c.w)).join(", ")}</div>` : "";
+  return row(simT("Ce qui pèse :", "What weighs:"), list.filter(c => c.d < 0)) + row(simT("Ce qui te porte :", "What lifts you:"), list.filter(c => c.d > 0));
+}
+
+// A gauge with its level in words, what it is, and what moves it.
+function renderSimGauge(label, value, word, note, crit = 26, low = 48) {
+  return `<div class="simGauge"><div><span>${label}</span>${renderSimBar(value, crit, low)}<b>${word}</b></div><div class="simNote">${note}</div></div>`;
+}
+function renderSimBar(value, crit, low) {
+  return `<span class="simBar ${value < crit ? "isCritical" : value < low ? "isLow" : ""}"><span style="width:${Math.max(3, Math.round(value))}%"></span></span>`;
 }
 
 function renderSimNeedBar(need, value) {
@@ -206,7 +233,7 @@ function renderSimChips(list, prefix) {
   let open = getSimUi().item;
   let chips = list.map((x, i) => {
     let key = prefix + i, seen = x.state === "known" || x.state === "found", label = seen ? x.name : x.state === "suspected" ? x.name + " ?" : window.simRevealed ? x.name : "?";
-    return `<button class="simChip ${{suspected: "isSuspected", hidden: "isHiddenTrait"}[x.state] || ""}${open === key ? " isOpen" : ""}" aria-expanded="${open === key}" onclick="openSimItem('${key}')">${escapeHtml(label)}${x.mark ? " " + x.mark : ""}</button>`;
+    return `<button class="simChip ${{suspected: "isSuspected", hidden: "isHiddenTrait"}[x.state] || ""}${open === key ? " isOpen" : ""}" aria-expanded="${open === key}" title="${escapeHtml(label === "?" ? simT("Encore inconnu", "Still unknown") : x.def)}" onclick="openSimItem('${key}')">${escapeHtml(label)}${x.mark ? " " + x.mark : ""}</button>`;
   }).join("");
   let i = list.findIndex((x, k) => prefix + k === open), x = list[i], detail = "";
   if(x) {
@@ -217,14 +244,15 @@ function renderSimChips(list, prefix) {
   return `<div class="simChips">${chips}</div>${detail}`;
 }
 
-function describeSimTrait(x, hero) {
+function describeSimTrait(x, hero, gender) {
+  gender = hero ? hero.hero.gender : gender;
   let fight = hero && ["known", "found"].includes(x.state) && hero.struggles.find(s => s.from === x.id);
   let extra = "";
   if(hero && ["known", "found"].includes(x.state)) {
     extra = `<div class="simButtons"><button class="btn${x.stance === "accept" ? " isOn" : ""}" onclick="chooseSimStance('${x.id}','accept')">${simT("L'assumer", "Accept it")}</button><button class="btn${x.stance === "fight" ? " isOn" : ""}" onclick="chooseSimStance('${x.id}','fight')">${simT("Lutter contre", "Fight it")}</button></div>
-      <div class="simNote">${fight ? `${escapeHtml(simTraitName(fight.from))} → ${escapeHtml(simTraitName(fight.to))} : ${simT(...SIM_STAGES[fight.stage])}` : simT("Assumer en réduit le poids. Lutter ouvre une longue évolution, avec des rechutes.", "Accepting lightens it. Fighting opens a long change, with relapses.")}</div>`;
+      <div class="simNote">${fight ? `${escapeHtml(simTraitName(fight.from, gender))} → ${escapeHtml(simTraitName(fight.to, gender))} : ${simT(...SIM_STAGES[fight.stage])}` : simT("Assumer en réduit le poids. Lutter ouvre une longue évolution, avec des rechutes.", "Accepting lightens it. Fighting opens a long change, with relapses.")}</div>`;
   }
-  return {...x, name: simTraitName(x.id), def: simTraitDef(x.id), extra, mark: x.stance === "accept" ? "✓" : fight ? "⚔" : ""};
+  return {...x, name: simTraitName(x.id, gender), def: simTraitDef(x.id), extra, mark: x.stance === "accept" ? "✓" : fight ? "⚔" : ""};
 }
 
 // Remaining lines of a page: the card shows the bible, it does not replace it.
@@ -279,15 +307,17 @@ function renderSimNeedForm(id) {
 
 // ── Hero ──
 function renderSimSetup(sim) {
-  let pick = (list, count, choices, label) => `<div class="simButtons">${Array.from({length: count}, (_, i) => `<select aria-label="${label} ${i + 1}" onchange="pickSimStart('${list}',${i},this.value)">${simOptions(choices, sim[list][i], simT("🎲 au hasard", "🎲 random"))}</select>`).join("")}</div>`;
-  return `<section><h4>${simT("Avant de commencer", "Before starting")}</h4>
-    <div class="simNote">${simT("Trois traits connus et deux aspirations. Deux traits et une aspiration resteront cachés : l'histoire te les fera découvrir.", "Three known traits and two aspirations. Two traits and one aspiration will stay hidden: the story will let you discover them.")}</div>
-    ${pick("heroPick", 3, simTraitChoices(t => t.family !== "drive" && t.family !== "flaw"), simT("Trait", "Trait"))}
-    ${pick("aimsPick", 2, SIM_AIMS.map(a => [a.id, simT(a.fr, a.en)]), simT("Aspiration", "Aspiration"))}
+  let pick = (list, count, choices, label, def) => `<b>${label}</b>${Array.from({length: count}, (_, i) => `<select class="simWide" aria-label="${label} ${i + 1}" onchange="pickSimStart('${list}',${i},this.value)">${simOptions(choices, sim[list][i], simT("🎲 au hasard", "🎲 random"))}</select>${sim[list][i] ? `<div class="simNote">${escapeHtml(def(sim[list][i]))}</div>` : ""}`).join("")}`;
+  let fresh = !(storySoFarEl.value || "").trim();
+  return `<section><h4>${simT("Préparer mon héros (facultatif)", "Prepare my hero (optional)")}</h4>
+    <div class="simNote">${simT("L'histoire s'écrit sur la page principale ; ici, tu peux préciser qui est ton héros. Tout ce que tu laisses est tiré au sort, ou déduit de ta présentation. Deux traits et une aspiration de plus resteront cachés, à découvrir en jouant. Les besoins, plus bas, s'ajoutent quand tu veux.", "The story is written on the main page; here you may specify who your hero is. Whatever you leave is drawn at random, or taken from your overview. Two more traits and one aspiration stay hidden, to be discovered by playing. Needs, below, can be added at any time.")}</div>
+    ${fresh ? `<div class="simButtons"><button class="btn" onclick="beginSimStory()">${simT("▶ Commencer l'histoire", "▶ Begin the story")}</button></div>` : ""}
+    ${pick("heroPick", 3, simTraitChoices(t => t.family !== "drive" && t.family !== "flaw"), simT("Traits connus", "Known traits"), simTraitDef)}
+    ${pick("aimsPick", 2, SIM_AIMS.map(a => [a.id, simT(a.fr, a.en)]), simT("Aspirations", "Aspirations"), id => simT(simAimInfo(id).defFr, simAimInfo(id).defEn))}
     <details${getSimUi().setup ? " open" : ""} ontoggle="getSimUi().setup=this.open"><summary>${simT("🎲 Traits cachés acceptés", "🎲 Accepted hidden traits")} (${sim.pool ? sim.pool.length : SIM_TRAITS.filter(t => t.family !== "drive").length})</summary>
       ${sim.pool && sim.pool.length < SIM_MIN_POOL ? `<div class="simNote isWarning">${simT(`Coche au moins ${SIM_MIN_POOL} traits, sinon tous sont possibles.`, `Tick at least ${SIM_MIN_POOL} traits, else all are possible.`)}</div>` : ""}
       <div class="simButtons"><button class="btn" onclick="setSimPool('all',true)">${simT("Tous", "All")}</button><button class="btn" onclick="setSimPool('all',false)">${simT("Aucun", "None")}</button></div>
-      ${Object.keys(SIM_FAMILIES).filter(f => f !== "drive").map(f => `<b>${simT(...SIM_FAMILIES[f])}</b><div class="simPool">${SIM_TRAITS.filter(t => t.family === f).map(t => `<label title="${escapeHtml(simT(t.defFr, t.defEn))}"><input type="checkbox"${!sim.pool || sim.pool.includes(t.id) ? " checked" : ""} onchange="setSimPool('${t.id}',this.checked)"> ${escapeHtml(simT(t.fr, t.en))}</label>`).join("")}</div>`).join("")}
+      ${Object.keys(SIM_FAMILIES).filter(f => f !== "drive").map(f => `<b>${simT(...SIM_FAMILIES[f])}</b><div class="simPool">${SIM_TRAITS.filter(t => t.family === f).map(t => `<label title="${escapeHtml(simT(t.defFr, t.defEn))}"><input type="checkbox"${!sim.pool || sim.pool.includes(t.id) ? " checked" : ""} onchange="setSimPool('${t.id}',this.checked)"> ${escapeHtml(simTraitName(t.id, sim.hero.gender))}</label>`).join("")}</div>`).join("")}
     </details></section>`;
 }
 
@@ -297,14 +327,17 @@ function renderSimHeroCard(content) {
   if(name) html.push(`<h3>${escapeHtml(name)}</h3>${look ? `<div class="simNote">${escapeHtml(look)}</div>` : ""}`);
   if(!sim.started) html.push(renderSimSetup(sim));
   else {
-    html.push(`<section><h4>${simT("Comment ça va", "How it goes")}</h4><div class="simWords"><span>${simT("Moral", "Mood")} <b>${getSimMoodWord(sim.mood)} ${getSimArrow(sim.mood - sim.before)}</b></span><span>${simT("Volonté", "Willpower")} <b>${getSimWillWord(sim.will)}</b></span></div>
-      <div class="simWords"><span><b>${getSimBalanceWord(sim.balance)}</b></span><span><b>${getSimFulfilmentWord(getSimFulfilment(sim))}</b></span></div>${renderSimCauses(sim, now)}</section>`);
+    html.push(`<section><h4>${simT("Comment ça va", "How it goes")}</h4>
+      ${renderSimGauge(simT("Moral", "Mood"), sim.mood, getSimMoodWord(sim.mood) + (getSimMoodMove(sim) ? ", " + getSimMoodMove(sim) : ""), getSimMoodOutlook(sim))}${renderSimCauses(sim, now)}
+      ${renderSimGauge(simT("Volonté", "Willpower"), sim.will, getSimWillWord(sim.will), simT("Ta réserve pour faire ce qui te coûte. Le sommeil la remplit.", "Your reserve for doing what is hard. Sleep refills it."))}
+      ${renderSimGauge(simT("Équilibre", "Balance"), sim.balance, getSimBalanceWord(sim.balance), simT("Ta vie en général. Bouge sur des semaines : besoins, tâches, dettes, proches. Le moral y revient toujours.", "Your life in general. Moves over weeks: needs, duties, debts, close ones. Mood always returns to it."))}
+      ${renderSimGauge(simT("Plénitude", "Fulfilment"), getSimFulfilment(sim), getSimFulfilmentWord(getSimFulfilment(sim)), simT("Ton but à long terme. Bouge sur des mois, quand tu avances vers tes vraies aspirations.", "Your long-term goal. Moves over months, as you advance toward your true aspirations."), 0, 0)}</section>`);
     let own = readSimTraitsLine(lifeLineValue(content, "Traits")).own;
-    html.push(`<section><h4>${simT("Traits", "Traits")} <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button></h4>${own.length ? `<div class="simLine">${escapeHtml(own.join(" ; "))}</div>` : ""}${renderSimChips(sortSimTraits(sim.hero.traits).map(t => describeSimTrait(t, sim)), "h")}</section>`);
-    html.push(`<section><h4>${simT("Ce qui pourrait te rendre heureux", "What could make you happy")}</h4>${renderSimChips(sim.aims.map(a => {
+    html.push(`<section><h4>${simT("Traits", "Traits")} <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button><select class="simSmall" aria-label="${simT("Accord des mots", "Gender")}" onchange="setSimHeroGender(this.value)">${simOptions([["f", simT("au féminin", "she")], ["m", simT("au masculin", "he")], ["x", simT("neutre", "they")]], sim.hero.gender, simT("accord ?", "gender?"))}</select></h4><div class="simNote">${simT("Touche un trait pour son explication. Les « ? » se découvrent en jouant.", "Tap a trait for its explanation. Each \"?\" is discovered by playing.")}</div>${own.length ? `<div class="simLine">${escapeHtml(own.join(" ; "))}</div>` : ""}${renderSimChips(sortSimTraits(sim.hero.traits).map(t => describeSimTrait(t, sim)), "h")}</section>`);
+    html.push(`<section><h4>${simT("Aspirations", "Aspirations")}</h4><div class="simNote">${simT("Ce que ton héros veut faire de sa vie. S'en approcher remplit la plénitude. Deux sont choisies par toi ou tirées au sort : touche-les pour en changer. L'une peut se révéler décevante ; la troisième reste à découvrir.", "What your hero wants from life. Getting closer fills fulfilment. Two are chosen by you or drawn at random: tap one to change it. One may prove disappointing; the third is to be discovered.")}</div>${renderSimChips(sim.aims.map(a => {
       let felt = a.doubt === 2 || (window.simRevealed && !a.real) ? simT("Ce n'est pas ce qui te rend heureux.", "This is not what makes you happy.") : a.doubt ? simT("Tu espérais ressentir davantage.", "You hoped to feel more.") : getSimBand(a.progress, [3, 20, 50, 80], simT("Pas encore commencé.|Les premiers pas.|Cela prend forme.|Tu y es presque.|Accompli.", "Not started.|First steps.|Taking shape.|Almost there.|Accomplished.").split("|"));
       let visible = a.state !== "hidden" || window.simRevealed;
-      return {...a, name: simAimName(a.id), def: simT(simAimInfo(a.id).defFr, simAimInfo(a.id).defEn), extra: visible ? `<div class="simNote">${felt}</div>` : "", mark: a.doubt === 2 ? "✕" : ""};
+      return {...a, name: simAimName(a.id), def: simT(simAimInfo(a.id).defFr, simAimInfo(a.id).defEn), extra: visible ? `<div class="simNote">${felt}</div>${a.state === "known" ? `<select aria-label="${simT("Changer d'aspiration", "Change aspiration")}" onchange="changeSimAim('${a.id}',this.value)">${simOptions(SIM_AIMS.filter(x => !sim.aims.some(y => y.id === x.id && y.state !== "hidden")).map(x => [x.id, simT(x.fr, x.en) + " : " + simT(x.defFr, x.defEn)]), "", simT("Changer (repart de zéro)…", "Change (starts from zero)…"))}</select>` : ""}` : "", mark: a.doubt === 2 ? "✕" : ""};
     }), "a")}</section>`);
   }
   // Needs
@@ -337,7 +370,7 @@ function renderSimCastCard(content) {
     let npc = sim.npcs[simNpcKey(b.name)], own = lines.slice(b.from, b.to), traits = own.find(l => canonicalBibleLabel(splitBibleLine(l).label) === "Traits");
     let first = splitBibleLine(own[0]), rest = canonicalBibleLabel(first.label) === "Name" ? own.slice(1) : first.label && first.value ? [first.value, ...own.slice(1)] : first.label ? own.slice(1) : own;
     let free = readSimTraitsLine(traits ? splitBibleLine(traits).value : "").own;
-    let shown = npc ? sortSimTraits(npc.traits).filter(t => !t.frontOf || t.state !== "hidden" || window.simRevealed).map(t => { let d = describeSimTrait(t, null); return t.frontOf && (window.simRevealed || npc.traits.some(x => x.id === t.frontOf && x.state === "found")) ? {...d, mark: "🎭"} : d; }) : [];
+    let shown = npc ? sortSimTraits(npc.traits).filter(t => !t.frontOf || t.state !== "hidden" || window.simRevealed).map(t => { let d = describeSimTrait(t, null, npc.gender); return t.frontOf && (window.simRevealed || npc.traits.some(x => x.id === t.frontOf && x.state === "found")) ? {...d, mark: "🎭"} : d; }) : [];
     return `<section><h4>${escapeHtml(b.name)}${npc ? ` <span class="simTag">${getSimTrustWord(npc.trust)}</span>` : ""}${i === 0 ? ` <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button>` : ""}</h4>
       ${renderSimLines(rest, ["Traits"])}${free.length ? `<div class="simLine">${escapeHtml(free.join(" ; "))}</div>` : ""}${renderSimChips(shown, "n" + i + "_")}</section>`;
   }).join("");
@@ -393,10 +426,10 @@ function renderSimHud() {
   if(!simOn() || !sim.started) { simHudEl.hidden = true; return; }
   let values = getSimHeroValues(getSimTab(data, "<Hero>")?.content), open = getSimUi().hud, now = getSimNow(data);
   let chip = (id, html) => `<button class="simHudBtn${open === id ? " isOpen" : ""}" aria-expanded="${open === id}" onclick="toggleSimHud('${id}')">${html}</button>`;
-  let html = chip("mood", `<b>${getSimMoodWord(sim.mood)}</b> ${getSimArrow(sim.mood - sim.before)}`) + chip("will", `${simT("Volonté", "Willpower")} : ${getSimWillWord(sim.will).toLowerCase()}`)
+  let html = chip("mood", `${simT("Moral", "Mood")} ${renderSimBar(sim.mood, 26, 48)} <span><b>${getSimMoodWord(sim.mood)}</b>${getSimMoodMove(sim) ? ", " + getSimMoodMove(sim) : ""}</span>`) + chip("will", `${simT("Volonté", "Willpower")} : ${getSimWillWord(sim.will).toLowerCase()}`)
     + sim.needs.map(n => chip(n.id, `${escapeHtml(n.name)} ${renderSimNeedBar(n, values[n.id])}`)).join("");
   let need = sim.needs.find(n => n.id === open), detail = "";
-  if(open === "mood") detail = renderSimCauses(sim, now);
+  if(open === "mood") detail = `<div class="simNote">${getSimMoodOutlook(sim)}</div>${renderSimCauses(sim, now)}`;
   if(open === "will") detail = `<div class="simNote">${simT("Elle s'use quand tu fais ce qui te coûte. Elle revient avec le sommeil et un bon moral ; un corps qui manque de tout la ronge.", "It wears out when you do what is hard for you. It returns with sleep and a good mood; a body lacking everything eats it away.")}</div>`;
   if(need) {
     let v = values[need.id] ?? need.start, h = v / (100 / need.hours), at = Math.max(0, (v - need.low) / (100 / need.hours));
@@ -415,7 +448,9 @@ function renderSimSettings() {
   if(typeof simSettingsEl === "undefined") return;
   let sim = getLifeSim();
   simSetupBtn.hidden = !simOn() || sim.started;
-  simSetupBtn.textContent = simT("🎭 Préparer mon héros", "🎭 Prepare my hero");
+  simSetupBtn.textContent = simT("🎭 Préparer mon héros (facultatif)", "🎭 Prepare my hero (optional)");
+  simSetupHintEl.hidden = simSetupBtn.hidden;
+  simSetupHintEl.textContent = simT("Écris ton idée ci-dessus et commence : le héros et sa vie se créent tout seuls.", "Write your idea above and begin: the hero and their life are created by themselves.");
   if(simSettingsEl.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
   simSettingsEl.innerHTML = `<div class="modalSectionTitle">${simT("Simulation de vie", "Life simulation")}</div>
     <label><input type="checkbox"${sim.on ? " checked" : ""} onchange="setSimEnabled(this.checked)"> ${simT("Besoins, moral, traits cachés, monde exigeant", "Needs, mood, hidden traits, demanding world")}</label>

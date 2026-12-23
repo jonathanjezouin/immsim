@@ -11,61 +11,66 @@ const SIM_NATURES = ["none", "social", "conflict", "routine", "risk", "body", "s
 // What an action asks of someone. "open" of a trait: trust points added (or removed) for that request.
 const SIM_ASKS = ["none", "favor", "money", "secret", "intimacy", "forgive", "follow"];
 
-// id | family | opposite | fr | en | behaviour fr | behaviour en | bent | open
+// id | family | opposite | fr (masculine|feminine) | en | names before v2.9.1 (still read on pages) | behaviour fr | behaviour en | bent | open
 const SIM_TRAITS = [
-  ["prudence", "temper", "audacity", "Prudence", "Caution", "pèse les risques, vérifie, renonce plutôt que parier", "weighs risks, checks, gives up rather than gamble", {risk: 2, routine: -1}, {follow: -10}],
-  ["audacity", "temper", "prudence", "Audace", "Boldness", "tente sa chance vite, s'ennuie quand rien n'est en jeu", "takes chances early, is bored when nothing is at stake", {risk: -2, routine: 1}, {follow: 10}],
-  ["patience", "temper", "impulsiveness", "Patience", "Patience", "attend le bon moment, supporte les lenteurs", "waits for the right moment, bears slowness", {restraint: -2, study: -1}, {forgive: 5}],
-  ["impulsiveness", "temper", "patience", "Impulsivité", "Impulsiveness", "agit ou répond avant de réfléchir, regrette ensuite", "acts or answers before thinking, regrets later", {restraint: 2, risk: -1}, {secret: 5}],
-  ["composure", "temper", "anxiety", "Sang-froid", "Composure", "reste lucide sous pression, montre peu ses émotions", "stays clear-headed under pressure, shows little emotion", {conflict: -1, risk: -1}, {}],
-  ["anxiety", "temper", "composure", "Anxiété", "Anxiety", "imagine le pire, prépare trop, évite l'imprévu", "imagines the worst, over-prepares, avoids surprises", {social: 1, conflict: 1, risk: 1}, {follow: -10}],
-  ["discipline", "temper", "casualness", "Discipline", "Discipline", "tient ses engagements même sans envie", "keeps commitments even without wanting to", {routine: -2, study: -1}, {}],
-  ["casualness", "temper", "discipline", "Désinvolture", "Casualness", "remet à plus tard, prend les obligations à la légère", "puts things off, takes obligations lightly", {routine: 2, study: 1}, {favor: 5}],
-  ["curiosity", "temper", "habit", "Curiosité", "Curiosity", "pose des questions, s'écarte du chemin prévu", "asks questions, strays from the planned path", {study: -2, routine: 1}, {follow: 10}],
-  ["habit", "temper", "curiosity", "Attachement aux habitudes", "Attachment to habits", "protège ses rituels, résiste au changement", "protects rituals, resists change", {routine: -1, risk: 1, study: 1}, {follow: -10}],
-  ["optimism", "temper", "pessimism", "Optimisme", "Optimism", "s'attend au mieux, se relève vite, néglige les signaux d'alerte", "expects the best, recovers fast, overlooks warnings", {risk: -1}, {forgive: 10}],
-  ["pessimism", "temper", "optimism", "Pessimisme", "Pessimism", "s'attend à l'échec, prévoit les ennuis, décourage les élans", "expects failure, foresees trouble, dampens enthusiasm", {risk: 1, social: 1}, {follow: -10}],
+  ["prudence", "temper", "audacity", "Prudent|Prudente", "Cautious", "Prudence|Caution", "pèse les risques, vérifie, renonce plutôt que parier", "weighs risks, checks, gives up rather than gamble", {risk: 2, routine: -1}, {follow: -10}],
+  ["audacity", "temper", "prudence", "Audacieux|Audacieuse", "Bold", "Audace|Boldness", "tente sa chance vite, s'ennuie quand rien n'est en jeu", "takes chances early, is bored when nothing is at stake", {risk: -2, routine: 1}, {follow: 10}],
+  ["patience", "temper", "impulsiveness", "Patient|Patiente", "Patient", "Patience|Patience", "attend le bon moment, supporte les lenteurs", "waits for the right moment, bears slowness", {restraint: -2, study: -1}, {forgive: 5}],
+  ["impulsiveness", "temper", "patience", "Impulsif|Impulsive", "Impulsive", "Impulsivité|Impulsiveness", "agit ou répond avant de réfléchir, regrette ensuite", "acts or answers before thinking, regrets later", {restraint: 2, risk: -1}, {secret: 5}],
+  ["composure", "temper", "anxiety", "Garde son sang-froid", "Cool-headed", "Sang-froid|Composure", "reste lucide sous pression, montre peu ses émotions", "stays clear-headed under pressure, shows little emotion", {conflict: -1, risk: -1}, {}],
+  ["anxiety", "temper", "composure", "Anxieux|Anxieuse", "Anxious", "Anxiété|Anxiety", "imagine le pire, prépare trop, évite l'imprévu", "imagines the worst, over-prepares, avoids surprises", {social: 1, conflict: 1, risk: 1}, {follow: -10}],
+  ["discipline", "temper", "casualness", "Discipliné|Disciplinée", "Disciplined", "Discipline|Discipline", "tient ses engagements même sans envie", "keeps commitments even without wanting to", {routine: -2, study: -1}, {}],
+  ["casualness", "temper", "discipline", "Désinvolte", "Careless", "Désinvolture|Casualness", "remet à plus tard, prend les obligations à la légère", "puts things off, takes obligations lightly", {routine: 2, study: 1}, {favor: 5}],
+  ["curiosity", "temper", "habit", "Curieux|Curieuse", "Curious", "Curiosité|Curiosity", "pose des questions, s'écarte du chemin prévu", "asks questions, strays from the planned path", {study: -2, routine: 1}, {follow: 10}],
+  ["habit", "temper", "curiosity", "Attaché à ses habitudes|Attachée à ses habitudes", "Set in their ways", "Attachement aux habitudes|Attachment to habits", "protège ses rituels, résiste au changement", "protects rituals, resists change", {routine: -1, risk: 1, study: 1}, {follow: -10}],
+  ["optimism", "temper", "pessimism", "Optimiste", "Optimistic", "Optimisme|Optimism", "s'attend au mieux, se relève vite, néglige les signaux d'alerte", "expects the best, recovers fast, overlooks warnings", {risk: -1}, {forgive: 10}],
+  ["pessimism", "temper", "optimism", "Pessimiste", "Pessimistic", "Pessimisme|Pessimism", "s'attend à l'échec, prévoit les ennuis, décourage les élans", "expects failure, foresees trouble, dampens enthusiasm", {risk: 1, social: 1}, {follow: -10}],
 
-  ["warmth", "social", "coldness", "Chaleur", "Warmth", "va vers les autres, met à l'aise, touche et complimente", "goes toward others, puts them at ease, touches and praises", {social: -1, intimacy: -1}, {favor: 10, intimacy: 5}],
-  ["coldness", "social", "warmth", "Froideur", "Coldness", "garde ses distances, répond court, décourage les confidences", "keeps a distance, answers briefly, discourages confidences", {social: 1, intimacy: 1}, {favor: -5, intimacy: -15}],
-  ["distrust", "social", "trusting", "Méfiance", "Distrust", "cherche l'intention cachée, teste les gens, révèle peu", "looks for hidden motives, tests people, reveals little", {intimacy: 2, social: 1}, {secret: -20, money: -10, follow: -10}],
-  ["trusting", "social", "distrust", "Confiance facile", "Easy trust", "croit sur parole, se confie tôt, se fait parfois avoir", "takes people at their word, confides early, is sometimes fooled", {intimacy: -1, social: -1}, {secret: 20, money: 10, follow: 10}],
-  ["dominance", "social", "effacement", "Domination", "Dominance", "décide pour les autres, coupe la parole, supporte mal un refus", "decides for others, interrupts, takes refusal badly", {conflict: -2}, {follow: -20}],
-  ["effacement", "social", "dominance", "Effacement", "Self-effacement", "cède, minimise ses besoins, laisse les autres choisir", "yields, plays down own needs, lets others choose", {conflict: 2, social: 1}, {favor: 15, follow: 15}],
-  ["frankness", "social", "secrecy", "Franchise", "Frankness", "dit ce qui fâche, déteste les faux-semblants", "says what displeases, hates pretence", {conflict: -1, intimacy: -1}, {secret: 10}],
-  ["secrecy", "social", "frankness", "Dissimulation", "Concealment", "esquive, omet, ment par confort ou par calcul", "dodges, omits, lies for comfort or gain", {intimacy: 1, conflict: 1}, {secret: -20}],
-  ["empathy", "social", "indifference", "Empathie", "Empathy", "sent le malaise des autres et change ses plans pour eux", "senses others' unease and changes plans for them", {conflict: 1, social: -1}, {favor: 15, forgive: 10}],
-  ["indifference", "social", "empathy", "Indifférence", "Indifference", "ne remarque pas ou ne relève pas la peine des autres", "does not notice or address other people's pain", {conflict: -1}, {favor: -15}],
-  ["independence", "social", "dependence", "Indépendance", "Independence", "refuse l'aide, protège son espace, décide sans prévenir", "refuses help, protects own space, decides without telling", {intimacy: 1, study: -1}, {follow: -15, intimacy: -5}],
-  ["dependence", "social", "independence", "Dépendance affective", "Emotional dependence", "a besoin d'être rassuré, s'accroche, craint le silence", "needs reassurance, clings, fears silence", {conflict: 1, intimacy: -1}, {intimacy: 15, favor: 10}],
+  ["warmth", "social", "coldness", "Chaleureux|Chaleureuse", "Warm", "Chaleur|Warmth", "va vers les autres, met à l'aise, touche et complimente", "goes toward others, puts them at ease, touches and praises", {social: -1, intimacy: -1}, {favor: 10, intimacy: 5}],
+  ["coldness", "social", "warmth", "Froid|Froide", "Cold", "Froideur|Coldness", "garde ses distances, répond court, décourage les confidences", "keeps a distance, answers briefly, discourages confidences", {social: 1, intimacy: 1}, {favor: -5, intimacy: -15}],
+  ["distrust", "social", "trusting", "Méfiant|Méfiante", "Distrustful", "Méfiance|Distrust", "cherche l'intention cachée, teste les gens, révèle peu", "looks for hidden motives, tests people, reveals little", {intimacy: 2, social: 1}, {secret: -20, money: -10, follow: -10}],
+  ["trusting", "social", "distrust", "Fait vite confiance", "Quick to trust", "Confiance facile|Easy trust", "croit sur parole, se confie tôt, se fait parfois avoir", "takes people at their word, confides early, is sometimes fooled", {intimacy: -1, social: -1}, {secret: 20, money: 10, follow: 10}],
+  ["dominance", "social", "effacement", "Dominateur|Dominatrice", "Domineering", "Domination|Dominance", "décide pour les autres, coupe la parole, supporte mal un refus", "decides for others, interrupts, takes refusal badly", {conflict: -2}, {follow: -20}],
+  ["effacement", "social", "dominance", "Effacé|Effacée", "Self-effacing", "Effacement|Self-effacement", "cède, minimise ses besoins, laisse les autres choisir", "yields, plays down own needs, lets others choose", {conflict: 2, social: 1}, {favor: 15, follow: 15}],
+  ["frankness", "social", "secrecy", "Franc|Franche", "Frank", "Franchise|Frankness", "dit ce qui fâche, déteste les faux-semblants", "says what displeases, hates pretence", {conflict: -1, intimacy: -1}, {secret: 10}],
+  ["secrecy", "social", "frankness", "Dissimulateur|Dissimulatrice", "Secretive", "Dissimulation|Concealment", "esquive, omet, ment par confort ou par calcul", "dodges, omits, lies for comfort or gain", {intimacy: 1, conflict: 1}, {secret: -20}],
+  ["empathy", "social", "indifference", "Empathique", "Empathetic", "Empathie|Empathy", "sent le malaise des autres et change ses plans pour eux", "senses others' unease and changes plans for them", {conflict: 1, social: -1}, {favor: 15, forgive: 10}],
+  ["indifference", "social", "empathy", "Indifférent aux autres|Indifférente aux autres", "Indifferent to others", "Indifférence|Indifference", "ne remarque pas ou ne relève pas la peine des autres", "does not notice or address other people's pain", {conflict: -1}, {favor: -15}],
+  ["independence", "social", "dependence", "Indépendant|Indépendante", "Independent", "Indépendance|Independence", "refuse l'aide, protège son espace, décide sans prévenir", "refuses help, protects own space, decides without telling", {intimacy: 1, study: -1}, {follow: -15, intimacy: -5}],
+  ["dependence", "social", "independence", "Dépendant des autres|Dépendante des autres", "Emotionally dependent", "Dépendance affective|Emotional dependence", "a besoin d'être rassuré, s'accroche, craint le silence", "needs reassurance, clings, fears silence", {conflict: 1, intimacy: -1}, {intimacy: 15, favor: 10}],
 
-  ["loyalty", "value", "opportunism", "Loyauté", "Loyalty", "protège les siens et tient parole, même à perte", "protects own people and keeps their word, even at a loss", {conflict: -1}, {favor: 5, secret: 5}],
-  ["opportunism", "value", "loyalty", "Opportunisme", "Opportunism", "change de camp quand l'intérêt change", "changes sides when interests change", {}, {favor: -10, money: -5}],
-  ["generosity", "value", "greed", "Générosité", "Generosity", "donne son temps et son argent sans compter", "gives time and money freely", {social: -1}, {money: 20, favor: 15}],
-  ["greed", "value", "generosity", "Avarice", "Stinginess", "compte tout, rappelle ce qu'on lui doit, cache ce qu'il a", "counts everything, recalls what is owed, hides what they have", {social: 1}, {money: -30, favor: -10}],
-  ["lenience", "value", "grudge", "Indulgence", "Lenience", "trouve des excuses aux autres, tourne la page", "finds excuses for others, moves on", {conflict: 1}, {forgive: 25}],
-  ["grudge", "value", "lenience", "Rancune", "Resentment", "n'oublie aucune offense, la ressort au pire moment", "forgets no offence, brings it back at the worst time", {conflict: -1, intimacy: 1}, {forgive: -30}],
-  ["order", "value", "rebellion", "Respect des règles", "Rule-following", "suit la règle même absurde, juge ceux qui trichent", "follows even absurd rules, judges cheaters", {risk: 1, routine: -1}, {follow: 5}],
-  ["rebellion", "value", "order", "Rébellion", "Rebellion", "fait l'inverse de ce qu'on lui impose", "does the opposite of what is imposed", {routine: 1, conflict: -1}, {follow: -20}],
+  ["loyalty", "value", "opportunism", "Loyal|Loyale", "Loyal", "Loyauté|Loyalty", "protège les siens et tient parole, même à perte", "protects own people and keeps their word, even at a loss", {conflict: -1}, {favor: 5, secret: 5}],
+  ["opportunism", "value", "loyalty", "Opportuniste", "Opportunistic", "Opportunisme|Opportunism", "change de camp quand l'intérêt change", "changes sides when interests change", {}, {favor: -10, money: -5}],
+  ["generosity", "value", "greed", "Généreux|Généreuse", "Generous", "Générosité|Generosity", "donne son temps et son argent sans compter", "gives time and money freely", {social: -1}, {money: 20, favor: 15}],
+  ["greed", "value", "generosity", "Avare", "Stingy", "Avarice|Stinginess", "compte tout, rappelle ce qu'on lui doit, cache ce qu'il a", "counts everything, recalls what is owed, hides what they have", {social: 1}, {money: -30, favor: -10}],
+  ["lenience", "value", "grudge", "Indulgent|Indulgente", "Lenient", "Indulgence|Lenience", "trouve des excuses aux autres, tourne la page", "finds excuses for others, moves on", {conflict: 1}, {forgive: 25}],
+  ["grudge", "value", "lenience", "Rancunier|Rancunière", "Resentful", "Rancune|Resentment", "n'oublie aucune offense, la ressort au pire moment", "forgets no offence, brings it back at the worst time", {conflict: -1, intimacy: 1}, {forgive: -30}],
+  ["order", "value", "rebellion", "Respectueux des règles|Respectueuse des règles", "Rule-abiding", "Respect des règles|Rule-following", "suit la règle même absurde, juge ceux qui trichent", "follows even absurd rules, judges cheaters", {risk: 1, routine: -1}, {follow: 5}],
+  ["rebellion", "value", "order", "Rebelle", "Rebellious", "Rébellion|Rebellion", "fait l'inverse de ce qu'on lui impose", "does the opposite of what is imposed", {routine: 1, conflict: -1}, {follow: -20}],
 
-  ["recognition", "drive", "", "Besoin de reconnaissance", "Need for recognition", "veut être vu, cité, félicité ; souffre d'être ignoré", "wants to be seen, quoted, praised; suffers when ignored", {}, {favor: 5}],
-  ["power", "drive", "", "Soif de pouvoir", "Thirst for power", "cherche à contrôler les décisions et les gens", "seeks control over decisions and people", {}, {follow: -15}],
-  ["security", "drive", "", "Besoin de sécurité", "Need for security", "protège son toit, son argent, sa place avant tout", "protects home, money and position first", {}, {money: -10}],
-  ["freedom", "drive", "", "Soif de liberté", "Thirst for freedom", "fuit ce qui l'attache, garde une porte de sortie", "flees ties, keeps a way out", {}, {follow: -10, intimacy: -5}],
-  ["belonging", "drive", "", "Besoin d'appartenance", "Need to belong", "veut un groupe à soi, s'adapte pour être accepté", "wants a group of their own, adapts to be accepted", {}, {follow: 10}],
-  ["truth", "drive", "", "Quête de vérité", "Quest for truth", "creuse, vérifie, ne lâche pas une incohérence", "digs, checks, never drops an inconsistency", {}, {secret: 5}],
-  ["revenge", "drive", "", "Désir de revanche", "Desire for revenge", "veut réparer une humiliation passée", "wants to make up for a past humiliation", {}, {forgive: -15}],
-  ["redemption", "drive", "", "Besoin de se racheter", "Need for redemption", "cherche à compenser une faute dont il parle peu", "tries to make up for a fault rarely mentioned", {}, {favor: 15}],
+  ["recognition", "drive", "", "En quête de reconnaissance", "Seeks recognition", "Besoin de reconnaissance|Need for recognition", "veut être vu, cité, félicité ; souffre d'être ignoré", "wants to be seen, quoted, praised; suffers when ignored", {}, {favor: 5}],
+  ["power", "drive", "", "Assoiffé de pouvoir|Assoiffée de pouvoir", "Power-hungry", "Soif de pouvoir|Thirst for power", "cherche à contrôler les décisions et les gens", "seeks control over decisions and people", {}, {follow: -15}],
+  ["security", "drive", "", "En quête de sécurité", "Seeks security", "Besoin de sécurité|Need for security", "protège son toit, son argent, sa place avant tout", "protects home, money and position first", {}, {money: -10}],
+  ["freedom", "drive", "", "Épris de liberté|Éprise de liberté", "Freedom-loving", "Soif de liberté|Thirst for freedom", "fuit ce qui l'attache, garde une porte de sortie", "flees ties, keeps a way out", {}, {follow: -10, intimacy: -5}],
+  ["belonging", "drive", "", "Cherche sa place", "Longs to belong", "Besoin d'appartenance|Need to belong", "veut un groupe à soi, s'adapte pour être accepté", "wants a group of their own, adapts to be accepted", {}, {follow: 10}],
+  ["truth", "drive", "", "En quête de vérité", "Seeks the truth", "Quête de vérité|Quest for truth", "creuse, vérifie, ne lâche pas une incohérence", "digs, checks, never drops an inconsistency", {}, {secret: 5}],
+  ["revenge", "drive", "", "Cherche une revanche", "Seeks revenge", "Désir de revanche|Desire for revenge", "veut réparer une humiliation passée", "wants to make up for a past humiliation", {}, {forgive: -15}],
+  ["redemption", "drive", "", "Cherche à se racheter", "Seeks redemption", "Besoin de se racheter|Need for redemption", "cherche à compenser une faute dont il parle peu", "tries to make up for a fault rarely mentioned", {}, {favor: 15}],
 
-  ["fear_abandonment", "flaw", "", "Peur de l'abandon", "Fear of abandonment", "teste l'attachement des autres, panique au moindre éloignement", "tests others' attachment, panics at any distance", {conflict: 1, intimacy: 1}, {intimacy: 10}],
-  ["fear_ridicule", "flaw", "", "Peur du ridicule", "Fear of ridicule", "évite d'être observé, refuse d'essayer devant témoins", "avoids being watched, refuses to try in front of others", {social: 2, body: 1}, {follow: -5}],
-  ["fear_failure", "flaw", "", "Peur de l'échec", "Fear of failure", "repousse, sabote ou n'essaie pas ce qui compte le plus", "postpones, sabotages or avoids what matters most", {study: 2, risk: 1}, {}],
-  ["jealousy", "flaw", "", "Jalousie", "Jealousy", "compare, surveille, se vexe du bonheur des autres", "compares, watches, resents others' happiness", {social: 1, restraint: 1}, {favor: -5}],
-  ["guilt", "flaw", "", "Culpabilité", "Guilt", "s'excuse trop, se punit, n'ose pas profiter", "apologises too much, self-punishes, dares not enjoy", {conflict: 1, restraint: -1}, {favor: 15, money: 10}],
-  ["pride", "flaw", "", "Orgueil", "Pride", "refuse l'aide et les excuses, ment plutôt que d'admettre une faiblesse", "refuses help and apologies, lies rather than admit weakness", {intimacy: 2, routine: 1}, {forgive: -15}],
-  ["control", "flaw", "", "Besoin de contrôle", "Need for control", "ne délègue rien, s'effondre quand le plan change", "delegates nothing, falls apart when the plan changes", {risk: 2, restraint: -1}, {follow: -15}],
-  ["fear_intimacy", "flaw", "", "Peur de l'intimité", "Fear of intimacy", "plaisante ou s'enfuit quand on devient proche", "jokes or runs away when someone gets close", {intimacy: 2}, {intimacy: -25, secret: -10}],
-].map(r => ({id: r[0], family: r[1], opposite: r[2], fr: r[3], en: r[4], defFr: r[5], defEn: r[6], bent: r[7], open: r[8]}));
+  ["fear_abandonment", "flaw", "", "Craint l'abandon", "Fears abandonment", "Peur de l'abandon|Fear of abandonment", "teste l'attachement des autres, panique au moindre éloignement", "tests others' attachment, panics at any distance", {conflict: 1, intimacy: 1}, {intimacy: 10}],
+  ["fear_ridicule", "flaw", "", "Craint le ridicule", "Fears ridicule", "Peur du ridicule|Fear of ridicule", "évite d'être observé, refuse d'essayer devant témoins", "avoids being watched, refuses to try in front of others", {social: 2, body: 1}, {follow: -5}],
+  ["fear_failure", "flaw", "", "Craint l'échec", "Fears failure", "Peur de l'échec|Fear of failure", "repousse, sabote ou n'essaie pas ce qui compte le plus", "postpones, sabotages or avoids what matters most", {study: 2, risk: 1}, {}],
+  ["jealousy", "flaw", "", "Jaloux|Jalouse", "Jealous", "Jalousie|Jealousy", "compare, surveille, se vexe du bonheur des autres", "compares, watches, resents others' happiness", {social: 1, restraint: 1}, {favor: -5}],
+  ["guilt", "flaw", "", "Rongé par la culpabilité|Rongée par la culpabilité", "Guilt-ridden", "Culpabilité|Guilt", "s'excuse trop, se punit, n'ose pas profiter", "apologises too much, self-punishes, dares not enjoy", {conflict: 1, restraint: -1}, {favor: 15, money: 10}],
+  ["pride", "flaw", "", "Orgueilleux|Orgueilleuse", "Proud", "Orgueil|Pride", "refuse l'aide et les excuses, ment plutôt que d'admettre une faiblesse", "refuses help and apologies, lies rather than admit weakness", {intimacy: 2, routine: 1}, {forgive: -15}],
+  ["control", "flaw", "", "Veut tout contrôler", "Needs control", "Besoin de contrôle|Need for control", "ne délègue rien, s'effondre quand le plan change", "delegates nothing, falls apart when the plan changes", {risk: 2, restraint: -1}, {follow: -15}],
+  ["fear_intimacy", "flaw", "", "Craint l'intimité", "Fears intimacy", "Peur de l'intimité|Fear of intimacy", "plaisante ou s'enfuit quand on devient proche", "jokes or runs away when someone gets close", {intimacy: 2}, {intimacy: -25, secret: -10}],
+].map(r => {
+  let [m, f = m] = r[3].split("|");
+  // Gender unknown: "Prudent(e)", "Curieux/Curieuse"
+  let both = m.split(" ").map((w, i) => { let g = f.split(" ")[i]; return g === w ? w : g === w + "e" ? w + "(e)" : w + "/" + g; }).join(" ");
+  return {id: r[0], family: r[1], opposite: r[2], fr: both, frM: m, frF: f, en: r[4], names: [both, m, f, r[4], ...r[5].split("|")], defFr: r[6], defEn: r[7], bent: r[8], open: r[9]};
+});
 
 const SIM_FAMILIES = {temper: ["Tempérament", "Temperament"], social: ["Rapport aux autres", "With others"], value: ["Valeurs", "Values"], drive: ["Moteur", "Drive"], flaw: ["Faille", "Flaw"]};
 
@@ -138,7 +143,8 @@ const SIM_EVENTS = [
 const SIM_STAGES = [["curieux", "curious"], ["essaie en secret", "secretly trying"], ["intermittent", "intermittent"], ["à moitié assumé", "half-claimed"], ["public", "public"], ["intégré", "integrated"]];
 
 function simTrait(id) { return SIM_TRAITS.find(t => t.id === id) || null; }
-function simTraitName(id) { let t = simTrait(id); return t ? simT(t.fr, t.en) : ""; }
+// gender: "f", "m", or anything else when unknown
+function simTraitName(id, gender) { let t = simTrait(id); return t ? simT(gender === "f" ? t.frF : gender === "m" ? t.frM : t.fr, t.en) : ""; }
 function simTraitDef(id) { let t = simTrait(id); return t ? simT(t.defFr, t.defEn) : ""; }
 function simAimInfo(id) { return SIM_AIMS.find(a => a.id === id) || null; }
 function simAimName(id) { let a = simAimInfo(id); return a ? simT(a.fr, a.en) : ""; }
@@ -146,5 +152,5 @@ function simBondInfo(id) { return SIM_BONDS.find(b => b.id === id) || null; }
 // The trait written this way on a page, in either language.
 function simTraitByName(name) {
   let wanted = normalizeForMatch(name);
-  return wanted ? SIM_TRAITS.find(t => normalizeForMatch(t.fr) === wanted || normalizeForMatch(t.en) === wanted) || null : null;
+  return wanted ? SIM_TRAITS.find(t => t.names.some(n => normalizeForMatch(n) === wanted)) || null : null;
 }

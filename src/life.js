@@ -343,6 +343,13 @@ function getLifeRhythmPrompt() {
       let mm = String(d.getMinutes()).padStart(2, "0");
       lines.push(frMode ? `- Maintenant : ${weekdaysFull[d.getDay()]} ${d.getDate()} ${monthsFull[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm} — fais confiance à ce jour de semaine et à cette date plutôt qu'à tout jour de semaine contradictoire écrit dans <Vie>.` : `- Now: ${weekdaysFull[d.getDay()]} ${d.getDate()} ${monthsFull[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm} — trust this weekday and date over any conflicting weekday written in <Life>.`);
     }
+    if(simOn()) {
+      // The pages are already in the prompt, needs and hardship are in getSimPrompt(): only the rules that remain.
+      if(window.lifeClockNote) lines.push(`- ${literal(window.lifeClockNote)}`);
+      lines.push(frMode ? "- Le temps avance selon la durée de l'action, jamais en arrière ; aucun saut de plusieurs jours que l'histoire ne montre pas. Lieux et gens suivent leurs horaires. Un retard ou une tâche oubliée a une suite crédible. L'argent ne bouge que si l'histoire le montre."
+        : "- Time moves with the length of the action, never backwards; no jump of several days the story does not show. Places and people follow their hours. A delay or forgotten duty has a credible outcome. Money only moves if the story shows it.");
+      return lines.join("\n");
+    }
     if(frMode) content = localizeBibleText(content);
     for(let label of ["Weather", "Schedule", "Today", "Duties", "Money"]) {
       let v = lifeLineValue(content, label);

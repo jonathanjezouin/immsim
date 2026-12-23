@@ -21,6 +21,18 @@ function getSelectedWritingStyleInstruction() {
   return `Do not use a local/learned writing style based on the 'STORY SO FAR', instead, follow this style: ${styleData}.`;
 }
 
+// Who speaks: said last, just before the text to write, with the exact pronouns. An older passage
+// written differently, or the words "player" and "hero" of the other instructions, must not win.
+function getPerspectiveRule() {
+  let p = storyPerspectiveSelectEl.value || "first";
+  if(getUiLanguage() === "fr") {
+    let who = {first: "PREMIÈRE personne : le héros raconte et dit « je, me, mon ». Jamais « tu » ni « il/elle » pour parler de lui dans la narration", second: "DEUXIÈME personne : la narration s'adresse au héros, « tu, te, ton ». Jamais « je » ni « il/elle » pour parler de lui dans la narration", third: "TROISIÈME personne : le héros est désigné par son nom ou « il/elle ». Jamais « je » ni « tu » pour parler de lui dans la narration"}[p];
+    return `POINT DE VUE OBLIGATOIRE : ${who}. Seuls les dialogues entre guillemets y échappent. Cela vaut même si le texte précédent, l'action du joueur ou les consignes emploient une autre personne.`;
+  }
+  let who = {first: "FIRST person: the hero narrates, \"I, me, my\". Never \"you\" or \"he/she/they\" for the hero in the narration", second: "SECOND person: the narration addresses the hero, \"you, your\". Never \"I\" or \"he/she/they\" for the hero in the narration", third: "THIRD person: the hero is named or \"he/she/they\". Never \"I\" or \"you\" for the hero in the narration"}[p];
+  return `MANDATORY POINT OF VIEW: ${who}. Only quoted dialogue is exempt. This holds even if the earlier text, the player's action or the instructions use another person.`;
+}
+
 function getStoryPrefixData(source) {
   if (codeDebug) console.log("getStoryPrefixData : START : " + source);
   if (codeDebug) console.log("getStoryPrefixData : START : " + (source === "inline"));           
@@ -499,7 +511,7 @@ async function continueStory(opts) {
       // window.taskPrompt += "\nFinish the current line of dialogue without starting a new line or adding a line break. Use a single paragraph only and ensure the text flows directly from the previous sentence.";
     }
   } 
-  window.taskPrompt += "\n</instructions>"; // since sharedInstructionPrefix adds <instruction> at the start of the shared instructions to help separate all the instructions from the story text
+  window.taskPrompt += "\n" + getPerspectiveRule() + "\n</instructions>"; // since sharedInstructionPrefix adds <instruction> at the start of the shared instructions to help separate all the instructions from the story text
   // v2.0.0: no English langLine append — French stories use the full French prompt set selected above.
   console.log("Finished taskPrompt");
   console.log(window.taskPrompt);
@@ -537,7 +549,7 @@ async function continueStory(opts) {
     if (perspective === "first") {storyStartWith = isFrenchUi ? "Je" : "I"};
     if (perspective === "third") {storyStartWith = isFrenchUi ? "" : "They"}; // fr third person: il/elle depends on the character, so let the model choose the pronoun itself
     window.includeStartWithInOutput = true;
-    let openingInstruction = isFrenchUi ? `Écris le paragraphe d'ouverture d'un jeu de rôle d'aventure textuel d'après cette instruction ou idée du joueur : « ${storyOverviewEl.value.trim() || "Quelque chose d'inhabituel et de fun"} »\n${getCombinedStoryBibleText()}\nÉcris un seul paragraphe. C'est seulement le paragraphe d'ouverture — le *début* de l'histoire, alors ne progresse pas trop vite. Évite les formulations embarrassantes ou excessivement grandiloquentes. Commence dans une situation précise et concrète, éventuellement avec un dialogue de personnage. Ne révèle pas encore les détails clés de l'histoire.${Math.random() < 0.5 ? " Inclus quelques dialogues de personnages." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${buildStoryDrivePrompt()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}\nN'utilise aucun mot anglais ni aucun pseudo-mot français dérivé de l'anglais : écris en français idiomatique.` : `Write the opening paragraph of a text adventure RPG based on this instruction/idea by the player: "${storyOverviewEl.value.trim() || "Something unusual and fun"}"\n${getCombinedStoryBibleText()}\nWrite one paragraph only. This is just the opening paragraph - the *start* of the story, so don't progress too quickly. Avoid cringe/overly grandiose phrasing. Start in a specific/concrete situation, perhaps with some character dialogue. Don't reveal key story details yet.${Math.random() < 0.5 ? " Include some character dialogue." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${buildStoryDrivePrompt()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}`;
+    let openingInstruction = isFrenchUi ? `Écris le paragraphe d'ouverture d'un jeu de rôle d'aventure textuel d'après cette instruction ou idée du joueur : « ${storyOverviewEl.value.trim() || "Quelque chose d'inhabituel et de fun"} »\n${getCombinedStoryBibleText()}\nÉcris un seul paragraphe. C'est seulement le paragraphe d'ouverture — le *début* de l'histoire, alors ne progresse pas trop vite. Évite les formulations embarrassantes ou excessivement grandiloquentes. Commence dans une situation précise et concrète, éventuellement avec un dialogue de personnage. Ne révèle pas encore les détails clés de l'histoire.${Math.random() < 0.5 ? " Inclus quelques dialogues de personnages." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${getPerspectiveRule()}\n${buildStoryDrivePrompt()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}\nN'utilise aucun mot anglais ni aucun pseudo-mot français dérivé de l'anglais : écris en français idiomatique.` : `Write the opening paragraph of a text adventure RPG based on this instruction/idea by the player: "${storyOverviewEl.value.trim() || "Something unusual and fun"}"\n${getCombinedStoryBibleText()}\nWrite one paragraph only. This is just the opening paragraph - the *start* of the story, so don't progress too quickly. Avoid cringe/overly grandiose phrasing. Start in a specific/concrete situation, perhaps with some character dialogue. Don't reveal key story details yet.${Math.random() < 0.5 ? " Include some character dialogue." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${getPerspectiveRule()}\n${buildStoryDrivePrompt()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}`;
     window.lastGenerationStreamObj = ai({
       instruction: openingInstruction,
       startWith: storyStartWith,

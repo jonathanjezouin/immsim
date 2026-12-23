@@ -37,6 +37,14 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.9.1 — Clearer hero, firmer point of view
+
+- Trait names describe the person and agree with their gender (`"Prudent|Prudente"` in the
+  catalogue; `hero.gender` / `npc.gender`: f, m, x or unknown). Older names are still read.
+- The point of view (first / second / third person) is `getPerspectiveRule()`, always the
+  last line before the text to write; it is no longer in the prompts of `main.pjs`.
+- With the simulation on, the life prompt no longer repeats what the pages already say.
+
 ## v2.9.0 — Life simulation
 
 The app computes and decides; the AI only spots facts (with a quote) and narrates.

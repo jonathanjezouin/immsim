@@ -63,9 +63,9 @@ function adoptSimTraits(entries, ids) {
   }
 }
 
-function writeSimTraitsLine(own, entries) {
+function writeSimTraitsLine(own, entries, gender) {
   let of = states => entries.filter(x => states.includes(x.state));
-  return [...own, ...of(["known", "found"]).map(x => simTraitName(x.id)), ...of(["suspected"]).map(x => simTraitName(x.id) + simT(" (soupçonné)", " (suspected)")),
+  return [...own, ...of(["known", "found"]).map(x => simTraitName(x.id, gender)), ...of(["suspected"]).map(x => simTraitName(x.id, gender) + simT(" (soupçonné)", " (suspected)")),
     ...of(["hidden"]).filter(x => !x.frontOf).map(() => "?")].join(" ; ");
 }
 
@@ -98,7 +98,7 @@ function syncSimPages(data, hints) {
   if((hero?.content || "").trim()) {
     let lines = hero.content.split("\n");
     let values = getSimHeroValues(hero.content);
-    let to = setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own, sim.hero.traits));
+    let to = setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own, sim.hero.traits, sim.hero.gender));
     setSimBlockLine(lines, 0, to, "Needs", sim.needs.length ? writeSimNeedValues(sim, values) : null);
     hero.content = lines.join("\n");
   }
@@ -119,7 +119,7 @@ function syncSimPages(data, hints) {
     adoptSimTraits(npc.traits, read.sure);
     let end = b.to;
     while(end > b.from + 1 && !lines[end - 1].trim()) end--;
-    setSimBlockLine(lines, b.from, end, "Traits", writeSimTraitsLine(read.own, npc.traits));
+    setSimBlockLine(lines, b.from, end, "Traits", writeSimTraitsLine(read.own, npc.traits, npc.gender));
   }
   cast.content = lines.join("\n");
 }
@@ -180,7 +180,7 @@ function addSimCreatedPage(data, title) {
   if(title === "<Hero>") {
     let ids = sim.started || sim.heroPick.length ? [] : readSimTraitsLine(lifeLineValue(tab.content, "Traits")).sure.slice(0, 3);
     let lines = tab.content.split("\n").filter(l => !isSimOwnedLine(title, l));
-    if(ids.length) setSimBlockLine(lines, 0, lines.length, "Traits", ids.map(simTraitName).join(" ; "));
+    if(ids.length) setSimBlockLine(lines, 0, lines.length, "Traits", ids.map(id => simTraitName(id)).join(" ; "));
     tab.content = lines.join("\n");
   }
   if(title === "<Cast>") {
@@ -251,6 +251,11 @@ function getSimReadingPart(titles, passage) {
       out.push((fr ? `- "struggles" : le héros agit contre son penchant ("dir":1) ou y cède ("dir":-1) : ` : `- "struggles": the hero acts against the tendency ("dir":1) or gives in to it ("dir":-1): `) + sim.struggles.map(s => `${s.from} = ${simTraitName(s.from)} (${simTraitDef(s.from)}) → ${simTraitName(s.to)}`).join(" ; "));
       shape.push(`"struggles":[{"id":"${sim.struggles[0].from}","dir":1,"quote":"…"}]`);
     }
+    let unknown = [...(sim.hero.gender ? [] : ["hero"]), ...getSimPeopleIn(passage).filter(n => !n.gender).map(n => n.name)];
+    if(unknown.length) {
+      out.push((fr ? `- "genders" : si le texte ou les pages l'indiquent (accords, pronoms), "is" f, m ou x pour : ` : `- "genders": if the text or pages tell (pronouns), "is" f, m or x for: `) + unknown.join(", "));
+      shape.push(`"genders":[{"who":"${unknown[0]}","is":"f"}]`);
+    }
     let signs = getSimSignTargets(passage), bonds = sim.bonds.filter(b => b.active && (b.state === "hidden" || b.state === "suspected"));
     if(signs.length || bonds.length) {
       out.push((fr ? `- "signs" : un comportement VISIBLE qui trahit l'un de ces traits SECRETS ("strong":true seulement s'il le révèle sans doute possible). N'écris jamais ces noms ailleurs dans ta réponse. ` : `- "signs": a VISIBLE behaviour that betrays one of these SECRET traits ("strong":true only if it reveals it beyond doubt). Never write these names anywhere else in your answer. `)
@@ -263,9 +268,9 @@ function getSimReadingPart(titles, passage) {
     }
   }
   if(titles.includes("<Cast>")) {
-    out.push((fr ? `- "people" : pour chaque personne NOUVELLE ajoutée aux Personnages : "close" 0 inconnue, 1 connaissance, 2 amie, 3 intime ; "shown" : au plus 1 trait clairement montré ; "not" : traits que la scène contredit. Identifiants : ` : `- "people": for each NEW person added to Cast: "close" 0 stranger, 1 acquaintance, 2 friend, 3 intimate; "shown": at most 1 trait clearly shown; "not": traits the scene contradicts. Ids: `) + SIM_TRAITS.map(t => t.id).join(", ")
+    out.push((fr ? `- "people" : pour chaque personne NOUVELLE ajoutée aux Personnages : "gender" f, m ou x ; "close" 0 inconnue, 1 connaissance, 2 amie, 3 intime ; "shown" : au plus 1 trait clairement montré ; "not" : traits que la scène contredit. Identifiants : ` : `- "people": for each NEW person added to Cast: "gender" f, m or x; "close" 0 stranger, 1 acquaintance, 2 friend, 3 intimate; "shown": at most 1 trait clearly shown; "not": traits the scene contradicts. Ids: `) + SIM_TRAITS.map(t => t.id).join(", ")
       + (fr ? ". Ajoute une personne seulement si elle a un nom ou un rôle durable, pas un figurant." : ". Add a person only if they have a name or a lasting role, not an extra."));
-    shape.push(`"people":[{"name":"…","close":0,"shown":[],"not":[],"quote":"…"}]`);
+    shape.push(`"people":[{"name":"…","gender":"f","close":0,"shown":[],"not":[],"quote":"…"}]`);
   }
   out.push(fr ? "- Les lignes Traits et Besoins sont écrites par l'application : n'y touche pas. Dans Attirance / freins, note le symptôme (évite la salle quand il y a du monde), jamais la cause supposée." : "- The Traits and Needs lines are written by the app: never touch them. In Pull / friction, note the symptom (avoids the gym when it is crowded), never the supposed cause.");
   return {text: out.join("\n"), shape: `"sim":{${shape.join(",")}}`};
@@ -302,6 +307,10 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
   let told = getSimNarrated(passage);
   let list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object" && isQuoteInPassage(x.quote, told)).slice(0, 8);
   let hints = {};
+  for(let g of (Array.isArray(a.genders) ? a.genders : []).filter(g => ["f", "m", "x"].includes(g?.is))) {
+    let who = normalizeForMatch(g.who) === "hero" ? sim.hero : sim.npcs[simNpcKey(g.who)];
+    if(who && !who.gender) who.gender = g.is;
+  }
   if(titles.includes("<Cast>")) for(let p of list(a.people)) hints[simNpcKey(p.name)] = p;
   if(titles.includes("<Life>") && time.start) {
     let t = time.start + time.minutes * 60000;
@@ -346,12 +355,12 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
 
 function describeSimNews(news) {
   let say = ([kind, what, state, who]) => {
-    let sure = state === "found";
-    if(kind === "hero") return sure ? simT(`Tu le sais maintenant : ${simTraitName(what)}. L'assumer ou lutter ? Vois ta carte.`, `Now you know: ${simTraitName(what)}. Accept it or fight it? See your card.`) : simT(`Tu te découvres peut-être : ${simTraitName(what)} ?`, `You may be discovering in yourself: ${simTraitName(what)}?`);
-    if(kind === "npc") return sure ? simT(`${who} : tu en es sûr, ${simTraitName(what)}.`, `${who}: you are sure, ${simTraitName(what)}.`) : simT(`${who} : ${simTraitName(what)} ?`, `${who}: ${simTraitName(what)}?`);
+    let sure = state === "found", name = simTraitName(what, (kind === "npc" ? getLifeSim().npcs[simNpcKey(who)] : getLifeSim().hero)?.gender);
+    if(kind === "hero") return sure ? simT(`Tu le sais maintenant : ${name}. L'assumer ou lutter ? Vois ta carte.`, `Now you know: ${name}. Accept it or fight it? See your card.`) : simT(`Tu te découvres peut-être : ${name} ?`, `You may be discovering in yourself: ${name}?`);
+    if(kind === "npc") return sure ? simT(`${who} : tu en es sûr, ${name}.`, `${who}: you are sure, ${name}.`) : simT(`${who} : ${name} ?`, `${who}: ${name}?`);
     if(kind === "bond") return simT(`Un rapport particulier avec ${getLifeSim().needs.find(n => n.id === what.need)?.name} ${sure ? "est clair" : "se dessine"}.`, `A special relation with ${getLifeSim().needs.find(n => n.id === what.need)?.name} ${sure ? "is clear" : "is showing"}.`);
     if(kind === "project") return simT(`Projet : ${state === "done" ? "accompli !" : "un palier est franchi."}`, `Project: ${state === "done" ? "accomplished!" : "a stage is reached."}`);
-    if(kind === "struggle") return state === "done" ? simT(`Tu as changé : ${simTraitName(what)}.`, `You have changed: ${simTraitName(what)}.`) : simT("Ton combat contre toi-même avance ou recule d'un cran.", "Your struggle with yourself moves one step.");
+    if(kind === "struggle") return state === "done" ? simT(`Tu as changé : ${name}.`, `You have changed: ${name}.`) : simT("Ton combat contre toi-même avance ou recule d'un cran.", "Your struggle with yourself moves one step.");
     if(state === "doubt") return simT(`${simAimName(what)} : tu espérais ressentir davantage.`, `${simAimName(what)}: you hoped to feel more.`);
     if(state === "illusion") return simT(`${simAimName(what)} : ce n'est pas ce qui te rend heureux.`, `${simAimName(what)}: this is not what makes you happy.`);
     return sure ? simT(`Voilà ce qui te rend heureux : ${simAimName(what)}.`, `This is what makes you happy: ${simAimName(what)}.`) : simT(`Et si ${simAimName(what)} comptait plus que tu ne crois ?`, `What if ${simAimName(what)} mattered more than you think?`);
@@ -381,14 +390,14 @@ function getSimPrompt() {
   let length = typeof storyWritingLengthEl !== "undefined" ? storyWritingLengthEl.value : "";
   out.push((!length || length === "1" ? (fr ? "- Écris court : 60 à 120 mots. " : "- Write short: 60 to 120 words. ") : "- ") + (fr ? "Arrête-toi sur une situation qui appelle un choix, sans suggérer la réponse ni résumer. N'écris jamais une décision, une parole ou une pensée volontaire du héros que le joueur n'a pas écrite." : "Stop on a situation that calls for a choice, without hinting at the answer or summing up. Never write a decision, a line or a deliberate thought of the hero that the player did not write."));
   let mood = getSimBand(sim.mood, [15, 35, 50, 68], fr ? ["au plus bas : tout paraît lourd et inutile", "bas : irritable, peu d'élan, voit surtout ce qui manque", "fragile : un rien le touche", "stable", "bon : énergie, humour, curiosité"] : ["rock bottom: everything feels heavy and pointless", "low: irritable, little drive, mostly sees what is missing", "fragile: easily hurt", "steady", "good: energy, humour, curiosity"]);
-  out.push((fr ? "- Le héros : moral " : "- The hero: mood ") + mood + (sim.will < 30 ? (fr ? " ; volonté presque épuisée" : "; willpower nearly spent") : "") + ".");
+  out.push((fr ? "- Le héros (le personnage du joueur) : moral " : "- The hero: mood ") + mood + (sim.will < 30 ? (fr ? " ; volonté presque épuisée" : "; willpower nearly spent") : "") + ".");
   let why = getSimTopCauses(sim, getSimNow(data)).filter(c => c.w !== simSomethingElse(-1) && c.w !== simSomethingElse(1));
   if(why.length) out.push((fr ? "- En ce moment, cela pèse ou porte : " : "- Right now, this weighs or lifts: ") + join(why.map(c => c.w + (c.d < 0 ? " (−)" : " (+)"))) + ".");
   let low = sim.needs.filter(n => values[n.id] < n.low && values[n.id] > 0);
   if(low.length) out.push((fr ? "- Besoins qui se font sentir : " : "- Needs making themselves felt: ") + join(low.map(n => n.name + (values[n.id] <= n.crit ? simT(" (grave)", " (severe)") : ""))) + (fr ? ". Le corps le montre dans la scène." : ". The body shows it in the scene."));
   for(let n of sim.needs.filter(n => values[n.id] <= 0)) out.push((fr ? "- LE CORPS DÉCIDE maintenant, même contre la volonté du joueur — " : "- THE BODY DECIDES now, even against the player's will — ") + literal(n.name) + (fr ? " à zéro : " : " at zero: ") + literal(n.zero || simT("le héros ne peut plus rien faire d'autre que subir ou combler ce besoin", "the hero can do nothing but suffer or fill this need")) + ".");
   let secret = sim.hero.traits.filter(t => t.state === "hidden" || t.state === "suspected"), open = sim.hero.traits.filter(t => t.state === "known" || t.state === "found");
-  if(open.length) out.push((fr ? "- Caractère connu du héros : " : "- Known character of the hero: ") + open.map(t => `${simTraitName(t.id)} (${simTraitDef(t.id)})${t.stance === "accept" ? simT(", assumé", ", accepted") : t.stance === "fight" ? simT(", qu'il combat", ", which they fight") : ""}`).join(" ; ") + ".");
+  if(open.length) out.push((fr ? "- Caractère connu du héros : " : "- Known character of the hero: ") + open.map(t => `${simTraitName(t.id, sim.hero.gender)} (${simTraitDef(t.id)})${t.stance === "accept" ? simT(", assumé", ", accepted") : t.stance === "fight" ? simT(", qu'il combat", ", which they fight") : ""}`).join(" ; ") + ".");
   if(secret.length) out.push((fr ? "- Ce que le héros IGNORE de lui-même : " : "- What the hero does NOT know about themselves: ") + secret.map(t => simTraitDef(t.id)).join(" ; ") + (fr ? ". Quand la scène s'y prête, laisse-le affleurer une fois : une gêne, un élan, une facilité inattendue, la remarque d'un proche. N'explique jamais, et n'agis jamais à la place du joueur." : ". When the scene lends itself to it, let it surface once: unease, an impulse, unexpected ease, a remark from someone close. Never explain, and never act in the player's place."));
   for(let b of sim.bonds.filter(b => b.active)) out.push((fr ? "- Rapport particulier du héros avec " : "- The hero's special relation with ") + literal(sim.needs.find(n => n.id === b.need)?.name || "") + (fr ? " : " : ": ") + simT(simBondInfo(b.kind).defFr, simBondInfo(b.kind).defEn) + (fr ? ". Montre le vécu et ce que cela coûte ; sans le glorifier, sans méthode ni chiffres." : ". Show the lived experience and what it costs; without glorifying it, no method or figures."));
   for(let s of sim.struggles) out.push((fr ? "- Le héros essaie de changer : de " : "- The hero is trying to change: from ") + `${simTraitName(s.from)} → ${simTraitName(s.to)} (${simT(...SIM_STAGES[s.stage])})` + (fr ? ". Rechutes et maladresses sont normales, surtout sous stress." : ". Relapses and clumsiness are normal, above all under stress."));
@@ -421,7 +430,7 @@ function getSimBecomingPrompt(parts) {
 }
 function getSimBecomingRules(section, created) {
   let known = simT("Traits : seulement si l'histoire ou la présentation l'établit clairement, ", "Traits: only if the story or overview clearly establishes it, ");
-  let names = simT(" parmi exactement : ", " among exactly: ") + SIM_TRAITS.filter(t => t.family !== "drive").map(t => simT(t.fr, t.en)).join(", ") + simT(". Sinon, omets la ligne Traits.", ". Else omit the Traits line.");
+  let names = simT(" parmi exactement : ", " among exactly: ") + SIM_TRAITS.filter(t => t.family !== "drive").map(t => simTraitName(t.id, "m")).join(", ") + simT(". Sinon, omets la ligne Traits.", ". Else omit the Traits line.");
   if(section === "<Cast>") return created ? simT("PERSONNES : ", "PEOPLE: ") + "\n- " + known + simT("1 trait par personne au plus,", "1 trait per person at most,") + names : "";
   return simT(`ÉVOLUTION DU HÉROS :\n- Format court « direction — étape ; qui le sait ». Étapes, dans l'ordre, une seule à la fois : ${SIM_STAGES.map(s => s[0]).join(" / ")} (ou en partance / abandonné). Ajoute cette ligne seulement pour un changement répété et montré ; une intention reste « curieux ».` + (created ? "\n- " + known + "3 au plus," + names : ""),
     `THE HERO'S CHANGE:\n- Short format "direction — stage; who knows". Stages, in order, one at a time: ${SIM_STAGES.map(s => s[1]).join(" / ")} (or leaving / given up). Add this line only for a repeated, shown change; an intention remains "curious".` + (created ? "\n- " + known + "3 at most," + names : ""));

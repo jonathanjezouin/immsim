@@ -101,7 +101,7 @@ test("reading: time, need, feeling, clue, trust; undone exactly by a regeneratio
   assert.equal(lea.trust, 58);
   assert.ok(lea.traits.some(t => t.id === "warmth" && t.state === "suspected"));
   assert.ok(!lea.traits.some(t => t.id === "pride"));
-  assert.match(app.page("<Cast>"), /Traits : Chaleur \(soupçonné\)( ; \?){4}$/, "the text traits of the AI are refused");
+  assert.match(app.page("<Cast>"), /Traits : Chaleureux\/Chaleureuse \(soupçonné\)( ; \?){4}$/, "the text traits of the AI are refused");
   assert.equal(app.sim().hero.traits.filter(t => t.state === "known").length, 3);
   assert.equal(app.sim().hero.traits.filter(t => t.state === "hidden").length, 2);
   assert.match(app.page("<Hero>"), /Traits : .+ ; .+ ; .+ ; \? ; \?\n/);
@@ -140,13 +140,13 @@ test("three clues at different moments reveal a trait; the flaw of a stranger st
 test("traits written on the page: a hidden one becomes known; erased ones are forgotten", async () => {
   const app = startSim({ tabs: { ...TABS(), "<Hero>": "Nom : Maya\n  Traits : aime le jazz ; Franchise" }, answers: [{ time: { minutes: 1 } }] });
   await app.turn("Rien.");
-  assert.match(app.page("<Hero>"), /Traits : aime le jazz ; Franchise ; \? ; \?/);
-  assert.match(app.hideSimGuesses(app.page("<Hero>")), /Traits : aime le jazz ; Franchise\n/);
+  assert.match(app.page("<Hero>"), /Traits : aime le jazz ; Franc\/Franche ; \? ; \?/);
+  assert.match(app.hideSimGuesses(app.page("<Hero>")), /Traits : aime le jazz ; Franc\/Franche\n/);
   const pages = app.getNotebookDataForScope("bible");
-  pages.tabs[0].content = pages.tabs[0].content.replace("Franchise ; ? ; ?", "Rancune ; ? ; ?");
+  pages.tabs[0].content = pages.tabs[0].content.replace("Franc/Franche ; ? ; ?", "Rancune ; ? ; ?");
   app.dropSimErasedTraits(pages);
   app.syncSimPages(pages);
-  assert.match(pages.tabs[0].content, /Traits : aime le jazz ; Rancune ; \?\n/);
+  assert.match(pages.tabs[0].content, /Traits : aime le jazz ; Rancunier\/Rancunière ; \?\n/);
   assert.equal(app.sim().hero.traits.length, 2);
 });
 
@@ -211,7 +211,7 @@ test("missing pages are created, a failed creation still gives a clock", async (
   const app = startSim({ tabs: { "<Hero>": "", "<Cast>": "", "<Life>": "" }, answers: ["Météo : pluie", "Nom : Maya\n  Traits : Franchise ; gentille ; Prudence\n  Besoins : Énergie 80%\n  Lieu : gare", { time: { minutes: 5 }, sim: {} }] });
   await app.turn("Maya descend du train.");
   assert.match(app.page("<Life>"), /^Horloge : .*08:00\nMétéo : pluie$/);
-  assert.match(app.page("<Hero>"), /Traits : Franchise ; Prudence ; [^?]+ ; \? ; \?/);
+  assert.match(app.page("<Hero>"), /Traits : Franc\/Franche ; Prudent\(e\) ; [^?]+ ; \? ; \?/);
   assert.match(app.page("<Hero>"), /Besoins : Sang 100%/, "the AI never creates a need");
   assert.match(app.page("<Hero>"), /Lieu : gare/);
 });
@@ -287,4 +287,41 @@ test("needs form: nothing is prefilled, all is asked, another story can copy", (
   assert.equal(app.sim().needs[0].name, "Repos");
   app.deleteSimNeed(app.sim().needs[0].id);
   assert.equal(app.sim().needs.length, 0);
+});
+
+test("trait names: agree with the hero, old names and both genders are still read", () => {
+  const app = startSim({ tabs: TABS(), answers: [] });
+  for(const n of ["Prudence", "Prudent", "prudente", "Prudent(e)", "Cautious"]) assert.equal(app.simTraitByName(n)?.id, "prudence", n);
+  assert.equal(app.simTraitName("curiosity", "f"), "Curieuse");
+  assert.equal(app.simTraitName("curiosity", "m"), "Curieux");
+  assert.equal(app.simTraitName("belonging"), "Cherche sa place");
+  const names = require("vm").runInContext("SIM_TRAITS", app).flatMap(t => [...new Set(t.names.map(app.normalizeForMatch))]);
+  assert.equal(new Set(names).size, names.length, "a name means one trait only");
+});
+
+test("mood: a passing low moment and a life that weighs are told apart", () => {
+  const app = startSim({ tabs: TABS(), answers: [] });
+  const say = (mood, balance) => app.getSimMoodOutlook({ mood, balance });
+  assert.match(say(20, 60), /remontera/);
+  assert.match(say(20, 25), /vie en général/);
+  assert.match(say(80, 50), /passera/);
+});
+
+test("aspiration: the player may change a known one; taking the hidden one gives nothing away", async () => {
+  const app = startSim({ tabs: TABS(), answers: [{ time: { minutes: 1 }, sim: {} }] });
+  await app.turn("Maya marche.");
+  const known = app.sim().aims.find(a => a.state === "known").id, secret = app.sim().aims.find(a => a.state === "hidden").id;
+  app.changeSimAim(known, secret);
+  const aims = app.sim().aims;
+  assert.equal(aims.find(a => a.id === secret).state, "known");
+  assert.equal(aims.filter(a => a.state === "hidden").length, 1);
+  assert.equal(new Set(aims.map(a => a.id)).size, 3);
+});
+
+test("point of view: the chosen person is named with its pronouns", () => {
+  const app = startSim({ tabs: TABS(), answers: [] });
+  for(const [value, words] of [["first", "je, me, mon"], ["second", "tu, te, ton"], ["third", "il/elle"]]) {
+    app.storyPerspectiveSelectEl = { value };
+    assert.ok(app.getPerspectiveRule().split(". Jamais")[0].includes(words), value);
+  }
 });

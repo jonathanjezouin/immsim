@@ -23,12 +23,12 @@ roll = {import:dice-plugin} // Added to assist in story progression
 
 // Note: see `responseStyleEl` in the HTML panel for the editor's notes / writing style
 // shortWritingInstruction = [responseStyleEl.value.replace("@@@custom", storyWritingStyleResponseInputEl.value).trim()]
-storyPerspective = [document.getElementById('storyPerspectiveSelectEl').value || "first"]
+// Point of view (first/second/third person): see getPerspectiveRule() in src/generation.js.
 
 // This is the task instruction that's appended to the story text when the player takes an action. You can edit it and then click the reload button to test your changes. And you can of course click save to create your own custom copy of this generator.
 consequencesOfActionTaskInstruction
   [getExtraInstructionsForConsequencesOfAction()]
-  TASK: Above is the player's next action/speech/command in this adventure. You are the world's best Game Master - a masterful storyteller with a perfect sense for pacing, intrigue, and a knack for keeping players on the edge of their seat, and your task is to write the result of NEXT_ACTION (including NPC dialogue and story progression if relevant). When referring to the player, use a [storyPerspective] person perspective. The Game Master only simulates the world, not the player; your response should not invoke new player actions - only describe the consequences of the player's actions, and *gives life to them* to create an engaging story.
+  TASK: Above is the player's next action/speech/command in this adventure. You are the world's best Game Master - a masterful storyteller with a perfect sense for pacing, intrigue, and a knack for keeping players on the edge of their seat, and your task is to write the result of NEXT_ACTION (including NPC dialogue and story progression if relevant). The Game Master only simulates the world, not the player; your response should not invoke new player actions - only describe the consequences of the player's actions, and *gives life to them* to create an engaging story.
   [""] // blank line
   [getStoryPrefixData(window.continueMode)]
   # Ambient Outro //(One or two non-repetitive details of outside environment, distant sounds, scents, tangential callbacks, etc.): // Note: we use "# Ambient Outro" as a stop sequence, so this "# Ambient Outro" line and the stuff below never gets written. This is a galaxy brain trick to prevent the AI from including anything other than consequences in the response. Otherwise it sometimes includes other stuff even in spite of instructions to the contrary.
@@ -61,7 +61,7 @@ continueWithoutActionTaskInstruction // we tell it to write the next 4 paragraph
 // Bible content/protocol inside the prompts stays English by design; "# Ambient Outro" stays literal (stop sequence).
 consequencesOfActionTaskInstructionFr
   [getExtraInstructionsForConsequencesOfAction()]
-  TASK: Ci-dessus se trouve la prochaine action, parole ou ordre du joueur dans cette aventure. Tu es le meilleur maître du jeu qui soit — un conteur hors pair, avec un sens parfait du rythme, de l'intrigue et du suspense — et ta tâche est d'écrire le résultat de NEXT_ACTION (y compris les dialogues des PNJ et la progression de l'histoire si pertinent). Quand tu parles du joueur, adopte une perspective à la [storyPerspective === "first" ? "première" : storyPerspective === "third" ? "troisième" : "deuxième"] personne. Le maître du jeu simule seulement le monde, pas le joueur ; ta réponse ne doit pas inventer de nouvelles actions du joueur — décris uniquement les conséquences de ses actions, en leur donnant vie, pour créer une histoire captivante.
+  TASK: Ci-dessus se trouve la prochaine action, parole ou ordre du joueur dans cette aventure. Tu es le meilleur maître du jeu qui soit — un conteur hors pair, avec un sens parfait du rythme, de l'intrigue et du suspense — et ta tâche est d'écrire le résultat de NEXT_ACTION (y compris les dialogues des PNJ et la progression de l'histoire si pertinent). Le maître du jeu simule seulement le monde, pas le joueur ; ta réponse ne doit pas inventer de nouvelles actions du joueur — décris uniquement les conséquences de ses actions, en leur donnant vie, pour créer une histoire captivante.
   [""]
   [getStoryPrefixData(window.continueMode)]
   # Ambient Outro
