@@ -19,15 +19,11 @@ icon = {import:fa-icon-plugin}
 roll = {import:dice-plugin} // Added to assist in story progression
 
 // ─── UI language (English default, French optional; see src/i18n.js) ───
-// UI chrome is translated, and newly generated content follows the UI language
-// via DEDICATED prompts in that language (v2.2.0): story prose, story bible
-// VALUES, summaries, style instructions, Fate reasons, Story Drive values,
-// ideas and the auto title. The machine protocol inside those prompts stays
-// English (Clock:/Needs:/Status:/... labels, <Hero> tab titles, EN stored
-// dates, until/due/overdue/left tokens, JSON keys, stop sequences) so the
-// parsers and deterministic ticks keep working. Existing story/bible text is
-// never translated retroactively, except that a French bible update translates
-// the values of the section it rewrites (same facts/lines, same labels).
+// UI chrome is translated, and generated content follows the UI language via
+// dedicated prompts. The Story Bible is fully French in French mode: labels,
+// dates and keywords are handled by src/bible-lang.js, which reads both
+// languages. Internal only, always English: tab ids (<Hero>...), JSON keys,
+// stop sequences.
 uiT(key, params) =>
   try {
     if(window.__uiT) return window.__uiT(key, params);
@@ -1137,7 +1133,7 @@ sharedInstructionPrefix // stuff that we put before all tasks - i.e. general con
   [getExtraSharedInstructionPrefixStuff()]
   $output = [this.joinItems("\n").trim()]
 
-sharedInstructionPrefixFr // v2.0.0 French variant of sharedInstructionPrefix — used when UI language is French. Bible content/protocol inside stays English by design.
+sharedInstructionPrefixFr // v2.0.0 French variant of sharedInstructionPrefix — used when UI language is French. 
   Dans ce jeu de rôle d'aventure en monde ouvert, ta tâche est de simuler le monde autour du joueur et d'écrire les conséquences de ses actions. Suis l'instruction indiquée par « TASK: » au bas de ce texte.
   [getSelectedWritingStyleInstruction()]
   [""]
@@ -2284,7 +2280,6 @@ async switchToStory(id, opts) =>
   window.loadingStoryInProgress = true;
   loadChatDataIntoInputAreas(data);
   window.loadingStoryInProgress = false;
-  window.bibleCacheDirty = true;
 
   updateCurrentStoryTitleDisplay();
 
@@ -2973,7 +2968,7 @@ async rateLastMessage(rating) =>
 // Story Bible / Info Tracker
 
 regenerateBibleSection() =>
-  let bibleSection = (window.notepadTabsSelectEl?.selectedOptions?.[0]?.innerText || "");
+  let bibleSection = getActiveBibleTitle();
   if(!bibleSection) return;
   const lastData = window.lastBibleGenerationData && (window.lastBibleGenerationData[bibleSection] ?? window.lastBibleGenerationData[bibleSection.replace(/[<>\s\/]/g,'')]);
   if (lastData) {
@@ -3460,7 +3455,6 @@ revertLastAutoBibleUpdates() =>
       requestSaveCurrentStory({debounceMs: 400});
     }
     window.lastAutoBibleUpdates = {};
-    window.bibleCacheDirty = true;
     return reverted;
   } catch(e) { console.error(e); return 0; }
 
@@ -3497,7 +3491,7 @@ async autoUpdateBibleSection(options) =>
 
   window.generatingBibleSectionName = options.title;
   let buffer = "";
-  window.existingSectionContentForPrompt = tab.content.trim();
+  window.existingSectionContentForPrompt = localizeBibleText(tab.content).trim();
 
   // Refresh the regenerate cache with this fresh delta. The section's cursor
   // advances to end-of-that-snapshot only after a successful generation
@@ -3537,7 +3531,7 @@ async autoUpdateBibleSection(options) =>
       generatedContent = null; // keep existing content on error / user stop
     } else {
       if (codeDebug) console.log("autoUpdateBibleSection : try : ifstop : else");
-      generatedContent = (buffer || "").trim() || originalText;
+      generatedContent = localizeBibleText((buffer || "").trim() || originalText);
     }
   } catch (e) {
     console.error("AI call failed:", e);
@@ -3553,7 +3547,6 @@ async autoUpdateBibleSection(options) =>
         let applied = applyBibleTabContent(freshTab, generatedContent);
         if(applied.changed) {
           setNotebookDataForScope("bible", freshData);
-          window.bibleCacheDirty = true;
           requestSaveCurrentStory({debounceMs: 400});
           try {
             if(!window.lastAutoBibleUpdates || typeof window.lastAutoBibleUpdates !== "object") window.lastAutoBibleUpdates = {};
@@ -3592,7 +3585,7 @@ async generateBibleSection(options) =>
   if(bibleOptionalPrompt === null) return; // they clicked cancel
   if (options === undefined) options = {};
   
-  let bibleSection = (window.notepadTabsSelectEl?.selectedOptions?.[0]?.innerText || "");
+  let bibleSection = getActiveBibleTitle();
   if(!bibleSection) return;
   if (!getBibleSectionTitles().includes(bibleSection)) return;
   if (codeDebug) console.log("generateBibleSection : bibleSection : " + bibleSection);
@@ -3612,7 +3605,7 @@ async generateBibleSection(options) =>
 
   window.generatingBibleSectionName = bibleSection;
   let targetTextarea = window.notepadEditorEl;
-  window.existingSectionContentForPrompt = window.notepadEditorEl.value.trim();
+  window.existingSectionContentForPrompt = localizeBibleText(window.notepadEditorEl.value).trim();
   if (!isRegeneration) {
     window.lastBibleGenerationData[bibleSection] = {
       newEvents: window.newEventsForPrompt,
@@ -3655,7 +3648,7 @@ async generateBibleSection(options) =>
       targetTextarea.placeholder = originalPlaceholder;
       targetTextarea.value = originalText;
     } else {
-      let finalValue = targetTextarea.value.trim();
+      let finalValue = localizeBibleText(targetTextarea.value).trim();
       targetTextarea.value = finalValue;
       targetTextarea.placeholder = originalPlaceholder;
       window.notepadEditorEl.value = finalValue;
@@ -3673,7 +3666,6 @@ async generateBibleSection(options) =>
         let applied = applyBibleTabContent(targetTab, window.notepadEditorEl.value.trim());
         if(applied.changed) {
           setNotebookDataForScope(scope, freshData);
-          window.bibleCacheDirty = true;
           requestSaveCurrentStory({debounceMs: 400});
         }
       }
@@ -4263,6 +4255,13 @@ applyThemeSettingsFromStoryData(data) =>
 applyNotebookSettingsFromStoryData(data) =>
   data = normalizeStoryData(data);
   window.currentStoryNotebookData = normalizeNotebookData(data.notebook);
+  // Older French stories were saved with English labels: show them in French.
+  // Stories written in English are left as they are.
+  for(let tab of window.currentStoryNotebookData.tabs) {
+    if(!tab.title.startsWith("<") || !window.BibleLang.looksFrench(tab.content)) continue;
+    tab.content = localizeBibleText(tab.content);
+    tab.unseenLines = tab.unseenLines.map(l => localizeBibleText(l));
+  }
   if(typeof updateNotepadForCurrentStory === "function") updateNotepadForCurrentStory();
 
 getNotebookScope() =>
@@ -4326,7 +4325,6 @@ saveNotepadEditorToActiveTab() =>
   if(typeof notepadPanel !== "undefined" && !notepadPanel.hidden) renderNotepadTabs({skipLoad:true});
   if(scope === "app") requestAppNotebookSaveDebounced({debounceMs:400});
   else requestSaveCurrentStory({debounceMs:400});
-  window.bibleCacheDirty = true;
   try { updateLifeHud(); } catch(e) {}
   try { updateBibleQuickBar(); } catch(e) {}
 
@@ -4398,7 +4396,7 @@ renderNotepadTabs(opts) =>
   const orderMap = Object.fromEntries(order.map((v, i) => [v, i]));
   let sortedTabs = (data.tabs || []).filter(tab => scope === "bible" ? tab.title?.startsWith("<") : !tab.title?.startsWith("<")).slice(0).sort((a,b) =>scope === "bible" ? (orderMap[a.title] ?? Infinity) - (orderMap[b.title] ?? Infinity) : (b.lastEditedTime || 0) - (a.lastEditedTime || 0));
   let options = (scope === "bible") ? [] : [`<option value="__add__">➕ 𝗡𝗲𝘄 𝗽𝗮𝗴𝗲</option>`];
-  options = options.concat(sortedTabs.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title || "Page")}</option>`));
+  options = options.concat(sortedTabs.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(getBiblePageLabel(t.title))}</option>`));
   notepadTabsSelectEl.innerHTML = options.join("");
   const isValidTab = sortedTabs.some(tab => tab.id === data.activeTabId);
   // if (codeDebug) console.log("isValidTab: " + isValidTab);
@@ -4502,6 +4500,20 @@ getBiblePageTitle(name) =>
   let n = (name || "").toString().trim();
   if(!n) return "";
   return (n.startsWith("<") && n.endsWith(">")) ? n : "<" + n + ">";
+
+getBiblePageLabel(title) =>
+  let page = getBibleQuickPages().find(p => p.title === title);
+  return page ? uiT("bible.page." + page.page.toLowerCase()) : (title || "Page");
+
+getActiveBibleTitle() =>
+  let data = getNotebookDataForScope("bible");
+  return (data.tabs || []).find(t => t.id === data.activeTabId)?.title || "";
+
+// With the French interface, labels/dates/keywords left in English are rewritten
+// in French (see src/bible-lang.js). Unchanged text in English.
+localizeBibleText(text) =>
+  let t = (text ?? "").toString();
+  return getUiLanguage() === "fr" ? window.BibleLang.toFrench(t) : t;
 
 getBibleQuickPages() =>
   return [
@@ -5566,17 +5578,6 @@ injectSummariesAndComputeNextSummariesInBackgroundIfNeeded() =>
 getCombinedStoryBibleText(prompt) =>
   if(window.bibleEnabled === false) return "";
 
-  if (!window.bibleCacheDirty) {
-    if (prompt === true && window.bibleCachePrompt !== null) {
-      if (codeDebug) console.log("getCombinedStoryBibleText : returning cached prompt result");
-      return window.bibleCachePrompt;
-    }
-    if (!prompt && window.bibleCacheText !== null && window.bibleCacheLang === getUiLanguage()) {
-      if (codeDebug) console.log("getCombinedStoryBibleText : returning cached text result");
-      return window.bibleCacheText;
-    }
-  }
-  
   let scope = "bible";
   let BibleTabs = getNotebookDataForScope(scope);
   
@@ -5587,7 +5588,7 @@ getCombinedStoryBibleText(prompt) =>
 
   // Map content by title (not position), so missing tabs can't mislabel other sections.
   const contentByTitle = {};
-  for (let t of (sortedTabs || [])) contentByTitle[t.title] = (t.content || "").trim();
+  for (let t of (sortedTabs || [])) contentByTitle[t.title] = localizeBibleText(t.content).trim();
   const sectionContents = order.map(title => contentByTitle[title] || "");
 
    // If prompt=true, return array of objects with boolean + data (v2.3.0: the
@@ -5597,8 +5598,6 @@ getCombinedStoryBibleText(prompt) =>
       hasContent: !!sectionContents[i],
       data: sortedTabs.find(t => t.title === title)
     }));
-    window.bibleCachePrompt = result;
-    window.bibleCacheDirty = false;
     return result;
   }
 
@@ -5616,8 +5615,6 @@ getCombinedStoryBibleText(prompt) =>
     }
   };
 
-  // v2.2.0: French stories get a French bible block header/titles (the bible
-  // VALUES are French too since v2.2.0); protocol labels inside stay English.
   let frMode = false;
   try { frMode = getUiLanguage() === "fr"; } catch(e) {}
   add(frMode ? "HÉROS" : "HERO", heroInfo);
@@ -5651,9 +5648,6 @@ getCombinedStoryBibleText(prompt) =>
   ${sections.join("\n\n")}
   </world_knowledge_base>`.trim();
 
-  window.bibleCacheText = result;
-  try { window.bibleCacheLang = getUiLanguage(); } catch(e) {}
-  window.bibleCacheDirty = false;
   return result;
   
 // <Life> helpers: the clock/schedule/duties/money bible page (canonical lines).
@@ -5681,44 +5675,11 @@ getCastTabContent() =>
   } catch(e) { return ""; }
 
 lifeLineValue(content, label) =>
-  try {
-    let m = (content || "").toString().match(new RegExp("^\\s*" + label + "\\s*:\\s*(.+)$", "im"));
-    return m ? m[1].trim() : "";
-  } catch(e) { return ""; }
-
-lifeMonthIndex(name) =>
-  const months = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
-  if(!name) return -1;
-  return months.indexOf(name.toString().toLowerCase().slice(0, 3));
+  return window.BibleLang.lineValue(content, label);
 
 parseLifeClock(content) =>
-  try {
-    let text = (content ?? getLifeTabContent()).toString();
-    let m = text.match(/Clock:\s*(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?\s*)?(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{3,4})?,?\s*(\d{1,2}):(\d{2})/i);
-    if(!m) {
-      let iso = text.match(/Clock:\s*(\d{4})-(\d{1,2})-(\d{1,2})[T\s]+(\d{1,2}):(\d{2})/i);
-      if(!iso) return null;
-      let dIso = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), Number(iso[4]), Number(iso[5]));
-      if(!dIso || dIso.getFullYear() !== Number(iso[1]) || (dIso.getMonth() + 1) !== Number(iso[2]) || dIso.getDate() !== Number(iso[3])) return null;
-      return { date: dIso, weekdayGiven: "" };
-    }
-    let monthIdx = lifeMonthIndex(m[3]);
-    let day = Number(m[2]);
-    let year = m[4] ? Number(m[4]) : new Date().getFullYear();
-    let hh = Number(m[5]);
-    let mm = Number(m[6]);
-    if(monthIdx < 0 || day < 1 || day > 31 || hh > 23 || mm > 59) return null;
-    let d = new Date(year, monthIdx, day, hh, mm);
-    if(!d || d.getFullYear() !== year || d.getMonth() !== monthIdx || d.getDate() !== day) return null;
-    return { date: d, weekdayGiven: (m[1] || "") };
-  } catch(e) { return null; }
-
-formatLifeClockLine(date) =>
-  const weekdays = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  let hh = String(date.getHours()).padStart(2, "0");
-  let mm = String(date.getMinutes()).padStart(2, "0");
-  return `Clock: ${weekdays[date.getDay()]} ${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}, ${hh}:${mm}`;
+  let date = window.BibleLang.parseClock(content ?? getLifeTabContent());
+  return date ? { date } : null;
 
 // ─── Clock tick: Needs / Status / Today / Duties ───
 // Separation: <Life> owns the clock, <Hero> owns Needs + Status, <Outfit> owns its
@@ -5727,33 +5688,6 @@ formatLifeClockLine(date) =>
 // Today date rollover). Prose needs, outfit condition, weather and money are never
 // guessed here — the AI tick rules (bibleTimeTickInstruction) refresh those from
 // the story events, using the current clock as context.
-
-parseBibleDateTimeText(text, refDate) =>
-  try {
-    let s = (text ?? "").toString().trim();
-    let m = s.match(/(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?\s*)?(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{3,4})?,?\s*(\d{1,2}):(\d{2})/i);
-    if(m) {
-      let monthIdx = lifeMonthIndex(m[3]);
-      let day = Number(m[2]);
-      let year = m[4] ? Number(m[4]) : (refDate ? refDate.getFullYear() : new Date().getFullYear());
-      let hh = Number(m[5]);
-      let mm = Number(m[6]);
-      if(monthIdx < 0 || day < 1 || day > 31 || hh > 23 || mm > 59) return null;
-      let d = new Date(year, monthIdx, day, hh, mm);
-      if(!d || d.getFullYear() !== year || d.getMonth() !== monthIdx || d.getDate() !== day) return null;
-      return d;
-    }
-    let t = s.match(/(\d{1,2}):(\d{2})/);
-    if(t && refDate) {
-      let hh = Number(t[1]);
-      let mm = Number(t[2]);
-      if(hh > 23 || mm > 59) return null;
-      let d2 = new Date(refDate);
-      d2.setHours(hh, mm, 0, 0);
-      return d2;
-    }
-    return null;
-  } catch(e) { return null; }
 
 tickNeedsValue(value, elapsedH, sleeping) =>
   try {
@@ -5769,7 +5703,7 @@ tickNeedsValue(value, elapsedH, sleeping) =>
       // and French equivalents (Énergie/Nourriture/Hygiène…), so a French bible
       // value ticks exactly like an English one. (v2.2.0, additive only.)
       if(/energ|énerg|energie|rested|stamina|vitalit|sleep|repos|dormi|fatigue/.test(labelLow) && !/food|faim|nourriture|hygien|hygièn/.test(labelLow)) delta = sleeping ? elapsedH * 12 : -elapsedH * 4;
-      else if(/food|hunger|hungry|fed|satiety|nourish|meal|thirst|faim|nourriture|manger|repas|soif|affam/.test(labelLow)) delta = sleeping ? -elapsedH * 3 : -elapsedH * 6;
+      else if(/food|hunger|hungry|fed|satiety|nourish|meal|thirst|faim|nourriture|manger|repas|soif|affam|satiét|satiete/.test(labelLow)) delta = sleeping ? -elapsedH * 3 : -elapsedH * 6;
       else if(/hygien|hygièn|clean|groom|comfort|washed|propreté|proprete|lavé|nettoy|sale|malpropre/.test(labelLow)) delta = sleeping ? -elapsedH * 1 : -elapsedH * 2;
       else return seg;
       let next = Math.max(0, Math.min(100, Math.round(Number(m[2]) + delta)));
@@ -5780,54 +5714,6 @@ tickNeedsValue(value, elapsedH, sleeping) =>
     });
     return { value: changed ? out.join("; ") : (value || "").toString(), changed };
   } catch(e) { return { value: (value || "").toString(), changed: false }; }
-
-tickStatusValue(value, nowDate, elapsedH) =>
-  try {
-    let raw = (value || "").toString();
-    if(!raw.trim() || /^(none|aucun)\.?$/i.test(raw.trim())) return { value: raw, changed: false, expired: 0 };
-    let segs = raw.split(";").map(s => s.trim()).filter(Boolean);
-    let kept = [];
-    let changed = false;
-    let expired = 0;
-    for(let seg of segs) {
-      let dur = seg.match(/\((\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|d|day|days)\s+(left|remaining)\)/i);
-      if(dur) {
-        let totalH = Number(dur[1]) * (/^d/i.test(dur[2]) ? 24 : 1);
-        let leftH = totalH - elapsedH;
-        if(leftH <= 0) { expired++; changed = true; continue; }
-        let formatted = leftH >= 48 ? (Math.round(leftH / 24) + "d left") : (Math.round(leftH) + "h left");
-        let nextSeg = seg.replace(dur[0], "(" + formatted + ")");
-        if(nextSeg !== seg) changed = true;
-        kept.push(nextSeg);
-        continue;
-      }
-      let untilM = seg.match(/until\s+([^;)]+)/i);
-      if(untilM) {
-        let dt = parseBibleDateTimeText(untilM[1], nowDate);
-        if(dt && dt.getTime() <= nowDate.getTime()) { expired++; changed = true; continue; }
-      }
-      kept.push(seg);
-    }
-    return { value: kept.length ? kept.join("; ") : "none", changed: changed || kept.join("; ") !== raw.trim(), expired };
-  } catch(e) { return { value: (value || "").toString(), changed: false, expired: 0 }; }
-
-tickDutiesValue(value, nowDate) =>
-  try {
-    let segs = (value || "").toString().split(";").map(s => s.trim()).filter(Boolean);
-    let changed = false;
-    let overdueCount = 0;
-    let out = segs.map(seg => {
-      if(/overdue/i.test(seg)) return seg;
-      let dueM = seg.match(/due\s+(.+)$/i);
-      if(!dueM) return seg;
-      let dt = parseBibleDateTimeText(dueM[1], nowDate);
-      if(!dt || dt.getTime() > nowDate.getTime()) return seg;
-      changed = true;
-      overdueCount++;
-      return seg.replace(/\s*$/, "") + " (overdue)";
-    });
-    return { value: changed ? out.join("; ") : (value || "").toString(), changed, overdueCount };
-  } catch(e) { return { value: (value || "").toString(), changed: false, overdueCount: 0 }; }
 
 applyLifeClockTick(data, fromDate, toDate, sleeping) =>
   let notes = [];
@@ -5842,18 +5728,18 @@ applyLifeClockTick(data, fromDate, toDate, sleeping) =>
   if(lifeTab) {
     let content = (lifeTab.content || "").toString();
     let orig = content;
-    if(dateChanged && /^\s*Today\s*:/im.test(content)) {
+    if(dateChanged && lifeLineValue(content, "Today") && !window.BibleLang.isNone(lifeLineValue(content, "Today"))) {
       let beforeToday = content;
-      content = content.replace(/^\s*Today\s*:.*$/im, () => "Today: none");
-      if(content !== beforeToday) notes.push(_frTick ? "Le Today d'hier a été effacé (nouvelle date — Today est reconstruit depuis Schedule à la prochaine mise à jour de <Life>)" : "Yesterday's Today was cleared (new date — Today is rebuilt from Schedule on the next <Life> update)");
+      content = window.BibleLang.setLineValue(content, "Today", window.BibleLang.isFrenchLine(content, "Today") ? "aucun" : "none");
+      if(content !== beforeToday) notes.push(_frTick ? "La ligne Aujourd'hui de la veille a été effacée (nouvelle date — elle est reconstruite depuis Emploi du temps à la prochaine mise à jour de <Vie>)" : "Yesterday's Today was cleared (new date — Today is rebuilt from Schedule on the next <Life> update)");
     }
     let duties = lifeLineValue(content, "Duties");
     if(duties) {
-      let ticked = tickDutiesValue(duties, toDate);
+      let ticked = window.BibleLang.tickDuties(duties, toDate, window.BibleLang.isFrenchLine(content, "Duties"));
       if(ticked.changed) {
         let beforeDuties = content;
-        content = content.replace(/^\s*Duties\s*:.*$/im, () => "Duties: " + ticked.value);
-        if(content !== beforeDuties && ticked.overdueCount) notes.push(_frTick ? (ticked.overdueCount + (ticked.overdueCount === 1 ? " tâche marquée" : " tâches marquées") + " overdue") : (ticked.overdueCount + (ticked.overdueCount === 1 ? " duty" : " duties") + " marked overdue"));
+        content = window.BibleLang.setLineValue(content, "Duties", ticked.value);
+        if(content !== beforeDuties && ticked.overdueCount) notes.push(_frTick ? (ticked.overdueCount + (ticked.overdueCount === 1 ? " tâche marquée" : " tâches marquées") + " en retard") : (ticked.overdueCount + (ticked.overdueCount === 1 ? " duty" : " duties") + " marked overdue"));
       }
     }
     if(content !== orig) {
@@ -5871,16 +5757,16 @@ applyLifeClockTick(data, fromDate, toDate, sleeping) =>
       let tickedNeeds = tickNeedsValue(needs, elapsedH, sleeping);
       if(tickedNeeds.changed) {
         let beforeNeeds = content;
-        content = content.replace(/^\s*Needs\s*:.*$/im, () => "Needs: " + tickedNeeds.value);
-        if(content !== beforeNeeds) notes.push(_frTick ? (sleeping ? ("Needs ajustés pour " + elapsedTxt + "h de sommeil (Energy restauré, Food/Hygiene en baisse)") : ("Needs en décroissance pour " + elapsedTxt + "h éveillé (Energy/Food/Hygiene en baisse)")) : (sleeping ? ("Needs ticked for " + elapsedTxt + "h of sleep (Energy restored, Food/Hygiene eased down)") : ("Needs decayed for " + elapsedTxt + "h awake (Energy/Food/Hygiene down)")));
+        content = window.BibleLang.setLineValue(content, "Needs", tickedNeeds.value);
+        if(content !== beforeNeeds) notes.push(_frTick ? (sleeping ? ("Besoins ajustés pour " + elapsedTxt + "h de sommeil (Énergie restaurée, Satiété/Hygiène en baisse)") : ("Besoins en décroissance pour " + elapsedTxt + "h éveillé (Énergie/Satiété/Hygiène en baisse)")) : (sleeping ? ("Needs ticked for " + elapsedTxt + "h of sleep (Energy restored, Food/Hygiene eased down)") : ("Needs decayed for " + elapsedTxt + "h awake (Energy/Food/Hygiene down)")));
       }
     }
     let status = lifeLineValue(content, "Status");
     if(status) {
-      let tickedStatus = tickStatusValue(status, toDate, elapsedH);
+      let tickedStatus = window.BibleLang.tickStatus(status, toDate, elapsedH, window.BibleLang.isFrenchLine(content, "Status"));
       if(tickedStatus.changed) {
         let beforeStatus = content;
-        content = content.replace(/^\s*Status\s*:.*$/im, () => "Status: " + tickedStatus.value);
+        content = window.BibleLang.setLineValue(content, "Status", tickedStatus.value);
         if(content !== beforeStatus && tickedStatus.expired) notes.push(_frTick ? (tickedStatus.expired + (tickedStatus.expired === 1 ? " statut expiré retiré" : " statuts expirés retirés")) : (tickedStatus.expired + (tickedStatus.expired === 1 ? " expired status was removed" : " expired statuses were removed")));
       }
     }
@@ -5912,18 +5798,18 @@ bibleTimeTickInstruction() =>
     let frMode = false;
     try { frMode = getUiLanguage() === "fr"; } catch(e) {}
     let lines = [];
-    lines.push(frMode ? "TEMPS QUI PASSE (l'horloge de <Life> pilote cette section — garde les pages séparées, une seule maison par fait) :" : "TIME TICK (the <Life> clock drives this section — keep the tabs separated, one home per fact):");
+    lines.push(frMode ? "TEMPS QUI PASSE (l'horloge de <Vie> pilote cette section — garde les pages séparées, une seule maison par fait) :" : "TIME TICK (the <Life> clock drives this section — keep the tabs separated, one home per fact):");
     let parsed = null;
     try { parsed = parseLifeClock(); } catch(e) {}
-    if(parsed) lines.push(frMode ? "- Horloge actuelle dans <Life> : " + formatLifeClockLine(parsed.date).replace(/^Clock:\s*/, "") + ". Juge chaque heure limite, échéance et décroissance ci-dessous par rapport à cette horloge, jamais en arrière." : "- Current clock in <Life>: " + formatLifeClockLine(parsed.date).replace(/^Clock:\s*/, "") + ". Judge every until-time, due-time and decay below against this clock, never backwards.");
+    if(parsed) lines.push(frMode ? "- Horloge actuelle dans <Vie> : " + window.BibleLang.formatDate(parsed.date, frMode) + ". Juge chaque heure limite, échéance et décroissance ci-dessous par rapport à cette horloge, jamais en arrière." : "- Current clock in <Life>: " + window.BibleLang.formatDate(parsed.date, frMode) + ". Judge every until-time, due-time and decay below against this clock, never backwards.");
     if(window.lifeClockNote) lines.push(frMode ? "- Avance manuelle de l'horloge à l'instant : " + window.lifeClockNote : "- Manual clock advance just happened: " + window.lifeClockNote);
     if(section === "<Hero>") {
-      lines.push(frMode ? "- Needs (dans cette section uniquement) : fais-les décroître selon le temps réellement écoulé dans les nouveaux événements — des minutes changent à peine les mots, des heures éveillé affament, fatiguent et salissent le héros, le sommeil ou le repos restaurent Energy sauf si l'histoire montre un mauvais sommeil, et des jours sans nourriture, boisson ou repos deviennent sévères. Garde les chiffres en % si la ligne Needs existante les utilise (environ Energy −4/h éveillé et +12/h en dormant, Food −6/h éveillé et −3/h en dormant, Hygiene −2/h éveillé), sinon garde les mots simples ; ne change jamais de format. Ne restaure un besoin QUE si l'histoire montre manger, boire, dormir, se laver ou se reposer — ne guéris jamais par la seule horloge." : "- Needs (this section only): decay them by the time the new events actually took — minutes barely change wording, hours awake make the hero hungrier, tireder and dirtier, sleep or rest raises Energy unless the story shows bad sleep, and days without food, drink or rest become severe. Keep % numbers if the existing Needs line uses them (roughly Energy -4/h awake and +12/h sleeping, Food -6/h awake and -3/h sleeping, Hygiene -2/h awake), otherwise keep plain words; never switch formats. Restore a need ONLY when the story shows eating, drinking, sleeping, washing or resting — never heal by the clock alone.");
-      lines.push(frMode ? "- Status (dans cette section uniquement) : retire toute condition temporaire dont l'heure limite est à l'horloge actuelle ou avant (elle a expiré, elle n'a pas été soignée en avance ; ne la retire en avance que si l'histoire montre un traitement ou une guérison). Raccourcis ou prolonge une durée seulement comme l'histoire le montre (repos, traitement, rechute). N'ajoute un Status que pour des événements de l'histoire — blessure, maladie, ivresse, empoisonnement, malédiction, entrave, dissimulation — chacun avec une heure limite liée à l'horloge, par exemple (until Tue 3 Jun 2026, 20:00) écrit exactement avec le mot anglais until et la date anglaise abrégée Tue 3 Jun 2026, 20:00. Les cicatrices permanentes et les traits appartiennent à Traits, pas à Status. Migre tout vocabulaire corporel d'une ancienne ligne Now (affamé, blessé, épuisé…) vers Needs/Status et laisse Now comme humeur uniquement." : "- Status (this section only): remove every temporary condition whose until-time is at or before the current clock (it has expired, not been cured early; only drop it early if the story shows treatment or recovery). Shorten or extend a duration only as the story shows (rest, treatment, relapse). Add a Status only for story events — injury, illness, drunkenness, poisoning, curse, restraint, concealment — each with an until-time tied to the clock, e.g. (until Tue 3 Jun 2026, 20:00). Permanent scars and traits belong in Traits, not Status. Migrate any body wording from an old Now line (hungry, wounded, exhausted) into Needs/Status and leave Now as mood only.");
+      lines.push(frMode ? "- Besoins (dans cette section uniquement) : fais-les décroître selon le temps réellement écoulé dans les nouveaux événements — des minutes changent à peine les mots, des heures éveillé affament, fatiguent et salissent le héros, le sommeil ou le repos restaurent Énergie sauf si l'histoire montre un mauvais sommeil, et des jours sans nourriture, boisson ou repos deviennent sévères. Garde les chiffres en % si la ligne Besoins existante les utilise (environ Énergie −4/h éveillé et +12/h en dormant, Satiété −6/h éveillé et −3/h en dormant, Hygiène −2/h éveillé), sinon garde les mots simples ; ne change jamais de format. Ne restaure un besoin QUE si l'histoire montre manger, boire, dormir, se laver ou se reposer — ne guéris jamais par la seule horloge." : "- Needs (this section only): decay them by the time the new events actually took — minutes barely change wording, hours awake make the hero hungrier, tireder and dirtier, sleep or rest raises Energy unless the story shows bad sleep, and days without food, drink or rest become severe. Keep % numbers if the existing Needs line uses them (roughly Energy -4/h awake and +12/h sleeping, Food -6/h awake and -3/h sleeping, Hygiene -2/h awake), otherwise keep plain words; never switch formats. Restore a need ONLY when the story shows eating, drinking, sleeping, washing or resting — never heal by the clock alone.");
+      lines.push(frMode ? "- Statut (dans cette section uniquement) : retire toute condition temporaire dont l'heure limite est à l'horloge actuelle ou avant (elle a expiré, elle n'a pas été soignée en avance ; ne la retire en avance que si l'histoire montre un traitement ou une guérison). Raccourcis ou prolonge une durée seulement comme l'histoire le montre (repos, traitement, rechute). N'ajoute un Statut que pour des événements de l'histoire — blessure, maladie, ivresse, empoisonnement, malédiction, entrave, dissimulation — chacun avec une heure limite liée à l'horloge, par exemple (jusqu'au mercredi 3 juin 2026, 20:00). Les cicatrices permanentes et les traits appartiennent à Traits, pas à Statut. Migre tout vocabulaire corporel d'une ancienne ligne Humeur (affamé, blessé, épuisé…) vers Besoins/Statut et laisse Humeur comme humeur uniquement." : "- Status (this section only): remove every temporary condition whose until-time is at or before the current clock (it has expired, not been cured early; only drop it early if the story shows treatment or recovery). Shorten or extend a duration only as the story shows (rest, treatment, relapse). Add a Status only for story events — injury, illness, drunkenness, poisoning, curse, restraint, concealment — each with an until-time tied to the clock, e.g. (until Tue 3 Jun 2026, 20:00). Permanent scars and traits belong in Traits, not Status. Migrate any body wording from an old Now line (hungry, wounded, exhausted) into Needs/Status and leave Now as mood only.");
     } else if(section === "<Life>") {
-      lines.push(frMode ? "- Cette section possède l'horloge, jamais le corps : aucune ligne Needs, Status ou état de tenue ici, même comme rappel. Écris les échéances des Duties en format complet Weekday day Mon year, HH:MM (jours et mois anglais abrégés, par exemple due Tue 3 Jun 2026, 14:00) pour que le mécanisme de retard puisse les lire, reporte les tâches inachevées comme overdue au lieu de les supprimer, et reconstruis Today depuis Schedule dès que la date a changé." : "- This section owns the clock, never the body: no Needs, Status or outfit-condition lines here, even as reminders. Write Duties due-times as full Weekday day Mon year, HH:MM so the overdue tick can parse them, carry unfinished duties over as overdue instead of deleting them, and rebuild Today from Schedule whenever the date has changed.");
+      lines.push(frMode ? "- Cette section possède l'horloge, jamais le corps : aucune ligne Besoins, Statut ou état de tenue ici, même comme rappel. Écris les échéances des Tâches en format complet (par exemple échéance mercredi 3 juin 2026, 14:00) pour que le mécanisme de retard puisse les lire, reporte les tâches inachevées comme (en retard) au lieu de les supprimer, et reconstruis Aujourd'hui depuis Emploi du temps dès que la date a changé." : "- This section owns the clock, never the body: no Needs, Status or outfit-condition lines here, even as reminders. Write Duties due-times as full Weekday day Mon year, HH:MM so the overdue tick can parse them, carry unfinished duties over as overdue instead of deleting them, and rebuild Today from Schedule whenever the date has changed.");
     } else if(section === "<Outfit>") {
-      lines.push(frMode ? "- Condition (dans cette section uniquement) est un instantané à l'horloge actuelle : le port prolongé, le voyage, le travail, le combat, la pluie, la boue ou le sommeil avec les vêtements l'aggravent progressivement (propres, puis portés, froissés ou sales, puis mouillés, boueux ou déchirés) exactement autant que les nouveaux événements le justifient. Le lavage, le changement ou la réparation ne réinitialisent ou n'améliorent que si l'histoire les montre. N'invente jamais un lavage ou un changement qui n'a pas eu lieu, et n'ajoute ni ne retire jamais de vêtement au-delà de ce que l'histoire montre." : "- Condition (this section only) is a snapshot as of the current clock: long wear, travel, work, fighting, rain, mud or sleeping in the clothes gradually worsens it (clean, then worn, rumpled or dirty, then wet, muddy or torn) exactly as far as the new events support. Washing, changing or repair resets or improves it ONLY when the story shows it. Never invent washing or changing that did not happen, and never add or remove garments beyond what the story shows.");
+      lines.push(frMode ? "- État (dans cette section uniquement) est un instantané à l'horloge actuelle : le port prolongé, le voyage, le travail, le combat, la pluie, la boue ou le sommeil avec les vêtements l'aggravent progressivement (propres, puis portés, froissés ou sales, puis mouillés, boueux ou déchirés) exactement autant que les nouveaux événements le justifient. Le lavage, le changement ou la réparation ne réinitialisent ou n'améliorent que si l'histoire les montre. N'invente jamais un lavage ou un changement qui n'a pas eu lieu, et n'ajoute ni ne retire jamais de vêtement au-delà de ce que l'histoire montre." : "- Condition (this section only) is a snapshot as of the current clock: long wear, travel, work, fighting, rain, mud or sleeping in the clothes gradually worsens it (clean, then worn, rumpled or dirty, then wet, muddy or torn) exactly as far as the new events support. Washing, changing or repair resets or improves it ONLY when the story shows it. Never invent washing or changing that did not happen, and never add or remove garments beyond what the story shows.");
     }
     return lines.join("\n");
   } catch(e) { return ""; }
@@ -5986,15 +5872,15 @@ updateLifeHud() =>
     if(next) parts.push(`⏰ ${next}`);
     else {
       let duties = lifeLineValue(content, "Duties");
-      if(duties && duties.toLowerCase() !== "none") parts.push(`📌 ${uiT("life.dutiesPrefix", {text: truncateLifeText(duties, 38)})}`);
+      if(duties && !window.BibleLang.isNone(duties)) parts.push(`📌 ${uiT("life.dutiesPrefix", {text: truncateLifeText(duties, 38)})}`);
     }
     let money = lifeLineValue(content, "Money");
     if(money) parts.push(`💰 ${truncateLifeText(money, 34)}`);
     try {
       let heroContent = getHeroTabContent();
       let status = lifeLineValue(heroContent, "Status");
-      if(status && !/^(none|aucun)\.?$/i.test(status)) {
-        let firstStatus = status.split(";")[0].replace(/\s*\(until [^)]*\)\s*/i, "").replace(/\s*\([^)]*(left|remaining)\)\s*/i, "").trim();
+      if(status && !window.BibleLang.isNone(status)) {
+        let firstStatus = window.BibleLang.stripUntil(status.split(";")[0]);
         if(firstStatus) parts.push(uiT("life.statusPrefix", {text: truncateLifeText(firstStatus, 30)}));
       }
       let lowNeed = getLowestLifeNeed(lifeLineValue(heroContent, "Needs"));
@@ -6035,8 +5921,7 @@ advanceLifeClock(step) =>
     } else {
       d.setMinutes(d.getMinutes() + (Number(step) || 1) * 60);
     }
-    let line = formatLifeClockLine(d);
-    let newContent = /^Clock:.*$/im.test(content) ? content.replace(/^Clock:.*$/im, line) : line + "\n" + content.trim();
+    let newContent = window.BibleLang.setLineValue(content, "Clock", window.BibleLang.formatDate(d, window.BibleLang.isFrenchLine(content, "Clock")));
     tab.content = newContent;
     tab.lastEditedTime = Date.now();
     // Deterministic tick: structured Needs/Status in <Hero>, Today rollover + duty due-dates in <Life>.
@@ -6051,7 +5936,6 @@ advanceLifeClock(step) =>
       }
     } catch(e) { console.error(e); }
     setNotebookDataForScope("bible", data);
-    window.bibleCacheDirty = true;
     try {
       let active = data.tabs.find(t => t.id === data.activeTabId);
       if(window.notepadEditorEl && active && (active.title === "<Life>" || active.title === "<Hero>")) {
@@ -6060,10 +5944,10 @@ advanceLifeClock(step) =>
         window.notepadLoadingContent = false;
       }
     } catch(e) {}
-    window.lifeClockNote = (getUiLanguage() === "fr") ? `L'horloge vient d'avancer jusqu'à ${line.replace(/^Clock:\s*/, "")}.` : `The clock was just advanced to ${line.replace(/^Clock:\s*/, "")}.`;
+    window.lifeClockNote = (getUiLanguage() === "fr") ? `L'horloge vient d'avancer jusqu'à ${window.BibleLang.formatDate(d, getUiLanguage() === "fr")}.` : `The clock was just advanced to ${window.BibleLang.formatDate(d, getUiLanguage() === "fr")}.`;
     if(tick && tick.notes && tick.notes.length) window.lifeClockNote += " " + tick.notes.join("; ") + ".";
     if(d.getDate() !== from.getDate() || d.getMonth() !== from.getMonth() || d.getFullYear() !== from.getFullYear()) {
-      window.lifeClockNote += (getUiLanguage() === "fr") ? " Un nouveau jour a commencé : reconstruis Today depuis Schedule, reporte les Duties inachevées (marque celles manquées overdue), et rafraîchis Weather pour le nouveau jour." : " A new day has begun: rebuild Today from Schedule, carry unfinished Duties over (mark missed ones overdue), and refresh Weather for the new day.";
+      window.lifeClockNote += (getUiLanguage() === "fr") ? " Un nouveau jour a commencé : reconstruis Aujourd'hui depuis Emploi du temps, reporte les Tâches inachevées (marque (en retard) celles manquées), et rafraîchis Météo pour le nouveau jour." : " A new day has begun: rebuild Today from Schedule, carry unfinished Duties over (mark missed ones overdue), and refresh Weather for the new day.";
     }
     requestSaveCurrentStory({debounceMs: 400});
     updateLifeHud();
@@ -6078,42 +5962,43 @@ getLifeRhythmPrompt() =>
     let parsed = parseLifeClock(content);
     let lines = [];
     let frMode = getUiLanguage() === "fr";
-    lines.push(frMode ? "# TEMPS, EMPLOI DU TEMPS, TÂCHES ET ARGENT (depuis <Life> — obéis silencieusement, ne déverse jamais en chiffres ni en informations) :" : "# TIME, SCHEDULE, DUTIES & MONEY (from <Life> — obey silently, never dump as numbers or info):");
+    lines.push(frMode ? "# TEMPS, EMPLOI DU TEMPS, TÂCHES ET ARGENT (depuis <Vie> — obéis silencieusement, ne déverse jamais en chiffres ni en informations) :" : "# TIME, SCHEDULE, DUTIES & MONEY (from <Life> — obey silently, never dump as numbers or info):");
     if(parsed) {
       const weekdaysFull = frMode ? ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"] : ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
       const monthsFull = frMode ? ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"] : ["January","February","March","April","May","June","July","August","September","October","November","December"];
       let d = parsed.date;
       let hh = String(d.getHours()).padStart(2, "0");
       let mm = String(d.getMinutes()).padStart(2, "0");
-      lines.push(frMode ? `- Maintenant : ${weekdaysFull[d.getDay()]} ${d.getDate()} ${monthsFull[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm} — fais confiance à ce jour de semaine et à cette date plutôt qu'à tout jour de semaine contradictoire écrit dans <Life>.` : `- Now: ${weekdaysFull[d.getDay()]} ${d.getDate()} ${monthsFull[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm} — trust this weekday and date over any conflicting weekday written in <Life>.`);
+      lines.push(frMode ? `- Maintenant : ${weekdaysFull[d.getDay()]} ${d.getDate()} ${monthsFull[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm} — fais confiance à ce jour de semaine et à cette date plutôt qu'à tout jour de semaine contradictoire écrit dans <Vie>.` : `- Now: ${weekdaysFull[d.getDay()]} ${d.getDate()} ${monthsFull[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm} — trust this weekday and date over any conflicting weekday written in <Life>.`);
     }
+    if(frMode) content = localizeBibleText(content);
     for(let label of ["Weather", "Schedule", "Today", "Duties", "Money"]) {
       let v = lifeLineValue(content, label);
-      if(v) lines.push(`- ${label}: ${literal(v)}`);
+      if(v) lines.push(frMode ? `- ${window.BibleLang.LABELS_FR[label]} : ${literal(v)}` : `- ${label}: ${literal(v)}`);
     }
     try {
-      let heroContent = getHeroTabContent();
+      let heroContent = localizeBibleText(getHeroTabContent());
       let needs = lifeLineValue(heroContent, "Needs");
       let status = lifeLineValue(heroContent, "Status");
       if(needs || status) {
         let condParts = [];
-        if(needs) condParts.push("Needs: " + needs);
-        if(status && !/^(none|aucun)\.?$/i.test(status)) condParts.push("Status: " + status);
-        if(condParts.length) lines.push(frMode ? `- État du héros (depuis <Hero> — les Needs/Status y vivent, lecture seule ici) : ${literal(condParts.join("; "))}` : `- Hero condition (from <Hero> — Needs/Status live there, read only here): ${literal(condParts.join("; "))}`);
+        if(needs) condParts.push((frMode ? "Besoins : " : "Needs: ") + needs);
+        if(status && !window.BibleLang.isNone(status)) condParts.push((frMode ? "Statut : " : "Status: ") + status);
+        if(condParts.length) lines.push(frMode ? `- État du héros (depuis <Héros> — les Besoins/Statut y vivent, lecture seule ici) : ${literal(condParts.join("; "))}` : `- Hero condition (from <Hero> — Needs/Status live there, read only here): ${literal(condParts.join("; "))}`);
       }
     } catch(e) {}
     if(window.lifeClockNote) lines.push(`- ${literal(window.lifeClockNote)}`);
     lines.push(frMode ? `- Laisse le temps passer de façon plausible selon la durée de l'action (une conversation : des minutes ; un voyage ou un quart de travail : des heures ; dormir ou un changement de scène : jusqu'au lendemain matin). Ne recule jamais dans le temps, ne saute jamais de jours sans que l'histoire montre du repos, un voyage ou une pause, et garde le jour de semaine, la date et la météo cohérents avec le dernier paragraphe.` : `- Let time pass plausibly for what the action takes (a chat: minutes; travel or a work shift: hours; sleeping or a scene break: to the next morning). Never move time backwards, never jump days without the story showing rest, travel or a break, and keep weekday, date and weather continuous with the last paragraph.`);
     lines.push(frMode ? `- L'emploi du temps est le rythme de cette vie : horaires de travail, cours, jours de marché ou de repos, rendez-vous réguliers. Les gens sont là où leur emploi du temps les place, et les lieux ouvrent ou ferment selon l'heure. Être en retard, manquer un quart ou un cours, ou rater un rendez-vous peut avoir plus tard une petite conséquence réaliste — mais sans forcer l'histoire : les tâches sont une pression de fond que le joueur peut honorer ou négliger, surgissant brièvement à travers une cloche, un rappel, une porte fermée, la faim ou la fatigue, sans jamais harceler à chaque paragraphe et sans jamais retirer le choix au joueur.` : `- Schedule is the rhythm of this life: working hours, classes, market or rest days, regular rendezvous. People are where their schedule puts them, and places open or close by the hour. Being late, skipping a shift or class, or missing a rendezvous can have a small realistic consequence later — but do not railroad: duties are background pressure the player may honour or neglect, surfacing briefly through a bell, a reminder, a closed door, hunger or tiredness, never nagging every paragraph and never taking the choice away from the player.`);
-    lines.push(frMode ? `- « Today » ne liste que les événements et rendez-vous du jour courant : les heures déjà passées sont faites ou manquées, celles à venir approchent. Quand un jour passe dans l'histoire, « Today » est reconstruit à partir de l'emploi du temps et les tâches inachevées deviennent en retard.` : `- Today lists timed events and rendezvous for the current date only: times already past are done or missed, upcoming ones are approaching. When a day passes in the story, Today is rebuilt from Schedule and unfinished Duties carry over as overdue.`);
-    lines.push(frMode ? `- L'argent ne change que lorsque l'histoire montre qu'on gagne, dépense, paie ou perd de l'argent (un jour de paie tombant pendant un sommeil ou un saut dans le temps compte, une fois). Garde des montants cohérents avec le salaire indiqué dans <Life> ; la rareté ou une rentrée inespérée doivent influencer les choix par le comportement, pas être annoncées comme une statistique.` : `- Money changes only when the story shows earning, spending, paying or losing it (a payday falling inside a sleep or time-skip counts, once). Keep amounts sane next to the wage in <Life>; scarcity or a windfall should shape choices through behaviour, not be announced as a stat.`);
-    lines.push(frMode ? `- Les besoins et statuts du héros (depuis <Hero>) façonnent silencieusement le corps : la faim, la fatigue, la douleur, l'ivresse ou la maladie ralentissent le héros, causent de petites erreurs et une envie de nourriture, de repos ou de soins. N'annonce jamais tout cela comme des statistiques ou une liste à cocher à chaque paragraphe, et ne restaure jamais rien (manger, dormir, soigner, laver) ni ne laisse expirer un statut sauf si l'histoire le montre ou si son heure limite sur l'horloge est passée — à mesure que les heures passent, ils empirent d'eux-mêmes. L'état des vêtements dans <Outfit> ne change de même que lorsque l'usure, la météo, le lavage ou le changement sont montrés.` : `- Hero Needs/Status (from <Hero>) shape the body silently: hunger, tiredness, pain, drunkenness or sickness slow the hero down, cause small mistakes and a craving for food, rest or treatment. Never announce them as stats or a checklist every paragraph, and never restore them (eat, sleep, heal, wash) or expire a status unless the story shows it or its until-time has passed on the clock — as hours pass they creep worse on their own. The clothing Condition in <Outfit> likewise only changes when wear, weather, washing or changing is shown.`);
+    lines.push(frMode ? `- « Aujourd'hui » ne liste que les événements et rendez-vous du jour courant : les heures déjà passées sont faites ou manquées, celles à venir approchent. Quand un jour passe dans l'histoire, « Aujourd'hui » est reconstruit à partir de l'emploi du temps et les tâches inachevées deviennent en retard.` : `- Today lists timed events and rendezvous for the current date only: times already past are done or missed, upcoming ones are approaching. When a day passes in the story, Today is rebuilt from Schedule and unfinished Duties carry over as overdue.`);
+    lines.push(frMode ? `- L'argent ne change que lorsque l'histoire montre qu'on gagne, dépense, paie ou perd de l'argent (un jour de paie tombant pendant un sommeil ou un saut dans le temps compte, une fois). Garde des montants cohérents avec le salaire indiqué dans <Vie> ; la rareté ou une rentrée inespérée doivent influencer les choix par le comportement, pas être annoncées comme une statistique.` : `- Money changes only when the story shows earning, spending, paying or losing it (a payday falling inside a sleep or time-skip counts, once). Keep amounts sane next to the wage in <Life>; scarcity or a windfall should shape choices through behaviour, not be announced as a stat.`);
+    lines.push(frMode ? `- Les besoins et statuts du héros (depuis <Héros>) façonnent silencieusement le corps : la faim, la fatigue, la douleur, l'ivresse ou la maladie ralentissent le héros, causent de petites erreurs et une envie de nourriture, de repos ou de soins. N'annonce jamais tout cela comme des statistiques ou une liste à cocher à chaque paragraphe, et ne restaure jamais rien (manger, dormir, soigner, laver) ni ne laisse expirer un statut sauf si l'histoire le montre ou si son heure limite sur l'horloge est passée — à mesure que les heures passent, ils empirent d'eux-mêmes. L'état des vêtements dans <Tenue> ne change de même que lorsque l'usure, la météo, le lavage ou le changement sont montrés.` : `- Hero Needs/Status (from <Hero>) shape the body silently: hunger, tiredness, pain, drunkenness or sickness slow the hero down, cause small mistakes and a craving for food, rest or treatment. Never announce them as stats or a checklist every paragraph, and never restore them (eat, sleep, heal, wash) or expire a status unless the story shows it or its until-time has passed on the clock — as hours pass they creep worse on their own. The clothing Condition in <Outfit> likewise only changes when wear, weather, washing or changing is shown.`);
     return lines.join("\n");
   } catch(e) { return ""; }
 
 isEmptyBecomingLine(value) =>
   let v = (value ?? "").toString().trim();
-  return !v || /^(none|aucun|not discovered|non découvert|non decouvert|n\/?a)\.?$/i.test(v);
+  return !v || window.BibleLang.isNone(v) || window.BibleLang.isUnknown(v);
 
 // <Hero> Becoming/Pull-friction/Tastes: identity change, hero only (no new tab).
 // Empty when the hero lines are absent/none, so stories without an identity
@@ -6123,24 +6008,24 @@ getBecomingPrompt() =>
     if(window.bibleEnabled === false) return "";
     let heroContent = getHeroTabContent();
     if(!heroContent.trim()) return "";
+    let frMode = getUiLanguage() === "fr";
     let parts = [];
     let becoming = lifeLineValue(heroContent, "Becoming");
     let pull = lifeLineValue(heroContent, "Pull / friction");
     let tastes = lifeLineValue(heroContent, "Tastes");
-    if(!isEmptyBecomingLine(becoming)) parts.push("Becoming: " + literal(becoming.trim()));
-    if(!isEmptyBecomingLine(pull)) parts.push("Pull/friction: " + literal(pull.trim()));
-    if(!isEmptyBecomingLine(tastes)) parts.push("Tastes: " + literal(tastes.trim()));
+    if(!isEmptyBecomingLine(becoming)) parts.push((frMode ? "Évolution : " : "Becoming: ") + literal(becoming.trim()));
+    if(!isEmptyBecomingLine(pull)) parts.push((frMode ? "Attirance/freins : " : "Pull/friction: ") + literal(pull.trim()));
+    if(!isEmptyBecomingLine(tastes)) parts.push((frMode ? "Goûts : " : "Tastes: ") + literal(tastes.trim()));
     if(!parts.length) return "";
     let lines = [];
-    let frMode = getUiLanguage() === "fr";
-    lines.push(frMode ? "# DEVENIR — CHANGEMENT D'IDENTITÉ (depuis <Hero> — obéis silencieusement ; montre par le comportement, les sentiments et les petits choix, n'annonce jamais les étapes, les pistes ni les pourcentages) :" : "# BECOMING — IDENTITY CHANGE (from <Hero> — obey silently; show through behaviour, feelings and small choices, never announce stages, tracks or percentages):");
+    lines.push(frMode ? "# DEVENIR — CHANGEMENT D'IDENTITÉ (depuis <Héros> — obéis silencieusement ; montre par le comportement, les sentiments et les petits choix, n'annonce jamais les étapes, les pistes ni les pourcentages) :" : "# BECOMING — IDENTITY CHANGE (from <Hero> — obey silently; show through behaviour, feelings and small choices, never announce stages, tracks or percentages):");
     lines.push(frMode ? `- Changement actuel : ${parts.join("; ")}` : `- Current change: ${parts.join("; ")}`);
     lines.push(frMode ? `- Quatre horloges avancent à des vitesses différentes : vouloir/goût (de la curiosité à l'appréciation sincère), faire (pratique, compétence, habitude), montrer (vêtements, argot, présentation, paroles) et appartenir (être accepté et nommé par un groupe). Affirmer un changement, acheter l'équipement ou dire les mots ne crée PAS instantanément de la compétence, du goût, de la confiance ou de l'appartenance. Un débutant est visiblement un débutant : maladroit, lent, qui réfléchit trop, qui craint d'être vu en train d'essayer, qui cache les preuves, qui s'entraîne seul, ou à l'aise avec les personnes sûres mais figé devant les autres.` : `- Four clocks move at different speeds: want/taste (curiosity to genuine liking), do (practice, competence, habit), show (clothes, slang, presentation, words) and belong (being accepted and named by a group). Claiming a change, buying the gear or saying the words does NOT instantly create skill, taste, confidence or belonging. A beginner is visibly a beginner: awkward, slow, overthinking, afraid of being seen trying, hiding evidence, practising alone, or fluent with safe people and frozen with everyone else.`);
     lines.push(frMode ? `- Le public compte : respecte ce qui est privé/public et qui sait. Le héros peut changer de code entre son groupe d'origine, son nouveau groupe et seul. Les PNJ ne doivent réagir qu'à un changement qu'ils connaissent ou peuvent voir ; personne n'est télépathe pour des essais secrets. Une personne-pont (enseignant, autre débutant, un témoin bienveillant) peut réduire le coût ; les moqueries, le rejet et les tests de loyauté venant des deux groupes peuvent faire grimper la honte.` : `- Audience matters: respect private/public and who knows. The hero may code-switch between origin group, new group and alone. NPCs must only react to a change they know about or can see; nobody is telepathic about secret trials. A bridge person (teacher, fellow beginner, one kind witness) can lower the cost; mockery, gatekeeping and loyalty tests from either group can spike shame.`);
     lines.push(frMode ? `- Le coût psychologique est réel et cumulatif : honte d'être vu en train d'essayer ou d'être mauvais, appréhension avant de se présenter, cacher les achats, les vêtements ou l'histoire, éviter les gens ou les endroits, s'entraîner en secret, rationaliser, irritabilité, soulagement quand c'est fini — et envie, fierté ou tendresse après une petite victoire privée. Fais-le apparaître brièvement aux moments importants par le comportement ; ne harcèle jamais à chaque paragraphe et ne déverse jamais d'informations comme un diagnostic.` : `- Psychological cost is real and cumulative: shame at being seen trying or being bad at it, dread before showing up, hiding purchases/clothes/history, avoiding people or places, skipping practice, rationalising, irritability, relief when it is over — and craving, pride or tenderness after a small private win. Surface this briefly at meaningful moments through behaviour; never nag it every paragraph and never info-dump it as a diagnosis.`);
     lines.push(frMode ? `- Abandonner est un résultat réel, pas un échec que l'histoire doit secourir : quand les coûts s'accumulent et que le héros continue d'éviter, de reporter, de cacher ou de renoncer, laisse la dérive, la rechute ou l'abandon émerger honnêtement, avec un mélange de deuil, de soulagement et de honte, et des résidus (les anciens goûts, loyautés, habitudes et compétences restent). Mais n'abandonne pas définitivement un changement que le joueur poursuit activement à sa place au sein d'une seule scène : dramatise la tentation, l'hésitation ou l'étape manquée et laisse le point de décision ouvert. Si le joueur pousse à plusieurs reprises, honore l'effort — la compétence, le goût et l'appartenance grandissent alors progressivement, jamais d'un bond.` : `- Giving up is a real outcome, not a failure the story must rescue the hero from: when costs pile up and the hero keeps avoiding, skipping, hiding or cancelling, let drift, relapse or quitting emerge honestly, with mixed grief/relief/shame and residue (old tastes, loyalties, skills and habits remain). But do not permanently surrender a change the player is actively pursuing on the player's behalf within one scene: dramatise the temptation, hesitation or a missed step and leave the decision point open. If the player pushes through repeatedly, honour the effort — competence, taste and belonging then grow gradually, never in one leap.`);
     lines.push(frMode ? `- Résidus et rechute : sous stress, fatigue ou devant l'ancien groupe/la famille, les anciens goûts, l'argot, les habitudes et les loyautés peuvent refaire surface. L'intégration signifie que la nouvelle manière devient la norme inconsciente ; partir signifie que l'ancien chemin subsiste en partie. Ni l'un ni l'autre n'est instantané ni total.` : `- Residue and relapse: under stress, tiredness or in front of the old group/family, earlier tastes, slang, habits and loyalties can resurface. Integration means the new way becomes the unthinking default; leaving means the old way partly remains. Neither is instant or total.`);
-    lines.push(frMode ? `- Les coûts pratiques restent cohérents avec le reste de la bible : une pratique ou un rendez-vous récurrent appartient à l'emploi du temps dans <Life> Schedule et peut entrer en collision avec les tâches, l'argent et le sommeil ; les douleurs/blessures appartiennent au statut du héros, la fatigue/la faim aux besoins, les vêtements à <Outfit>. Ce bloc ne concerne que le sens identitaire, l'attraction et la friction.` : `- Practical costs stay consistent with the rest of the bible: a recurring practice/meeting belongs in <Life> Schedule and can collide with duties, money and sleep; soreness/injury belongs in Hero Status, tiredness/hunger in Needs, clothes in <Outfit>. This block owns only the identity meaning, the pull and the friction.`);
+    lines.push(frMode ? `- Les coûts pratiques restent cohérents avec le reste de la bible : une pratique ou un rendez-vous récurrent appartient à l'emploi du temps dans <Vie> et peut entrer en collision avec les tâches, l'argent et le sommeil ; les douleurs/blessures appartiennent au statut du héros, la fatigue/la faim aux besoins, les vêtements à <Tenue>. Ce bloc ne concerne que le sens identitaire, l'attirance et les freins.` : `- Practical costs stay consistent with the rest of the bible: a recurring practice/meeting belongs in <Life> Schedule and can collide with duties, money and sleep; soreness/injury belongs in Hero Status, tiredness/hunger in Needs, clothes in <Outfit>. This block owns only the identity meaning, the pull and the friction.`);
     return lines.join("\n");
   } catch(e) { return ""; }
 
@@ -6152,11 +6037,11 @@ parseCastTraits(content) =>
     let entries = [];
     let seen = new Set();
     let currentName = "";
-    let knownLabels = ["name", "status", "look", "traits", "relation / want", "age / look"];
+    let knownLabels = ["name", "status", "look", "traits", "relation / want", "age / look", "nom", "statut", "apparence", "relation / envie", "âge / apparence"];
     for(let rawLine of (content ?? "").toString().split("\n")) {
       let line = rawLine.trim();
       if(!line) continue;
-      let nameMatch = line.match(/^Name\s*:\s*(.*)$/i);
+      let nameMatch = line.match(/^(?:Name|Nom)\s*:\s*(.*)$/i);
       if(nameMatch) { currentName = sanitizeFateText(nameMatch[1], 60); continue; }
       let traitsValue = "";
       let lineTraits = line.match(/^Traits\s*:\s*(.+)$/i);
@@ -6198,7 +6083,7 @@ getNpcTraitsPrompt() =>
     let frMode = false;
     try { frMode = getUiLanguage() === "fr"; } catch(e) {}
     let lines = [];
-    lines.push(frMode ? "# TRAITS DES PNJ (depuis <Cast> — joue-les silencieusement par le comportement, les paroles et les choix ; n'annonce jamais les traits comme des étiquettes ou un diagnostic) :" : "# NPC TRAITS (from <Cast> — play them silently through behaviour, word choice and choices; never announce traits as labels or a diagnosis):");
+    lines.push(frMode ? "# TRAITS DES PNJ (depuis <Personnages> — joue-les silencieusement par le comportement, les paroles et les choix ; n'annonce jamais les traits comme des étiquettes ou un diagnostic) :" : "# NPC TRAITS (from <Cast> — play them silently through behaviour, word choice and choices; never announce traits as labels or a diagnosis):");
     for(let e of entries) lines.push(`- ${e.name ? literal(e.name) + ": " : ""}${literal(e.traits)}`);
     lines.push(frMode ? "- Ce sont des dispositions centrales, pas des costumes : un PNJ agit selon elles quand la scène s'y prête (un courageux hésite encore, un gentil sait refuser) ; elles colorent sa façon de poursuivre son envie et de réagir au héros, sans écraser sa relation, son envie, ses liens de groupe ni la situation. Deux traits peuvent tirer en sens opposés : montre la friction dans un petit choix plutôt que de rendre la personne plate. Ne force pas chaque trait de chaque PNJ dans chaque paragraphe — seulement les PNJ présents, et seulement là où ça ressort naturellement." : "- These are core dispositions, not costumes: an NPC acts from them when the scene calls for it (a brave NPC still hesitates, a kind NPC still refuses); they colour how the NPC pursues their want and reacts to the hero, without overriding their relation, want, group links or the situation. Two traits can pull in opposite ways — show the friction in a small choice rather than flattening the person. Don't force every trait of every NPC into every paragraph: only present NPCs, only where it naturally surfaces.");
     return lines.join("\n");
@@ -6215,25 +6100,25 @@ bibleBecomingInstruction() =>
     let lines = [];
     lines.push(frMode ? "RÈGLES DEVENIR / GROUPES / TRAITS PNJ (changement d'identité — héros uniquement ; garde les pages séparées) :" : "BECOMING / GROUPS / NPC TRAITS RULES (identity change — hero only; keep the pages separated):");
     if(section === "<Hero>") {
-      lines.push(frMode ? "- Traits est le cœur lent : ne le change que pour des preuves répétées dans le temps ou un événement explicite qui brise l'identité. De nouveaux vêtements, un nouvel argot, une première pratique ou un saut d'humeur ne réécrivent PAS Traits — ils appartiennent à Becoming/Pull-friction/Tastes." : "- Traits is the slow core: change it only for repeated evidence over time or an explicit identity-shattering event. New clothes, slang, a first practice or a mood swing do NOT rewrite Traits — they belong in Becoming/Pull-friction/Tastes.");
-      lines.push(frMode ? "- N'ajoute Becoming/Pull-friction/Tastes que lorsque la présentation ou les nouveaux événements établissent une curiosité, une aspiration, une pression, des essais répétés, le fait de rejoindre ou quitter un groupe, ou un goût qui évolue. Si rien ne s'applique, omets complètement ces lignes (n'écris jamais none pour elles) et n'invente jamais une transformation à partir d'une seule action d'aventure ponctuelle. Si elles existent déjà, préserve-les sauf si les nouveaux événements les contredisent." : "- Add Becoming/Pull-friction/Tastes only when the overview or new events establish curiosity, aspiration, pressure, repeated trial, joining or leaving a group, or a taste that is shifting. If none applies, omit those lines entirely (never write none for them) and never invent a transformation from a one-off adventure action. If they already exist, preserve them unless the new events contradict them.");
-      lines.push(frMode ? "- Format Becoming : direction dans les mots du héros ; étape (curieux / essaie en secret / intermittent / à moitié assumé / public / intégré / en partance / abandonné) ; privé ou public et connu de qui ; compétence (débutant complet, s'entraîne seul, maladroit en public, compétent en privé). Les pistes avancent séparément — vouloir/goût, faire (pratique/compétence/habitude), montrer (présentation), appartenir (acceptation/reconnaissance par le groupe) : note les écarts simplement, par exemple présentation en avance sur le goût/la compétence, accepté par le nouveau groupe mais secret à la maison, en a envie mais déteste pratiquer." : "- Becoming format: direction in the hero's own words; stage (curious / secretly trying / intermittent / half-claimed / public / integrated / leaving / given up); private or public and known to whom; competence (complete beginner, practising alone, awkward in public, competent privately). The tracks move separately — want/taste, do (practice/competence/habit), show (presentation), belong (group acceptance/recognition): record gaps plainly, e.g. presentation ahead of taste/skill, accepted by the new group but secret at home, wants it but hates doing it.");
-      lines.push(frMode ? "- Avance l'étape d'au plus un cran par mise à jour, sauf si l'horloge de <Life> montre un saut dans le temps de plusieurs jours/semaines dans les nouveaux événements, auquel cas l'habitude/la compétence peut se consolider — note toujours le coût et le résidu. L'intention n'est pas un fait : prévoir, regarder ou acheter l'équipement reste seulement curieux/essaie en secret ; la compétence ne monte qu'avec une pratique montrée." : "- Move the stage at most one step per update, unless the <Life> clock shows a time-skip of days/weeks in the new events, in which case habit/competence may consolidate — still record the cost and residue. Intention is not fact: planning, watching or buying gear is still only curious/secretly trying; competence rises only with shown practice.");
-      lines.push(frMode ? "- Pull/friction est le moteur psychologique : pull (curiosité, envie, attraction pour une personne, fascination esthétique, ennui de l'ancienne vie, envie d'être vu autrement, plaisir d'une petite compétence) contre friction (honte d'être vu en train d'essayer ou d'être mauvais, appréhension, preuves cachées, peur des moqueries ou du rejet, trahir son groupe/famille/foi/travail/école d'origine, barrières du nouveau groupe, coût en temps/argent/corps). Nomme le public précis qui compte ; une gêne générique est faible." : "- Pull/friction is the psychological engine: pull (curiosity, envy, attraction to a person, aesthetic fascination, boredom with the old life, wanting to be seen differently, pleasure of small competence) against friction (shame at being seen trying or being bad at it, dread, hiding evidence, fear of mockery or rejection, betraying an origin group/family/faith/work/school, gatekeeping by the new group, cost in time/money/body). Name the specific audience that matters; generic embarrassment is weak.");
-      lines.push(frMode ? "- Le coût peut y mettre fin : un moment maladroit est un faux pas (l'étape reste, la friction grandit). Évitement répété, séances manquées, rendez-vous annulés, équipement caché ou rendu, paroles d'abandon ou soulagement visible à l'arrêt forment un motif — recule alors l'étape (intermittent / en partance / abandonné) et écris simplement que le coût est trop élevé dans Pull/friction. Ne passe jamais directement de essaie en secret à intégré parce que le joueur l'a déclaré ; n'efface jamais Becoming parce que le héros a fait une pause d'une scène." : "- Cost can end it: one awkward moment is a slip (stage stays, friction grows). Repeated avoidance, skipped sessions, cancelled meetings, hidden/returned gear, quitting words or visible relief at stopping are a pattern — then step the stage back (intermittent / leaving / given up) and write the cost-too-high plainly in Pull/friction. Never flip straight from secretly trying to integrated because the player declared it; never erase Becoming because the hero paused for one scene.");
+      lines.push(frMode ? "- Traits est le cœur lent : ne le change que pour des preuves répétées dans le temps ou un événement explicite qui brise l'identité. De nouveaux vêtements, un nouvel argot, une première pratique ou un saut d'humeur ne réécrivent PAS Traits — ils appartiennent à Évolution/Attirance-freins/Goûts." : "- Traits is the slow core: change it only for repeated evidence over time or an explicit identity-shattering event. New clothes, slang, a first practice or a mood swing do NOT rewrite Traits — they belong in Becoming/Pull-friction/Tastes.");
+      lines.push(frMode ? "- N'ajoute Évolution/Attirance-freins/Goûts que lorsque la présentation ou les nouveaux événements établissent une curiosité, une aspiration, une pression, des essais répétés, le fait de rejoindre ou quitter un groupe, ou un goût qui évolue. Si rien ne s'applique, omets complètement ces lignes (n'écris jamais aucun pour elles) et n'invente jamais une transformation à partir d'une seule action d'aventure ponctuelle. Si elles existent déjà, préserve-les sauf si les nouveaux événements les contredisent." : "- Add Becoming/Pull-friction/Tastes only when the overview or new events establish curiosity, aspiration, pressure, repeated trial, joining or leaving a group, or a taste that is shifting. If none applies, omit those lines entirely (never write none for them) and never invent a transformation from a one-off adventure action. If they already exist, preserve them unless the new events contradict them.");
+      lines.push(frMode ? "- Format Évolution : direction dans les mots du héros ; étape (curieux / essaie en secret / intermittent / à moitié assumé / public / intégré / en partance / abandonné) ; privé ou public et connu de qui ; compétence (débutant complet, s'entraîne seul, maladroit en public, compétent en privé). Les pistes avancent séparément — vouloir/goût, faire (pratique/compétence/habitude), montrer (présentation), appartenir (acceptation/reconnaissance par le groupe) : note les écarts simplement, par exemple présentation en avance sur le goût/la compétence, accepté par le nouveau groupe mais secret à la maison, en a envie mais déteste pratiquer." : "- Becoming format: direction in the hero's own words; stage (curious / secretly trying / intermittent / half-claimed / public / integrated / leaving / given up); private or public and known to whom; competence (complete beginner, practising alone, awkward in public, competent privately). The tracks move separately — want/taste, do (practice/competence/habit), show (presentation), belong (group acceptance/recognition): record gaps plainly, e.g. presentation ahead of taste/skill, accepted by the new group but secret at home, wants it but hates doing it.");
+      lines.push(frMode ? "- Avance l'étape d'au plus un cran par mise à jour, sauf si l'horloge de <Vie> montre un saut dans le temps de plusieurs jours/semaines dans les nouveaux événements, auquel cas l'habitude/la compétence peut se consolider — note toujours le coût et le résidu. L'intention n'est pas un fait : prévoir, regarder ou acheter l'équipement reste seulement curieux/essaie en secret ; la compétence ne monte qu'avec une pratique montrée." : "- Move the stage at most one step per update, unless the <Life> clock shows a time-skip of days/weeks in the new events, in which case habit/competence may consolidate — still record the cost and residue. Intention is not fact: planning, watching or buying gear is still only curious/secretly trying; competence rises only with shown practice.");
+      lines.push(frMode ? "- Attirance/freins est le moteur psychologique : attirance (curiosité, envie, attraction pour une personne, fascination esthétique, ennui de l'ancienne vie, envie d'être vu autrement, plaisir d'une petite compétence) contre freins (honte d'être vu en train d'essayer ou d'être mauvais, appréhension, preuves cachées, peur des moqueries ou du rejet, trahir son groupe/famille/foi/travail/école d'origine, barrières du nouveau groupe, coût en temps/argent/corps). Nomme le public précis qui compte ; une gêne générique est faible." : "- Pull/friction is the psychological engine: pull (curiosity, envy, attraction to a person, aesthetic fascination, boredom with the old life, wanting to be seen differently, pleasure of small competence) against friction (shame at being seen trying or being bad at it, dread, hiding evidence, fear of mockery or rejection, betraying an origin group/family/faith/work/school, gatekeeping by the new group, cost in time/money/body). Name the specific audience that matters; generic embarrassment is weak.");
+      lines.push(frMode ? "- Le coût peut y mettre fin : un moment maladroit est un faux pas (l'étape reste, les freins grandissent). Évitement répété, séances manquées, rendez-vous annulés, équipement caché ou rendu, paroles d'abandon ou soulagement visible à l'arrêt forment un motif — recule alors l'étape (intermittent / en partance / abandonné) et écris simplement que le coût est trop élevé dans Attirance/freins. Ne passe jamais directement de essaie en secret à intégré parce que le joueur l'a déclaré ; n'efface jamais Évolution parce que le héros a fait une pause d'une scène." : "- Cost can end it: one awkward moment is a slip (stage stays, friction grows). Repeated avoidance, skipped sessions, cancelled meetings, hidden/returned gear, quitting words or visible relief at stopping are a pattern — then step the stage back (intermittent / leaving / given up) and write the cost-too-high plainly in Pull/friction. Never flip straight from secretly trying to integrated because the player declared it; never erase Becoming because the hero paused for one scene.");
       lines.push(frMode ? "- Les goûts évoluent lentement et séparément du comportement : distingue aime maintenant / s'éloigne de / curieux de / aime encore en privé / fait seulement semblant pour s'intégrer. Assister, s'habiller ou pratiquer pour appartenir ne prouve pas encore un goût sincère. Quitter un groupe ou un goût laisse un résidu — anciens goûts, compétences, argot et loyautés restent disponibles et peuvent refaire surface sous stress ou devant l'ancien public." : "- Tastes move slowly and separately from behaviour: distinguish likes now / drifting from / curious about / still likes privately / only pretending to fit in. Attending, dressing or practising to belong does not prove genuine liking yet. Leaving a group or taste leaves residue — former tastes, skills, slang and loyalties remain available and can resurface under stress or with the old audience.");
-      lines.push(frMode ? "- Des habitudes automatiques (court quand il est stressé, vérifie son apparence, cache ses achats, revient à l'ancienne habitude) peuvent être nommées dans Becoming quand elles sont centrales. Les engagements horaires récurrents (pratique hebdomadaire, réunions, rituels) appartiennent à Schedule dans <Life> lors d'une mise à jour Life — ne duplique pas les horaires ici. Douleurs/blessures vont dans Status, fatigue/faim dans Needs, vêtements dans <Outfit>, argent dans <Life> ; Becoming/Pull ne concernent que le sens et la psychologie." : "- Automatic habits (runs when stressed, checks appearance, hides purchases, reaches for the old habit) may be named in Becoming when central. Recurring timed commitments (weekly practice, meetings, rituals) belong in <Life> Schedule on a Life update — do not duplicate times here. Soreness/injury goes to Status, tiredness/hunger to Needs, garments to <Outfit>, money to <Life>; Becoming/Pull own meaning and psychology only.");
+      lines.push(frMode ? "- Des habitudes automatiques (court quand il est stressé, vérifie son apparence, cache ses achats, revient à l'ancienne habitude) peuvent être nommées dans Évolution quand elles sont centrales. Les engagements horaires récurrents (pratique hebdomadaire, réunions, rituels) appartiennent à Emploi du temps dans <Vie> lors d'une mise à jour de <Vie> — ne duplique pas les horaires ici. Douleurs/blessures vont dans Statut, fatigue/faim dans Besoins, vêtements dans <Tenue>, argent dans <Vie> ; Évolution/Attirance ne concernent que le sens et la psychologie." : "- Automatic habits (runs when stressed, checks appearance, hides purchases, reaches for the old habit) may be named in Becoming when central. Recurring timed commitments (weekly practice, meetings, rituals) belong in <Life> Schedule on a Life update — do not duplicate times here. Soreness/injury goes to Status, tiredness/hunger to Needs, garments to <Outfit>, money to <Life>; Becoming/Pull own meaning and psychology only.");
     } else if(section === "<Cast>") {
-      lines.push(frMode ? "- Les entrées de Cast restent une entrée courte par personne. N'ajoute une ligne Traits QUE lorsque la présentation ou l'histoire montre une disposition centrale (comportements, paroles ou choix répétés, ou une description explicite) : 1 ligne, mots courts séparés par des points-virgules, par ex. Traits: Courageux ; têtu. Traits est le cœur lent, comme celui du héros : préserve les traits existants sauf si des preuves répétées dans le temps ou un événement explicite qui brise l'identité les contredisent — un acte courageux isolé, une colère passagère, un geste gentil ou un moment de nervosité sont un moment, pas un trait, et ne doivent ni ajouter ni réécrire Traits. N'invente jamais de traits pour des absents, des inactifs ou des personnes simplement mentionnées, ne les déduis jamais d'un rôle, d'une faction, d'un nom, d'une apparence ou d'une attitude, et garde les Traits existants d'une personne lorsqu'elle devient inactive. Les traits ne sont ni la relation/l'envie, ni une humeur, ni l'attitude envers le changement du héros, ni le rôle dans le groupe — chacun vit dans sa propre clause." : "- Cast entries stay one short entry per person. Add a Traits line ONLY when the overview or the story shows a core disposition (repeated behaviour, words or choices, or an explicit description): 1 line, short semicolon-separated words, e.g. Traits: Brave; stubborn. Traits is the slow core, like the hero's: preserve existing traits unless repeated evidence over time or an explicit identity-shattering event contradicts them — one brave act, angry outburst, kind gesture or nervous moment is a moment, not a trait, and must not add or rewrite Traits. Never invent traits for absent, inactive or merely-mentioned people, never infer them from a role, faction, name, look or stance, and keep a person's existing Traits when they become inactive. Traits are not the relation/want, not a mood, not the stance toward the hero's change and not the group role — each lives in its own clause.");
-      lines.push(frMode ? "- N'ajoute une clause de groupe QUE lorsque l'histoire la montre : nom du groupe et rôle (membre / leader / pont / portier / rejeté), et une attitude envers le changement du héros SEULEMENT quand elle est montrée (soutenante / moqueuse / ignorante / portier / menacée). N'invente jamais d'opinions pour des absents, et ne donne jamais aux PNJ de lignes Becoming/Pull/Tastes — la transformation des PNJ n'est pas suivie ici ; seuls leurs traits centraux, leur lien aux groupes et leur attitude envers le héros comptent." : "- Add a group clause ONLY when the story shows it: group name and role (member / leader / bridge / gatekeeper / rejected), and a stance toward the hero's change ONLY when shown (supportive / mocking / unaware / gatekeeper / threatened). Never invent opinions for absent people, and never give NPCs Becoming/Pull/Tastes lines — NPC transformation is not tracked here; only their core traits, their link to groups and their stance toward the hero.");
+      lines.push(frMode ? "- Les entrées de <Personnages> restent une entrée courte par personne. N'ajoute une ligne Traits QUE lorsque la présentation ou l'histoire montre une disposition centrale (comportements, paroles ou choix répétés, ou une description explicite) : 1 ligne, mots courts séparés par des points-virgules, par ex. Traits : Courageux ; têtu. Traits est le cœur lent, comme celui du héros : préserve les traits existants sauf si des preuves répétées dans le temps ou un événement explicite qui brise l'identité les contredisent — un acte courageux isolé, une colère passagère, un geste gentil ou un moment de nervosité sont un moment, pas un trait, et ne doivent ni ajouter ni réécrire Traits. N'invente jamais de traits pour des absents, des inactifs ou des personnes simplement mentionnées, ne les déduis jamais d'un rôle, d'une faction, d'un nom, d'une apparence ou d'une attitude, et garde les Traits existants d'une personne lorsqu'elle devient inactive. Les traits ne sont ni la relation/l'envie, ni une humeur, ni l'attitude envers le changement du héros, ni le rôle dans le groupe — chacun vit dans sa propre clause." : "- Cast entries stay one short entry per person. Add a Traits line ONLY when the overview or the story shows a core disposition (repeated behaviour, words or choices, or an explicit description): 1 line, short semicolon-separated words, e.g. Traits: Brave; stubborn. Traits is the slow core, like the hero's: preserve existing traits unless repeated evidence over time or an explicit identity-shattering event contradicts them — one brave act, angry outburst, kind gesture or nervous moment is a moment, not a trait, and must not add or rewrite Traits. Never invent traits for absent, inactive or merely-mentioned people, never infer them from a role, faction, name, look or stance, and keep a person's existing Traits when they become inactive. Traits are not the relation/want, not a mood, not the stance toward the hero's change and not the group role — each lives in its own clause.");
+      lines.push(frMode ? "- N'ajoute une clause de groupe QUE lorsque l'histoire la montre : nom du groupe et rôle (membre / leader / pont / portier / rejeté), et une attitude envers le changement du héros SEULEMENT quand elle est montrée (soutenante / moqueuse / ignorante / portier / menacée). N'invente jamais d'opinions pour des absents, et ne donne jamais aux PNJ de lignes Évolution/Attirance/Goûts — la transformation des PNJ n'est pas suivie ici ; seuls leurs traits centraux, leur lien aux groupes et leur attitude envers le héros comptent." : "- Add a group clause ONLY when the story shows it: group name and role (member / leader / bridge / gatekeeper / rejected), and a stance toward the hero's change ONLY when shown (supportive / mocking / unaware / gatekeeper / threatened). Never invent opinions for absent people, and never give NPCs Becoming/Pull/Tastes lines — NPC transformation is not tracked here; only their core traits, their link to groups and their stance toward the hero.");
     } else if(section === "<World>") {
-      lines.push(frMode ? "- Une entrée de groupe définit le groupe lui-même, seulement quand il est nommé dans la présentation/l'histoire : ce qu'il admire et fait, ce qu'exige l'appartenance (rituel, compétence, tenue, langue, temps, loyauté, argent), et ce qu'il moque ou rejette. L'appartenance des individus vit dans leurs propres entrées (<Hero> Becoming pour le héros, <Cast> pour les autres), jamais dupliquée ici. Garde les règles du monde simples sous le même libellé quand aucun groupe n'est en jeu." : "- A group entry defines the group itself, only when it is named in the overview/story: what it admires and does, what belonging demands (ritual, skill, dress, language, time, loyalty, money), and what it mocks or rejects. Individuals' membership lives in their own entries (<Hero> Becoming for the hero, <Cast> for others), never duplicated here. Keep plain world rules under the same label when no group is involved.");
+      lines.push(frMode ? "- Une entrée de groupe définit le groupe lui-même, seulement quand il est nommé dans la présentation/l'histoire : ce qu'il admire et fait, ce qu'exige l'appartenance (rituel, compétence, tenue, langue, temps, loyauté, argent), et ce qu'il moque ou rejette. L'appartenance des individus vit dans leurs propres entrées (<Héros> Évolution pour le héros, <Personnages> pour les autres), jamais dupliquée ici. Garde les règles du monde simples sous le même libellé quand aucun groupe n'est en jeu." : "- A group entry defines the group itself, only when it is named in the overview/story: what it admires and does, what belonging demands (ritual, skill, dress, language, time, loyalty, money), and what it mocks or rejects. Individuals' membership lives in their own entries (<Hero> Becoming for the hero, <Cast> for others), never duplicated here. Keep plain world rules under the same label when no group is involved.");
     } else if(section === "<Life>") {
-      lines.push(frMode ? "- Schedule : une nouvelle pratique, réunion ou rituel n'entre dans Schedule que lorsqu'il s'agit d'un motif récurrent établi (répété, prévu chaque semaine, ou engagement accepté), jamais au premier essai secret. Les séances établies manquées réapparaissent via Today/Duties ; l'argent dépensé pour l'équipement/les leçons/les rituels appartient à Money. La psychologie du début ou de l'abandon appartient à <Hero>, jamais ici." : "- Schedule: a new practice, meeting or ritual enters Schedule only once it is an established recurring pattern (repeated, planned weekly, or a commitment accepted), never on a first secret trial. Missed established sessions surface through Today/Duties; money spent on gear/lessons/rituals belongs in Money. The psychology of starting or quitting belongs in <Hero>, never here.");
+      lines.push(frMode ? "- Emploi du temps : une nouvelle pratique, réunion ou rituel n'entre dans Emploi du temps que lorsqu'il s'agit d'un motif récurrent établi (répété, prévu chaque semaine, ou engagement accepté), jamais au premier essai secret. Les séances établies manquées réapparaissent via Aujourd'hui/Tâches ; l'argent dépensé pour l'équipement/les leçons/les rituels appartient à Argent. La psychologie du début ou de l'abandon appartient à <Héros>, jamais ici." : "- Schedule: a new practice, meeting or ritual enters Schedule only once it is an established recurring pattern (repeated, planned weekly, or a commitment accepted), never on a first secret trial. Missed established sessions surface through Today/Duties; money spent on gear/lessons/rituals belongs in Money. The psychology of starting or quitting belongs in <Hero>, never here.");
     } else if(section === "<Outfit>") {
-      lines.push(frMode ? "- Les vêtements qui signalent une nouvelle présentation appartiennent ici uniquement (portés maintenant/rangés, y compris les vêtements cachés). Pourquoi le héros les porte, les cache ou les évite — secret, honte, appartenance — appartient à Becoming/Pull de <Hero>, jamais ici." : "- Garments that signal a new presentation belong here only (worn now/stored, including clothes hidden away). Why the hero wears, hides or avoids them — secret, shame, belonging — belongs in <Hero> Becoming/Pull, never here.");
+      lines.push(frMode ? "- Les vêtements qui signalent une nouvelle présentation appartiennent ici uniquement (portés maintenant/rangés, y compris les vêtements cachés). Pourquoi le héros les porte, les cache ou les évite — secret, honte, appartenance — appartient à Évolution/Attirance de <Héros>, jamais ici." : "- Garments that signal a new presentation belong here only (worn now/stored, including clothes hidden away). Why the hero wears, hides or avoids them — secret, shame, belonging — belongs in <Hero> Becoming/Pull, never here.");
     } else if(section === "<Plot>") {
-      lines.push(frMode ? "- Les MOMENTS de changement d'identité appartiennent ici comme événements (premier essai public, être surpris, une confrontation, abandonner, revenir). L'état Becoming en cours vit dans <Hero> ; ne duplique pas ici l'étape, le pull ou les goûts." : "- Identity-changing MOMENTS belong here as events (first public attempt, being caught, a confrontation, quitting, returning). The ongoing Becoming state itself lives in <Hero>; do not duplicate the stage, pull or tastes here.");
+      lines.push(frMode ? "- Les MOMENTS de changement d'identité appartiennent ici comme événements (premier essai public, être surpris, une confrontation, abandonner, revenir). L'état Évolution en cours vit dans <Héros> ; ne duplique pas ici l'étape, l'attirance ou les goûts." : "- Identity-changing MOMENTS belong here as events (first public attempt, being caught, a confrontation, quitting, returning). The ongoing Becoming state itself lives in <Hero>; do not duplicate the stage, pull or tastes here.");
     }
     return lines.join("\n");
   } catch(e) { return ""; }
@@ -6320,28 +6205,29 @@ bibleAutoUpdatePrompt
   $output = [this.joinItems("\n")]
 
 bibleAutoUpdatePromptFr // v2.2.0 French variant of bibleAutoUpdatePrompt — used when UI language is French (auto-update AND manual Generate/Regenerate).
-  // All descriptive VALUES are written in French, but the machine protocol stays EXACTLY English (see LANGUE below), so the clock tick, HUD and parsers keep working. Existing English stories are untouched: this prompt is only selected when the UI language is French.
+  // Everything is written in French, labels and dates included: src/bible-lang.js reads both languages.
   Tu es un assistant intelligent qui met à jour une Bible de l'histoire à partir de nouveaux événements de l'histoire.
   Ta tâche est de mettre à jour UNE SEULE section à la fois. Tu dois être précis et préserver les informations existantes sauf contradiction explicite.
 
-  LANGUE (prioritaire sur tout le reste) : Écris toutes les VALEURS descriptives en français idiomatique — descriptions, traits, envies, relations, événements, lieux, argent, météo, tout le contenu qui se lit. MAIS conserve mot pour mot, en anglais, tout le protocole interne, sinon le code ne peut plus lire la bible :
-  - les libellés de champs : Name:, Age / look:, Traits:, Becoming:, Pull / friction:, Tastes:, Inventory:, Where:, Needs:, Status:, Now:, Look:, Relation / want:, Wearing now:, Condition:, Stored:, Place:, Groups / factions / rules:, Done:, Open:, Clock:, Weather:, Schedule:, Today:, Duties:, Money:
-  - les trois noms de besoins Energy / Food / Hygiene quand ils sont numériques
-  - les dates au format anglais abrégé exact, par exemple Tue 3 Jun 2026, 14:00 (en particulier dans Clock:, dans (until ...) de Status: et dans due ... de Duties:) — jamais de date française comme « mar. 3 juin »
-  - les jetons anglais : until, due, (overdue), (2h left), none, Not discovered, Status: inactive
-  - les noms de sections entre chevrons comme <Hero> et <Life> quand tu y fais référence
-  Si le contenu existant est en anglais, traduis ses valeurs en français en gardant les mêmes faits, le même ordre et les mêmes libellés : ne laisse pas de valeurs anglaises dans une section que tu retournes.
+  LANGUE (prioritaire sur tout le reste) : Écris TOUTE la section en français idiomatique — libellés, valeurs, dates et mots-clés. Aucun mot anglais, sauf un nom propre ou un terme que l'histoire elle-même emploie. Pour que l'application puisse lire la bible, respecte ces écritures :
+  - les libellés exacts du format de référence ci-dessous (par exemple « Statut : », « Besoins : », « Horloge : »)
+  - les dates complètes : mercredi 3 juin 2026, 14:00
+  - la fin d'un statut : (jusqu'au mercredi 3 juin 2026, 20:00), ou (reste 2 h)
+  - l'échéance d'une tâche : Rendre le livre — échéance mercredi 3 juin 2026, 14:00 ; une tâche en retard se termine par (en retard)
+  - plusieurs éléments sur une même ligne sont séparés par des points-virgules
+  - « aucun » pour une ligne vide, « Inconnu » pour une information manquante, « Statut : inactif » pour une personne inactive
+  Si le contenu existant contient de l'anglais, traduis-le en gardant les mêmes faits et le même ordre.
 
   ---
 
-  SECTION ACTUELLE : [window.generatingBibleSectionName]
+  SECTION ACTUELLE : [window.BibleLang.sectionName(window.generatingBibleSectionName, true)]
 
   Tu mets à jour UNIQUEMENT cette section. Toute information n'appartenant pas à cette section doit être ignorée.
 
   ---
 
   On te donne :
-  * Le CONTENU EXISTANT de la section : [window.generatingBibleSectionName]
+  * Le CONTENU EXISTANT de la section : [window.BibleLang.sectionName(window.generatingBibleSectionName, true)]
   * Les NOUVEAUX ÉVÉNEMENTS de l'histoire depuis la dernière mise à jour
   * La PRÉSENTATION DE L'HISTOIRE pour le contexte et les détails initiaux comme les personnages, l'inventaire, l'univers
   * Le CONTENU SUPPLÉMENTAIRE à ajouter/peupler dans la section
@@ -6349,24 +6235,24 @@ bibleAutoUpdatePromptFr // v2.2.0 French variant of bibleAutoUpdatePrompt — us
   ---
 
   AUTRES SECTIONS (RÉFÉRENCE UNIQUEMENT — NE PAS MODIFIER) :
-  <Hero> → Le protagoniste : traits centraux, becoming (étape/public/compétence), pull/friction, goûts s'ils évoluent, inventaire, lieu, besoins du corps, statut temporaire (avec heures limites), humeur actuelle
-  <Cast> → Les autres personnes uniquement : relation au héros + ce qu'elles veulent, plus des Traits centraux optionnels uniquement si montrés, un lien de groupe optionnel + une attitude envers le changement du héros si montré (entrée courte chacune)
-  <Outfit> → Ce que le héros porte maintenant + l'état actuel des vêtements + les vêtements rangés (liste simple, pas de blocs détaillés)
-  <World> → Lieux + groupes/factions/règles (ce qu'un groupe admire, exige pour appartenir, moque)
-  <Plot> → Ce qui s'est déjà passé (Done) + les fils ouverts avec leurs indices (Open)
-  <Life> → Clock (date + heure), météo, Schedule hebdomadaire (travail/cours/repos), événements/rendez-vous du jour, tâches/échéances, argent/salaire/dépenses. Life possède l'horloge qui fait avancer l'expiration des besoins/statuts, le passage de Today/Duties et l'usure des vêtements — mais ne stocke jamais les besoins, statuts ou l'état des vêtements eux-mêmes
+  <Héros> → Le protagoniste : traits centraux, évolution (étape/public/compétence), attirance et freins, goûts s'ils évoluent, inventaire, lieu, besoins du corps, statut temporaire (avec heures limites), humeur actuelle
+  <Personnages> → Les autres personnes uniquement : relation au héros + ce qu'elles veulent, plus des Traits centraux optionnels uniquement si montrés, un lien de groupe optionnel + une attitude envers le changement du héros si montré (entrée courte chacune)
+  <Tenue> → Ce que le héros porte maintenant + l'état actuel des vêtements + les vêtements rangés (liste simple, pas de blocs détaillés)
+  <Monde> → Lieux + groupes/factions/règles (ce qu'un groupe admire, exige pour appartenir, moque)
+  <Intrigue> → Ce qui s'est déjà passé (Terminé) + les fils ouverts avec leurs indices (En cours)
+  <Vie> → Horloge (date + heure), météo, emploi du temps hebdomadaire (travail/cours/repos), événements/rendez-vous du jour, tâches/échéances, argent/salaire/dépenses. <Vie> possède l'horloge qui fait avancer les besoins, la fin des statuts, la journée, les tâches et l'usure des vêtements — mais ne stocke jamais les besoins, statuts ou l'état des vêtements eux-mêmes
 
   ---
 
   RÈGLES :
 
   1. Mets à jour UNIQUEMENT la section actuelle. Ignore les faits appartenant à d'autres sections.
-  2. Garde les faits existants sauf si les nouveaux événements les contredisent directement. Ne supprime jamais — dans <Cast>, marque les personnes inactives exactement « Status: inactive ».
-  3. <Hero> est le protagoniste uniquement ; <Cast> est tout le monde d'autre. Les vêtements et leur état vivent dans <Outfit> uniquement, jamais dans l'inventaire. Les lieux/factions vivent dans <World> uniquement. Les dates, heures, météo, emplois du temps, tâches et argent vivent dans <Life> uniquement — les autres sections peuvent les mentionner en passant mais ne les suivent jamais. Changement d'identité : Becoming/Pull-friction/Tastes vivent dans <Hero> uniquement (héros uniquement, jamais sur <Cast>) ; les normes de groupe vivent dans <World> uniquement, et l'appartenance/l'attitude d'une personne vit dans sa propre entrée. Les Traits centraux d'une personne (si montrés) vivent de même uniquement dans sa propre entrée <Cast> — ne déduis jamais la personnalité d'un membre de son groupe dans <World>. Les besoins du corps et le Status temporaire (chacun avec une heure limite) vivent dans <Hero> uniquement ; <Life> possède l'horloge qui les fait avancer mais ne les stocke jamais, et l'état des vêtements dans <Outfit> est un instantané que seul <Outfit> met à jour.
-  4. Sois court. Une ligne par fait, des points-virgules pour les détails. Pas de longue prose, pas de faits inventés. Si un champ demandé n'a aucune donnée, écris exactement « Not discovered ».
-  5. Si rien n'a changé factuellement dans cette section, retourne le contenu existant exactement — mot pour mot, ligne pour ligne, dans le même ordre, sans reformuler, réordonner, reformater ni « améliorer » du contenu inchangé ; une section seulement reformulée compterait comme une fausse mise à jour. Seule exception : si le contenu existant est en anglais, retourne-le traduit en français (mêmes faits, mêmes lignes, libellés et jetons inchangés) — une traduction n'est pas une réécriture des faits.
+  2. Garde les faits existants sauf si les nouveaux événements les contredisent directement. Ne supprime jamais — dans <Personnages>, marque les personnes inactives exactement « Statut : inactif ».
+  3. <Héros> est le protagoniste uniquement ; <Personnages> est tout le monde d'autre. Les vêtements et leur état vivent dans <Tenue> uniquement, jamais dans l'inventaire. Les lieux/factions vivent dans <Monde> uniquement. Les dates, heures, météo, emplois du temps, tâches et argent vivent dans <Vie> uniquement — les autres sections peuvent les mentionner en passant mais ne les suivent jamais. Changement d'identité : Évolution/Attirance-freins/Goûts vivent dans <Héros> uniquement (héros uniquement, jamais sur <Personnages>) ; les normes de groupe vivent dans <Monde> uniquement, et l'appartenance/l'attitude d'une personne vit dans sa propre entrée. Les Traits centraux d'une personne (si montrés) vivent de même uniquement dans sa propre entrée <Personnages> — ne déduis jamais la personnalité d'un membre de son groupe dans <Monde>. Les besoins du corps et le Statut temporaire (chacun avec une heure limite) vivent dans <Héros> uniquement ; <Vie> possède l'horloge qui les fait avancer mais ne les stocke jamais, et l'état des vêtements dans <Tenue> est un instantané que seul <Tenue> met à jour.
+  4. Sois court. Une ligne par fait, des points-virgules pour les détails. Pas de longue prose, pas de faits inventés. Si un champ demandé n'a aucune donnée, écris exactement « Inconnu ».
+  5. Si rien n'a changé factuellement dans cette section, retourne le contenu existant exactement — mot pour mot, ligne pour ligne, dans le même ordre, sans reformuler, réordonner, reformater ni « améliorer » du contenu inchangé ; une section seulement reformulée compterait comme une fausse mise à jour. Seule exception : si le contenu existant est en anglais, retourne-le traduit en français (mêmes faits, mêmes lignes) — une traduction n'est pas une réécriture des faits.
   6. Détails supplémentaires à inclure : [bibleSectionAdditionaInfo()]
-  [window.generatingBibleSectionName === "<Life>" ? "RÈGLES LIFE (uniquement lors de la mise à jour de <Life>) : Garde exactement cet ordre de lignes, une ligne chacune, omettre une ligne uniquement si rien n'est connu ou si elle ne s'applique vraiment pas (écrire none là où une ligne doit rester) : Clock / Weather / Schedule / Today / Duties / Money. Format de Clock exactement : Weekday day Mon year, HH:MM en 24h avec jour et mois anglais abrégés, par exemple Tue 3 Jun 2026, 14:00 — toujours la PREMIÈRE ligne. Ne recule jamais Clock. Avance-le du temps réellement pris par les nouveaux événements : une conversation quelques minutes, un voyage ou un quart de travail des heures, dormir ou un changement de scène jusqu'au lendemain matin ; s'il n'y a aucun indice de temps, avance un peu de façon plausible au lieu de geler. Weather change progressivement, reste plausible pour le lieu/la saison et peut ajouter une courte tendance. Schedule est le motif hebdomadaire récurrent (heures de travail, cours, rendez-vous réguliers, jours de marché/repos) — ne le change que lorsque l'histoire établit ou modifie ce motif. Today contient uniquement les événements/rendez-vous du jour COURANT avec des heures HH:MM ; quand la date passe, reconstruis Today depuis Schedule, retire les éléments terminés et reporte les Duties inachevées marquées overdue au lieu de les supprimer. Duties sont les tâches, obligations et échéances souples sans heure fixe, écrites avec le mot anglais due suivi d'une date anglaise abrégée. Money : une ligne — solde plus devise ; le motif salaire/loyer ; dernier mouvement uniquement (pas de grand livre). Ne change le solde QUE pour un gain/dépense montré ou clairement impliqué par l'histoire (une paie tombant pendant un sommeil ou un saut dans le temps compte, une fois) ; garde des montants cohérents avec le salaire." : ""]
+  [window.generatingBibleSectionName === "<Life>" ? "RÈGLES DE LA SECTION <Vie> : Garde exactement cet ordre, une ligne chacune ; omets une ligne uniquement si rien n'est connu ou si elle ne s'applique vraiment pas (écris aucun là où une ligne doit rester) : Horloge / Météo / Emploi du temps / Aujourd'hui / Tâches / Argent. L'horloge est toujours la PREMIÈRE ligne, au format 24h : Horloge : mercredi 3 juin 2026, 14:00. Ne la recule jamais. Avance-la du temps réellement pris par les nouveaux événements : une conversation quelques minutes, un voyage ou une journée de travail des heures, dormir ou un changement de scène jusqu'au lendemain matin ; sans aucun indice de temps, avance-la un peu de façon plausible au lieu de la figer. La météo change progressivement, reste plausible pour le lieu et la saison, et peut ajouter une courte tendance. L'emploi du temps est le rythme hebdomadaire récurrent (heures de travail, cours, rendez-vous réguliers, jours de marché ou de repos) : ne le change que lorsque l'histoire établit ou modifie ce rythme. Aujourd'hui contient uniquement les événements et rendez-vous du jour COURANT avec leurs heures HH:MM ; quand la date change, reconstruis cette ligne depuis l'emploi du temps, retire ce qui est terminé et reporte les tâches inachevées avec (en retard) au lieu de les supprimer. Les tâches sont les corvées, obligations et échéances souples sans heure fixe. Argent : une ligne — solde et devise ; rythme du salaire et du loyer ; dernier mouvement uniquement (pas de livre de comptes). Ne change le solde QUE pour un gain ou une dépense montré ou clairement impliqué par l'histoire (une paie tombant pendant un sommeil ou un saut dans le temps compte, une fois) ; garde des montants cohérents avec le salaire." : ""]
 
   [bibleTimeTickInstruction()]
   [bibleBecomingInstruction()]
@@ -6374,16 +6260,15 @@ bibleAutoUpdatePromptFr // v2.2.0 French variant of bibleAutoUpdatePrompt — us
   DIRECTIVES :
 
   - Ne sors PAS de symboles « # ». Utilise 2 espaces par niveau d'indentation.
-  - Ne sors JAMAIS le nom de la section (par exemple « <World> », « <Cast> »).
-  - Commence directement par le premier champ. Garde les libellés courts, et écris leurs valeurs en français.
-  - Une ligne par fait. Inventaire pertinent pour l'intrigue uniquement, pas d'objets du quotidien sauf s'ils comptent. Les vêtements vivent dans <Outfit> uniquement.
+  - Ne sors JAMAIS le nom de la section (par exemple « <Monde> », « <Personnages> »).
+  - Commence directement par le premier champ. Garde les libellés courts, exactement ceux du format de référence.
+  - Une ligne par fait. Inventaire pertinent pour l'intrigue uniquement, pas d'objets du quotidien sauf s'ils comptent. Les vêtements vivent dans <Tenue> uniquement.
   - Le format de référence est un guide — ajoute, saute ou réorganise si l'histoire l'exige.
   ---
   FORMAT DE RÉFÉRENCE (guide)
 
   Voici une structure suggérée à utiliser comme référence. Tu peux ajouter, sauter ou réorganiser des sections si l'histoire l'exige.
-  Ne sors pas le mot « SECTION: » dans la réponse finale.
-  [bibleSectionFormat(window.generatingBibleSectionName)]
+    [bibleSectionFormat(window.generatingBibleSectionName)]
 
   ---
   CONTEXTE :
@@ -6402,7 +6287,7 @@ bibleAutoUpdatePromptFr // v2.2.0 French variant of bibleAutoUpdatePrompt — us
 
   ---
   TÂCHE :
-  Écris le contenu complet et mis à jour de la section actuelle, valeurs en français et protocole en anglais comme ci-dessus.
+  Écris le contenu complet et mis à jour de la section actuelle, entièrement en français.
   Ne sors pas le nom de la section.
   Ne répète pas le libellé de la section.
 
@@ -6414,67 +6299,53 @@ getBibleAutoUpdatePrompt() =>
 bibleSectionFormat(section) =>
   if (codeDebug) console.log("bibleSectionFormat");
   let lines = [];
-  // v2.2.0: French reference format — guidance/examples in French, but every field
-  // label and protocol token stays exactly English (Clock:/Needs:/Status:/Becoming:/
-  // Pull / friction:/Tastes:/Done:/Open:/... and EN date tokens), because code parses
-  // labels and stored dates. Only the descriptive VALUES are French.
   let frMode = false;
   try { frMode = getUiLanguage() === "fr"; } catch(e) {}
   if(frMode) {
-    if (section === "<Hero>") {
-      lines.push(
-        `# Name:
-        ## Age / look: (pas de vêtements, 1 ligne)
-        ## Traits: (centraux, lents uniquement, 1 ligne, par ex. Courageux ; têtu — un nouveau comportement/une nouvelle présentation va dans Becoming ci-dessous, pas ici)
-        ## Becoming: (uniquement si la présentation/l'histoire établit un changement, sinon omettre : direction dans les mots du héros ; étape curieux/essaie en secret/intermittent/à moitié assumé/public/intégré/en partance/abandonné ; privé ou public, connu de qui ; compétence par ex. débutant complet/s'entraîne seul/présentation en avance sur le goût ou la compétence)
-        ## Pull / friction: (uniquement avec Becoming : pull — curiosité, envie, attraction, ennui, envie d'être vu autrement ; friction — honte d'être vu en train d'essayer ou d'être mauvais, peur des moqueries/des rejets, trahir l'ancien groupe/famille/foi/travail, obstacles du groupe, coût en temps/argent/corps ; peut s'accumuler jusqu'à ce que le héros hésite, évite, rechute ou abandonne)
-        ## Tastes: (uniquement si les goûts évoluent : maintenant ; s'éloigne de ; curieux de ; aime encore en privé — les anciens goûts/loyautés restent comme résidus)
-        ## Inventory: (1 objet par ligne, pertinents pour l'intrigue uniquement)
-        ## Where: (1 ligne, lieu uniquement — date/heure/météo vivent dans <Life>)
-        ## Needs: (besoins du corps uniquement, liste séparée par des points-virgules : Energy / Food / Hygiene — garder ces trois noms anglais exactement ; en % si déjà numérique (garder les %), sinon mots simples comme fatigué, affamé ; décroît avec le temps, restauré seulement par le sommeil, la nourriture ou le lavage montrés dans l'histoire)
-        ## Status: (conditions temporaires uniquement, chacune avec une fin liée à l'horloge, écrites exactement avec le mot anglais until et la date anglaise abrégée, par ex. Ivre (until Tue 3 Jun 2026, 20:00) ; Cheville foulée (until Fri 6 Jun 2026, 09:00) — or none)
-        ## Now: (humeur/sentiments uniquement, 1 ligne — les besoins et conditions vont dans les deux lignes ci-dessus, les vêtements dans <Outfit>, la date/heure dans <Life>)`
-      );
-    }
-    if (section === "<Cast>") {
-      lines.push(
-    `# Name:
-    ## Status: (actif / inactif — écrire exactement Status: inactive pour une personne inactive ; plus une condition critique pour l'intrigue uniquement, avec son heure limite si elle existe)
-    ## Look: (1 ligne, sans détail vestimentaire)
-    ## Traits: (optionnel : omettre complètement si rien n'est montré, jamais none ; disposition centrale uniquement, lente à changer, 1 ligne, mots courts séparés par des points-virgules, par ex. Courageux ; têtu — uniquement si la présentation/l'histoire le montre ; une humeur, une action ou une réplique isolée n'est pas un trait)
-    ## Relation / want: (1 ligne, par ex. Mentor ; veut une dernière victoire ; uniquement si montré dans l'histoire : group: Nom (membre/leader/pont/portier/rejeté) ; stance toward hero's change: soutenante/moqueuse/ignorante/menaçante)`
-      );
-    }
-    if (section === "<Outfit>") {
-      lines.push(
-    `# Wearing now: (1-4 lignes, description simple)
-    ## Condition: (1 ligne, instantané actuel, par ex. propre / froissé / mouillé / manche déchirée — s'aggrave avec le port prolongé, le voyage et la météo ; se réinitialise seulement quand un lavage, un changement ou une réparation est montré)
-    ## Stored: (Lieu — objet, 1 par ligne)`
-      );
-    }
-    if (section === "<World>") {
-      lines.push(
-    `# Place: (Nom — ambiance + note en 1 ligne)
-    ## Groups / factions / rules: (Nom — ce qu'ils admirent/font ; ce qu'exige l'appartenance par ex. rituel/compétence/tenue/temps/loyauté ; ce qu'ils moquent ou rejettent ; ou une règle du monde simple)`
-      );
-    }
-    if (section === "<Plot>") {
-      lines.push(
-        `# Done: (ce qui s'est passé + résultat — les moments qui changent l'identité sont des événements ici ; l'état Becoming lui-même vit dans <Hero>)
-        ## Open: (fil + indice + statut)`
-      );
-    }
-    if (section === "<Life>") {
-      lines.push(
-        `Clock: (Weekday day Mon year, HH:MM 24h avec jour et mois anglais abrégés — toujours la première ligne, jamais en arrière, par ex. Tue 3 Jun 2026, 14:00)\nWeather: (maintenant, plus une tendance si elle existe)\nSchedule: (motif hebdomadaire, par ex. Mon-Fri 09:00-17:00 travail à la boulangerie ; Tue/Thu 18:00 cours ; Sat marché le matin ; Sun repos ; une nouvelle pratique/réunion n'entre que lorsqu'elle est récurrente/établie, pas au premier essai secret)\nToday: (événements/rendez-vous du jour courant avec HH:MM uniquement, ou none)\nDuties: (tâches/obligations/échéances écrites exactement « chose — due Tue 3 Jun 2026, 14:00 » avec le mot anglais due et la date anglaise abrégée, ou « chose (overdue) », ou none — les besoins, statuts et l'état des vêtements ne vivent jamais ici)\nMoney: (solde + devise ; motif salaire/loyer ; last: dernier mouvement uniquement)`
-      );
-    }
-    lines = lines.filter(l => l);
-    let frText = lines.join("\n")
-      .replace(/^### /gm, "    ")
-      .replace(/^## /gm, "  ")
-      .replace(/^# /gm, "");
-    return frText;
+    const formats = {
+      "<Hero>": [
+        "Nom :",
+        "  Âge / apparence : (pas de vêtements, 1 ligne)",
+        "  Traits : (centraux, qui changent lentement, 1 ligne, par ex. Courageux ; têtu — un nouveau comportement ou une nouvelle présentation va dans Évolution, pas ici)",
+        "  Évolution : (uniquement si la présentation/l'histoire établit un changement, sinon omettre la ligne : direction dans les mots du héros ; étape curieux/essaie en secret/intermittent/à moitié assumé/public/intégré/en partance/abandonné ; privé ou public, connu de qui ; compétence par ex. débutant complet/s'entraîne seul/présentation en avance sur le goût ou la compétence)",
+        "  Attirance / freins : (uniquement avec Évolution : attirance — curiosité, envie, fascination, ennui, envie d'être vu autrement ; freins — honte d'être vu en train d'essayer ou d'être mauvais, peur des moqueries ou du rejet, trahir l'ancien groupe/la famille/la foi/le travail, barrières du groupe, coût en temps/argent/corps ; peuvent s'accumuler jusqu'à ce que le héros hésite, évite, rechute ou abandonne)",
+        "  Goûts : (uniquement si les goûts évoluent : maintenant ; s'éloigne de ; curieux de ; aime encore en privé — les anciens goûts et loyautés laissent des traces)",
+        "  Inventaire : (1 objet par ligne, utiles à l'intrigue uniquement)",
+        "  Lieu : (1 ligne, lieu uniquement — date, heure et météo vivent dans <Vie>)",
+        "  Besoins : (besoins du corps uniquement, séparés par des points-virgules : Énergie ; Satiété ; Hygiène — en % si déjà numériques (garder les %), sinon mots simples comme fatigué, affamé ; baissent avec le temps, restaurés seulement par le sommeil, la nourriture ou la toilette montrés dans l'histoire)",
+        "  Statut : (conditions temporaires uniquement, chacune avec sa fin, par ex. Ivre (jusqu'au mercredi 3 juin 2026, 20:00) ; Cheville foulée (jusqu'au samedi 6 juin 2026, 09:00) — ou aucun)",
+        "  Humeur : (sentiments du moment uniquement, 1 ligne — les besoins et conditions vont dans les deux lignes ci-dessus, les vêtements dans <Tenue>, la date et l'heure dans <Vie>)",
+      ],
+      "<Cast>": [
+        "Nom :",
+        "  Statut : (actif / inactif ; plus une condition importante pour l'intrigue uniquement, avec sa fin si elle existe)",
+        "  Apparence : (1 ligne, sans détail vestimentaire)",
+        "  Traits : (optionnel : omettre complètement la ligne si rien n'est montré, jamais aucun ; caractère profond uniquement, qui change lentement, 1 ligne, mots courts séparés par des points-virgules, par ex. Courageux ; têtu — une humeur, une action ou une réplique isolée n'est pas un trait)",
+        "  Relation / envie : (1 ligne, par ex. Mentor ; veut une dernière victoire ; uniquement si montré dans l'histoire : groupe Nom (membre/leader/pont/gardien/rejeté) ; attitude envers le changement du héros (soutien/moquerie/ignorance/menace))",
+      ],
+      "<Outfit>": [
+        "Tenue portée : (1-4 lignes, description simple)",
+        "  État : (1 ligne, en ce moment, par ex. propre / froissé / mouillé / manche déchirée — s'aggrave avec le port prolongé, le voyage et la météo ; ne s'améliore que quand un lavage, un changement ou une réparation est montré)",
+        "  Rangé : (Lieu — objet, 1 par ligne)",
+      ],
+      "<World>": [
+        "Lieu : (Nom — ambiance + note en 1 ligne)",
+        "  Groupes / factions / règles : (Nom — ce qu'ils admirent et font ; ce qu'exige l'appartenance, par ex. rituel/compétence/tenue/temps/loyauté ; ce qu'ils moquent ou rejettent ; ou une simple règle du monde)",
+      ],
+      "<Plot>": [
+        "Terminé : (ce qui s'est passé + résultat — les moments qui changent l'identité sont des événements ici ; l'Évolution elle-même vit dans <Héros>)",
+        "  En cours : (fil + indice + où ça en est)",
+      ],
+      "<Life>": [
+        "Horloge : (toujours la première ligne, jamais en arrière, par ex. mercredi 3 juin 2026, 14:00)",
+        "Météo : (maintenant, plus une tendance si elle existe)",
+        "Emploi du temps : (rythme hebdomadaire, par ex. lundi-vendredi 09:00-17:00 travail à la boulangerie ; mardi et jeudi 18:00 cours ; samedi marché le matin ; dimanche repos ; une nouvelle pratique ou réunion n'entre que lorsqu'elle est récurrente, pas au premier essai secret)",
+        "Aujourd'hui : (événements et rendez-vous du jour courant avec HH:MM uniquement, ou aucun)",
+        "Tâches : (corvées/obligations/échéances, par ex. Rendre le livre — échéance mercredi 3 juin 2026, 14:00 ; Payer le loyer (en retard) ; ou aucun — les besoins, statuts et l'état des vêtements ne vivent jamais ici)",
+        "Argent : (solde + devise ; rythme du salaire et du loyer ; dernier mouvement uniquement)",
+      ],
+    };
+    return (formats[section] || []).join("\n");
   }
   // <Hero> (protagonist: identity + inventory + now)
   if (section === "<Hero>") {

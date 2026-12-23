@@ -1,11 +1,8 @@
 // UI language (English default, French optional) for Purple's RPG Stories.
 // Loaded first in index.html. window.__uiT is the real translator; main.pjs wraps it
 // as uiT() (the __ name avoids clashing with Perchance's root proxy for pjs functions).
-// NOTE: only the UI chrome is translated here. Story/bible prose and AI prompts
-// have dedicated French variants in main.pjs (v2.2.0); what deliberately stays
-// English is the machine protocol they depend on: bible protocol labels
-// (Clock:/Needs:/Status:/...), tab titles (<Hero> ...), stored EN dates,
-// until/due/overdue tokens, JSON keys and stop sequences.
+// NOTE: only the UI chrome is translated here. Prompts have dedicated French
+// variants in main.pjs; Story Bible labels/dates/keywords are in bible-lang.js.
 (function(){
   "use strict";
   var UI_I18N = {
@@ -333,7 +330,7 @@
       "bible.quickLabelTitle": "Bible de l'histoire — ouvrir/fermer",
       "bible.quickLabelAria": "Afficher/masquer le panneau de la Bible de l'histoire",
       "bible.page.hero": "Héros",
-      "bible.page.heroTitle": "Bible de l'histoire — Héros : nom, âge, apparence, traits, becoming/pull-friction/tastes si l'identité change, inventaire, lieu, besoins du corps, état temporaire, humeur",
+      "bible.page.heroTitle": "Bible de l'histoire — Héros : nom, âge, apparence, traits, évolution, attirance/freins et goûts si l'identité change, inventaire, lieu, besoins du corps, état temporaire, humeur",
       "bible.page.cast": "Personnages",
       "bible.page.castTitle": "Bible de l'histoire — Personnages : une entrée courte par personne (relation + envie, traits centraux optionnels, lien de groupe + attitude envers le changement du héros en option)",
       "bible.page.outfit": "Tenue",
@@ -343,14 +340,14 @@
       "bible.page.plot": "Intrigue",
       "bible.page.plotTitle": "Bible de l'histoire — Intrigue : ce qui est fait, fils ouverts et indices",
       "bible.page.life": "Vie",
-      "bible.page.lifeTitle": "Bible de l'histoire — Vie : horloge (fait avancer les besoins/états du Héros, Today et les tâches en retard et l'usure de la tenue), météo, programme, aujourd'hui, tâches, argent",
+      "bible.page.lifeTitle": "Bible de l'histoire — Vie : horloge (fait avancer les besoins et statuts du Héros, la journée, les tâches en retard et l'usure de la tenue), météo, programme, aujourd'hui, tâches, argent",
       "bible.notesPh": "Un endroit pour ajouter des notes qui n'affecteront pas l'histoire.",
-      "bible.phHero": "Nom, âge, apparence. Traits (centraux, lents) en 1 ligne. Becoming/Pull-friction/Tastes uniquement si l'identité change (étape, secret/public, honte/curiosité). Inventory : 1 par ligne. Where (lieu uniquement). Needs: Energy/Food/Hygiene (en mots ou %, diminue avec le temps). Status: états temporaires avec heure de fin, ou none. Now: humeur uniquement",
-      "bible.phCast": "Une entrée courte par personne : Nom — relation + envie. Ligne Traits optionnelle uniquement si une disposition centrale est montrée (Traits: Courageux ; têtu). Clauses de groupe/attitude optionnelles uniquement si montrées. ex. Coach Ray — mentor, veut une dernière victoire",
-      "bible.phOutfit": "Porté maintenant (1-4 lignes). Condition : à quoi ressemblent les vêtements maintenant (propres/mouillés/déchirés, s'aggrave avec l'usure). Stored : Lieu — objet. ex. Wearing: robe, bandeaux, shorts",
-      "bible.phWorld": "Places : Nom — ambiance + note. Groups/factions/rules : Nom — admire/fait, ce qu'exige l'appartenance, ce qui est moqué",
-      "bible.phPlot": "Done : ce qui s'est passé + résultat. Open : fil + indice + statut",
-      "bible.phLife": "Clock: mar. 3 juin 2026, 14:00 (toujours en première ligne, au format interne Clock: Tue 3 Jun 2026, 14:00). Weather. Schedule : programme hebdomadaire (travail/cours/repos). Today: événements/rendez-vous du jour uniquement, au format HH:MM. Duties : tâche — due <date/time>, ou overdue. Money : solde ; salaire/loyer ; dernier mouvement",
+      "bible.phHero": "Nom. Âge / apparence. Traits (profonds, lents) en 1 ligne. Évolution, Attirance / freins et Goûts uniquement si l'identité change. Inventaire : 1 objet par ligne. Lieu. Besoins : Énergie ; Satiété ; Hygiène (en mots ou en %, baissent avec le temps). Statut : états temporaires, ex. Ivre (jusqu'au mercredi 3 juin 2026, 20:00), ou aucun. Humeur : sentiments du moment",
+      "bible.phCast": "Une entrée courte par personne : Nom, Statut (actif / inactif), Apparence, Relation / envie. Traits uniquement si un caractère profond est montré (Traits : Courageux ; têtu). Groupe et attitude envers le héros uniquement si montrés. ex. Coach Ray — mentor, veut une dernière victoire",
+      "bible.phOutfit": "Tenue portée (1-4 lignes). État : à quoi ressemblent les vêtements maintenant (propres/mouillés/déchirés, s'aggrave avec l'usure). Rangé : Lieu — objet. ex. Tenue portée : peignoir, bandages, short",
+      "bible.phWorld": "Lieu : Nom — ambiance + note. Groupes / factions / règles : Nom — ce qu'ils admirent et font, ce qu'exige l'appartenance, ce qu'ils moquent",
+      "bible.phPlot": "Terminé : ce qui s'est passé + résultat. En cours : fil + indice + où ça en est",
+      "bible.phLife": "Horloge : mercredi 3 juin 2026, 14:00 (toujours en première ligne). Météo. Emploi du temps : rythme de la semaine (travail/cours/repos). Aujourd'hui : événements et rendez-vous du jour, avec l'heure. Tâches : Rendre le livre — échéance mercredi 3 juin 2026, 14:00, ou (en retard). Argent : solde ; salaire/loyer ; dernier mouvement",
       "welcome.title": "Bienvenue dans Purple's RPG Stories",
       "welcome.p1": "C'est la première fois que vous lancez une nouvelle histoire.",
       "welcome.p2": "Ce générateur nettoie les tirets (-/—) du texte, y compris dans les histoires importées.",
@@ -408,7 +405,7 @@
       "lang.title": "Langue de l'interface",
       "lang.en": "English",
       "lang.fr": "Français",
-      "lang.hintEmpty": "La langue change aussi les nouveaux textes générés (histoire et bible, via des prompts dédiés dans cette langue) — seuls les libellés internes techniques (Clock:/Needs:… titres de pages, clés JSON) restent en anglais. Modification possible car tout est vide.",
+      "lang.hintEmpty": "La langue change l'interface et tous les textes générés (histoire et bible). Modification possible car tout est vide.",
       "lang.hintLocked": "Verrouillé tant que l'histoire ou la bible contient du contenu, pour ne jamais mélanger la langue de l'interface avec une histoire existante. Utilisez « Tout effacer » ci-dessous pour tout vider, puis changez de langue.",
       "lang.lockedAlert": "Vous ne pouvez changer la langue de l'interface que lorsque la présentation, l'histoire et la bible sont entièrement vides.\n\nUtilisez « Tout effacer » dans les paramètres de l'histoire pour effacer l'histoire actuelle, puis changez de langue.",
       "clearAll.btn": "🧹 Tout effacer",
@@ -527,11 +524,11 @@
       "arc.placeholderShort": "Prochain événement clé ? Effacez-le une fois arrivé.",
       "arc.deleteTitle": "Supprimer l'instruction actuelle d'événement clé de l'arc.",
       "arc.toggleTitle": "Guider l'aventure en précisant le prochain grand événement",
-      "life.openTitle": "Ouvrir la page Life de la bible (horloge, météo, programme, tâches, argent). Les états/besoins affichés viennent de la page Hero — avancer l'horloge les fait évoluer.",
-      "life.advance1Title": "Avancer l'horloge d'1 heure (fait évoluer les besoins/états du Héros, Today et les tâches en retard)",
-      "life.advance4Title": "Avancer l'horloge de 4 heures (fait évoluer les besoins/états du Héros, Today et les tâches en retard)",
+      "life.openTitle": "Ouvrir la page Vie de la bible (horloge, météo, programme, tâches, argent). Les états/besoins affichés viennent de la page Héros — avancer l'horloge les fait évoluer.",
+      "life.advance1Title": "Avancer l'horloge d'1 heure (fait évoluer les besoins/états du Héros, la journée et les tâches en retard)",
+      "life.advance4Title": "Avancer l'horloge de 4 heures (fait évoluer les besoins/états du Héros, la journée et les tâches en retard)",
       "life.morning": "🌙 matin",
-      "life.morningTitle": "Dormir jusqu'à 07:00 le lendemain matin (énergie restaurée ; Today reconstruit, les tâches peuvent passer en retard)",
+      "life.morningTitle": "Dormir jusqu'à 07:00 le lendemain matin (énergie restaurée ; journée reconstruite, les tâches peuvent passer en retard)",
       "life.dutiesPrefix": "tâches : {text}",
       "life.statusPrefix": "statut : {text}",
       "life.needsPrefix": "besoins : {text}",

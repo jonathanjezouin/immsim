@@ -1,5 +1,6 @@
 <script src="src/pftexteditor.bundle.js"></script>
 <script src="src/i18n.js"></script>
+<script src="src/bible-lang.js"></script>
 <script>
 window.createTextEditor = function(opts) {
   try {
@@ -130,9 +131,6 @@ window.createTextEditor = function(opts) {
   window.currentAutoBibleGeneration = [];
   window.storyStatsCache = null;
   window.storyStatsDirty = true;
-  window.bibleCachePrompt = null;
-  window.bibleCacheText = null;
-  window.bibleCacheDirty = true;
   window.lastActionWithShortcut = false;
   window.lastBibleGenerationData = window.lastBibleGenerationData || {};
   window.currentCustomMusic = window.currentCustomMusic || [];
@@ -184,7 +182,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.4.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.5.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -215,8 +213,8 @@ if(localStorage.welcomeComplete) {
     <button id="storyBibleRegenBtn" onclick="regenerateBibleSection()">[icon("arrows-rotate","color:var(--info)")] <span data-i18n="bible.regenerate">Regenerate</span></button>
     <button id="storyBibleGenerateBtn" onclick="generateBibleSection()" data-i18n="bible.generate">✨ Generate</button>
     <button class="btn-icon" id="storyBibleDeleteBtn" onclick="{notepadEditorEl.value=''}; saveNotepadEditorToActiveTab(); storyBibleRegenBtn.hidden=true; storyBibleGenerateBtn.hidden=false;">[icon("trash","color:var(--danger);")]</button>
-    <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;"><input id="storyBibleAutoUpdateCheckBox" type="checkbox" oninput="let key = 'storyBibleAutoCheckbox_' + (notepadTabsSelectEl?.selectedOptions?.[0]?.text || '').replace(/[<>\s\/]/g,''); localStorage[key] = this.checked ? '1' : '';"> <span data-i18n="bible.autoUpdate">Auto-update</span></label>
-    <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;" data-i18n-title="bible.sendToAiTitle" title="If off, the bible is stored but not sent to the AI"><input id="storyBibleSendToAiCheckBox" type="checkbox" checked onchange="window.bibleEnabled = this.checked; window.bibleCacheDirty = true; try { requestSaveCurrentStory({debounceMs:400}); } catch(e) {}"> <span data-i18n="bible.sendToAi">Send to AI</span></label>
+    <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;"><input id="storyBibleAutoUpdateCheckBox" type="checkbox" oninput="let key = 'storyBibleAutoCheckbox_' + getActiveBibleTitle().replace(/[<>\s\/]/g,''); localStorage[key] = this.checked ? '1' : '';"> <span data-i18n="bible.autoUpdate">Auto-update</span></label>
+    <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;" data-i18n-title="bible.sendToAiTitle" title="If off, the bible is stored but not sent to the AI"><input id="storyBibleSendToAiCheckBox" type="checkbox" checked onchange="window.bibleEnabled = this.checked; try { requestSaveCurrentStory({debounceMs:400}); } catch(e) {}"> <span data-i18n="bible.sendToAi">Send to AI</span></label>
   </div>
   <div id="notepadEditorCtn"></div>
   <div id="notepadTabMenu" class="notepadTabMenu" hidden>

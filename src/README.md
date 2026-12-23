@@ -26,15 +26,9 @@ preserving settings (perspective/difficulty/style/length/custom style,
 welcome flag, bible auto-update flags), clears the Drive/Fate state and
 re-saves — after which the language can be switched.
 
-**Deliberately never translated** (machine protocol the parsers depend on):
-bible *protocol labels*, bible tab titles (`<Hero>` …),
-labels `Clock:/Weather:/Schedule:/Today:/Duties:/Money:/Needs:/Status:/Now:/
-Becoming:/Pull-friction:/Tastes:` (English month/weekday abbreviations in the
-stored clock and in `until`/`due` dates; only the HUD *display* is localized),
-`(until …)` / `(2h left)` / `due …` / `(overdue)` / `none` / `Not discovered`
-tokens, Fate/Drive/summary JSON keys,
-stop sequences and `SUMMARY^` markers. French bible placeholders translate
-the prose but keep those tokens. Since v2.0.0 there are **two full story-generation
+**Always English (internal only, never shown):** bible tab ids (`<Hero>` …),
+Fate/Drive/summary JSON keys, stop sequences and `SUMMARY^` markers. The Story
+Bible itself is fully French in French mode, see v2.5.0 below. Since v2.0.0 there are **two full story-generation
 prompts** (`sharedInstructionPrefix` / `sharedInstructionPrefixFr` + matching
 task prompts, opening and inline texts, and language-aware Life/Becoming/Drive/
 difficulty builders), selected by UI language — French prose is produced by a
@@ -43,32 +37,33 @@ safety net was reduced to a micro-fix for the invented pseudo-word « owné »),
 reasons, Story Drive step values and "ideas" suggestions (JSON keys stay
 English). The opening paragraph's forced first word is localized too (Je/Tu;
 third person is left empty so the model picks il/elle).
-Since **v2.2.0** the same dedicated-prompt treatment covers the **Story Bible**
-(`bibleAutoUpdatePromptFr` + French `bibleTimeTickInstruction`/`bibleBecomingInstruction`/
-`bibleSectionFormat`, used by both auto-update and manual Generate/Regenerate):
-all descriptive bible VALUES are written in French, while protocol labels,
-the canonical `Energy/Food/Hygiene` need names, EN stored dates and the
-`until/due/overdue/left/none` tokens stay exactly English so the deterministic
-clock tick, HUD and parsers keep working unchanged. A French bible update also
-translates the values of an older English section it rewrites (same facts and
-lines; rule 5's identical-return otherwise still applies). Also French since
-v2.2.0: `styleInstructionsFr`, `summaryPromptInstructionFr` (+ repetition-fix
-and startWith tail), `whatHappensNextInstructionFr`, the Fate judge, Story
-Drive generation + completion judge, the auto title, the combined-bible block
-header, the `SUMMARY^` prompt label and the clock-tick notes — each with its
-English original untouched and selected only in English mode. Deterministic
-parsers additionally accept French keywords (`Énergie/Faim/Nourriture/Hygiène`
-need labels, French weather words, `aucun` = `none`) additively, so hand-written
-French values tick correctly too; English values are unaffected.
-Existing story/bible text is never translated retroactively (a section's
-values only become French when that section is next rewritten in French mode),
-and the internal bible-triage judge (JSON titles parsed, reason log-only,
-nothing user-visible) intentionally keeps its English instruction in both
-languages.
+Since **v2.2.0** the same dedicated-prompt treatment covers summaries, style
+instructions, the Fate judge, Story Drive, ideas and the auto title. The
+internal bible-triage judge (JSON only, nothing user-visible) stays English.
 
-To add a language: add a locale to `UI_I18N` in `src/i18n.js`, add the
+To add a language: add a locale to `UI_I18N` in `src/i18n.js`, its bible
+vocabulary in `src/bible-lang.js`, add the
 `<option>`, and extend `getUiLanguage()`/`onUiLanguageSelectChange` (currently
 `fr` vs `en` only).
+
+## v2.5.0 — Story Bible fully in French
+
+French bibles used to mix French values with English labels, dates and keywords
+(`Status: Ivre (until Tue 3 Jun…)`), because the parsers only read English and
+the French prompt had to demand it. Notes on older versions below that say
+"labels stay English" no longer apply.
+
+- `src/bible-lang.js` owns the vocabulary (`LABELS_FR`), dates and clock ticks.
+  **Reading is always bilingual**; a tick keeps the language of the line.
+- In French mode the prompts ask for French only, and `localizeBibleText()`
+  converts any English label/date/keyword left in an AI answer, in existing
+  content before it is sent to the AI, and in an older French story on opening.
+  Stories written in English are not altered on opening.
+- The page dropdown shows translated names; code uses `getActiveBibleTitle()`,
+  never the dropdown text.
+- Fixed: the bible text cache could send the story AI an outdated bible after an
+  update. The cache is gone (it only saved a string join).
+- Tests: `node --test tests/*.test.js` (runs the real `main.pjs` functions).
 
 ## v2.4.0 — Core Traits for NPCs (<Cast>)
 
