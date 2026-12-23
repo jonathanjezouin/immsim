@@ -17,3 +17,17 @@ test("the auto-update checkboxes are saved with the story", () => {
   assert.equal(saved.storyBibleAuto_Life, "1");
   assert.deepEqual(Object.keys(saved), ["Hero", "Cast", "Outfit", "World", "Plot", "Life"].map(n => "storyBibleAuto_" + n));
 });
+test("no error is silently swallowed", () => {
+  for (const f of ["main.pjs", "index.html", "src/i18n.js", "src/bible-lang.js"])
+    assert.deepEqual(read(f).split("\n").filter(l => /catch\s*(\(\w+\))?\s*\{\s*\}/.test(l)), [], f);
+});
+test("an ignored error is shown once in the console and never thrown", () => {
+  const app = loadApp(), seen = [];
+  app.console = { warn: (...a) => seen.push(a[0]) };
+  app.lifeLineValue = () => { throw new Error("boom"); };
+  app.getHeroTabContent = () => "Nom : Maya";
+  assert.equal(app.getBecomingPrompt(), "");
+  assert.equal(app.getBecomingPrompt(), "");
+  assert.deepEqual(seen, ["[getBecomingPrompt] ignored error:"]);
+  assert.equal(app.ignoredErrors["getBecomingPrompt: boom"], 2);
+});

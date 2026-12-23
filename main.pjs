@@ -24,14 +24,24 @@ roll = {import:dice-plugin} // Added to assist in story progression
 // dates and keywords are handled by src/bible-lang.js, which reads both
 // languages. Internal only, always English: tab ids (<Hero>...), JSON keys,
 // stop sequences.
+// For errors the app survives (a fallback is used): shows each one once in the
+// browser console instead of hiding it. An empty catch must say why in a comment.
+logIgnoredError(error, where) =>
+  try {
+    window.ignoredErrors = window.ignoredErrors || {};
+    let key = where + ": " + (error?.message ?? error);
+    window.ignoredErrors[key] = (window.ignoredErrors[key] || 0) + 1;
+    if(window.ignoredErrors[key] === 1) console.warn("[" + where + "] ignored error:", error);
+  } catch(e) { /* logging must never break the app */ }
+
 uiT(key, params) =>
   try {
     if(window.__uiT) return window.__uiT(key, params);
-  } catch(e) {}
+  } catch(e) { logIgnoredError(e, "uiT"); }
   return key;
 
 getUiLanguage() =>
-  try { return localStorage.getItem("uiLanguage") === "fr" ? "fr" : "en"; } catch(e) { return "en"; }
+  try { return localStorage.getItem("uiLanguage") === "fr" ? "fr" : "en"; } catch(e) { /* expected: storage blocked: English */ return "en"; }
 
 isCurrentStoryEmptyForUiLanguage() =>
   try {
@@ -45,34 +55,34 @@ isCurrentStoryEmptyForUiLanguage() =>
     let tabs = data?.tabs || [];
     let activeTab = tabs.find(t => t.id === data?.activeTabId);
     let editorVal = null;
-    try { if(window.notepadEditorEl && !window.notepadLoadingContent) editorVal = window.notepadEditorEl.value || ""; } catch(e) {}
+    try { if(window.notepadEditorEl && !window.notepadLoadingContent) editorVal = window.notepadEditorEl.value || ""; } catch(e) { logIgnoredError(e, "isCurrentStoryEmptyForUiLanguage"); }
     if(tabs.some(t => (((t === activeTab) && editorVal !== null) ? editorVal : (t.content || "")).trim())) return false;
     return true;
-  } catch(e) { return false; }
+  } catch(e) { logIgnoredError(e, "isCurrentStoryEmptyForUiLanguage"); return false; }
 
 refreshUiLanguageDynamicTexts() =>
   try {
     if(typeof generateBtn !== "undefined" && generateBtn && !window.currentlyGenerating) {
       generateBtn.textContent = (storySoFarEl?.value || "").trim() ? uiT("gen.continueStory") : uiT("gen.newStory");
     }
-  } catch(e) {}
-  try { updateOverviewToggleText(); } catch(e) {}
-  try { if(typeof storySoFarEl !== "undefined" && storySoFarEl) storySoFarEl.placeholder = uiT("story.placeholder"); } catch(e) {}
-  try { if((storySoFarEl?.value || "").length > 1000) whatHappensNextEl.placeholder = uiT("whn.placeholderLong"); } catch(e) {}
-  try { if(storyArcInstructionEl) storyArcInstructionEl.placeholder = (window.innerWidth < 450 ? uiT("arc.placeholderShort") : uiT("arc.placeholder")); } catch(e) {}
-  try { updateLifeHud(); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
-  try { renderStoryDriveModal(); } catch(e) {}
-  try { renderNotepadTabs(); } catch(e) {}
-  try { renderMediaSelectOptions(); } catch(e) {}
-  try { updateFateUI(); } catch(e) {}
-  try { updateCurrentStoryTitleDisplay(); } catch(e) {}
-  try { updateBibleQuickBar(); } catch(e) {}
-  try { if(typeof window.updateUiLanguageGate === "function") window.updateUiLanguageGate(); } catch(e) {}
+  } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { updateOverviewToggleText(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { if(typeof storySoFarEl !== "undefined" && storySoFarEl) storySoFarEl.placeholder = uiT("story.placeholder"); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { if((storySoFarEl?.value || "").length > 1000) whatHappensNextEl.placeholder = uiT("whn.placeholderLong"); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { if(storyArcInstructionEl) storyArcInstructionEl.placeholder = (window.innerWidth < 450 ? uiT("arc.placeholderShort") : uiT("arc.placeholder")); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { updateLifeHud(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { renderStoryDriveModal(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { renderNotepadTabs(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { renderMediaSelectOptions(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { updateFateUI(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { updateCurrentStoryTitleDisplay(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { if(typeof window.updateUiLanguageGate === "function") window.updateUiLanguageGate(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
 
 async clearAllCurrentStory() =>
   let ok = false;
-  try { ok = await confirmAsync(uiT("clearAll.confirm"), {}); } catch(e) { ok = false; }
+  try { ok = await confirmAsync(uiT("clearAll.confirm"), {}); } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); ok = false; }
   if(!ok) return;
   // Preserve the current story settings; only the story content is erased.
   let blank = getBlankStoryData();
@@ -87,25 +97,25 @@ async clearAllCurrentStory() =>
     Object.assign(blank, getBibleAutoFields(t => localStorage[getBibleAutoKey(t)]));
   } catch(e) { console.error(e); }
   loadChatDataIntoInputAreas(blank);
-  try { if(typeof storyBeginBtn !== "undefined" && storyBeginBtn) { storyBeginBtn.hidden = false; storyBeginBtn.disabled = false; storyBeginBtn.textContent = uiT("story.begin"); } } catch(e) {}
-  try { if(typeof storyGenerationAreaEl !== "undefined") storyGenerationAreaEl.hidden = true; } catch(e) {}
-  try { if(typeof storyBeginOptionsCtn !== "undefined") storyBeginOptionsCtn.hidden = false; } catch(e) {}
-  try { window.currentStoryDrive = null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; window.storyDriveSeedDraft = ""; window.currentBibleCursors = {}; window.bibleCursorsBeforeLastGeneration = null; window.bibleCursorsBeforeParagraphDelete = null; } catch(e) {}
-  try { window.generatingBibleSection = {}; } catch(e) {}
-  try { localStorage.dieRoll = ""; localStorage.storyArcInstruction = ""; } catch(e) {}
-  try { clearFateStatus(""); } catch(e) {}
-  try { if(typeof fateStatusEl !== "undefined" && fateStatusEl) fateStatusEl.hidden = true; } catch(e) {}
-  try { if(typeof whatHappensNextSuggestionsCtn !== "undefined" && whatHappensNextSuggestionsCtn) whatHappensNextSuggestionsCtn.style.display = "none"; } catch(e) {}
+  try { if(typeof storyBeginBtn !== "undefined" && storyBeginBtn) { storyBeginBtn.hidden = false; storyBeginBtn.disabled = false; storyBeginBtn.textContent = uiT("story.begin"); } } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { if(typeof storyGenerationAreaEl !== "undefined") storyGenerationAreaEl.hidden = true; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { if(typeof storyBeginOptionsCtn !== "undefined") storyBeginOptionsCtn.hidden = false; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { window.currentStoryDrive = null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; window.storyDriveSeedDraft = ""; window.currentBibleCursors = {}; window.bibleCursorsBeforeLastGeneration = null; window.bibleCursorsBeforeParagraphDelete = null; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { window.generatingBibleSection = {}; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { localStorage.dieRoll = ""; localStorage.storyArcInstruction = ""; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { clearFateStatus(""); } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { if(typeof fateStatusEl !== "undefined" && fateStatusEl) fateStatusEl.hidden = true; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { if(typeof whatHappensNextSuggestionsCtn !== "undefined" && whatHappensNextSuggestionsCtn) whatHappensNextSuggestionsCtn.style.display = "none"; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
   try {
     ensureStoryManager();
     let entry = getMetaEntryById(window.storyManager?.currentId);
     if(entry) { entry.title = "Untitled story"; entry.autoNameAttempted = false; entry.lastEditTime = Date.now(); requestMetaSaveDebounced({debounceMs:200}); }
-  } catch(e) {}
-  try { updateCurrentStoryTitleDisplay(); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
+  } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { updateCurrentStoryTitleDisplay(); } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
   requestSaveCurrentStory({immediate:true});
-  try { if(typeof window.updateUiLanguageGate === "function") window.updateUiLanguageGate(); } catch(e) {}
-  try { if(typeof storyDriveNoticeEl !== "undefined" && storyDriveNoticeEl) showStoryDriveNotice(uiT("clearAll.done")); } catch(e) {}
+  try { if(typeof window.updateUiLanguageGate === "function") window.updateUiLanguageGate(); } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { if(typeof storyDriveNoticeEl !== "undefined" && storyDriveNoticeEl) showStoryDriveNotice(uiT("clearAll.done")); } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
 
 
 //////////////////////////////////////////////////////////////
@@ -245,12 +255,12 @@ resolveFateOutcome(roll, modifier, dc) =>
 
 rollFateDice() =>
   let r = null;
-  try { r = roll("1d20"); } catch(e) { r = 1 + Math.floor(Math.random() * 20); }
+  try { r = roll("1d20"); } catch(e) { logIgnoredError(e, "rollFateDice"); r = 1 + Math.floor(Math.random() * 20); }
   r = Number(r);
   if(!Number.isFinite(r) || r < 1 || r > 20) r = 1 + Math.floor(Math.random() * 20);
-  try { localStorage.dieRoll = String(r); } catch(e) {}
+  try { localStorage.dieRoll = String(r); } catch(e) { logIgnoredError(e, "rollFateDice"); }
   let fate = null;
-  try { fate = window.lastFate; } catch(e) {}
+  try { fate = window.lastFate; } catch(e) { logIgnoredError(e, "rollFateDice"); }
   if(fate && fate.needsRoll) {
     let resolved = resolveFateOutcome(r, fate.modifier, fate.dc);
     fate.roll = r;
@@ -273,7 +283,7 @@ updateFateUIEvaluating(actionText) =>
       fateStatusEl.hidden = false;
     }
     if(typeof generateBtn !== "undefined" && generateBtn && window.currentlyGenerating) {
-      try { generateBtn.innerHTML = `${icon("spinner spin-pulse")} ${uiT("gen.judgingFate")}`; } catch(e) {}
+      try { generateBtn.innerHTML = `${icon("spinner spin-pulse")} ${uiT("gen.judgingFate")}`; } catch(e) { logIgnoredError(e, "updateFateUIEvaluating"); }
     }
   } catch(e) { console.error(e); }
 
@@ -297,19 +307,19 @@ updateFateUI(manualRoll) =>
   try {
     if(typeof diceRollBtn !== "undefined" && diceRollBtn) {
       let fate = null;
-      try { fate = window.lastFate; } catch(e) {}
+      try { fate = window.lastFate; } catch(e) { logIgnoredError(e, "updateFateUI"); }
       if(fate && fate.needsRoll && Number.isFinite(+fate.roll)) {
-        try { diceRollBtn.innerHTML = `${icon("dice-d20")} ` + fate.roll; } catch(e) { diceRollBtn.textContent = "🎲 " + fate.roll; }
+        try { diceRollBtn.innerHTML = `${icon("dice-d20")} ` + fate.roll; } catch(e) { logIgnoredError(e, "updateFateUI"); diceRollBtn.textContent = "🎲 " + fate.roll; }
       } else if(manualRoll !== undefined && manualRoll !== null && !Number.isNaN(+manualRoll)) {
-        try { diceRollBtn.innerHTML = `${icon("dice-d20")} ` + manualRoll; } catch(e) { diceRollBtn.textContent = "🎲 " + manualRoll; }
+        try { diceRollBtn.innerHTML = `${icon("dice-d20")} ` + manualRoll; } catch(e) { logIgnoredError(e, "updateFateUI"); diceRollBtn.textContent = "🎲 " + manualRoll; }
       } else if(!isFateEnabled()) {
-        try { diceRollBtn.innerHTML = `${icon("dice-d20")}`; } catch(e) {}
+        try { diceRollBtn.innerHTML = `${icon("dice-d20")}`; } catch(e) { logIgnoredError(e, "updateFateUI"); }
       } else {
         let saved = "";
-        try { saved = localStorage.dieRoll || ""; } catch(e) {}
+        try { saved = localStorage.dieRoll || ""; } catch(e) { logIgnoredError(e, "updateFateUI"); }
         try {
           diceRollBtn.innerHTML = saved ? (`${icon("dice-d20")} ` + saved) : `${icon("dice-d20")}`;
-        } catch(e) {}
+        } catch(e) { logIgnoredError(e, "updateFateUI"); }
       }
       if(!window.currentlyGenerating) diceRollBtn.disabled = false;
     }
@@ -318,7 +328,7 @@ updateFateUI(manualRoll) =>
     if(typeof fateStatusEl !== "undefined" && fateStatusEl) {
       if(!isFateEnabled()) { fateStatusEl.hidden = true; return; }
       let fate = null;
-      try { fate = window.lastFate; } catch(e) {}
+      try { fate = window.lastFate; } catch(e) { logIgnoredError(e, "updateFateUI"); }
       if(!fate) { fateStatusEl.hidden = true; return; }
       if(manualRoll !== undefined && manualRoll !== null && !(fate && fate.needsRoll)) {
         fateStatusEl.textContent = uiT("fate.manual", {roll: manualRoll});
@@ -334,7 +344,7 @@ updateFateUI(manualRoll) =>
 
 getFateDifficultyShift() =>
   let v = "";
-  try { v = difficultyModeEl?.value || ""; } catch(e) {}
+  try { v = difficultyModeEl?.value || ""; } catch(e) { logIgnoredError(e, "getFateDifficultyShift"); }
   let frMode = getUiLanguage() === "fr";
   if(v === "hard") return { amount: 3, label: frMode ? "Mode difficile (+3 DC)" : "Hard mode (+3 DC)" };
   if(v === "realistic") return { amount: 1, label: frMode ? "Mode réaliste (+1 DC)" : "Realistic mode (+1 DC)" };
@@ -380,7 +390,7 @@ buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal) =>
   lines.push(`- If needsRoll=true: dc 5-20 base (8 easy, 12 standard, 14 hard, 16 very hard, 18 near-impossible). modifier -5..+5 NET bonus added to the d20 roll from bible+story ONLY (positive helps the hero: tools, help, prep, talent, real practice; negative hinders: wounds, fatigue, darkness, chaos, complete beginner at this, untried in public). reasons: 1-3 very short plain fragments naming the factor and direction, e.g. "rusted lock (harder)", "has thieves tools (easier)", "darkness (harder)" — never write DC numbers or +/-N in reasons, the modifier number already carries the net. Keep each under 12 words. Prefer fewer, stronger factors.`);
   lines.push(`- Be clever and fair: a skilled, prepared, healthy hero with the right tools in a calm scene gets DC8-10 and/or +2..+4. A wounded, exhausted, unskilled hero attempting the absurd in chaos gets DC16-18 and/or -3..-5. An action the bible/story makes impossible must NOT roll — auto-fail with a one-line reason.`);
   lines.push(`- Output ONLY strict JSON, no markdown, no commentary: {"needsRoll":true,"dc":12,"modifier":0,"reasons":["..."],"autoOutcome":"none","reason":"..."}. When needsRoll=true, autoOutcome must be "none" and reason a 5-12 word summary. When needsRoll=false, dc=12 modifier=0 reasons=[] autoOutcome success/fail/none + reason under 20 words.`);
-  try { let judgeLangLine = uiT("fate.judgeLangLine"); if(judgeLangLine) lines.push(judgeLangLine); } catch(e) {}
+  try { let judgeLangLine = uiT("fate.judgeLangLine"); if(judgeLangLine) lines.push(judgeLangLine); } catch(e) { logIgnoredError(e, "buildFateJudgeInstruction"); }
   return lines.join("\n");
 
 parseFateJudgeJson(raw) =>
@@ -404,22 +414,22 @@ parseFateJudgeJson(raw) =>
     let autoOutcome = (o.autoOutcome ?? "none").toString().toLowerCase().trim();
     if(!["success", "fail", "none"].includes(autoOutcome)) autoOutcome = "none";
     let reason = sanitizeFateText(o.reason, 200);
-    if(needsRoll) { autoOutcome = "none"; if(!reason) { let _fr = false; try { _fr = getUiLanguage() === "fr"; } catch(e2) {} reason = _fr ? "Action risquée — les dés décident." : "Risky action — dice decides."; } }
+    if(needsRoll) { autoOutcome = "none"; if(!reason) { let _fr = false; try { _fr = getUiLanguage() === "fr"; } catch(e2) { logIgnoredError(e2, "parseFateJudgeJson"); } reason = _fr ? "Action risquée — les dés décident." : "Risky action — dice decides."; } }
     else { dc = 12; modifier = 0; if(autoOutcome !== "success" && autoOutcome !== "fail") autoOutcome = "none"; }
     return { needsRoll, dc, modifier, reasons, autoOutcome, reason };
-  } catch(e) { return null; }
+  } catch(e) { logIgnoredError(e, "parseFateJudgeJson"); return null; }
 
 async evaluateFateForAction(actionText) =>
   actionText = (actionText || "").toString().trim().slice(0, 500);
   if(!actionText) { clearFateStatus("Empty action"); return window.lastFate; }
-  try { updateFateUIEvaluating(actionText); } catch(e) {}
-  try { if(typeof diceRollBtn !== "undefined" && diceRollBtn) diceRollBtn.disabled = true; } catch(e) {}
+  try { updateFateUIEvaluating(actionText); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
+  try { if(typeof diceRollBtn !== "undefined" && diceRollBtn) diceRollBtn.disabled = true; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let storyTail = "";
-  try { storyTail = (storySoFarEl?.value || "").slice(-1500); } catch(e) {}
+  try { storyTail = (storySoFarEl?.value || "").slice(-1500); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let bibleText = "";
-  try { bibleText = (getCombinedStoryBibleText() || "").slice(0, 2500); } catch(e) {}
+  try { bibleText = (getCombinedStoryBibleText() || "").slice(0, 2500); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let diffVal = "";
-  try { diffVal = difficultyModeEl?.value || ""; } catch(e) {}
+  try { diffVal = difficultyModeEl?.value || ""; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let instruction = "";
   try { instruction = buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal); } catch(e) { console.error(e); }
   let raw = "";
@@ -428,11 +438,11 @@ async evaluateFateForAction(actionText) =>
     let res = await ai({ instruction: instruction, onChunk: (d) => { if(d && !d.isFromStartWith && d.textChunk) buf += d.textChunk; } });
     raw = (buf || "").trim();
     if(!raw) {
-      try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) {}
+      try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) { logIgnoredError(e2, "evaluateFateForAction"); }
     }
   } catch(e) { console.error("fate judge call failed:", e); raw = ""; }
   let parsed = null;
-  try { parsed = parseFateJudgeJson(raw); } catch(e) { parsed = null; }
+  try { parsed = parseFateJudgeJson(raw); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); parsed = null; }
   if(!parsed) {
     parsed = (getUiLanguage() === "fr") ? { needsRoll: true, dc: 12, modifier: 0, reasons: ["juge incertain — DC12 par défaut"], autoOutcome: "none", reason: "Juge incertain, utilisation d'un lancer standard." } : { needsRoll: true, dc: 12, modifier: 0, reasons: ["judge unclear — default DC12"], autoOutcome: "none", reason: "Judge unclear, using a standard roll." };
   }
@@ -461,8 +471,8 @@ async evaluateFateForAction(actionText) =>
   if(window.lastFate.needsRoll) {
     try { rollFateDice(); } catch(e) { console.error(e); }
   } else {
-    try { localStorage.dieRoll = ""; } catch(e) {}
-    try { updateFateUI(); } catch(e) {}
+    try { localStorage.dieRoll = ""; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
+    try { updateFateUI(); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   }
   if(codeDebug) { console.log("fate judged:", JSON.stringify(window.lastFate)); }
   return window.lastFate;
@@ -486,10 +496,10 @@ getDifficultyModifiers() =>
   let frMode = getUiLanguage() === "fr";
   let activeModes = frMode ? modesFr : modes;
   let difficultyText = "";
-  try { difficultyText = activeModes[difficultyModeEl.value] || activeModes.normal; } catch(e) { difficultyText = activeModes.normal; }
+  try { difficultyText = activeModes[difficultyModeEl.value] || activeModes.normal; } catch(e) { logIgnoredError(e, "getDifficultyModifiers"); difficultyText = activeModes.normal; }
   let fate = null;
-  try { fate = window.lastFate; } catch(e) {}
-  try { if(!isFateEnabled()) return difficultyText; } catch(e) { return difficultyText; }
+  try { fate = window.lastFate; } catch(e) { logIgnoredError(e, "getDifficultyModifiers"); }
+  try { if(!isFateEnabled()) return difficultyText; } catch(e) { logIgnoredError(e, "getDifficultyModifiers"); return difficultyText; }
   if(!fate) return difficultyText;
   if(!fate.needsRoll) {
     let reason = sanitizeFateText(fate.reason || (fate.reasons || []).join("; "), 180) || "no uncertainty or stakes";
@@ -554,7 +564,7 @@ normalizeStoryDrive(data) =>
   };
 
 getStoryDrive() =>
-  try { return window.currentStoryDrive || null; } catch(e) { return null; }
+  try { return window.currentStoryDrive || null; } catch(e) { logIgnoredError(e, "getStoryDrive"); return null; }
 
 storyDriveShapeGuidance(shape) =>
   const shapes = {
@@ -600,18 +610,18 @@ buildStoryDriveInstruction(opts) =>
   let idx = drive ? drive.currentIndex : 0;
   let count = mode === "new" ? 10 : Math.max(1, 10 - idx);
   let bible = "";
-  try { bible = (getCombinedStoryBibleText() || ""); } catch(e) {}
+  try { bible = (getCombinedStoryBibleText() || ""); } catch(e) { logIgnoredError(e, "buildStoryDriveInstruction"); }
   bible = bible.replace(/[\[\]{}]/g, (m) => (m === "[" || m === "{") ? "(" : ")");
   let tail = "";
-  try { tail = (storySoFarEl?.value || "").slice(-2500); } catch(e) {}
+  try { tail = (storySoFarEl?.value || "").slice(-2500); } catch(e) { logIgnoredError(e, "buildStoryDriveInstruction"); }
   let clockLine = "";
-  try { let c = getLifeTabContent(); let v = lifeLineValue(c, "Clock"); if(v) clockLine = v; } catch(e) {}
+  try { let c = getLifeTabContent(); let v = lifeLineValue(c, "Clock"); if(v) clockLine = v; } catch(e) { logIgnoredError(e, "buildStoryDriveInstruction"); }
   // v2.2.0 dedicated French Drive-generation prompt (JSON keys/format identical;
   // goal/shape/step VALUES in French).
   let frMode = getUiLanguage() === "fr";
   if(frMode) {
     let frOverview = "";
-    try { frOverview = (storyOverviewEl?.value || "").trim().slice(0, 1200); } catch(e) {}
+    try { frOverview = (storyOverviewEl?.value || "").trim().slice(0, 1200); } catch(e) { logIgnoredError(e, "buildStoryDriveInstruction"); }
     let frShape = (opts.shape || drive?.shape || "auto");
     const frShapes = {
       adventure: "une aventure/quête : voyage, obstacles, découverte, triomphe mérité",
@@ -653,7 +663,7 @@ buildStoryDriveInstruction(opts) =>
   lines.push(`You design the hidden plot spine ("Story Drive") for an open-world text RPG: exactly ${count} steps that will quietly steer the story over many sessions. The player must NEVER see the steps as a plan — each step only becomes visible through story events.`);
   lines.push(`STORY SHAPE: ${storyDriveShapeGuidance(opts.shape || drive?.shape || "auto")}.`);
   let overview = "";
-  try { overview = (storyOverviewEl?.value || "").trim().slice(0, 1200); } catch(e) {}
+  try { overview = (storyOverviewEl?.value || "").trim().slice(0, 1200); } catch(e) { logIgnoredError(e, "buildStoryDriveInstruction"); }
   lines.push(`OVERVIEW (what the player wants this adventure to be): ${overview || "(unsure — invent something fitting)"}`);
   if(bible.trim()) lines.push(`STORY BIBLE (world truth — hero, cast, world, plot so far, life/clock): """${bible.slice(0, 2500)}"""`);
   if(clockLine) lines.push(`IN-WORLD CLOCK NOW: ${clockLine}. A step trigger may legitimately be a near date or hour relative to this clock.`);
@@ -675,7 +685,7 @@ buildStoryDriveInstruction(opts) =>
   lines.push(`- Escalate: early steps plant and complicate, middle steps twist and cost, the final step is the climax and resolution of the goal. No step may be filler ("walk somewhere and look around"), and no step may require magic, items or people the bible says don't exist.`);
   lines.push(`- Keep every step reachable through the player's own choices inside this world — no teleporting the hero to the trigger.`);
   lines.push(`Output ONLY strict JSON, no markdown fences, no commentary: {"goal":"<the destination, one sentence>","shape":"<short shape name>","steps":[{"title":"","trigger":"","hint":"","doneWhen":""}]} with exactly ${count} steps.`);
-  try { let driveLangLine = uiT("drive.langLine"); if(driveLangLine) lines.push(driveLangLine); } catch(e) {}
+  try { let driveLangLine = uiT("drive.langLine"); if(driveLangLine) lines.push(driveLangLine); } catch(e) { logIgnoredError(e, "buildStoryDriveInstruction"); }
   return lines.join("\n");
 
 parseStoryDriveJson(raw, count) =>
@@ -696,7 +706,7 @@ parseStoryDriveJson(raw, count) =>
     if(!steps.length) return null;
     while(steps.length < count) steps.push({ title: "Step " + (steps.length + 1), trigger: "", hint: "", doneWhen: "", status: "pending", completedAt: 0, evidence: "" });
     return { goal: sanitizeFateText(o.goal, 300), shape: sanitizeFateText(o.shape, 40) || "auto", steps };
-  } catch(e) { return null; }
+  } catch(e) { logIgnoredError(e, "parseStoryDriveJson"); return null; }
 
 async generateStoryDrive(opts) =>
   if(!opts) opts = {};
@@ -707,7 +717,7 @@ async generateStoryDrive(opts) =>
   if(mode !== "new" && existing && idx >= 10) { showStoryDriveNotice(uiT("drive.noticeAlreadyComplete")); return null; }
   let count = mode === "new" ? 10 : 10 - idx;
   window.storyDriveGenerating = true;
-  try { renderStoryDriveModal(uiT("drive.statusDesigning")); } catch(e) {}
+  try { renderStoryDriveModal(uiT("drive.statusDesigning")); } catch(e) { logIgnoredError(e, "generateStoryDrive"); }
   let instruction = "";
   try { instruction = buildStoryDriveInstruction({ mode, seed: opts.seed, shape: opts.shape }); } catch(e) { console.error(e); }
   let raw = "";
@@ -715,12 +725,12 @@ async generateStoryDrive(opts) =>
     let buf = "";
     let res = await ai({ instruction: instruction, onChunk: (d) => { if(d && !d.isFromStartWith && d.textChunk) buf += d.textChunk; } });
     raw = (buf || "").trim();
-    if(!raw) { try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) {} }
+    if(!raw) { try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) { logIgnoredError(e2, "generateStoryDrive"); } }
   } catch(e) { console.error("story drive generation failed:", e); }
   let parsed = parseStoryDriveJson(raw, count);
   window.storyDriveGenerating = false;
   if(!parsed) {
-    try { renderStoryDriveModal(uiT("drive.statusUnreadable")); } catch(e) {}
+    try { renderStoryDriveModal(uiT("drive.statusUnreadable")); } catch(e) { logIgnoredError(e, "generateStoryDrive"); }
     return null;
   }
   let now = Date.now();
@@ -734,9 +744,9 @@ async generateStoryDrive(opts) =>
   drive = normalizeStoryDrive(drive);
   window.currentStoryDrive = drive;
   if(mode === "new") window.storyDriveRevealed = false;
-  try { requestSaveCurrentStory({ immediate: true }); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
-  try { renderStoryDriveModal(mode === "new" ? uiT("drive.statusSealed") : uiT("drive.statusRedesigned")); } catch(e) {}
+  try { requestSaveCurrentStory({ immediate: true }); } catch(e) { logIgnoredError(e, "generateStoryDrive"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "generateStoryDrive"); }
+  try { renderStoryDriveModal(mode === "new" ? uiT("drive.statusSealed") : uiT("drive.statusRedesigned")); } catch(e) { logIgnoredError(e, "generateStoryDrive"); }
   showStoryDriveNotice(uiT("drive.noticeSealed"));
   return drive;
 
@@ -747,13 +757,13 @@ parseStoryDriveJudgeJson(raw) =>
     if(!m) return null;
     let o = JSON.parse(m[0]);
     return { done: o.done === true || o.done === "true", evidence: sanitizeFateText(o.evidence, 160) };
-  } catch(e) { return null; }
+  } catch(e) { logIgnoredError(e, "parseStoryDriveJudgeJson"); return null; }
 
 storyDriveJudgeKey() =>
   let drive = getStoryDrive();
   if(!drive) return "";
   let tail = "";
-  try { tail = (storySoFarEl?.value || "").slice(-300); } catch(e) {}
+  try { tail = (storySoFarEl?.value || "").slice(-300); } catch(e) { logIgnoredError(e, "storyDriveJudgeKey"); }
   return (window.currentStoryId ?? "") + "|" + drive.currentIndex + "|" + tail;
 
 async checkStoryDriveCompletion(opts) =>
@@ -771,11 +781,11 @@ async checkStoryDriveCompletion(opts) =>
   let parsed = null;
   try {
     let tail = "";
-    try { tail = (storySoFarEl?.value || "").slice(-2500); } catch(e) {}
+    try { tail = (storySoFarEl?.value || "").slice(-2500); } catch(e) { logIgnoredError(e, "checkStoryDriveCompletion"); }
     let lines = [];
     // v2.2.0 dedicated French judge prompt (JSON keys identical; evidence in French).
     let _frJudge = false;
-    try { _frJudge = getUiLanguage() === "fr"; } catch(e) {}
+    try { _frJudge = getUiLanguage() === "fr"; } catch(e) { logIgnoredError(e, "checkStoryDriveCompletion"); }
     if(_frJudge) {
       lines.push(`Tu juges si UNE étape cachée de l'histoire s'est clairement produite dans le texte récent de l'histoire.`);
       lines.push(`ÉTAPE (cachée) : "${step.title}"`);
@@ -792,12 +802,12 @@ async checkStoryDriveCompletion(opts) =>
       lines.push(`RECENT STORY: """${tail || "(empty)"}"""`);
       lines.push(`RULES: done=true ONLY if the completion event above clearly occurred. A hint, an attempt, partial progress, travel toward it, or the player merely intending it is NOT completion. When in doubt, done=false.`);
       lines.push(`Output ONLY strict JSON: {"done":true,"evidence":"<under 12 words naming what happened>"} or {"done":false,"evidence":""}.`);
-      try { let judgeLangLine2 = uiT("drive.judgeLangLine"); if(judgeLangLine2) lines.push(judgeLangLine2); } catch(e) {}
+      try { let judgeLangLine2 = uiT("drive.judgeLangLine"); if(judgeLangLine2) lines.push(judgeLangLine2); } catch(e) { logIgnoredError(e, "checkStoryDriveCompletion"); }
     }
     let buf = "";
     let res = await ai({ instruction: lines.join("\n"), onChunk: (d) => { if(d && !d.isFromStartWith && d.textChunk) buf += d.textChunk; } });
     let raw = (buf || "").trim();
-    if(!raw) { try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) {} }
+    if(!raw) { try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) { logIgnoredError(e2, "checkStoryDriveCompletion"); } }
     parsed = parseStoryDriveJudgeJson(raw);
   } catch(e) { console.error("story drive judge failed:", e); }
   window.storyDriveJudging = false;
@@ -822,9 +832,9 @@ advanceStoryDrive(opts) =>
   drive = normalizeStoryDrive(drive);
   window.currentStoryDrive = drive;
   window.lastStoryDriveJudgedKey = "";
-  try { requestSaveCurrentStory({ immediate: true }); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
-  try { renderStoryDriveModal(); } catch(e) {}
+  try { requestSaveCurrentStory({ immediate: true }); } catch(e) { logIgnoredError(e, "advanceStoryDrive"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "advanceStoryDrive"); }
+  try { renderStoryDriveModal(); } catch(e) { logIgnoredError(e, "advanceStoryDrive"); }
   if(drive.currentIndex >= 10) showStoryDriveNotice(uiT("drive.noticeThreadComplete", {n: idx + 1}));
   else showStoryDriveNotice(uiT("drive.noticeThreadAdvances", {n: idx + 1}));
   return drive;
@@ -840,9 +850,9 @@ stepBackStoryDrive() =>
   drive = normalizeStoryDrive(drive);
   window.currentStoryDrive = drive;
   window.lastStoryDriveJudgedKey = "";
-  try { requestSaveCurrentStory({ immediate: true }); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
-  try { renderStoryDriveModal(uiT("drive.statusSteppedBack", {n: drive.currentIndex + 1})); } catch(e) {}
+  try { requestSaveCurrentStory({ immediate: true }); } catch(e) { logIgnoredError(e, "stepBackStoryDrive"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "stepBackStoryDrive"); }
+  try { renderStoryDriveModal(uiT("drive.statusSteppedBack", {n: drive.currentIndex + 1})); } catch(e) { logIgnoredError(e, "stepBackStoryDrive"); }
   return drive;
 
 showStoryDriveNotice(text) =>
@@ -851,17 +861,17 @@ showStoryDriveNotice(text) =>
     storyDriveNoticeEl.textContent = text;
     storyDriveNoticeEl.hidden = false;
     clearTimeout(window.storyDriveNoticeTimeout);
-    window.storyDriveNoticeTimeout = setTimeout(() => { try { storyDriveNoticeEl.hidden = true; } catch(e) {} }, 6000);
+    window.storyDriveNoticeTimeout = setTimeout(() => { try { storyDriveNoticeEl.hidden = true; } catch(e) { logIgnoredError(e, "showStoryDriveNotice"); } }, 6000);
   } catch(e) { console.error(e); }
 
 updateStoryDriveUI() =>
   try {
     let drive = getStoryDrive();
     let badge = null, dot = null, btn = null, hud = null, hudText = null;
-    try { badge = document.getElementById("storyDriveQuickBadgeEl"); } catch(e) {}
-    try { dot = document.getElementById("storyDriveQuickDotEl"); } catch(e) {}
-    try { btn = document.getElementById("storyDriveQuickBtn"); } catch(e) {}
-    try { hud = document.getElementById("storyDriveHudEl"); hudText = document.getElementById("storyDriveHudTextEl"); } catch(e) {}
+    try { badge = document.getElementById("storyDriveQuickBadgeEl"); } catch(e) { logIgnoredError(e, "updateStoryDriveUI"); }
+    try { dot = document.getElementById("storyDriveQuickDotEl"); } catch(e) { logIgnoredError(e, "updateStoryDriveUI"); }
+    try { btn = document.getElementById("storyDriveQuickBtn"); } catch(e) { logIgnoredError(e, "updateStoryDriveUI"); }
+    try { hud = document.getElementById("storyDriveHudEl"); hudText = document.getElementById("storyDriveHudTextEl"); } catch(e) { logIgnoredError(e, "updateStoryDriveUI"); }
     if(btn) btn.classList.toggle("hasContent", !!drive);
     if(badge) badge.textContent = drive ? (drive.currentIndex >= 10 ? "✓" : (drive.currentIndex + 1) + "/10") : "";
     if(dot) dot.hidden = !drive;
@@ -879,15 +889,15 @@ updateStoryDriveUI() =>
 
 openStoryDriveModal() =>
   try { renderStoryDriveModal(); } catch(e) { console.error(e); }
-  try { if(typeof storyDriveModalEl !== "undefined" && storyDriveModalEl) storyDriveModalEl.hidden = false; } catch(e) {}
+  try { if(typeof storyDriveModalEl !== "undefined" && storyDriveModalEl) storyDriveModalEl.hidden = false; } catch(e) { logIgnoredError(e, "openStoryDriveModal"); }
 
 closeStoryDriveModal() =>
-  try { if(typeof storyDriveModalEl !== "undefined" && storyDriveModalEl) storyDriveModalEl.hidden = true; } catch(e) {}
+  try { if(typeof storyDriveModalEl !== "undefined" && storyDriveModalEl) storyDriveModalEl.hidden = true; } catch(e) { logIgnoredError(e, "closeStoryDriveModal"); }
   window.storyDriveRevealed = false;
 
 toggleStoryDriveReveal() =>
   window.storyDriveRevealed = !window.storyDriveRevealed;
-  try { renderStoryDriveModal(window.storyDriveRevealed ? uiT("drive.statusRevealed") : uiT("drive.statusSealedAgain")); } catch(e) {}
+  try { renderStoryDriveModal(window.storyDriveRevealed ? uiT("drive.statusRevealed") : uiT("drive.statusSealedAgain")); } catch(e) { logIgnoredError(e, "toggleStoryDriveReveal"); }
 
 setStoryDrivePref(key, val) =>
   let drive = getStoryDrive();
@@ -896,20 +906,20 @@ setStoryDrivePref(key, val) =>
   drive.updatedAt = Date.now();
   drive = normalizeStoryDrive(drive);
   window.currentStoryDrive = drive;
-  try { requestSaveCurrentStory({ debounceMs: 400 }); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
-  try { renderStoryDriveModal(); } catch(e) {}
+  try { requestSaveCurrentStory({ debounceMs: 400 }); } catch(e) { logIgnoredError(e, "setStoryDrivePref"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "setStoryDrivePref"); }
+  try { renderStoryDriveModal(); } catch(e) { logIgnoredError(e, "setStoryDrivePref"); }
 
 async clearStoryDrive() =>
   let ok = false;
-  try { ok = await confirmAsync(uiT("drive.confirmClear"), {}); } catch(e) { ok = false; }
+  try { ok = await confirmAsync(uiT("drive.confirmClear"), {}); } catch(e) { logIgnoredError(e, "clearStoryDrive"); ok = false; }
   if(!ok) return;
   window.currentStoryDrive = null;
   window.storyDriveRevealed = false;
   window.lastStoryDriveJudgedKey = "";
-  try { requestSaveCurrentStory({ immediate: true }); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
-  try { renderStoryDriveModal(uiT("drive.statusRemoved")); } catch(e) {}
+  try { requestSaveCurrentStory({ immediate: true }); } catch(e) { logIgnoredError(e, "clearStoryDrive"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "clearStoryDrive"); }
+  try { renderStoryDriveModal(uiT("drive.statusRemoved")); } catch(e) { logIgnoredError(e, "clearStoryDrive"); }
 
 saveStoryDriveEdits() =>
   let drive = getStoryDrive();
@@ -930,21 +940,21 @@ saveStoryDriveEdits() =>
   drive.updatedAt = Date.now();
   drive = normalizeStoryDrive(drive);
   window.currentStoryDrive = drive;
-  try { requestSaveCurrentStory({ immediate: true }); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
-  try { renderStoryDriveModal(uiT("drive.statusSaved")); } catch(e) {}
+  try { requestSaveCurrentStory({ immediate: true }); } catch(e) { logIgnoredError(e, "saveStoryDriveEdits"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "saveStoryDriveEdits"); }
+  try { renderStoryDriveModal(uiT("drive.statusSaved")); } catch(e) { logIgnoredError(e, "saveStoryDriveEdits"); }
 
 generateStoryDriveFromModal(mode) =>
   let seedEl = null, shapeEl = null, autoEl = null;
-  try { seedEl = document.getElementById("storyDriveSeedEl"); shapeEl = document.getElementById("storyDriveShapeEl"); autoEl = document.getElementById("storyDriveAutoAdvanceEl"); } catch(e) {}
+  try { seedEl = document.getElementById("storyDriveSeedEl"); shapeEl = document.getElementById("storyDriveShapeEl"); autoEl = document.getElementById("storyDriveAutoAdvanceEl"); } catch(e) { logIgnoredError(e, "generateStoryDriveFromModal"); }
   generateStoryDrive({ mode: mode || "new", seed: seedEl?.value || "", shape: shapeEl?.value || getStoryDrive()?.shape || "auto", autoAdvance: autoEl ? autoEl.checked : true });
 
 async checkStoryDriveFromModal() =>
-  try { renderStoryDriveModal(uiT("drive.statusJudging")); } catch(e) {}
+  try { renderStoryDriveModal(uiT("drive.statusJudging")); } catch(e) { logIgnoredError(e, "checkStoryDriveFromModal"); }
   let done = false;
   try { done = await checkStoryDriveCompletion({ force: true }); } catch(e) { console.error(e); }
   if(done) return;
-  try { renderStoryDriveModal(uiT("drive.statusNotYet")); } catch(e) {}
+  try { renderStoryDriveModal(uiT("drive.statusNotYet")); } catch(e) { logIgnoredError(e, "checkStoryDriveFromModal"); }
 
 renderStoryDriveModal(statusText) =>
   try {
@@ -1263,7 +1273,7 @@ generationEventHandlers
             storySoFarEl.value = (window.currentGenerationBaseText || "") + "\n\n" +trimmed;
             // storySoFarEl.value += trimmed;
             window.withheldTrailingNewlines = "";
-            try { window.lastGenerationStreamObj.stop(); } catch(e) {}
+            try { window.lastGenerationStreamObj.stop(); } catch(e) { /* expected: nothing is being generated */ }
           }
         }
       
@@ -1536,7 +1546,7 @@ normalizeNotebookData(data) =>
 
 getGlobalParagraphLimitDefault() =>
   let raw = "";
-  try { raw = localStorage.getItem("globalParagraphLimitDefault") || ""; } catch(e) { raw = ""; }
+  try { raw = localStorage.getItem("globalParagraphLimitDefault") || ""; } catch(e) { logIgnoredError(e, "getGlobalParagraphLimitDefault"); raw = ""; }
   let val = parseInt(raw);
   if(!Number.isFinite(val)) val = 2;
   if(val !== -1) val = Math.max(1, Math.min(5, val));
@@ -1546,7 +1556,7 @@ setGlobalParagraphLimitDefault(val) =>
   let num = parseInt(val);
   if(!Number.isFinite(num)) num = 2;
   if(num !== -1) num = Math.max(1, Math.min(5, num));
-  try { localStorage.setItem("globalParagraphLimitDefault", String(num)); } catch(e) {}
+  try { localStorage.setItem("globalParagraphLimitDefault", String(num)); } catch(e) { logIgnoredError(e, "setGlobalParagraphLimitDefault"); }
 
 normalizeStoryData(data) =>
   if (codeDebug) console.log("normalizeStoryData : START");
@@ -1607,9 +1617,8 @@ normalizeStoryData(data) =>
   };
 
 getParagraphLimitFromSelect() =>
-  let raw = "";
-  try { raw = paragraphLimitSelect?.value ?? ""; } catch(e) { raw = ""; }
-  let val = parseInt(raw);
+  // The select is currently disabled in index.html: use the default then.
+  let val = parseInt(typeof paragraphLimitSelect !== "undefined" ? paragraphLimitSelect.value : "");
   if(!Number.isFinite(val)) val = getGlobalParagraphLimitDefault();
   if(val !== -1) val = Math.max(1, Math.min(5, val));
   return val;
@@ -1642,7 +1651,7 @@ getParagraphStopIndex(text, limit) =>
 handleWhatHappensNextInput() =>
   if(typeof whatHappensNextEl === "undefined") return;
   let trimmed = (whatHappensNextEl.value || "").trim();
-  try { if(typeof deleteWhatHappensNextBtn !== "undefined") deleteWhatHappensNextBtn.hidden = !trimmed; } catch(e) {}
+  try { if(typeof deleteWhatHappensNextBtn !== "undefined") deleteWhatHappensNextBtn.hidden = !trimmed; } catch(e) { logIgnoredError(e, "handleWhatHappensNextInput"); }
   requestSaveCurrentStory({debounceMs:300});
   clearTimeout(window.whatHappensNextCaptureTimeout);
   window.whatHappensNextCaptureTimeout = setTimeout(() => {
@@ -1657,11 +1666,11 @@ handleWhatHappensNextInput() =>
 
 extractAndStripTitleFromImportedStoryData(data, fallback) =>
   let title = "";
-  try { title = (data?.title ?? data?.sharedStoryTitle ?? "").toString().trim(); } catch(e) { title = ""; }
+  try { title = (data?.title ?? data?.sharedStoryTitle ?? "").toString().trim(); } catch(e) { logIgnoredError(e, "extractAndStripTitleFromImportedStoryData"); title = ""; }
   if(!title) title = fallback || "Imported story";
   if(data && typeof data === "object") {
-    try { delete data.title; } catch(e) {}
-    try { delete data.sharedStoryTitle; } catch(e) {}
+    try { delete data.title; } catch(e) { logIgnoredError(e, "extractAndStripTitleFromImportedStoryData"); }
+    try { delete data.sharedStoryTitle; } catch(e) { logIgnoredError(e, "extractAndStripTitleFromImportedStoryData"); }
   }
   return title;
 
@@ -1956,9 +1965,9 @@ startExternalUpdateWatcher() =>
 
 async flushAllStorySaves() =>
   ensureStoryManager();
-  try { await window.storyManager.saveChain; } catch(e) {}
-  try { await window.storyManager.metaSaveChain; } catch(e) {}
-  try { await window.storyManager.folderMetaSaveChain; } catch(e) {}
+  try { await window.storyManager.saveChain; } catch(e) { logIgnoredError(e, "flushAllStorySaves"); }
+  try { await window.storyManager.metaSaveChain; } catch(e) { logIgnoredError(e, "flushAllStorySaves"); }
+  try { await window.storyManager.folderMetaSaveChain; } catch(e) { logIgnoredError(e, "flushAllStorySaves"); }
 
 resetPerStoryEphemeralState() =>
   // Avoid cross-story oddities from global variables.
@@ -1973,18 +1982,18 @@ resetPerStoryEphemeralState() =>
   window.withheldTrailingNewlines = "";
   window.gotFirstChunk = false;
   window.whatShouldHappenNextInsertionPointText = null;
-  try { clearTimeout(window.whatHappensNextCaptureTimeout); } catch(e) {}
+  try { clearTimeout(window.whatHappensNextCaptureTimeout); } catch(e) { logIgnoredError(e, "resetPerStoryEphemeralState"); }
   // stop any pending "undo" UI
-  try { undoDeleteLastParagraphCtn.style.display = "none"; } catch(e) {}
+  try { undoDeleteLastParagraphCtn.style.display = "none"; } catch(e) { logIgnoredError(e, "resetPerStoryEphemeralState"); }
   try {
     if(typeof storyToolsDeleteBtn !== "undefined") {
       storyToolsDeleteBtn.dataset.mode = "delete";
       storyToolsDeleteBtn.textContent = uiT("misc.deleteStoryText");
     }
-  } catch(e) {}
+  } catch(e) { logIgnoredError(e, "resetPerStoryEphemeralState"); }
   // reset summarization per story buffers are handled in injectSummaries... using story id
   // hide suggestions popover
-  try { whatHappensNextSuggestionsCtn.style.display = "none"; } catch(e) {}
+  try { whatHappensNextSuggestionsCtn.style.display = "none"; } catch(e) { logIgnoredError(e, "resetPerStoryEphemeralState"); }
 
 async createNewStory(opts) =>
   let newStory = false
@@ -1993,7 +2002,7 @@ async createNewStory(opts) =>
   if(window.currentlyGenerating && window.lastGenerationStreamObj) {
     let ok = await confirmAsync(uiT("misc.generatingStopCreatePara"), {});
     if(!ok) return null;
-    try { window.userClickedStop = true; window.lastGenerationStreamObj.stop(); } catch(e) {}
+    try { window.userClickedStop = true; window.lastGenerationStreamObj.stop(); } catch(e) { /* expected: nothing is being generated */ }
   }
 
   if (Object.values(window.generatingBibleSection).some(v => v === true)) {
@@ -2139,7 +2148,7 @@ async switchToStory(id, opts) =>
   if(window.currentlyGenerating && window.lastGenerationStreamObj) {
     let ok = await confirmAsync(uiT("misc.generatingStopSwitch"), {});
     if(!ok) return null;
-    try { window.userClickedStop = true; window.lastGenerationStreamObj.stop(); } catch(e) {}
+    try { window.userClickedStop = true; window.lastGenerationStreamObj.stop(); } catch(e) { /* expected: nothing is being generated */ }
   }
 
   if (Object.values(window.generatingBibleSection).some(v => v === true)) {
@@ -2188,7 +2197,7 @@ async switchToStory(id, opts) =>
   // close panel (esp on mobile)
 
   // scroll to top (nice when switching stories)
-  try { document.scrollingElement.scrollTop = 0; } catch(e) {}
+  try { document.scrollingElement.scrollTop = 0; } catch(e) { logIgnoredError(e, "switchToStory"); }
 
   window.storyManager.isLoading = false;
 
@@ -2424,18 +2433,18 @@ async continueStory(opts) =>
     try {
       let _lp = instructionStoryChunks.at(-1) || "";
       _fateAction = _lp.replace(/^NEXT_ACTION:\s*/, "").trim().slice(0, 500);
-    } catch(e) {}
-    try { updateFateUIEvaluating(_fateAction); } catch(e) {}
+    } catch(e) { logIgnoredError(e, "continueStory"); }
+    try { updateFateUIEvaluating(_fateAction); } catch(e) { logIgnoredError(e, "continueStory"); }
     try {
       await evaluateFateForAction(_fateAction);
     } catch(e) { console.error("fate evaluation failed:", e); }
-    try { if(typeof diceRollBtn !== "undefined" && diceRollBtn) diceRollBtn.disabled = true; } catch(e) {}
+    try { if(typeof diceRollBtn !== "undefined" && diceRollBtn) diceRollBtn.disabled = true; } catch(e) { logIgnoredError(e, "continueStory"); }
   } else {
     try {
       if(window.continueMode === "inline") clearFateStatus("Inline continuation — no roll");
       else if(!continueWithAction) clearFateStatus("No risky action — no roll");
       else clearFateStatus("");
-    } catch(e) {}
+    } catch(e) { logIgnoredError(e, "continueStory"); }
   }
   
   let startWithStoryText = "";
@@ -2488,7 +2497,7 @@ async continueStory(opts) =>
   console.log("Finished taskPrompt");
   console.log(window.taskPrompt);
   window.storyTextBeforeLastGeneration = storySoFarEl.value;
-  try { window.bibleCursorsBeforeLastGeneration = cloneBibleCursors(window.currentBibleCursors); } catch(e) { window.bibleCursorsBeforeLastGeneration = null; }
+  try { window.bibleCursorsBeforeLastGeneration = cloneBibleCursors(window.currentBibleCursors); } catch(e) { logIgnoredError(e, "continueStory"); window.bibleCursorsBeforeLastGeneration = null; }
   
   if(hasActualStoryContent()) {
     if (codeDebug) console.log("Continuing story");
@@ -2599,10 +2608,10 @@ hasActualStoryContent() =>
 deleteLastParagraph() =>
   if (codeDebug) console.log("deleteLastParagraph");
   window.storyTextBeforeLastParagraphDelete = storySoFarEl.value;
-  try { window.bibleCursorsBeforeParagraphDelete = cloneBibleCursors(window.currentBibleCursors); } catch(e) { window.bibleCursorsBeforeParagraphDelete = null; }
+  try { window.bibleCursorsBeforeParagraphDelete = cloneBibleCursors(window.currentBibleCursors); } catch(e) { logIgnoredError(e, "deleteLastParagraph"); window.bibleCursorsBeforeParagraphDelete = null; }
   if(window.storyTextBeforeLastGeneration) window.storyTextBeforeLastGeneration_beforeParagraphDelete = window.storyTextBeforeLastGeneration;
   window.storyTextBeforeLastGeneration = null;
-  try { if(window.bibleCursorsBeforeLastGeneration) window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete = cloneBibleCursors(window.bibleCursorsBeforeLastGeneration); } catch(e) {}
+  try { if(window.bibleCursorsBeforeLastGeneration) window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete = cloneBibleCursors(window.bibleCursorsBeforeLastGeneration); } catch(e) { logIgnoredError(e, "deleteLastParagraph"); }
   window.bibleCursorsBeforeLastGeneration = null;
   let textBeforeDeleteForCursorClamp = storySoFarEl.value;
   antiAntiLayoutJank(() => { storySoFarEl.value=storySoFarEl.value.trim().split('\n\n').slice(0, -1).join('\n\n'); storySoFarEl.scrollTop=storySoFarEl.scrollHeight; });
@@ -2623,7 +2632,7 @@ undoDeleteLastParagraph() =>
     if(window.storyTextBeforeLastGeneration_beforeParagraphDelete) window.storyTextBeforeLastGeneration = window.storyTextBeforeLastGeneration_beforeParagraphDelete;
     window.storyTextBeforeLastGeneration_beforeParagraphDelete = null;
     try { if(window.bibleCursorsBeforeParagraphDelete) window.currentBibleCursors = cloneBibleCursors(window.bibleCursorsBeforeParagraphDelete); } catch(e) { console.error(e); }
-    try { if(window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete) window.bibleCursorsBeforeLastGeneration = cloneBibleCursors(window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete); } catch(e) {}
+    try { if(window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete) window.bibleCursorsBeforeLastGeneration = cloneBibleCursors(window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete); } catch(e) { logIgnoredError(e, "undoDeleteLastParagraph"); }
     window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete = null;
     window.bibleCursorsBeforeParagraphDelete = null;
     requestSaveCurrentStory({immediate:true});
@@ -2920,7 +2929,7 @@ normalizeBibleCursors(raw, storyText) =>
   return out;
 
 getBibleCursor(title) =>
-  try { return (window.currentBibleCursors || {})[title] || null; } catch(e) { return null; }
+  try { return (window.currentBibleCursors || {})[title] || null; } catch(e) { logIgnoredError(e, "getBibleCursor"); return null; }
 
 setBibleCursorAt(title, offset, text) =>
   text = (text ?? "").toString();
@@ -2936,7 +2945,7 @@ advanceBibleCursorToEnd(title, textSnapshot) =>
   return setBibleCursorAt(title, text.length, text);
 
 cloneBibleCursors(raw) =>
-  try { return JSON.parse(JSON.stringify(raw || {})); } catch(e) { return {}; }
+  try { return JSON.parse(JSON.stringify(raw || {})); } catch(e) { logIgnoredError(e, "cloneBibleCursors"); return {}; }
 
 getBibleDeltaText(title, storyText) =>
   let text = (storyText ?? "").toString();
@@ -3071,7 +3080,7 @@ isNotepadPanelOpen() =>
   try {
     if(document.body.classList.contains("notepadOpen")) return true;
     if(typeof notepadPanel !== "undefined" && notepadPanel && !notepadPanel.hidden) return true;
-  } catch(e) {}
+  } catch(e) { logIgnoredError(e, "isNotepadPanelOpen"); }
   return false;
 
 isBibleTabBeingViewed(tab) =>
@@ -3080,7 +3089,7 @@ isBibleTabBeingViewed(tab) =>
     let data = getNotebookDataForScope("bible");
     let active = (data.tabs || []).find(t => t.id === data.activeTabId);
     return !!active && (active.id === tab.id || active.title === tab.title);
-  } catch(e) { return false; }
+  } catch(e) { logIgnoredError(e, "isBibleTabBeingViewed"); return false; }
 
 noteBibleTabChanged(tab, beforeContent) =>
   // tab.content must already hold the AFTER text; the caller persists the data.
@@ -3136,7 +3145,7 @@ refreshBibleChangedHighlights() =>
         if(lines.length) { bibleChangedNoticeEl.textContent = uiT("bible.changedNotice", {n: lines.length}); bibleChangedNoticeEl.hidden = false; }
         else bibleChangedNoticeEl.hidden = true;
       }
-    } catch(e) {}
+    } catch(e) { logIgnoredError(e, "refreshBibleChangedHighlights"); }
     if(!window.notepadEditorEl) return;
     let rules = getStoryTextStyleRules();
     let hl = getBibleHighlightRules();
@@ -3221,7 +3230,7 @@ parseBibleTriageJson(raw, candidates) =>
       let hit = o.updates.find(u => (u?.title ?? "").toString().trim() === c.title);
       return {title: c.title, reason: sanitizeFateText(hit?.reason, 120)};
     });
-  } catch(e) { return null; }
+  } catch(e) { logIgnoredError(e, "parseBibleTriageJson"); return null; }
 
 async planBibleAutoUpdates(candidates, newText) =>
   candidates = candidates || [];
@@ -3236,7 +3245,7 @@ async planBibleAutoUpdates(candidates, newText) =>
     let res = await ai({ instruction: instruction, onChunk: (d) => { if(d && !d.isFromStartWith && d.textChunk) buf += d.textChunk; } });
     raw = (buf || "").trim();
     if(!raw) {
-      try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) {}
+      try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) { logIgnoredError(e2, "planBibleAutoUpdates"); }
     }
   } catch(e) { console.error("bible triage call failed:", e); raw = ""; }
   let planned = parseBibleTriageJson(raw, candidates);
@@ -3298,8 +3307,8 @@ finishBibleGeneration(title) =>
   window.generatingBibleSectionName = null;
   window.newEventsForPrompt = null;
   window.existingSectionContentForPrompt = null;
-  try { updateLifeHud(); } catch(e) {}
-  try { updateBibleQuickBar(); } catch(e) {}
+  try { updateLifeHud(); } catch(e) { logIgnoredError(e, "finishBibleGeneration"); }
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "finishBibleGeneration"); }
 
 async autoUpdateBibleSection(options) =>
   if (!options || !options.title) return; // Needs to have something to run this.
@@ -3345,7 +3354,7 @@ async autoUpdateBibleSection(options) =>
   };
 
   closeNotepadPanel();
-  try { updateBibleQuickBar(); } catch(e) {}
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "autoUpdateBibleSection"); }
 
   let originalText = tab.content;
 
@@ -3398,10 +3407,10 @@ async autoUpdateBibleSection(options) =>
         try { advanceBibleCursorToEnd(options.title, consumedTextSnapshot); requestSaveCurrentStory({debounceMs: 400}); } catch(e) { console.error(e); }
       }
     }
-    try { updateBibleQuickBar(); } catch(e) {} // generating flag is cleared just below; the update after that refreshes the icon
+    try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "autoUpdateBibleSection"); } // generating flag is cleared just below; the update after that refreshes the icon
     
     if (bibleData && bibleData.stopReason !== 'error' && bibleData.stopReason !== 'user') {
-      try { if(typeof storyBibleRegenBtn !== "undefined" && storyBibleRegenBtn) storyBibleRegenBtn.style.display = 'inline-block'; } catch(e) {}
+      try { if(typeof storyBibleRegenBtn !== "undefined" && storyBibleRegenBtn) storyBibleRegenBtn.style.display = 'inline-block'; } catch(e) { logIgnoredError(e, "autoUpdateBibleSection"); }
     }
     
     window.currentAutoBibleGeneration[options.title] = null;
@@ -3411,7 +3420,6 @@ async autoUpdateBibleSection(options) =>
 async generateBibleSection(options) =>
   if (codeDebug) console.log("generateBibleSection");  
   saveNotepadEditorToActiveTab();
-  const storyId = window.currentStoryId ?? window.storyManager?.currentId;
   const scope = getNotebookScope();
   const targetTabId = getNotebookDataForScope(scope).activeTabId;
   bibleOptionalPrompt = prompt(uiT("misc.bibleOptionalPrompt"));
@@ -3522,7 +3530,7 @@ loadChatDataIntoInputAreas(data) =>
   if (codeDebug) console.log("loadChatDataIntoInputAreas : START");
   if (codeDebug) console.log(data);
   window.lastAutoBibleUpdates = {};
-  try { clearBibleViewHighlight(); } catch(e) {}
+  try { clearBibleViewHighlight(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   window.bibleUpdateEpoch = (window.bibleUpdateEpoch ?? 0) + 1;
   // this function accepts a data object, or if it's not specified then it loads from storyManager.currentData (if present)
   if(!data) {
@@ -3554,7 +3562,7 @@ loadChatDataIntoInputAreas(data) =>
   try { applyNotebookSettingsFromStoryData(data); } catch(e) { console.error(e); }
   window.loadingStoryInProgress = false;
 
-  try { deleteWhatHappensNextBtn.hidden = !whatHappensNextEl.value.trim(); } catch(e) {}
+  try { deleteWhatHappensNextBtn.hidden = !whatHappensNextEl.value.trim(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   
   topStuffEl.style.display = localStorage.welcomeComplete ? "none" : "";
   
@@ -3578,9 +3586,9 @@ loadChatDataIntoInputAreas(data) =>
   }
   
   window.bibleEnabled = data.bibleEnabled !== false;
-  try { if(typeof storyBibleSendToAiCheckBox !== "undefined") storyBibleSendToAiCheckBox.checked = window.bibleEnabled !== false; } catch(e) {}
-  try { window.currentStoryDrive = data.storyDrive || null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; } catch(e) {}
-  try { window.currentBibleCursors = normalizeBibleCursors(data.bibleCursors || {}, data.storySoFar || ""); } catch(e) { window.currentBibleCursors = {}; }
+  try { if(typeof storyBibleSendToAiCheckBox !== "undefined") storyBibleSendToAiCheckBox.checked = window.bibleEnabled !== false; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
+  try { window.currentStoryDrive = data.storyDrive || null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
+  try { window.currentBibleCursors = normalizeBibleCursors(data.bibleCursors || {}, data.storySoFar || ""); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); window.currentBibleCursors = {}; }
   for(let title of getBibleSectionTitles()) localStorage[getBibleAutoKey(title)] = data["storyBibleAuto_" + title.slice(1, -1)] || "";
   diceRollBtn.innerHTML = `${icon("dice-d20")}` + localStorage.dieRoll || `${icon("dice-d20")}`;
   diceRollBtn.hidden = false; // fate rolls are always on
@@ -3590,12 +3598,12 @@ loadChatDataIntoInputAreas(data) =>
   updateOverviewToggleText();
   checkOverlyLongFixedTokens();
   renderNotepadTabs();
-  try { updateLifeHud(); } catch(e) {}
-  try { updateBibleQuickBar(); } catch(e) {}
-  try { updateStoryDriveUI(); } catch(e) {}
+  try { updateLifeHud(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
+  try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
 
   try { applySharedPresentation(data); } catch(e) { console.error(e); }
-  try { if(window.updateUiLanguageGate) window.updateUiLanguageGate(); } catch(e) {}
+  try { if(window.updateUiLanguageGate) window.updateUiLanguageGate(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   
 captureDefaultTitleAndSubtitle() =>
   if(typeof topStuffEl === "undefined") return;
@@ -3618,7 +3626,7 @@ applySharedPresentation(data) =>
   try {
     let entry = getMetaEntryById(window.storyManager?.currentId ?? window.currentStoryId);
     shareTitle = (entry?.title || "").toString().trim();
-  } catch(e) {}
+  } catch(e) { logIgnoredError(e, "applySharedPresentation"); }
   if(intro) {
     if(h1) h1.textContent = shareTitle || window.defaultPageTitleText || h1.textContent;
     if(shareIntroCtn) {
@@ -3670,7 +3678,7 @@ async loadDataFromUrlHash() =>
   }
   let proceed = await confirmAsync(uiT("misc.shareConfirm"));
   if(!proceed) {
-    try { window.location.hash = ""; } catch(e) {}
+    try { window.location.hash = ""; } catch(e) { logIgnoredError(e, "loadDataFromUrlHash"); }
     return {success:false, error:"loading_cancelled_by_user"};
   }
   
@@ -3870,7 +3878,6 @@ async importStoriesFromBlob(blob, opts) =>
       if(data && data.format === "perchance-ai-story-v1") {
         let title = extractAndStripTitleFromImportedStoryData(data, "Imported story");
         return createNewStory({title, data:normalizeStoryData(data)});
-        if (codeDebug) console.log("reqeusted fromblob? story")
       }
       if(data && data.format === "perchance-ai-stories-bundle-v1") {
         let bundles = Object.keys(data.stories || {}).map(id => ({meta: (data.storiesMeta || []).find(m => m.id == id) || {}, storyData: data.stories[id]}));
@@ -3961,7 +3968,6 @@ async importStoriesFromNativeBlob(blob) =>
   if(data && data.format === "perchance-ai-story-v1") {
     let title = extractAndStripTitleFromImportedStoryData(data, "Imported story");
     return createNewStory({title, data:normalizeStoryData(data)});
-    if (codeDebug) console.log("reqeusted nativeblob? story")
   }
   alert(uiT("misc.unknownImportFormat"));
 
@@ -4090,7 +4096,7 @@ ensureNotepadEditor() =>
   notepadEditorCtn.appendChild(notepadEditorEl);
   notepadEditorEl.addEventListener("input", function() {
     if(window.notepadLoadingContent) return;
-    try { clearBibleViewHighlight(); } catch(e) {}
+    try { clearBibleViewHighlight(); } catch(e) { logIgnoredError(e, "ensureNotepadEditor"); }
     clearTimeout(window.notepadSaveDebounceTimeout);
     window.notepadSaveDebounceTimeout = setTimeout(() => {
       saveNotepadEditorToActiveTab();
@@ -4112,8 +4118,8 @@ saveNotepadEditorToActiveTab() =>
   if(typeof notepadPanel !== "undefined" && !notepadPanel.hidden) renderNotepadTabs({skipLoad:true});
   if(scope === "app") requestAppNotebookSaveDebounced({debounceMs:400});
   else requestSaveCurrentStory({debounceMs:400});
-  try { updateLifeHud(); } catch(e) {}
-  try { updateBibleQuickBar(); } catch(e) {}
+  try { updateLifeHud(); } catch(e) { logIgnoredError(e, "saveNotepadEditorToActiveTab"); }
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "saveNotepadEditorToActiveTab"); }
 
 loadNotepadTabContent(tabId) =>
   if (codeDebug) console.log("loadNotepadTabContent: " + tabId);
@@ -4182,7 +4188,7 @@ switchNotepadTab(isWanted) =>
   let nextTab = data.tabs.find(isWanted);
   if(!nextTab) return false;
   let prevTab = data.tabs.find(t => t.id === data.activeTabId);
-  if(prevTab && prevTab.id !== nextTab.id) { try { clearBibleViewHighlight(); } catch(e) {} }
+  if(prevTab && prevTab.id !== nextTab.id) { try { clearBibleViewHighlight(); } catch(e) { logIgnoredError(e, "switchNotepadTab"); } }
   data.activeTabId = nextTab.id;
   setNotebookDataForScope(scope, data);
   if(typeof notepadTabsSelectEl !== "undefined") {
@@ -4191,7 +4197,7 @@ switchNotepadTab(isWanted) =>
   loadNotepadTabContent(nextTab.id);
   if(scope === "app") requestAppNotebookSaveDebounced({debounceMs:400});
   else requestSaveCurrentStory({debounceMs:400});
-  try { updateBibleQuickBar(); } catch(e) {}
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "switchNotepadTab"); }
   return true;
 
 onNotepadTabsSelectChange(value) =>
@@ -4208,7 +4214,7 @@ updateNotepadHeaderMode() =>
     if(typeof notepadTabsMenuBtn !== "undefined") notepadTabsMenuBtn.hidden = isBible;
     if(typeof notepadBibleCtn !== "undefined") notepadBibleCtn.hidden = !isBible;
     if(isBible && typeof storyBibleSendToAiCheckBox !== "undefined") {
-      try { storyBibleSendToAiCheckBox.checked = window.bibleEnabled !== false; } catch(e) {}
+      try { storyBibleSendToAiCheckBox.checked = window.bibleEnabled !== false; } catch(e) { logIgnoredError(e, "updateNotepadHeaderMode"); }
     }
   } catch(e) { console.error(e); }
 
@@ -4218,16 +4224,16 @@ openNotepadPanelCore() =>
   requestAnimationFrame(() => {
     document.body.classList.add("notepadOpen");
     updateNotepadOverlayMode();
-    try { updateBibleQuickBar(); } catch(e) {}
+    try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "openNotepadPanelCore"); }
   });
   updateNotepadHeaderMode();
   ensureNotepadEditor();
   renderNotepadTabs();
-  try { updateBibleQuickBar(); } catch(e) {}
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "openNotepadPanelCore"); }
   setupNotepadResizer();
 
 openBiblePanel() =>
-  try { saveNotepadEditorToActiveTab(); } catch(e) {}
+  try { saveNotepadEditorToActiveTab(); } catch(e) { logIgnoredError(e, "openBiblePanel"); }
   window.notepadScope = "bible";
   openNotepadPanelCore();
 
@@ -4305,7 +4311,7 @@ updateBibleQuickBar() =>
         let baseTitle = titleKey ? uiT(titleKey) : (btn.dataset.baseTitle || btn.title || "");
         btn.dataset.baseTitle = baseTitle;
         btn.title = baseTitle + (unseenCount > 0 ? " • " + uiT("bible.updatedSuffix") : "");
-      } catch(e) {}
+      } catch(e) { logIgnoredError(e, "updateBibleQuickBar"); }
       let dot = btn.querySelector(".bibleQuickDot");
       if(dot) { dot.hidden = !hasContent && !unseenCount; dot.textContent = unseenCount > 0 ? (unseenCount > 9 ? "9+" : String(unseenCount)) : ""; }
       let generating = !!(window.generatingBibleSection && window.generatingBibleSection[title]);
@@ -4316,23 +4322,23 @@ updateBibleQuickBar() =>
         let state = generating ? "generating" : "idle";
         if(btn.dataset.iconState !== state) {
           btn.dataset.iconState = state;
-          try { iconEl.innerHTML = generating ? icon("spinner spin-pulse", "font-size:1.05rem") : icon(page?.faIcon || "book", "font-size:1.05rem"); } catch(e) {}
+          try { iconEl.innerHTML = generating ? icon("spinner spin-pulse", "font-size:1.05rem") : icon(page?.faIcon || "book", "font-size:1.05rem"); } catch(e) { logIgnoredError(e, "updateBibleQuickBar"); }
         }
       }
     });
     try {
       let labelBtn = bibleQuickBarEl.querySelector(".bibleQuickLabelBtn");
       if(labelBtn) labelBtn.classList.toggle("hasUnseenUpdate", anyUnseen);
-    } catch(e) {}
+    } catch(e) { logIgnoredError(e, "updateBibleQuickBar"); }
   } catch(e) { console.error(e); }
 
 closeNotepadPanel() =>
   if(typeof notepadPanel === "undefined") return;
   saveNotepadEditorToActiveTab();
-  try { clearBibleViewHighlight(); } catch(e) {}
+  try { clearBibleViewHighlight(); } catch(e) { logIgnoredError(e, "closeNotepadPanel"); }
   document.body.classList.remove("notepadOpen");
   document.body.classList.remove("notepadOverlayMode");
-  try { updateBibleQuickBar(); } catch(e) {}
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "closeNotepadPanel"); }
   if(typeof notepadTabMenu !== "undefined") notepadTabMenu.hidden = true;
   if(typeof notepadOverlay !== "undefined") notepadOverlay.hidden = true;
   setTimeout(() => {
@@ -4407,7 +4413,7 @@ updateNotepadForCurrentStory() =>
   if(typeof notepadPanel !== "undefined" && !notepadPanel.hidden) {
     renderNotepadTabs();
   }
-  try { updateBibleQuickBar(); } catch(e) {}
+  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "updateNotepadForCurrentStory"); }
 
 updateNotepadOverlayMode() =>
   let overlayMode = window.innerWidth < 650;
@@ -4447,7 +4453,7 @@ setupNotepadResizer() =>
 onMusicSelectChange(userInitiated) =>
   window.currentBackgroundMusic = backgroundMusicSelectEl.value || "";
   requestSaveCurrentStory({debounceMs:300});
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
+  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) { logIgnoredError(e, "onMusicSelectChange"); }
   updateMusicPlayback(!!userInitiated);
 
 openMediaModal(section) =>
@@ -4520,7 +4526,7 @@ updateCustomMediaField(scope, listType, index, field, value) =>
   list[index][field] = value;
   if(scope === "app") requestAppMediaSaveDebounced({debounceMs:300});
   else requestSaveCurrentStory({debounceMs:300});
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
+  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) { logIgnoredError(e, "updateCustomMediaField"); }
   renderMediaSelectOptions();
 
 moveCustomMediaScope(listType, fromScope, index, toScope) =>
@@ -4537,7 +4543,7 @@ moveCustomMediaScope(listType, fromScope, index, toScope) =>
   toList.push(item);
   requestSaveCurrentStory({debounceMs:300});
   requestAppMediaSaveDebounced({debounceMs:300});
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
+  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) { logIgnoredError(e, "moveCustomMediaScope"); }
   renderMediaSelectOptions();
   renderCustomMediaLists();
 
@@ -4550,7 +4556,7 @@ removeCustomMusic(i, scope) =>
     window.currentCustomMusic.splice(i,1);
     requestSaveCurrentStory({debounceMs:300});
   }
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
+  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) { logIgnoredError(e, "removeCustomMusic"); }
   renderMediaSelectOptions();
   renderCustomMediaLists();
 
@@ -4563,7 +4569,7 @@ removeCustomBackground(i, scope) =>
     window.currentCustomBackgrounds.splice(i,1);
     requestSaveCurrentStory({debounceMs:300});
   }
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
+  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) { logIgnoredError(e, "removeCustomBackground"); }
   renderMediaSelectOptions();
   renderCustomMediaLists();
 
@@ -4581,7 +4587,7 @@ async updateBackgroundVisual(userInitiated) =>
         backgroundVideoEl.src = url;
         backgroundVideoEl.currentTime = 0;
       }
-      try { backgroundVideoEl.play().catch(() => {}); } catch(e) {}
+      try { backgroundVideoEl.play().catch(() => {}); } catch(e) { logIgnoredError(e, "updateBackgroundVisual"); }
       userActivationPromise.then(() => backgroundVideoEl.play().catch(console.error));
     } else {
       if(!sameMedia) {
@@ -4716,7 +4722,7 @@ toggleMusicRepeatMode() =>
 openStorySettingsModal() =>
   if(typeof storySettingsModalEl === "undefined") return;
   storySettingsModalEl.hidden = false;
-  try { if(window.updateUiLanguageGate) window.updateUiLanguageGate(); } catch(e) {}
+  try { if(window.updateUiLanguageGate) window.updateUiLanguageGate(); } catch(e) { logIgnoredError(e, "openStorySettingsModal"); }
 
 closeStorySettingsModal(opts) =>
   if(typeof storySettingsModalEl === "undefined") return;
@@ -4771,13 +4777,13 @@ extractFontNameFromInput(raw) =>
   let specimenMatch = val.match(/fonts\.google\.com\/specimen\/([^?#/]+)/i);
   if(specimenMatch && specimenMatch[1]) {
     let name = specimenMatch[1].replace(/\+/g, " ");
-    try { name = decodeURIComponent(name); } catch(e) {}
+    try { name = decodeURIComponent(name); } catch(e) { /* expected: not URL-encoded */ }
     return name.trim();
   }
   let familyMatch = val.match(/[?&]family=([^&#]+)/i);
   if(familyMatch && familyMatch[1]) {
     let name = familyMatch[1].split(":")[0].replace(/\+/g, " ");
-    try { name = decodeURIComponent(name); } catch(e) {}
+    try { name = decodeURIComponent(name); } catch(e) { /* expected: not URL-encoded */ }
     return name.trim();
   }
   return val;
@@ -4795,10 +4801,10 @@ buildThemeAdvancedTextRules(rules) =>
       let body = pattern.slice(1, lastSlash);
       let flags = pattern.slice(lastSlash+1) || "g";
       if(!flags.includes("g")) flags += "g";
-      try { regex = new RegExp(body, flags); } catch(e) { regex = null; }
+      try { regex = new RegExp(body, flags); } catch(e) { /* expected: invalid pattern typed by the user */ regex = null; }
     } else {
       let escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      try { regex = new RegExp(escaped, "g"); } catch(e) { regex = null; }
+      try { regex = new RegExp(escaped, "g"); } catch(e) { /* expected: invalid pattern typed by the user */ regex = null; }
     }
     if(!regex) continue;
     output.push({match: regex, style: css});
@@ -5286,8 +5292,6 @@ getCombinedStoryBibleText(prompt) =>
 
   if (sections.length === 0) return "";
 
-  let bibleContent = sections.join("\n\n");
-
   let result = frMode ? `
   # DONNÉES DU MONDE PERSISTANTES (RÉFÉRENCE UNIQUEMENT)
   Voici un tableau de référence pour la cohérence du monde.
@@ -5318,21 +5322,21 @@ getLifeTabContent() =>
     let data = getNotebookDataForScope("bible");
     let tab = (data?.tabs || []).find(t => t.title === "<Life>");
     return (tab?.content || "").toString();
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "getLifeTabContent"); return ""; }
 
 getHeroTabContent() =>
   try {
     let data = getNotebookDataForScope("bible");
     let tab = (data?.tabs || []).find(t => t.title === "<Hero>");
     return (tab?.content || "").toString();
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "getHeroTabContent"); return ""; }
 
 getCastTabContent() =>
   try {
     let data = getNotebookDataForScope("bible");
     let tab = (data?.tabs || []).find(t => t.title === "<Cast>");
     return (tab?.content || "").toString();
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "getCastTabContent"); return ""; }
 
 lifeLineValue(content, label) =>
   return window.BibleLang.lineValue(content, label);
@@ -5373,7 +5377,7 @@ tickNeedsValue(value, elapsedH, sleeping) =>
       return label + " " + next + "%" + (rest ? " " + rest : "");
     });
     return { value: changed ? out.join("; ") : (value || "").toString(), changed };
-  } catch(e) { return { value: (value || "").toString(), changed: false }; }
+  } catch(e) { logIgnoredError(e, "tickNeedsValue"); return { value: (value || "").toString(), changed: false }; }
 
 applyLifeClockTick(data, fromDate, toDate, sleeping) =>
   let notes = [];
@@ -5448,7 +5452,7 @@ getLowestLifeNeed(value) =>
       if(!best || n < best.n) best = { n, label };
     }
     return best && best.n < 35 ? (best.label + " " + best.n + "%") : "";
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "getLowestLifeNeed"); return ""; }
 
 bibleTimeTickInstruction() =>
   try {
@@ -5458,7 +5462,7 @@ bibleTimeTickInstruction() =>
     let lines = [];
     lines.push(frMode ? "TEMPS QUI PASSE (l'horloge de <Vie> pilote cette section — garde les pages séparées, une seule maison par fait) :" : "TIME TICK (the <Life> clock drives this section — keep the tabs separated, one home per fact):");
     let parsed = null;
-    try { parsed = parseLifeClock(); } catch(e) {}
+    try { parsed = parseLifeClock(); } catch(e) { logIgnoredError(e, "bibleTimeTickInstruction"); }
     if(parsed) lines.push(frMode ? "- Horloge actuelle dans <Vie> : " + window.BibleLang.formatDate(parsed.date, frMode) + ". Juge chaque heure limite, échéance et décroissance ci-dessous par rapport à cette horloge, jamais en arrière." : "- Current clock in <Life>: " + window.BibleLang.formatDate(parsed.date, frMode) + ". Judge every until-time, due-time and decay below against this clock, never backwards.");
     if(window.lifeClockNote) lines.push(frMode ? "- Avance manuelle de l'horloge à l'instant : " + window.lifeClockNote : "- Manual clock advance just happened: " + window.lifeClockNote);
     if(section === "<Hero>") {
@@ -5470,7 +5474,7 @@ bibleTimeTickInstruction() =>
       lines.push(frMode ? "- État (dans cette section uniquement) est un instantané à l'horloge actuelle : le port prolongé, le voyage, le travail, le combat, la pluie, la boue ou le sommeil avec les vêtements l'aggravent progressivement (propres, puis portés, froissés ou sales, puis mouillés, boueux ou déchirés) exactement autant que les nouveaux événements le justifient. Le lavage, le changement ou la réparation ne réinitialisent ou n'améliorent que si l'histoire les montre. N'invente jamais un lavage ou un changement qui n'a pas eu lieu, et n'ajoute ni ne retire jamais de vêtement au-delà de ce que l'histoire montre." : "- Condition (this section only) is a snapshot as of the current clock: long wear, travel, work, fighting, rain, mud or sleeping in the clothes gradually worsens it (clean, then worn, rumpled or dirty, then wet, muddy or torn) exactly as far as the new events support. Washing, changing or repair resets or improves it ONLY when the story shows it. Never invent washing or changing that did not happen, and never add or remove garments beyond what the story shows.");
     }
     return lines.join("\n");
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "bibleTimeTickInstruction"); return ""; }
 
 lifeWeatherEmoji(weather) =>
   let w = (weather || "").toLowerCase();
@@ -5506,7 +5510,7 @@ getNextLifeTodayItem(content, parsed) =>
       if(!best || mins < best.mins) best = { mins, item };
     }
     return best ? best.item : "";
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "getNextLifeTodayItem"); return ""; }
 
 updateLifeHud() =>
   try {
@@ -5543,7 +5547,7 @@ updateLifeHud() =>
       }
       let lowNeed = getLowestLifeNeed(lifeLineValue(heroContent, "Needs"));
       if(lowNeed) parts.push(uiT("life.needsPrefix", {text: lowNeed}));
-    } catch(e) {}
+    } catch(e) { logIgnoredError(e, "updateLifeHud"); }
     if(typeof lifeHudTextEl !== "undefined" && lifeHudTextEl) lifeHudTextEl.textContent = parts.filter(Boolean).join(" · ");
     lifeHudEl.hidden = false;
     lifeHudEl.style.display = "flex";
@@ -5563,9 +5567,9 @@ advanceLifeClock(step) =>
     try {
       let activeBefore = (data.tabs || []).find(t => t.id === data.activeTabId);
       if(window.notepadEditorEl && !window.notepadLoadingContent && activeBefore) activeBefore.content = window.notepadEditorEl.value || "";
-    } catch(e) {}
+    } catch(e) { logIgnoredError(e, "advanceLifeClock"); }
     let tickBeforeContents = {};
-    try { for(let t of (data.tabs || [])) tickBeforeContents[t.title] = (t.content || "").toString(); } catch(e) {}
+    try { for(let t of (data.tabs || [])) tickBeforeContents[t.title] = (t.content || "").toString(); } catch(e) { logIgnoredError(e, "advanceLifeClock"); }
     let tab = (data.tabs || []).find(t => t.title === "<Life>");
     if(!tab) return;
     let content = (tab.content || "").toString();
@@ -5601,7 +5605,7 @@ advanceLifeClock(step) =>
         window.notepadEditorEl.value = active.content || "";
         window.notepadLoadingContent = false;
       }
-    } catch(e) {}
+    } catch(e) { logIgnoredError(e, "advanceLifeClock"); }
     window.lifeClockNote = (getUiLanguage() === "fr") ? `L'horloge vient d'avancer jusqu'à ${window.BibleLang.formatDate(d, getUiLanguage() === "fr")}.` : `The clock was just advanced to ${window.BibleLang.formatDate(d, getUiLanguage() === "fr")}.`;
     if(tick && tick.notes && tick.notes.length) window.lifeClockNote += " " + tick.notes.join("; ") + ".";
     if(d.getDate() !== from.getDate() || d.getMonth() !== from.getMonth() || d.getFullYear() !== from.getFullYear()) {
@@ -5609,7 +5613,7 @@ advanceLifeClock(step) =>
     }
     requestSaveCurrentStory({debounceMs: 400});
     updateLifeHud();
-    try { updateBibleQuickBar(); } catch(e) {}
+    try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "advanceLifeClock"); }
   } catch(e) { console.error(e); }
 
 getLifeRhythmPrompt() =>
@@ -5644,7 +5648,7 @@ getLifeRhythmPrompt() =>
         if(status && !window.BibleLang.isNone(status)) condParts.push((frMode ? "Statut : " : "Status: ") + status);
         if(condParts.length) lines.push(frMode ? `- État du héros (depuis <Héros> — les Besoins/Statut y vivent, lecture seule ici) : ${literal(condParts.join("; "))}` : `- Hero condition (from <Hero> — Needs/Status live there, read only here): ${literal(condParts.join("; "))}`);
       }
-    } catch(e) {}
+    } catch(e) { logIgnoredError(e, "getLifeRhythmPrompt"); }
     if(window.lifeClockNote) lines.push(`- ${literal(window.lifeClockNote)}`);
     lines.push(frMode ? `- Laisse le temps passer de façon plausible selon la durée de l'action (une conversation : des minutes ; un voyage ou un quart de travail : des heures ; dormir ou un changement de scène : jusqu'au lendemain matin). Ne recule jamais dans le temps, ne saute jamais de jours sans que l'histoire montre du repos, un voyage ou une pause, et garde le jour de semaine, la date et la météo cohérents avec le dernier paragraphe.` : `- Let time pass plausibly for what the action takes (a chat: minutes; travel or a work shift: hours; sleeping or a scene break: to the next morning). Never move time backwards, never jump days without the story showing rest, travel or a break, and keep weekday, date and weather continuous with the last paragraph.`);
     lines.push(frMode ? `- L'emploi du temps est le rythme de cette vie : horaires de travail, cours, jours de marché ou de repos, rendez-vous réguliers. Les gens sont là où leur emploi du temps les place, et les lieux ouvrent ou ferment selon l'heure. Être en retard, manquer un quart ou un cours, ou rater un rendez-vous peut avoir plus tard une petite conséquence réaliste — mais sans forcer l'histoire : les tâches sont une pression de fond que le joueur peut honorer ou négliger, surgissant brièvement à travers une cloche, un rappel, une porte fermée, la faim ou la fatigue, sans jamais harceler à chaque paragraphe et sans jamais retirer le choix au joueur.` : `- Schedule is the rhythm of this life: working hours, classes, market or rest days, regular rendezvous. People are where their schedule puts them, and places open or close by the hour. Being late, skipping a shift or class, or missing a rendezvous can have a small realistic consequence later — but do not railroad: duties are background pressure the player may honour or neglect, surfacing briefly through a bell, a reminder, a closed door, hunger or tiredness, never nagging every paragraph and never taking the choice away from the player.`);
@@ -5652,7 +5656,7 @@ getLifeRhythmPrompt() =>
     lines.push(frMode ? `- L'argent ne change que lorsque l'histoire montre qu'on gagne, dépense, paie ou perd de l'argent (un jour de paie tombant pendant un sommeil ou un saut dans le temps compte, une fois). Garde des montants cohérents avec le salaire indiqué dans <Vie> ; la rareté ou une rentrée inespérée doivent influencer les choix par le comportement, pas être annoncées comme une statistique.` : `- Money changes only when the story shows earning, spending, paying or losing it (a payday falling inside a sleep or time-skip counts, once). Keep amounts sane next to the wage in <Life>; scarcity or a windfall should shape choices through behaviour, not be announced as a stat.`);
     lines.push(frMode ? `- Les besoins et statuts du héros (depuis <Héros>) façonnent silencieusement le corps : la faim, la fatigue, la douleur, l'ivresse ou la maladie ralentissent le héros, causent de petites erreurs et une envie de nourriture, de repos ou de soins. N'annonce jamais tout cela comme des statistiques ou une liste à cocher à chaque paragraphe, et ne restaure jamais rien (manger, dormir, soigner, laver) ni ne laisse expirer un statut sauf si l'histoire le montre ou si son heure limite sur l'horloge est passée — à mesure que les heures passent, ils empirent d'eux-mêmes. L'état des vêtements dans <Tenue> ne change de même que lorsque l'usure, la météo, le lavage ou le changement sont montrés.` : `- Hero Needs/Status (from <Hero>) shape the body silently: hunger, tiredness, pain, drunkenness or sickness slow the hero down, cause small mistakes and a craving for food, rest or treatment. Never announce them as stats or a checklist every paragraph, and never restore them (eat, sleep, heal, wash) or expire a status unless the story shows it or its until-time has passed on the clock — as hours pass they creep worse on their own. The clothing Condition in <Outfit> likewise only changes when wear, weather, washing or changing is shown.`);
     return lines.join("\n");
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "getLifeRhythmPrompt"); return ""; }
 
 isEmptyBecomingLine(value) =>
   let v = (value ?? "").toString().trim();
@@ -5685,7 +5689,7 @@ getBecomingPrompt() =>
     lines.push(frMode ? `- Résidus et rechute : sous stress, fatigue ou devant l'ancien groupe/la famille, les anciens goûts, l'argot, les habitudes et les loyautés peuvent refaire surface. L'intégration signifie que la nouvelle manière devient la norme inconsciente ; partir signifie que l'ancien chemin subsiste en partie. Ni l'un ni l'autre n'est instantané ni total.` : `- Residue and relapse: under stress, tiredness or in front of the old group/family, earlier tastes, slang, habits and loyalties can resurface. Integration means the new way becomes the unthinking default; leaving means the old way partly remains. Neither is instant or total.`);
     lines.push(frMode ? `- Les coûts pratiques restent cohérents avec le reste de la bible : une pratique ou un rendez-vous récurrent appartient à l'emploi du temps dans <Vie> et peut entrer en collision avec les tâches, l'argent et le sommeil ; les douleurs/blessures appartiennent au statut du héros, la fatigue/la faim aux besoins, les vêtements à <Tenue>. Ce bloc ne concerne que le sens identitaire, l'attirance et les freins.` : `- Practical costs stay consistent with the rest of the bible: a recurring practice/meeting belongs in <Life> Schedule and can collide with duties, money and sleep; soreness/injury belongs in Hero Status, tiredness/hunger in Needs, clothes in <Outfit>. This block owns only the identity meaning, the pull and the friction.`);
     return lines.join("\n");
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "getBecomingPrompt"); return ""; }
 
 // <Cast> NPC traits: optional core `Traits:` lines (v2.4.0), mirroring the
 // Hero's slow core. Parsed best-effort from the Cast tab so story generation
@@ -5731,7 +5735,7 @@ parseCastTraits(content) =>
       }
     }
     return entries.slice(0, 12);
-  } catch(e) { return []; }
+  } catch(e) { logIgnoredError(e, "parseCastTraits"); return []; }
 
 getNpcTraitsPrompt() =>
   try {
@@ -5744,7 +5748,7 @@ getNpcTraitsPrompt() =>
     for(let e of entries) lines.push(`- ${e.name ? literal(e.name) + ": " : ""}${literal(e.traits)}`);
     lines.push(frMode ? "- Ce sont des dispositions centrales, pas des costumes : un PNJ agit selon elles quand la scène s'y prête (un courageux hésite encore, un gentil sait refuser) ; elles colorent sa façon de poursuivre son envie et de réagir au héros, sans écraser sa relation, son envie, ses liens de groupe ni la situation. Deux traits peuvent tirer en sens opposés : montre la friction dans un petit choix plutôt que de rendre la personne plate. Ne force pas chaque trait de chaque PNJ dans chaque paragraphe — seulement les PNJ présents, et seulement là où ça ressort naturellement." : "- These are core dispositions, not costumes: an NPC acts from them when the scene calls for it (a brave NPC still hesitates, a kind NPC still refuses); they colour how the NPC pursues their want and reacts to the hero, without overriding their relation, want, group links or the situation. Two traits can pull in opposite ways — show the friction in a small choice rather than flattening the person. Don't force every trait of every NPC into every paragraph: only present NPCs, only where it naturally surfaces.");
     return lines.join("\n");
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "getNpcTraitsPrompt"); return ""; }
 
 // Bible-updater rules for identity change + groups, scoped to the section being
 // updated (injected into bibleAutoUpdatePrompt next to the time-tick rules).
@@ -5777,7 +5781,7 @@ bibleBecomingInstruction() =>
       lines.push(frMode ? "- Les MOMENTS de changement d'identité appartiennent ici comme événements (premier essai public, être surpris, une confrontation, abandonner, revenir). L'état Évolution en cours vit dans <Héros> ; ne duplique pas ici l'étape, l'attirance ou les goûts." : "- Identity-changing MOMENTS belong here as events (first public attempt, being caught, a confrontation, quitting, returning). The ongoing Becoming state itself lives in <Hero>; do not duplicate the stage, pull or tastes here.");
     }
     return lines.join("\n");
-  } catch(e) { return ""; }
+  } catch(e) { logIgnoredError(e, "bibleBecomingInstruction"); return ""; }
 
 // This is the prompt for updating any bible section
 bibleAutoUpdatePrompt

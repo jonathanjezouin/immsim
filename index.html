@@ -5,7 +5,7 @@
 window.createTextEditor = function(opts) {
   try {
     if (window.editorFactoryImpl) return window.editorFactoryImpl(opts || {});
-  } catch (e) {}
+  } catch (e) { console.error(e); }
   try {
     var ta = document.createElement("textarea");
     ta.value = (opts && opts.value) || "";
@@ -14,7 +14,7 @@ window.createTextEditor = function(opts) {
     ta.setTextStyleRules = function(rules) {};
     ta.updateTextStyleRules = ta.setTextStyleRules;
     return ta;
-  } catch (e) {}
+  } catch (e) { console.error(e); }
   return null;
 };
 </script>
@@ -209,7 +209,7 @@ if(localStorage.welcomeComplete) {
     <button id="storyBibleGenerateBtn" onclick="generateBibleSection()" data-i18n="bible.generate">✨ Generate</button>
     <button class="btn-icon" id="storyBibleDeleteBtn" onclick="{notepadEditorEl.value=''}; saveNotepadEditorToActiveTab(); storyBibleRegenBtn.hidden=true; storyBibleGenerateBtn.hidden=false;">[icon("trash","color:var(--danger);")]</button>
     <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;"><input id="storyBibleAutoUpdateCheckBox" type="checkbox" oninput="localStorage[getBibleAutoKey(getActiveBibleTitle())] = this.checked ? '1' : '';"> <span data-i18n="bible.autoUpdate">Auto-update</span></label>
-    <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;" data-i18n-title="bible.sendToAiTitle" title="If off, the bible is stored but not sent to the AI"><input id="storyBibleSendToAiCheckBox" type="checkbox" checked onchange="window.bibleEnabled = this.checked; try { requestSaveCurrentStory({debounceMs:400}); } catch(e) {}"> <span data-i18n="bible.sendToAi">Send to AI</span></label>
+    <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;" data-i18n-title="bible.sendToAiTitle" title="If off, the bible is stored but not sent to the AI"><input id="storyBibleSendToAiCheckBox" type="checkbox" checked onchange="window.bibleEnabled = this.checked; try { requestSaveCurrentStory({debounceMs:400}); } catch(e) { console.error(e); }"> <span data-i18n="bible.sendToAi">Send to AI</span></label>
   </div>
   <div id="notepadEditorCtn"></div>
   <div id="notepadTabMenu" class="notepadTabMenu" hidden>
@@ -230,7 +230,7 @@ if(localStorage.welcomeComplete) {
       <p data-i18n="welcome.p3">Please adjust the story settings below to change this and other settings before starting.</p></br>
       <p data-i18n="welcome.p4">You can use the Story bible to store persistent data like Characters, locations, etc. If you do, remove them from the "overviw" so it reduces load and duplication on the AI.</p>
     </div>
-    <button id="storySettingsBtn" onclick="openStorySettingsModal()" data-i18n="welcome.openSettings">Open Story Settings</button>
+    <button id="welcomeSettingsBtn" onclick="openStorySettingsModal()" data-i18n="welcome.openSettings">Open Story Settings</button>
     <div class="modalActions" style="margin-top:1.0rem;">
       <button onclick="welcomeModalEl.hidden=true" style="background:var(--danger);" data-i18n="common.cancel">Cancel</button>
       <button id="storyWelcomeContinueBtn" onclick="continueStory({welcomeComplete:true}); welcomeModalEl.hidden=true" style="background:var(--success);" data-i18n="common.continue">Continue</button>
@@ -403,7 +403,7 @@ if(localStorage.welcomeComplete) {
       if(e.target === modalEl) closeFn();
     });
   }
-  setupModalOverlayDismiss(typeof storySettingsModalEl !== "undefinded" ? storySettingsModalEl : null, closeStorySettingsModal);
+  setupModalOverlayDismiss(typeof storySettingsModalEl !== "undefined" ? storySettingsModalEl : null, closeStorySettingsModal);
   setupModalOverlayDismiss(typeof importModalEl !== "undefined" ? importModalEl : null, closeImportModal);
   if(typeof notepadOverlay !== "undefined") {
     notepadOverlay.addEventListener("pointerdown", e => {
@@ -837,7 +837,7 @@ window.initialDataLoadFinished = false;
     let result = await loadDataFromUrlHash();
     if(result.success) {
       // clear hash after import, so refresh doesn't keep importing
-      try { window.location.hash = ""; } catch(e) {}
+      try { window.location.hash = ""; } catch(e) { logIgnoredError(e, "index.html"); }
     }
   }
 
@@ -851,11 +851,11 @@ window.initialDataLoadFinished = false;
 document.addEventListener("visibilitychange", () => {
   if(document.hidden) {
     // best-effort immediate save (async, but usually fine)
-    try { requestSaveCurrentStory({immediate:true}); } catch(e) {}
+    try { requestSaveCurrentStory({immediate:true}); } catch(e) { console.error(e); }
   }
 });
 window.addEventListener("beforeunload", function() {
-  try { requestSaveCurrentStory({immediate:true}); } catch(e) {}
+  try { requestSaveCurrentStory({immediate:true}); } catch(e) { console.error(e); }
 });
 </script>
 

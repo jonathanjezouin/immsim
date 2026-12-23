@@ -639,7 +639,7 @@
     if(key) el.setAttribute("aria-label", uiT(key));
   }
   function applyUiLanguage(){
-    try { document.documentElement.setAttribute("lang", getLanguage()); } catch(e){}
+    try { document.documentElement.setAttribute("lang", getLanguage()); } catch(e){ console.error(e); }
     try {
       var nodes = document.querySelectorAll("[data-i18n],[data-i18n-html],[data-i18n-ph],[data-i18n-title],[data-i18n-aria]");
       for(var i=0;i<nodes.length;i++) applyToElement(nodes[i]);
@@ -648,9 +648,9 @@
     try {
       var sel = document.getElementById("uiLanguageSelectEl");
       if(sel) sel.value = getLanguage();
-    } catch(e){}
+    } catch(e){ console.error(e); }
     try { if(window.root && typeof window.root.refreshUiLanguageDynamicTexts === "function") window.root.refreshUiLanguageDynamicTexts(); else if(typeof window.refreshUiLanguageDynamicTexts === "function") window.refreshUiLanguageDynamicTexts(); } catch(e){ console.error(e); }
-    try { updateUiLanguageGate(); } catch(e){}
+    try { updateUiLanguageGate(); } catch(e){ console.error(e); }
   }
 
   // Gate: UI language may only change when everything (overview/story/bible/drive) is empty.
@@ -658,7 +658,7 @@
     try {
       if(window.root && typeof window.root.isCurrentStoryEmptyForUiLanguage === "function") return !!window.root.isCurrentStoryEmptyForUiLanguage();
       if(typeof window.isCurrentStoryEmptyForUiLanguage === "function") return !!window.isCurrentStoryEmptyForUiLanguage();
-    } catch(e){}
+    } catch(e){ console.error(e); }
     try {
       var ids = ["storyOverviewEl","storySoFarEl","whatHappensNextEl","storyArcInstructionEl"];
       for(var i=0;i<ids.length;i++){
@@ -666,7 +666,7 @@
         if(el && (el.value||"").trim()) return false;
       }
       if(window.currentStoryDrive) return false;
-    } catch(e){}
+    } catch(e){ console.error(e); }
     return true;
   }
   function updateUiLanguageGate(){
@@ -683,12 +683,12 @@
     if(!isStoryEmpty()){
       var sel = document.getElementById("uiLanguageSelectEl");
       if(sel) sel.value = getLanguage();
-      try { alert(uiT("lang.lockedAlert")); } catch(e){}
+      try { alert(uiT("lang.lockedAlert")); } catch(e){ console.error(e); }
       updateUiLanguageGate();
       return;
     }
     val = (val === "fr") ? "fr" : "en";
-    try { localStorage.setItem("uiLanguage", val); } catch(e){}
+    try { localStorage.setItem("uiLanguage", val); } catch(e){ console.error(e); }
     applyUiLanguage();
   }
 
@@ -704,11 +704,11 @@
   var gateTimer = null;
   function queueGateUpdate(){
     if(gateTimer) return;
-    gateTimer = setTimeout(function(){ gateTimer = null; try { updateUiLanguageGate(); } catch(e){} }, 250);
+    gateTimer = setTimeout(function(){ gateTimer = null; try { updateUiLanguageGate(); } catch(e){ console.error(e); } }, 250);
   }
-  try { document.addEventListener("input", queueGateUpdate, true); } catch(e){}
+  try { document.addEventListener("input", queueGateUpdate, true); } catch(e){ console.error(e); }
 
-  try { if(document.addEventListener) document.addEventListener("DOMContentLoaded", function(){ applyUiLanguage(); }); } catch(e){}
+  try { if(document.addEventListener) document.addEventListener("DOMContentLoaded", function(){ applyUiLanguage(); }); } catch(e){ console.error(e); }
   // No immediate apply here: Perchance replays DOMContentLoaded after all body scripts have run,
   // and applying earlier can touch not-yet-created editors. The replayed pass runs applyUiLanguage.
 })();

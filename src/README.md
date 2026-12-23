@@ -74,6 +74,12 @@ manual/automatic generation (`saveGeneratedBibleTab()`, `finishBibleGeneration()
 Kept on purpose although nothing calls them: `runObserver`, `commentChannels`,
 `defaultCommentOptions` (holds the banned users list).
 
+### Errors are no longer hidden
+
+Errors the app survives go through `logIgnoredError(e, "functionName")`: shown
+once in the browser console, counted in `window.ignoredErrors`. A silent catch
+must contain a comment saying why the failure is expected (checked by a test).
+
 ## v2.4.0 — Core Traits for NPCs (<Cast>)
 
 Requested from v2.3.0: NPCs had no equivalent of the Hero's core `Traits:`
