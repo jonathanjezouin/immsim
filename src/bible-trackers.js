@@ -108,7 +108,7 @@ function syncBibleTrackersFromPages() {
       if(tracker && normalizeForMatch(tracker.name) === normalizeForMatch(label)) present.add(tracker);
       let known = canonicalBibleLabel(label);
       let indent = bibleIndent(text);
-      if(item || known === "Name" || known === "Clock" || findBibleTracker(page, label)) return;
+      if(item || known === "Name" || known === "Clock" || findBibleTracker(page, label) || isSimOwnedLine(page, text)) return;
       if(page === "<Cast>" ? indent === 0 : indent > (page === "<Life>" ? 0 : 2)) return;
       if(label.length > 40 || label.split(" ").length > 5 || cleanTrackerName(label) !== label) return;
       let added = {base: false, page, name: label, type: guessTrackerType(label, value), on: true, rule: "", start: "", perDay: 0, auto: true};
@@ -235,7 +235,7 @@ function bibleSectionFormat(section) {
     if(t?.type === "item") line += ` — ${describeItemLine(t)}`;
     return t && t.rule ? `${line} — ${fr ? "règle du joueur" : "player's rule"} : ${t.rule}` : line;
   });
-  for(let t of getBibleTrackers()) if(!t.base && t.on && t.page === section) lines.push(`${indent}${t.name}${fr ? " " : ""}: (${describeTracker(t)})`);
+  for(let t of getBibleTrackers()) if(!t.base && t.on && t.page === section && !isSimOwnedLine(section, t.name + ":")) lines.push(`${indent}${t.name}${fr ? " " : ""}: (${describeTracker(t)})`);
   return lines.filter(Boolean).join("\n");
 }
 

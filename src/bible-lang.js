@@ -22,6 +22,7 @@
     "Tastes": "Goûts",
     "Inventory": "Inventaire",
     "Where": "Lieu",
+    "Skills": "Compétences",
     "Needs": "Besoins",
     "Status": "Statut",
     "Now": "Humeur",

@@ -60,6 +60,7 @@ function normalizeLifeSim(raw, hasStory) {
     pool: Array.isArray(r.pool) ? [...new Set(r.pool)].filter(id => simTrait(id) && simTrait(id).family !== "drive") : null,
     needs,
     bonds: list(r.bonds).filter(b => simBondInfo(b.kind) && needs.some(n => n.id === b.need)).map(b => ({...normalizeSimEntry(b), maybe: !!b.maybe, active: b.active !== false})),
+    skills: normalizeSimSkills(list(r.skills)),
     projects: list(r.projects).map(p => ({id: simId(p.id) || "p" + Math.floor(Math.random() * 1e9).toString(36), name: simText(p.name, 60), sessions: Math.round(simNum(p.sessions, 1, 1000, 20)), done: Math.round(simNum(p.done, 0, 1000, 0)), last: Number(p.last) || 0, aim: simAimInfo(p.aim) ? p.aim : ""})).filter(p => p.name).slice(0, 6),
     hero: {gender: simOneOf(r.hero?.gender, ["f", "m", "x"], ""), traits: traits(r.hero?.traits)},
     aims: list(r.aims).filter(a => simAimInfo(a.id)).map(a => ({...normalizeSimEntry(a), real: a.real !== false, progress: simNum(a.progress, 0, 100, 0)})),
@@ -77,6 +78,7 @@ function normalizeLifeSim(raw, hasStory) {
 function simSnapshot(sim) {
   let s = Object.fromEntries(SIM_LIVE.map(k => [k, simClone(sim[k])]));
   s.bonds = sim.bonds.map(b => ({need: b.need, kind: b.kind, state: b.state, clues: simClone(b.clues)}));
+  s.skills = simClone(sim.skills);
   s.projects = sim.projects.map(p => ({id: p.id, done: p.done, last: p.last}));
   return s;
 }
@@ -95,6 +97,7 @@ function simRestore(sim, snap) {
     if(old.stance === "fight" && s && !sim.struggles.some(x => x.from === t.id)) sim.struggles.push({...s, stage: 0, points: 0});
   }
   for(let b of sim.bonds) { let o = (snap.bonds || []).find(x => x.need === b.need && x.kind === b.kind); if(o) { b.state = o.state; b.clues = simClone(o.clues) || []; } }
+  simRestoreSkills(sim, snap.skills);
   for(let p of sim.projects) { let o = (snap.projects || []).find(x => x.id === p.id); if(o) { p.done = o.done; p.last = o.last; } }
 }
 
@@ -377,8 +380,8 @@ function simProjectSession(sim, id, t) {
 }
 
 // ── Verdict on an action ──
-// judged: {effort 0-3, nature, target, ask, size 1-3} from the fate judge. The app sets price and odds.
-function simVerdict(sim, judged, values) {
+// judged: {effort 0-3, nature, target, ask, size 1-3, skill} from the fate judge. The app sets price and odds.
+function simVerdict(sim, judged, values, t) {
   let j = judged && typeof judged === "object" ? judged : {};
   let nature = simOneOf(j.nature, SIM_NATURES, "none"), effort = Math.round(simNum(j.effort, 0, 3, 0));
   let open = 0, secret = 0;
@@ -399,6 +402,8 @@ function simVerdict(sim, judged, values) {
     if(n.dice) { dice -= n.dice * k; reasons.push(n.name.toLowerCase() + simT(" (plus dur)", " (harder)")); }
   }
   dice = Math.max(-4, Math.round(dice));
+  let help = getSimSkillHelp(sim, j.skill, t);
+  if(help) { dice += help.bonus; reasons.unshift(help.reason); }
   let side = simClamp(-Math.round((open + secret) / 1.5), -2, 2);
   if(side) reasons.push(secret && Math.sign(secret) === -Math.sign(side) ? (side < 0 ? simT("quelque chose en toi résiste", "something in you resists") : simT("quelque chose en toi s'y prête", "something in you takes to it")) : side < 0 ? simT("contre ta nature (plus dur)", "against your nature (harder)") : simT("dans ta nature (plus facile)", "in your nature (easier)"));
   // Someone may refuse, whatever the dice say.

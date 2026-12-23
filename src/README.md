@@ -28,6 +28,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `life.js` | life clock and HUD, prompts derived from the bible |
 | `sim-catalog.js` | life simulation: closed lists (48 traits, aspirations, feelings, events) |
 | `sim.js` | life simulation: rules and arithmetic, no AI and no page |
+| `sim-skills.js` | life simulation: skills, from the rules to the card |
 | `sim-story.js` | life simulation: bible pages, readings, prompts, verdict before an action |
 | `sim-cards.js` | life simulation: mood bar, Hero / Cast / Life cards, needs form |
 | `import-export.js` | loading a story, import, export, shared links |
@@ -36,6 +37,24 @@ plain scripts: functions are global, and can use the plugins and prompts of
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.10.0 — Skills: learn, practise, forget
+
+`src/sim-skills.js`, with the life simulation on. Without it, skills remain a `level` tracker.
+
+- A skill = `hours` learned (half is never lost) + `form` (rusts in weeks, returns in a few
+  hours). Nothing ticks: `getSimSkillState(skill, t)` computes both from the last practice.
+- The reading reports `practice` (skill, minutes, how, quote); the app computes the progress:
+  each hour teaches less, 4 useful hours a day, a teacher or a real test helps, traits and mood
+  count, relearning is three times faster. A new skill joins by itself.
+- The Hero page has one line written by the app, `Compétences : Cuisine (correct) ; Piano
+  (solide, rouillé)`. The player may edit it; old `Cuisine 2` lines are converted.
+- The fate judge names the `skill` used, the app adds -1 to +5.
+- `rev` counts the player's own changes: cancelling a reading never undoes them.
+- Next steps agreed with the author: body (weight and height in numbers, the rest in words;
+  endurance belongs there), clothes with purchase and resale (strict: no money or no source =
+  refused, manual correction always possible), looks and traits about them, then availability
+  of body and mind. Full detail for the hero, a light version for other people.
 
 ## v2.9.1 — Clearer hero, firmer point of view
 

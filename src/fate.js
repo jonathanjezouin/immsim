@@ -214,7 +214,7 @@ function parseFateJudgeJson(raw) {
     if(needsRoll) { autoOutcome = "none"; if(!reason) { let _fr = false; try { _fr = getUiLanguage() === "fr"; } catch(e2) { logIgnoredError(e2, "parseFateJudgeJson"); } reason = _fr ? "Action risquée — les dés décident." : "Risky action — dice decides."; } }
     else { dc = 12; modifier = 0; if(autoOutcome !== "success" && autoOutcome !== "fail") autoOutcome = "none"; }
     let effects = Array.isArray(o.effects) ? o.effects.map(e => String(e).trim().toUpperCase()) : [];
-    return { needsRoll, dc, modifier, reasons, autoOutcome, reason, effects, sim: { effort: o.effort, nature: o.nature, target: o.target, ask: o.ask, size: o.size } };
+    return { needsRoll, dc, modifier, reasons, autoOutcome, reason, effects, sim: { effort: o.effort, nature: o.nature, target: o.target, ask: o.ask, size: o.size, skill: o.skill } };
   } catch(e) { logIgnoredError(e, "parseFateJudgeJson"); return null; }
 }
 

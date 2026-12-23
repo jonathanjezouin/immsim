@@ -55,6 +55,11 @@ function dropSimErasedTraits(data) {
   let sim = getLifeSim(), isTraits = l => canonicalBibleLabel(splitBibleLine(l).label) === "Traits";
   sim.hero.traits = keep(sim.hero.traits, (getSimTab(data, "<Hero>")?.content || "").split("\n").find(isTraits));
   sim.struggles = sim.struggles.filter(s => sim.hero.traits.some(t => t.id === s.from));
+  let skills = (getSimTab(data, "<Hero>")?.content || "").split("\n").find(l => canonicalBibleLabel(splitBibleLine(l).label) === "Skills");
+  if(skills && simSkillsOn()) {
+    let kept = readSimSkillsLine(splitBibleLine(skills).value).map(s => normalizeForMatch(s.name));
+    forgetSimSkills(sim, sim.skills.filter(s => !kept.includes(normalizeForMatch(s.name))).map(s => s.id));
+  }
   let lines = (getSimTab(data, "<Cast>")?.content || "").split("\n");
   for(let b of getSimCastBlocks(lines)) {
     let npc = sim.npcs[simNpcKey(b.name)];
@@ -349,6 +354,7 @@ function renderSimHeroCard(content) {
     }).join("")}
     <div class="simButtons">${sim.needs.length < 12 ? `<button class="btn" aria-expanded="${ui.need === "new"}" onclick="openSimNeed('new')">${simT("+ Nouveau besoin", "+ New need")}</button>` : ""}${library.length ? `<select aria-label="${simT("Copier les besoins d'une autre histoire", "Copy the needs of another story")}" onchange="copySimNeeds(this.value)">${simOptions(library.map(([id, l]) => [escapeHtml(id), (l.title || "?") + " : " + l.needs.map(n => n.name).join(", ")]).reverse(), "", simT("Copier d'une autre histoire…", "Copy from another story…"))}</select>` : ""}</div>
     ${ui.need === "new" ? renderSimNeedForm("new") : ""}</section>`);
+  html.push(renderSimSkills(sim, now));
   // Projects
   let d = window.simProjectDraft || (window.simProjectDraft = {});
   html.push(`<section><h4>${simT("Projets longs", "Long projects")}</h4>${sim.projects.map(p => `<div class="simNeed"><span>${escapeHtml(p.name)}${p.aim ? ` <i>${escapeHtml(simAimName(p.aim))}</i>` : ""}</span><span class="simBar"><span style="width:${Math.round(p.done / p.sessions * 100)}%"></span></span><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimProject('${p.id}')">✕</button></div>`).join("")}
@@ -357,7 +363,7 @@ function renderSimHeroCard(content) {
       <label class="simField"><span>${simT("Séances", "Sessions")}</span><span><input class="simNumber" type="number" min="1" max="1000" value="${escapeHtml(d.sessions || "")}" oninput="window.simProjectDraft.sessions=this.value"></span></label>
       <label class="simField"><span>${simT("Sert", "Serves")}</span><span><select onchange="window.simProjectDraft.aim=this.value">${simOptions((sim.started ? sim.aims.filter(a => ["known", "found"].includes(a.state)).map(a => simAimInfo(a.id)) : SIM_AIMS).map(a => [a.id, simT(a.fr, a.en)]), d.aim, simT("aucune aspiration", "no aspiration"))}</select></span></label>
       <div class="simButtons"><button class="btn" onclick="addSimProject()">${simT("Ajouter", "Add")}</button></div></div></details></section>`);
-  let rest = renderSimLines(content.split("\n"), ["Name", "Age / look", "Traits", "Needs"]);
+  let rest = renderSimLines(content.split("\n"), ["Name", "Age / look", "Traits", "Skills", "Needs"]);
   if(rest) html.push(`<section>${rest}</section>`);
   return html.join("");
 }
