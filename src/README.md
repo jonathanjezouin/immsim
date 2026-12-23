@@ -52,7 +52,7 @@ On for new stories, off for older ones: Story Settings, "Life simulation". Every
 saved with the story as `lifeSim` (`normalizeLifeSim`), and off = the behaviour of v2.8.
 
 - **Traits** come from a closed list; the AI answers with ids. Hero: 3 known + 2 hidden,
-  2 known aspirations (one may be an illusion) + 1 hidden. People of the Cast page: drawn
+  1 known aspiration (may be an illusion) + 1 hidden (v2.9.2; older stories keep their 3). People of the Cast page: drawn
   by the app, hidden, except what the scene shows. Secrets are never on a page: `?` there.
   Writing a trait of the list on a Traits line makes it known; erasing it forgets it.
   Clues with quotes: hidden, suspected, found (3 different moments; a flaw needs trust).

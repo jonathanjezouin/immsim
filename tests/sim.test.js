@@ -315,7 +315,7 @@ test("aspiration: the player may change a known one; taking the hidden one gives
   const aims = app.sim().aims;
   assert.equal(aims.find(a => a.id === secret).state, "known");
   assert.equal(aims.filter(a => a.state === "hidden").length, 1);
-  assert.equal(new Set(aims.map(a => a.id)).size, 3);
+  assert.equal(new Set(aims.map(a => a.id)).size, 2);
 });
 
 test("point of view: the chosen person is named with its pronouns", () => {
@@ -324,4 +324,25 @@ test("point of view: the chosen person is named with its pronouns", () => {
     app.storyPerspectiveSelectEl = { value };
     assert.ok(app.getPerspectiveRule().split(". Jamais")[0].includes(words), value);
   }
+});
+
+test("aspirations: one known, one hidden and true; older stories keep three; a change never lowers fulfilment", () => {
+  const app = loadApp();
+  let illusions = 0;
+  for(let i = 0; i < 300; i++) {
+    const sim = app.normalizeLifeSim({ on: true, aimsPick: ["love", "glory"] });
+    app.simDrawHero(sim, false);
+    assert.equal(J(sim.aims.map(a => a.state)), J(["known", "hidden"]));
+    assert.equal(sim.aims[0].id, "love");
+    assert.ok(sim.aims[1].real && sim.aims[1].id !== "love");
+    if(!sim.aims[0].real) illusions++;
+  }
+  assert.ok(illusions > 50 && illusions < 160, String(illusions));
+  const old = app.normalizeLifeSim({ on: true, started: true, aims: [{ id: "love", state: "known", progress: 50 }, { id: "glory", state: "known", real: false, progress: 90 }, { id: "home", state: "hidden" }] });
+  assert.equal(old.aims.length, 3);
+  assert.equal(app.getSimFulfilment(old), 30);
+  const swap = app.normalizeLifeSim({ on: true, aims: [{ id: "glory", state: "known", real: false, progress: 90 }, { id: "home", state: "found", progress: 40 }] });
+  const before = app.getSimFulfilment(swap);
+  Object.assign(swap.aims[0], { id: "love", real: true, progress: 0 });
+  assert.ok(app.getSimFulfilment(swap) >= before);
 });

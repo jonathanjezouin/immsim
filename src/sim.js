@@ -56,7 +56,7 @@ function normalizeLifeSim(raw, hasStory) {
   return {
     v: 1, on: raw ? !!r.on : !hasStory, started: !!r.started, level: simOneOf(r.level, Object.keys(SIM_LEVELS), "normal"),
     heroPick: (Array.isArray(r.heroPick) ? r.heroPick : []).filter(simTrait).slice(0, 3),
-    aimsPick: (Array.isArray(r.aimsPick) ? r.aimsPick : []).filter(simAimInfo).slice(0, 2),
+    aimsPick: (Array.isArray(r.aimsPick) ? r.aimsPick : []).filter(simAimInfo).slice(0, 1),
     pool: Array.isArray(r.pool) ? [...new Set(r.pool)].filter(id => simTrait(id) && simTrait(id).family !== "drive") : null,
     needs,
     bonds: list(r.bonds).filter(b => simBondInfo(b.kind) && needs.some(n => n.id === b.need)).map(b => ({...normalizeSimEntry(b), maybe: !!b.maybe, active: b.active !== false})),
@@ -117,10 +117,10 @@ function simDrawHero(sim, hasOwnWords) {
   add(simDrawTrait(have(), ["flaw"], pool) || simDrawTrait(have(), all, pool), "hidden");
   add(simDrawTrait(have(), all, pool), "hidden");
   let aims = [...sim.aimsPick];
-  while(aims.length < 3) { let a = simPick(SIM_AIMS).id; if(!aims.includes(a)) aims.push(a); }
-  // One of the two known ones may be an illusion: reached, it brings almost nothing.
-  let illusion = simRandom() < 0.5 ? Math.floor(simRandom() * 2) : -1;
-  sim.aims = aims.map((id, i) => ({id, state: i < 2 ? "known" : "hidden", real: i !== illusion, progress: 0, clues: []}));
+  while(aims.length < 2) { let a = simPick(SIM_AIMS).id; if(!aims.includes(a)) aims.push(a); }
+  // The known one may be an illusion: reached, it brings almost nothing. The hidden one never is.
+  let illusion = simRandom() < 1 / 3;
+  sim.aims = aims.map((id, i) => ({id, state: i ? "hidden" : "known", real: i > 0 || !illusion, progress: 0, clues: []}));
   let maybe = sim.bonds.filter(b => b.maybe);
   for(let b of maybe) b.active = false;
   if(maybe.length && sim.bonds.filter(b => b.active).length < 2) { let b = simPick(maybe); b.active = true; b.state = "hidden"; }
@@ -336,9 +336,10 @@ function simAdvance(sim, startMs, awakeMin, asleepMin, values, ctx) {
 
 // ── Aspirations ──
 // 0-100, what really counts for this hero: only true aspirations, hidden one included.
+// One alone gives a good life, not a full one. A new aspiration at zero never lowers it.
 function getSimFulfilment(sim) {
-  let best = sim.aims.filter(a => a.real).map(a => a.progress).sort((a, b) => b - a).slice(0, 2);
-  return best.length ? best.reduce((n, p) => n + p, 0) / Math.max(1, Math.min(2, best.length)) : 0;
+  let best = sim.aims.filter(a => a.real).map(a => a.progress).sort((a, b) => b - a);
+  return (best[0] || 0) * 0.6 + (best[1] || 0) * 0.4;
 }
 
 // A real step toward an aspiration. Returns the new state when something was learnt.
