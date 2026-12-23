@@ -212,7 +212,6 @@ function mergeCustomMediaLists(listA, listB) {
 
 function getCurrentStoryData() {
   if (codeDebug) console.log("getCurrentStoryData : START");
-  let combinedCustomMusic = mergeCustomMediaLists(window.currentCustomMusic || [], window.appCustomMusic || []);
   let combinedCustomBackgrounds = mergeCustomMediaLists(window.currentCustomBackgrounds || [], window.appCustomBackgrounds || []);
   let entry = getMetaEntryById(window.storyManager?.currentId);
   return {
@@ -223,12 +222,8 @@ function getCurrentStoryData() {
     whatHappensNext: whatHappensNextEl.value.trim(),
     paragraphLimit: getParagraphLimitFromSelect(),
     backgroundVisual: window.currentBackgroundVisual || "",
-    backgroundMusic: window.currentBackgroundMusic || "",
     customBackgrounds: combinedCustomBackgrounds,
-    customMusic: combinedCustomMusic,
     hideDefaultBackgrounds: !!window.hideDefaultBackgrounds,
-    hideDefaultMusic: !!window.hideDefaultMusic,
-    musicRepeatMode: normalizeMusicRepeatMode(window.musicRepeatMode),
     themeSettingsByScheme: normalizeThemeSettingsByScheme(getEffectiveThemeSettingsByScheme(), {allowNull:false}),
     notebook: normalizeNotebookData(window.currentStoryNotebookData),
     appNotebook: normalizeNotebookData(window.appNotebookData),

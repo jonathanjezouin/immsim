@@ -184,7 +184,6 @@ sharedInstructionPrefixFr // v2.0.0 French variant of sharedInstructionPrefix â€
 STORIES_META_KEY = stories_meta_v1
 ACTIVE_STORY_ID_KEY = active_story_id_v1
 FOLDERS_META_KEY = stories_folder_meta_v1
-APP_CUSTOM_MUSIC_KEY = app_custom_music_v1
 APP_CUSTOM_BACKGROUNDS_KEY = app_custom_backgrounds_v1
 APP_NOTEBOOK_KEY = app_notebook_v1
 

@@ -112,12 +112,8 @@ function normalizeStoryData(data) {
     whatHappensNext: (data.whatHappensNext ?? ""),
     paragraphLimit,
     backgroundVisual: (data.backgroundVisual ?? ""),
-    backgroundMusic: (data.backgroundMusic ?? ""),
     customBackgrounds: normalizeCustomMediaList(data.customBackgrounds),
-    customMusic: normalizeCustomMediaList(data.customMusic),
     hideDefaultBackgrounds: !!data.hideDefaultBackgrounds,
-    hideDefaultMusic: !!data.hideDefaultMusic,
-    musicRepeatMode: normalizeMusicRepeatMode(data.musicRepeatMode),
     themeSettingsByScheme: normalizeThemeSettingsByScheme(data.themeSettingsByScheme, {allowNull:true}),
     notebook: normalizeNotebookData(data.notebook),
     appNotebook: normalizeNotebookData(data.appNotebook),
@@ -194,12 +190,8 @@ function getCurrentStoryDataForStorage() {
     storyWritingStyleCustomInput: storyWritingStyleCustomInputEl.value,
     paragraphLimit: getParagraphLimitFromSelect(),
     backgroundVisual: window.currentBackgroundVisual || "",
-    backgroundMusic: window.currentBackgroundMusic || "",
     customBackgrounds: window.currentCustomBackgrounds || [],
-    customMusic: window.currentCustomMusic || [],
     hideDefaultBackgrounds: !!window.hideDefaultBackgrounds,
-    hideDefaultMusic: !!window.hideDefaultMusic,
-    musicRepeatMode: normalizeMusicRepeatMode(window.musicRepeatMode),
     themeSettingsByScheme: window.currentStoryThemeSettingsByScheme ? normalizeThemeSettingsByScheme(window.currentStoryThemeSettingsByScheme, {allowNull:false}) : null,
     notebook: normalizeNotebookData(window.currentStoryNotebookData),
     appNotebook: normalizeNotebookData(window.appNotebookData),
@@ -350,10 +342,8 @@ function requestFolderMetaSaveDebounced(opts) {
 
 async function saveAppMediaToKvNow() {
   ensureStoryManager();
-  let musicSnapshot = normalizeCustomMediaList(window.appCustomMusic || []);
   let backgroundSnapshot = normalizeCustomMediaList(window.appCustomBackgrounds || []);
   window.storyManager.appMediaSaveChain = (window.storyManager.appMediaSaveChain || Promise.resolve()).then(async () => {
-    await kv.storiesMeta.set(APP_CUSTOM_MUSIC_KEY, musicSnapshot);
     await kv.storiesMeta.set(APP_CUSTOM_BACKGROUNDS_KEY, backgroundSnapshot);
   }).catch(console.error);
   return window.storyManager.appMediaSaveChain;
@@ -758,9 +748,7 @@ async function initStoriesSystem() {
   window.storyManager.folderMeta = folderMeta;
   window.storyManager.hadNoStoriesOnLoad = false;
   
-  let appMusic = await kv.storiesMeta.get(APP_CUSTOM_MUSIC_KEY);
   let appBackgrounds = await kv.storiesMeta.get(APP_CUSTOM_BACKGROUNDS_KEY);
-  window.appCustomMusic = normalizeCustomMediaList(appMusic);
   window.appCustomBackgrounds = normalizeCustomMediaList(appBackgrounds);
   let appNotebook = await kv.storiesMeta.get(APP_NOTEBOOK_KEY);
   window.appNotebookData = normalizeNotebookData(appNotebook);

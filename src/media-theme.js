@@ -1,4 +1,4 @@
-// Music, backgrounds, colours and fonts, settings window.
+// Backgrounds, colours and fonts, settings window.
 // Plain script loaded by index.html; its functions are global. Prompt texts are in main.pjs.
 
 function normalizeCustomMediaList(list) {
@@ -86,16 +86,6 @@ function normalizeThemeSettingsByScheme(settingsByScheme, opts) {
   };
 }
 
-function normalizeMusicRepeatMode(val) {
-  return val === "next" ? "next" : "repeat";
-}
-
-function getCombinedMusicTracks() {
-  let list = (window.currentCustomMusic || []).slice(0).concat(window.appCustomMusic || []);
-  if(!window.hideDefaultMusic) list = list.concat(defaultMusicTracks);
-  return list;
-}
-
 function getCombinedBackgroundVisuals() {
   let list = (window.currentCustomBackgrounds || []).slice(0).concat(window.appCustomBackgrounds || []);
   if(!window.hideDefaultBackgrounds) list = list.concat(defaultBackgroundVisuals);
@@ -103,37 +93,24 @@ function getCombinedBackgroundVisuals() {
 }
 
 function renderMediaSelectOptions() {
-  if(typeof backgroundMusicSelectEl === "undefined" || typeof backgroundVisualSelectEl === "undefined") return;
-  let musicOptions = getCombinedMusicTracks();
+  if(typeof backgroundVisualSelectEl === "undefined") return;
   let bgOptions = getCombinedBackgroundVisuals();
-  backgroundMusicSelectEl.innerHTML = `<option value="">${uiT("common.none")}</option>` + musicOptions.map(t => `<option value="${escapeHtml(t.url)}">${escapeHtml((t.emoji||"🎵") + " " + (t.title || t.url))}</option>`).join("");
   backgroundVisualSelectEl.innerHTML = `<option value="">${uiT("common.none")}</option>` + bgOptions.map(t => `<option value="${escapeHtml(t.url)}">${escapeHtml((t.emoji||"🖼️") + " " + (t.title || t.url))}</option>`).join("");
-  backgroundMusicSelectEl.value = window.currentBackgroundMusic || "";
   backgroundVisualSelectEl.value = window.currentBackgroundVisual || "";
-  if(backgroundMusicSelectEl.value !== (window.currentBackgroundMusic || "")) {
-    window.currentBackgroundMusic = backgroundMusicSelectEl.value || "";
-    updateMusicPlayback(false);
-  }
   if(backgroundVisualSelectEl.value !== (window.currentBackgroundVisual || "")) {
     window.currentBackgroundVisual = backgroundVisualSelectEl.value || "";
     updateBackgroundVisual(false);
   }
-  if(typeof hideDefaultMusicCheckboxEl !== "undefined") hideDefaultMusicCheckboxEl.checked = !!window.hideDefaultMusic;
   if(typeof hideDefaultBackgroundsCheckboxEl !== "undefined") hideDefaultBackgroundsCheckboxEl.checked = !!window.hideDefaultBackgrounds;
 }
 
 function applyMediaSettingsFromStoryData(data) {
   data = normalizeStoryData(data);
-  window.currentCustomMusic = normalizeCustomMediaList(data.customMusic);
   window.currentCustomBackgrounds = normalizeCustomMediaList(data.customBackgrounds);
-  window.hideDefaultMusic = !!data.hideDefaultMusic;
   window.hideDefaultBackgrounds = !!data.hideDefaultBackgrounds;
-  window.currentBackgroundMusic = data.backgroundMusic || "";
   window.currentBackgroundVisual = data.backgroundVisual || "";
-  window.musicRepeatMode = normalizeMusicRepeatMode(data.musicRepeatMode);
   renderMediaSelectOptions();
   updateBackgroundVisual(false);
-  updateMusicPlayback(false);
 }
 
 function applyThemeSettingsFromStoryData(data) {
@@ -149,26 +126,6 @@ function applyThemeSettingsFromStoryData(data) {
   applyThemeSettings();
 }
 
-function onMusicSelectChange(userInitiated) {
-  window.currentBackgroundMusic = backgroundMusicSelectEl.value || "";
-  requestSaveCurrentStory({debounceMs:300});
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) { logIgnoredError(e, "onMusicSelectChange"); }
-  updateMusicPlayback(!!userInitiated);
-}
-
-function openMediaModal(section) {
-  if(section === "music") openMusicModal();
-  else if(section === "background") openBackgroundModal();
-}
-
-function openMusicModal() {
-  if(typeof musicModalEl === "undefined") return;
-  musicModalEl.style.zIndex = "9999999";
-  musicModalEl.hidden = false;
-  renderMediaSelectOptions();
-  renderCustomMediaLists();
-}
-
 function openBackgroundModal() {
   if(typeof backgroundModalEl === "undefined") return;
   backgroundModalEl.style.zIndex = "9999999";
@@ -178,25 +135,6 @@ function openBackgroundModal() {
 }
 
 function renderCustomMediaLists() {
-  if(typeof customMusicListEl !== "undefined") {
-    let storyMusic = window.currentCustomMusic || [];
-    let appMusic = window.appCustomMusic || [];
-    let rows = [];
-    rows = rows.concat(storyMusic.map((t,i) => ({...t, scope:"story", index:i})));
-    rows = rows.concat(appMusic.map((t,i) => ({...t, scope:"app", index:i})));
-    if(typeof customMusicListSection !== "undefined") customMusicListSection.hidden = rows.length === 0;
-    customMusicListEl.innerHTML = rows.map(t => `
-      <div class="mediaListRow" data-scope="${t.scope}" data-index="${t.index}">
-        <input class="mediaEmojiEdit" value="${escapeHtml(t.emoji || "🎵")}" title="${uiT("media.emojiTitle")}">
-        <input class="mediaTitleEdit" value="${escapeHtml(t.title || t.url)}" title="${escapeHtml(t.url || "")}">
-        <select class="mediaScopeSelect">
-          <option value="story" ${t.scope === "story" ? "selected" : ""}>${uiT("media.thisStory")}</option>
-          <option value="app" ${t.scope === "app" ? "selected" : ""}>${uiT("media.allStories")}</option>
-        </select>
-        <button class="mediaRemoveBtn" title="${uiT("media.removeTitle")}">🗑️</button>
-      </div>
-    `).join("");
-  }
   if(typeof customBackgroundListEl !== "undefined") {
     let storyBackgrounds = window.currentCustomBackgrounds || [];
     let appBackgrounds = window.appCustomBackgrounds || [];
@@ -216,16 +154,12 @@ function renderCustomMediaLists() {
       </div>
     `).join("");
   }
-  let hasCustomMusic = (window.currentCustomMusic || []).length > 0 || (window.appCustomMusic || []).length > 0;
   let hasCustomBackgrounds = (window.currentCustomBackgrounds || []).length > 0 || (window.appCustomBackgrounds || []).length > 0;
-  if(typeof hideDefaultMusicRow !== "undefined") hideDefaultMusicRow.hidden = !hasCustomMusic;
   if(typeof hideDefaultBackgroundsRow !== "undefined") hideDefaultBackgroundsRow.hidden = !hasCustomBackgrounds;
 }
 
-function updateCustomMediaField(scope, listType, index, field, value) {
-  let list = (scope === "app")
-    ? (listType === "music" ? (window.appCustomMusic || []) : (window.appCustomBackgrounds || []))
-    : (listType === "music" ? (window.currentCustomMusic || []) : (window.currentCustomBackgrounds || []));
+function updateCustomMediaField(scope, index, field, value) {
+  let list = (scope === "app") ? (window.appCustomBackgrounds || []) : (window.currentCustomBackgrounds || []);
   if(!list[index]) return;
   list[index][field] = value;
   if(scope === "app") requestAppMediaSaveDebounced({debounceMs:300});
@@ -234,14 +168,10 @@ function updateCustomMediaField(scope, listType, index, field, value) {
   renderMediaSelectOptions();
 }
 
-function moveCustomMediaScope(listType, fromScope, index, toScope) {
+function moveCustomMediaScope(fromScope, index, toScope) {
   if(fromScope === toScope) return;
-  let fromList = (fromScope === "app")
-    ? (listType === "music" ? (window.appCustomMusic || []) : (window.appCustomBackgrounds || []))
-    : (listType === "music" ? (window.currentCustomMusic || []) : (window.currentCustomBackgrounds || []));
-  let toList = (toScope === "app")
-    ? (listType === "music" ? (window.appCustomMusic || []) : (window.appCustomBackgrounds || []))
-    : (listType === "music" ? (window.currentCustomMusic || []) : (window.currentCustomBackgrounds || []));
+  let fromList = (fromScope === "app") ? (window.appCustomBackgrounds || []) : (window.currentCustomBackgrounds || []);
+  let toList = (toScope === "app") ? (window.appCustomBackgrounds || []) : (window.currentCustomBackgrounds || []);
   let item = fromList[index];
   if(!item) return;
   fromList.splice(index, 1);
@@ -249,20 +179,6 @@ function moveCustomMediaScope(listType, fromScope, index, toScope) {
   requestSaveCurrentStory({debounceMs:300});
   requestAppMediaSaveDebounced({debounceMs:300});
   try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) { logIgnoredError(e, "moveCustomMediaScope"); }
-  renderMediaSelectOptions();
-  renderCustomMediaLists();
-}
-
-function removeCustomMusic(i, scope) {
-  if(!confirm(uiT("media.confirmRemoveMusic"))) return;
-  if(scope === "app") {
-    window.appCustomMusic.splice(i,1);
-    requestAppMediaSaveDebounced({debounceMs:300});
-  } else {
-    window.currentCustomMusic.splice(i,1);
-    requestSaveCurrentStory({debounceMs:300});
-  }
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) { logIgnoredError(e, "removeCustomMusic"); }
   renderMediaSelectOptions();
   renderCustomMediaLists();
 }
@@ -334,105 +250,6 @@ async function updateBackgroundVisual(userInitiated) {
     window.lastBackgroundIsVideo = false;
   }
   updateOverviewToggleText();
-}
-
-function applyMusicRepeatMode() {
-  musicRepeatMode = normalizeMusicRepeatMode(musicRepeatMode);
-  if(typeof backgroundAudioPlayerEl !== "undefined") {
-    backgroundAudioPlayerEl.loop = (musicRepeatMode === "repeat");
-  }
-  if(typeof musicRepeatBtn !== "undefined") {
-    musicRepeatBtn.textContent = (musicRepeatMode === "repeat") ? "🔁" : "➡️";
-  }
-}
-
-function updateMusicPlayback(userInitiated) {
-  if(typeof backgroundAudioPlayerEl === "undefined") return;
-  let wasPlaying = !backgroundAudioPlayerEl.paused;
-  let url = (window.currentBackgroundMusic || "").trim();
-  let shouldAutoPlay = !!window.musicAutoPlayNext || (!!userInitiated && !!url);
-  window.musicAutoPlayNext = false;
-  applyMusicRepeatMode();
-  backgroundAudioPlayerEl.autoplay = false;
-  backgroundAudioPlayerEl.onended = () => {
-    if(musicRepeatMode === "next") {
-      window.musicAutoPlayNext = true;
-      playNextTrack();
-    }
-    else if(musicRepeatMode === "repeat") backgroundAudioPlayerEl.currentTime = 0;
-  };
-  backgroundAudioPlayerEl.onplay = updatePageMusicToggleBtn;
-  backgroundAudioPlayerEl.onpause = updatePageMusicToggleBtn;
-  backgroundAudioPlayerEl.volume = 0.6;
-  if(!url) {
-    backgroundAudioPlayerEl.pause();
-    backgroundAudioPlayerEl.removeAttribute("src");
-    backgroundAudioPlayerEl.hidden = true;
-    updatePageMusicToggleBtn();
-    return;
-  }
-  backgroundAudioPlayerEl.hidden = false;
-  if(backgroundAudioPlayerEl.src !== url) {
-    backgroundAudioPlayerEl.src = url;
-    backgroundAudioPlayerEl.currentTime = 0;
-  }
-  if(shouldAutoPlay) {
-    backgroundAudioPlayerEl.play().catch(console.error);
-  } else {
-    backgroundAudioPlayerEl.pause();
-  }
-  updatePageMusicToggleBtn();
-}
-
-function updatePageMusicToggleBtn() {
-  if(typeof pageMusicToggleBtn === "undefined" || typeof backgroundAudioPlayerEl === "undefined") return;
-  let hasSong = !!(window.currentBackgroundMusic || "").trim();
-  pageMusicToggleBtn.hidden = !hasSong;
-  if(!hasSong) return;
-  pageMusicToggleBtn.textContent = backgroundAudioPlayerEl.paused ? "🎵" : "⏸️";
-}
-
-function togglePageMusicPlayback() {
-  if(typeof backgroundAudioPlayerEl === "undefined") return;
-  if(backgroundAudioPlayerEl.paused) {
-    backgroundAudioPlayerEl.play().then(updatePageMusicToggleBtn).catch(console.error);
-  } else {
-    backgroundAudioPlayerEl.pause();
-    updatePageMusicToggleBtn();
-  }
-}
-
-function playNextTrack() {
-  let list = getCombinedMusicTracks().map(t => t.url).filter(Boolean);
-  if(list.length === 0) return;
-  let current = window.currentBackgroundMusic || "";
-  let idx = list.indexOf(current);
-  let next = list[(idx + 1) % list.length];
-  if(typeof backgroundAudioPlayerEl !== "undefined" && !backgroundAudioPlayerEl.paused) {
-    window.musicAutoPlayNext = true;
-  }
-  backgroundMusicSelectEl.value = next;
-  onMusicSelectChange(true);
-}
-
-function playPreviousTrack() {
-  let list = getCombinedMusicTracks().map(t => t.url).filter(Boolean);
-  if(list.length === 0) return;
-  let current = window.currentBackgroundMusic || "";
-  let idx = list.indexOf(current);
-  let prev = list[(idx - 1 + list.length) % list.length];
-  if(typeof backgroundAudioPlayerEl !== "undefined" && !backgroundAudioPlayerEl.paused) {
-    window.musicAutoPlayNext = true;
-  }
-  backgroundMusicSelectEl.value = prev;
-  onMusicSelectChange(true);
-}
-
-function toggleMusicRepeatMode() {
-  musicRepeatMode = (musicRepeatMode === "repeat") ? "next" : "repeat";
-  applyMusicRepeatMode();
-  requestSaveCurrentStory({debounceMs:300});
-  updateMusicPlayback(false);
 }
 
 function openStorySettingsModal() {

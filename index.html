@@ -30,58 +30,9 @@ window.createTextEditor = function(opts) {
 };
 </script>
 <script>
-  window.musicRepeatMode = "repeat";
-  window.musicAutoPlayNext = false;
-
   window.lastExternalUpdateSeenByStoryId = window.lastExternalUpdateSeenByStoryId || {};
   window.externalUpdatePromptOpen = !!window.externalUpdatePromptOpen;
 
-  window.defaultMusicTracks = [
-    {url:"https://user.uploads.dev/file/729d51bd7f3d73e53f39e40abed63b46.mp3", title:"Celtic Autumn Harvest", emoji:"🍀"},
-    {url:"https://user.uploads.dev/file/e376c269e716e1643f79a0f8e60953e1.mp3", title:"Retro Synthwave", emoji:"🛼"},
-    {url:"https://user.uploads.dev/file/1e1da2252b897499207306428851ae22.mp3", title:"Soft Gentle Piano", emoji:"🎹"},
-    {url:"https://user.uploads.dev/file/a478e09e8bd083f2f0f4926c11b26f74.mp3", title:"Cozy Quiet Tavern, Guitar", emoji:"☕"},
-    {url:"https://user.uploads.dev/file/6182d658570e7ed2f73279d3f9181ecb.mp3", title:"Immersive Epic Fantasy", emoji:"⚔️"},
-    {url:"https://user.uploads.dev/file/41715fa7a7d1073b1cee22434e8e737f.mp3", title:"Soft Elegant Piano", emoji:"🎹"},
-    {url:"https://user.uploads.dev/file/ed7af5c07ce4377c20d07aeda39d968b.mp3", title:"Summer Vibes, River", emoji:"🏞️"},
-    {url:"https://user.uploads.dev/file/9e07a06b6549837087c5e7b61a5f01fd.mp3", title:"Preparing for the Quest", emoji:"📜"},
-    {url:"https://user.uploads.dev/file/b8b0cc48d8fb1e6ee1a314250d3e2307.mp3", title:"Forest Adventure, Ambient", emoji:"🌲"},
-    {url:"https://user.uploads.dev/file/5eacd0122359eaa89d1b282d1e24bf59.mp3", title:"Rainy Day, Piano", emoji:"☕️"},
-    {url:"https://user.uploads.dev/file/abf990528e3427eebf79885a5fcbf32a.mp3", title:"Morning Vibes, Lofi", emoji:"🧘‍♀️"},
-    {url:"https://user.uploads.dev/file/1979704506beb8cc5b8fd144c0d9ace7.mp3", title:"80's Lofi Hiphop", emoji:"🌃"},
-    {url:"https://user.uploads.dev/file/24d46ec59d00c174a321b3b3a77f3c89.mp3", title:"Epic Cinematic Awe", emoji:"🍿"},
-    {url:"https://user.uploads.dev/file/fd7672362acd646710b111845b585f27.mp3", title:"Eastern Fantasy Vibes", emoji:"⛩️"},
-    {url:"https://user.uploads.dev/file/50a953934d550f9487c249a7b0b80bbd.mp3", title:"Cozy Fairytail Fantasy", emoji:"🧚‍♀️"},
-    {url:"https://user.uploads.dev/file/acfdbc7c843c29cf286caa3d244a3ee0.mp3", title:"Ambient Tranquil Fantasy", emoji:"🪷"},
-    {url:"https://user.uploads.dev/file/6252394fcf3c193823018f370d218fda.mp3", title:"Fantasy Exploration (Calm)", emoji:"🗺️"},
-    {url:"https://user.uploads.dev/file/31dc821b63f0db13a7b3ede3d891c5b2.mp3", title:"Ambient Ethereal Vocals", emoji:"🌫️"},
-    {url:"https://user.uploads.dev/file/ab8afcfb0aa8883463fc7386efd87472.mp3", title:"Ambient Hogwarts Vibe", emoji:"🧹"},
-    {url:"https://user.uploads.dev/file/ef26fe8e4895ebe4125b554b287e7e14.mp3", title:"Calm Dark Academia Piano", emoji:"🤎"},
-    {url:"https://user.uploads.dev/file/214833b84e77432e311c2e47ac2ba440.mp3", title:"Calming Japanese Instrumental", emoji:"🎐"},
-    {url:"https://user.uploads.dev/file/8ae7e6dec7ff288ff4f4d25b9911544c.mp3", title:"Celtic Harp", emoji:"𝄞"},
-    {url:"https://user.uploads.dev/file/469c4fd6a3e83465d6283e0483da5000.mp3", title:"Cozy Hobbit Living Room", emoji:"🧒"},
-    {url:"https://user.uploads.dev/file/b91c4b0fd0016138e7c721062a284c43.mp3", title:"Dark Academia Train Ride", emoji:"🚂"},
-    {url:"https://user.uploads.dev/file/1855082aa8fab9675e0341b39a424e3d.mp3", title:"Gentle Fantasy Anime Vibe", emoji:"👒"},
-    {url:"https://user.uploads.dev/file/3b940c4fa4201074a7b112495cf5a14b.mp3", title:"Gentle Inspiring Piano", emoji:"🍂"},
-    {url:"https://user.uploads.dev/file/7c6df2b832f50bacf1777520acb1ded3.mp3", title:"Japanese Instrumentals", emoji:"🍵"},
-    {url:"https://user.uploads.dev/file/ee667bb34fa81e92339b0037dcc5ccc7.mp3", title:"Japanese Road Trip", emoji:"🗼"},
-    {url:"https://user.uploads.dev/file/e2f34e6fb2c53c91d5ebef6183288d4d.mp3", title:"Japanese Upbeat Wistful", emoji:"🩹"},
-    {url:"https://user.uploads.dev/file/4a376965fe387eea741349869e26cd96.mp3", title:"Kawaii Vocals", emoji:"🧋"},
-    {url:"https://user.uploads.dev/file/0486809b5b02408acb3d2ad36942fc1a.mp3", title:"Medieval Folk", emoji:"📜"},
-    {url:"https://user.uploads.dev/file/aac989d61ca39bd66553ddc13fd93ec8.mp3", title:"Difficult Journey Orchestral", emoji:"🏔️"},
-    {url:"https://user.uploads.dev/file/073662830cd824d640f28de796e9e465.mp3", title:"Relaxing Celtic", emoji:"💚"},
-    {url:"https://user.uploads.dev/file/753e04549c0d30e10447b981afcfb0fd.mp3", title:"Relaxing Iconic Piano", emoji:"🥇"},
-    {url:"https://user.uploads.dev/file/a3378e7e12e1ce7cf3a464056e79ef86.mp3", title:"Soft Hymnal Instrumental", emoji:"🎼"},
-    {url:"https://user.uploads.dev/file/bbfda1aa43149980d104bbc84d9f4da6.mp3", title:"Scottish Highlands (Bagpipes)", emoji:"🏴"},
-    {url:"https://user.uploads.dev/file/f463c6e7c8b6e6abae2acdf423a72f90.mp3", title:"Serene Sci-Fi", emoji:"🪐"},
-    {url:"https://user.uploads.dev/file/5ca2c3e11243c1dec20b274ce6d8d2ec.mp3", title:"Soft Sci-Fi", emoji:"☄️"},
-    {url:"https://user.uploads.dev/file/5d11408fd625df97743095488c2284a5.mp3", title:"Soothing Elven Vocals", emoji:"🧝‍♀️"},
-    {url:"https://user.uploads.dev/file/c8100c5ba725441c747a0483bbf3f3fe.mp3", title:"Tokyo Vibes", emoji:"🗼"},
-    {url:"https://user.uploads.dev/file/0bf90087944ff9b441089fc0d54ad03a.mp3", title:"Very Gentle Ethereal", emoji:"😌"},
-    {url:"https://user.uploads.dev/file/2f3b33d14df71a83c371cc51441e9ac7.mp3", title:"Wistful Peaceful Forest", emoji:"🍃"},
-    {url:"https://user.uploads.dev/file/7f06357b5112c77e1139d38778dacb86.mp3", title:"Wistful Piano", emoji:"🕊"},
-    {url:"https://user.uploads.dev/file/ca38400ca13388c03fb689b0ab528dbf.mp3", title:"Wistful Sci-Fi", emoji:"🌌"},
-  ];
   
   window.defaultBackgroundVisuals = [
     {url:"https://user.uploads.dev/file/a7732352677934ad3ac0e98e577efb56.mp4", title:"Afternoon Marketplace", emoji:"🧺"},
@@ -141,13 +92,9 @@ window.createTextEditor = function(opts) {
   window.generatingBibleSection = {}; // Object to track generation per section
   window.currentAutoBibleGeneration = [];
   window.lastBibleGenerationData = window.lastBibleGenerationData || {};
-  window.currentCustomMusic = window.currentCustomMusic || [];
   window.currentCustomBackgrounds = window.currentCustomBackgrounds || [];
-  window.appCustomMusic = window.appCustomMusic || [];
   window.appCustomBackgrounds = window.appCustomBackgrounds || [];
-  window.currentBackgroundMusic = window.currentBackgroundMusic || "";
   window.currentBackgroundVisual = window.currentBackgroundVisual || "";
-  window.hideDefaultMusic = !!window.hideDefaultMusic;
   window.hideDefaultBackgrounds = !!window.hideDefaultBackgrounds;
   window.currentStoryThemeSettingsByScheme = window.currentStoryThemeSettingsByScheme || null;
   window.themeSettingsByScheme = window.themeSettingsByScheme || null;
@@ -456,7 +403,7 @@ if(localStorage.welcomeComplete) {
       storyStyleHelpTooltip.hidden = true;
     });
   }
-  function setupCustomMediaListHandlers(listEl, listType) {
+  function setupCustomMediaListHandlers(listEl) {
     if(!listEl) return;
     listEl.addEventListener("input", e => {
       let row = e.target.closest(".mediaListRow");
@@ -464,9 +411,9 @@ if(localStorage.welcomeComplete) {
       let scope = row.dataset.scope;
       let index = Number(row.dataset.index);
       if(e.target.classList.contains("mediaEmojiEdit")) {
-        updateCustomMediaField(scope, listType, index, "emoji", e.target.value.trim());
+        updateCustomMediaField(scope, index, "emoji", e.target.value.trim());
       } else if(e.target.classList.contains("mediaTitleEdit")) {
-        updateCustomMediaField(scope, listType, index, "title", e.target.value.trim());
+        updateCustomMediaField(scope, index, "title", e.target.value.trim());
       }
     });
     listEl.addEventListener("change", e => {
@@ -475,7 +422,7 @@ if(localStorage.welcomeComplete) {
       if(!row || !listEl.contains(row)) return;
       let scope = row.dataset.scope;
       let index = Number(row.dataset.index);
-      moveCustomMediaScope(listType, scope, index, e.target.value);
+      moveCustomMediaScope(scope, index, e.target.value);
     });
     listEl.addEventListener("click", e => {
       if(!e.target.classList.contains("mediaRemoveBtn")) return;
@@ -483,12 +430,10 @@ if(localStorage.welcomeComplete) {
       if(!row || !listEl.contains(row)) return;
       let scope = row.dataset.scope;
       let index = Number(row.dataset.index);
-      if(listType === "music") removeCustomMusic(index, scope);
-      else removeCustomBackground(index, scope);
+      removeCustomBackground(index, scope);
     });
   }
-  setupCustomMediaListHandlers(typeof customMusicListEl !== "undefined" ? customMusicListEl : null, "music");
-  setupCustomMediaListHandlers(typeof customBackgroundListEl !== "undefined" ? customBackgroundListEl : null, "background");
+  setupCustomMediaListHandlers(typeof customBackgroundListEl !== "undefined" ? customBackgroundListEl : null);
   window.addEventListener("click", function(e) {
     if(typeof notepadTabMenu === "undefined" || typeof notepadTabsMenuBtn === "undefined") return;
     if(notepadTabMenu.hidden) return;
@@ -699,20 +644,6 @@ if(localStorage.welcomeComplete) {
       <option value="-1">no limit</option>
     </select>
   </div> -->
-  <div id="mediaSettingsBar" style="display:none; flex-wrap:wrap; gap:0.5rem; justify-content:center; margin-top:0.5rem;">
-    <div class="settingsModule">
-      <div style="font-size:80%; opacity:0.7; margin-bottom:0.125rem; text-align:center;" data-i18n="media.musicLabel">— music —</div>
-      <div class="musicSelectRow">
-        <button onclick="playPreviousTrack()" data-i18n-title="media.prevTitle" title="Previous">⏮️</button>
-        <select id="backgroundMusicSelectEl" style="width:150px;" onchange="onMusicSelectChange(true)"></select>
-        <button onclick="openMediaModal('music')" data-i18n-title="media.addMusicTitle" title="Add custom music">➕</button>
-        <button onclick="playNextTrack()" data-i18n-title="media.nextTitle" title="Next">⏭️</button>
-        <button id="musicRepeatBtn" onclick="toggleMusicRepeatMode()" data-i18n-title="media.repeatTitle" title="Repeat mode">🔁</button>
-      </div>
-      <audio id="backgroundAudioPlayerEl" controls hidden></audio>
-    </div>
-  </div>
-  <button id="pageMusicToggleBtn" onclick="togglePageMusicPlayback()" hidden>🎵</button>
 
   <div style="margin-top:1rem; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:0.5rem;">
     <button onclick="downloadStory()" title="Ctrl+S / Cmd+S" style="width:max-content; height:min-content;" data-i18n="saveStory.label">💾 Save story</button>
@@ -721,7 +652,7 @@ if(localStorage.welcomeComplete) {
   </div>
   <script>
     // Share UI was removed in v1.6.0. This no-op is kept because the media
-    // helpers in main.pjs call it (guarded by a typeof check) when settings change.
+    // helpers in src/media-theme.js call it (guarded by a typeof check) when settings change.
     function storyDataChangedHandler() {}
   </script>
   <script>
@@ -2336,36 +2267,6 @@ else ai({preload:true});
   .mediaScopeSelect {
     min-width:95px;
   }
-  #backgroundMusicSelectEl {
-    max-width:200px;
-  }
-  .musicSelectRow {
-    display:flex;
-    gap:0.25rem;
-    align-items:center;
-    flex-wrap:wrap;
-  }
-  #backgroundAudioPlayerEl {
-    width:100%;
-    margin-top:0.35rem;
-  }
-  #pageMusicToggleBtn {
-    position: fixed;
-    top: 0.25rem;
-    right: 0.25rem;
-    z-index: 9999985;
-    border: 1px solid var(--box-border-color);
-    background: var(--bg-overlay);
-    border-radius: 6px;
-    font-size: 85%;
-    display: none;
-  }
-  @media screen and (min-width: 850px) {
-    #pageMusicToggleBtn {
-        display: block;
-    }
-  }
-  
   .fa, .fas, .fab, .far {
     font-size:1.0rem;
   }

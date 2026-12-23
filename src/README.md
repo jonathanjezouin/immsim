@@ -24,7 +24,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
 | `import-export.js` | loading a story, import, export, shared links |
-| `media-theme.js` | music, backgrounds, colours, settings window |
+| `media-theme.js` | backgrounds, colours, settings window |
 
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
@@ -494,8 +494,8 @@ only where kept features depend on them):
   `applySharedPresentation` still shows shared intro messages.
 - **Show Info** — button + info panel + changelog fetch deleted.
 - **Show Backups / Show Music** — buttons deleted. Auto-backups are still
-  created silently (no way to view/restore them now); the music bar stays
-  hidden and saved music no longer plays.
+  created silently (no way to view/restore them now); music was hidden
+  then, and later removed entirely (player, tracks, saved music fields).
 - Unused imports dropped: `prompt2-plugin`, `upload-plugin`,
   `text-to-image-plugin` (was never called).
 
