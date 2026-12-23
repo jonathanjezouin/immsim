@@ -99,7 +99,6 @@ sharedInstructionPrefix // stuff that we put before all tasks - i.e. general con
   - IMPORTANT! Avoid unnecessary repetition of previous information.
   - When regenerating text, the new idea should be completely different from before.
   - Do not perform actions on thre my behalf unless the player explicitly asks you to.
-  - You should end your responses abruptly at points where a player decision is needed.
   - Thoughts: Internal thoughts should appear as `My thoughts` or `"My Thoughts"`.
   - Spoken Words: Dialogue should appear in quotation marks, e.g., "Me speaking".
   - Text Messages / Written Communication: Messages should appear in quotation marks with a label, e.g., Text from Ashley: "Text message here".
@@ -155,7 +154,6 @@ sharedInstructionPrefixFr // v2.0.0 French variant of sharedInstructionPrefix �
   - IMPORTANT ! Évite la répétition inutile d'informations déjà données.
   - En régénérant un texte, la nouvelle version doit être complètement différente de la précédente.
   - N'accomplis pas d'actions à la place du joueur, sauf s'il le demande explicitement.
-  - Termine tes réponses de façon abrupte au moment où une décision du joueur est nécessaire.
   - Pensées : les pensées internes doivent apparaître comme « Mes pensées » ou "Mes pensées".
   - Paroles prononcées : le dialogue doit apparaître entre guillemets, par exemple « Je parle ».
   - Messages écrits / communications écrites : les messages doivent apparaître entre guillemets avec une étiquette, par exemple Message de Ashley : « le message ici ».

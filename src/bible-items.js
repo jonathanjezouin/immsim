@@ -25,9 +25,20 @@ function cleanItemText(tracker, text) {
 }
 
 // Every object of the pages: {name, detail, effects, place: "worn" | "carried" | "stored", title}
+// The same pages are asked for a dozen times per prompt or card: the last answers are kept.
+const bibleItemsCache = new Map();
 function getBibleItems(data) {
+  let tabs = (data || getNotebookDataForScope("bible")).tabs;
+  let key = JSON.stringify([getUiLanguage(), simOn(), getBibleTrackers(), tabs.map(t => [t.title, t.content])]), items = bibleItemsCache.get(key);
+  if(!items) {
+    if(bibleItemsCache.size >= 4) bibleItemsCache.clear();
+    bibleItemsCache.set(key, items = findBibleItems(tabs));
+  }
+  return items.map(i => ({...i, effects: i.effects.map(e => ({...e}))}));
+}
+function findBibleItems(tabs) {
   let items = [];
-  for(let tab of (data || getNotebookDataForScope("bible")).tabs) {
+  for(let tab of tabs) {
     if(!BIBLE_BASE_TRACKERS[tab.title] || !(tab.content || "").trim()) continue;
     let texts = tab.content.split("\n");
     texts.forEach((text, i) => {

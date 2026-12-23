@@ -55,14 +55,14 @@ function injectSummariesAndComputeNextSummariesInBackgroundIfNeeded() {
   
   const { countTokens, idealMaxContextTokens } = ai({getMetaObject:true});
   
-  const contextLengthToIdeallyStayUnder = idealMaxContextTokens*0.88;
+  const contextLengthToIdeallyStayUnder = getStoryTokenRoom(idealMaxContextTokens, countTokens); // the rest of the prompt counts too
   const numCharsToSummarizeAtATime = 1500; // don't make this bigger without testing
   
   // must get text synchronously, since storySoFarEl can be temporarily ablated during streaming for rendering performance.
   const storySoFarElText = storySoFarEl.value;
   const messagesWithSummaryReplacements = getMessagesWithSummaryReplacements(storySoFarElText);
   
-  let currentlyUsedContextLength = countTokens(messagesWithSummaryReplacements.join("\n\n") + storyOverviewEl.value);
+  let currentlyUsedContextLength = countTokens(messagesWithSummaryReplacements.join("\n\n"));
   if(currentlyUsedContextLength < contextLengthToIdeallyStayUnder) {
     if (codeDebug) console.log(`Summarization not needed. currentlyUsedContextLength=${currentlyUsedContextLength} which is less than ${contextLengthToIdeallyStayUnder}`);
     return;
@@ -93,6 +93,9 @@ function injectSummariesAndComputeNextSummariesInBackgroundIfNeeded() {
           break;
         }
         
+        // The latest paragraphs are never summarized: the AI writes from them.
+        if(summaryLevelBeingProcessed === 1) while(thisLevelAndPreviousLevelMessageObjs.at(-1)?.level === 0 && thisLevelAndPreviousLevelMessageObjs.at(-1).index >= allMessageObjs.length - 10) thisLevelAndPreviousLevelMessageObjs.pop();
+
         const blocks = [];
         let currentBlock = [];
         currentBlock.globalMessageIndices = [];

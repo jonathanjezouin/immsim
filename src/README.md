@@ -23,6 +23,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `bible.js` | Story Bible pages, read cursors, change notices, creation of an empty page |
 | `bible-reading.js` | how the bible follows the story: AI reports changes, the app checks and applies |
 | `bible-trackers.js` | tracking list: what the bible follows in each story |
+| `prompt-size.js` | what is sent to the AI: pages shortened to the scene, room left for the story |
 | `bible-items.js` | clothes and objects: effects, moves, story prompt and d20 bonus |
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
@@ -48,6 +49,20 @@ plain scripts: functions are global, and can use the plugins and prompts of
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.19.0 — Shorter prompts, faster cards
+
+- **Pages in prompts** (`src/prompt-size.js`): `getCombinedStoryBibleText()` writes one line for each person out
+  of the scene (cast of 5 or more), the last 10 finished events, and stored things by place. The pages
+  themselves are never changed. The fate judge used to get the first 5000 characters, so it lost the last
+  pages of a long story: it now gets these shortened pages, and if they are still too long each page is cut,
+  none disappears (`max`).
+- **Reading**: the lines of absent people are not sent (ids unchanged), labels already on the page have no
+  model any more, except the player's trackers and rules. Object sheets, trait ids and profiles are asked only
+  when the passage may need them (`mayBringNewThing`, `mayBringSomeoneNew`); what is missed is asked next time.
+- **Summaries**: they start when the story AND the rest of the prompt fill the context (`getStoryTokenRoom`),
+  and never touch the last 10 paragraphs.
+- **Speed**: `getBibleItems()` and `normalizeForMatch()` keep their last answers.
 
 ## v2.18.0 — What is seen, other people's levels, own traits
 

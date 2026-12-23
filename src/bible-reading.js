@@ -15,8 +15,19 @@ const BIBLE_SILENCE_MAX = 90000;  // ms without a word from the AI
 const BIBLE_LINE_PREFIX = {"<Hero>":"H", "<Cast>":"C", "<Outfit>":"O", "<World>":"W", "<Plot>":"P", "<Life>":"L"};
 
 // ── Small text helpers ──
+const matchCache = new Map(); // the same short texts (names, labels) come back thousands of times
 function normalizeForMatch(text) {
-  return (text ?? "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  text = (text ?? "").toString();
+  if(text.length > 200) return simplifyForMatch(text);
+  let known = matchCache.get(text);
+  if(known === undefined) {
+    if(matchCache.size > 5000) matchCache.clear();
+    matchCache.set(text, known = simplifyForMatch(text));
+  }
+  return known;
+}
+function simplifyForMatch(text) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 // Does the quote really come from the passage? Tolerates punctuation and a few words changed.
@@ -75,9 +86,10 @@ function getNextBiblePassage(titles, text) {
 }
 
 // ── Prompt ──
-function numberBibleLines(title, content) {
+// scene: text telling who is there; the lines of the others are not all sent (src/prompt-size.js).
+function numberBibleLines(title, content, scene) {
   let prefix = BIBLE_LINE_PREFIX[title];
-  return (content || "").split("\n").map((line, i) => line.trim() ? `${prefix}${i + 1}| ${line}` : "").filter(Boolean).join("\n");
+  return getBriefBibleLines(title, content, scene, true).map((line, i) => line?.trim() ? `${prefix}${i + 1}| ${line}` : "").filter(Boolean).join("\n");
 }
 
 function buildBibleReadingInstruction(pages, next, extra) {
@@ -90,6 +102,7 @@ function buildBibleReadingInstruction(pages, next, extra) {
   let items = getBibleTrackers().some(t => t.on && t.type === "item" && pages.some(p => p.title === t.page));
   let paused = getPausedTrackersText(pages.map(p => p.title));
   let sim = getSimReadingPart(pages.map(p => p.title), next.passage);
+  let scene = [next.context, next.start ? (window.storySoFarEl?.value || "").slice(Math.max(0, next.start - 2500), next.start) : "", next.passage, extra].filter(Boolean).join("\n");
   let owns = fr ? {
     "<Hero>": "le protagoniste : traits, évolution, lieu, besoins, statuts temporaires, humeur",
     "<Cast>": "les autres personnes : statut, apparence, traits, relation et envie",
@@ -110,7 +123,8 @@ function buildBibleReadingInstruction(pages, next, extra) {
     out.push("Tu tiens à jour la bible d'une histoire interactive. Tu ne réécris jamais une page : tu lis UN nouveau passage et tu signales uniquement ce qu'il change, ligne par ligne. L'application vérifie et applique. Tout ce que tu ne signales pas reste identique.");
     if(next.context) out.push(`CONTEXTE DÉJÀ LU (pour comprendre qui parle, ne signale RIEN venant d'ici) :\n"""${next.context}"""`);
     out.push(`NOUVEAU PASSAGE (ta seule source ; une ligne qui commence par « > » est l'action voulue par le joueur, la suite montre ce qui arrive vraiment) :\n"""${next.passage}"""`);
-    out.push("PAGES ACTUELLES (chaque ligne a un identifiant) :\n" + pages.map(p => `${name(p.title)} — ${owns[p.title]}\n${numberBibleLines(p.title, p.content)}`).join("\n\n"));
+    out.push("PAGES ACTUELLES (chaque ligne a un identifiant) :\n" + pages.map(p => `${name(p.title)} — ${owns[p.title]}\n${numberBibleLines(p.title, p.content, scene)}`).join("\n\n"));
+    if(pages.some(p => p.title === "<Cast>" && getBriefBibleLines(p.title, p.content, scene, true).includes(null))) out.push("Des personnes absentes de la scène, tu ne vois que le nom et le statut : leurs autres lignes existent, ne les recrée pas.");
     if(clock) out.push(`TEMPS : il est actuellement ${window.BibleLang.formatDate(clock.date, true)}. Estime seulement la durée du passage, l'application calcule la nouvelle heure.
 - "minutes" : durée réellement prise par le passage (un échange : 1 à 10 ; un repas : 30 à 60 ; un trajet ou un travail : sa durée plausible). 0 si le passage ne prend pas de temps.
 - Si le passage indique une heure d'arrivée (« il est 18 h », « au réveil à 7 h »), donne plutôt "end_time":"18:00", et "days":1 si c'est le lendemain, 2 le surlendemain, etc.
@@ -139,7 +153,8 @@ function buildBibleReadingInstruction(pages, next, extra) {
     out.push("You keep the bible of an interactive story up to date. You never rewrite a page: you read ONE new passage and report only what it changes, line by line. The app checks and applies. Whatever you do not report stays identical.");
     if(next.context) out.push(`CONTEXT ALREADY READ (to understand who is who; report NOTHING from here):\n"""${next.context}"""`);
     out.push(`NEW PASSAGE (your only source; a line starting with ">" is the action the player wants, what follows shows what really happens):\n"""${next.passage}"""`);
-    out.push("CURRENT PAGES (each line has an id):\n" + pages.map(p => `${name(p.title)} — ${owns[p.title]}\n${numberBibleLines(p.title, p.content)}`).join("\n\n"));
+    out.push("CURRENT PAGES (each line has an id):\n" + pages.map(p => `${name(p.title)} — ${owns[p.title]}\n${numberBibleLines(p.title, p.content, scene)}`).join("\n\n"));
+    if(pages.some(p => p.title === "<Cast>" && getBriefBibleLines(p.title, p.content, scene, true).includes(null))) out.push("For people out of the scene you only see the name and status: their other lines exist, do not create them again.");
     if(clock) out.push(`TIME: it is now ${window.BibleLang.formatDate(clock.date, false)}. Only estimate how long the passage takes; the app computes the new time.
 - "minutes": time the passage really takes (an exchange: 1 to 10; a meal: 30 to 60; travel or work: a plausible duration). 0 if it takes no time.
 - If the passage states a time of arrival ("it is 6 pm", "waking at 7"), give "end_time":"18:00" instead, with "days":1 if it is the next day, 2 the day after, etc.
@@ -166,7 +181,7 @@ function buildBibleReadingInstruction(pages, next, extra) {
     if(extra) out.push(`PLAYER'S REQUEST for this reading: ${extra}`);
   }
   out.push((fr ? "LIBELLÉS PRÉVUS si une ligne manque (n'ajoute que ce que le passage montre) :\n" : "EXPECTED LABELS if a line is missing (add only what the passage shows):\n")
-    + pages.map(p => `${name(p.title)}\n${bibleSectionFormat(p.title)}`).join("\n"));
+    + pages.map(p => [p, getMissingBibleFormat(p.title, p.content)]).filter(([p, format]) => format.trim()).map(([p, format]) => `${name(p.title)}\n${format}`).join("\n"));
   let becoming = pages.filter(p => p.title !== "<Hero>" || isBibleTracked("<Hero>", "Becoming")).map(p => bibleBecomingInstruction(p.title)).filter(Boolean);
   if(sim.text) out.push(sim.text);
   if(becoming.length) out.push(becoming.map((t, i) => i ? t.split("\n").slice(1).join("\n") : t).join("\n"));

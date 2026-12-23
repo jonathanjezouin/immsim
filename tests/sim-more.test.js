@@ -146,7 +146,8 @@ test("traits: several at once with a category, bounded, saved, used like the oth
   assert.match(app.getSimPrompt(), /tourne autour, recule/);
   app.giveSimTrait(hard.id, "karim");
   assert.match(app.page("<Cast>"), /Traits : Encaisse sans broncher/);
-  assert.match(app.getSimReadingPart(["<Life>", "<Cast>"], "Léa rit").text, new RegExp(hard.id));
+  assert.match(app.getSimReadingPart(["<Life>", "<Cast>"], "Léa rit avec Nadia").text, new RegExp(hard.id));
+  assert.doesNotMatch(app.getSimReadingPart(["<Life>", "<Cast>"], "Léa rit").text, new RegExp(hard.id), "nobody new: no list of traits");
   // Loaded in another story: its traits do not leak.
   assert.equal(app.normalizeLifeSim({ on: true, hero: { traits: [{ id: hard.id, state: "known" }] } }, true).hero.traits.length, 0);
   // Deleted: gone from the pages too, and a cancelled reading does not bring it back.

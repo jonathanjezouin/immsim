@@ -146,7 +146,7 @@ function getFateDifficultyShift() {
 function buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal, effects) {
   let a = (actionText || "").toString().trim().slice(0, 500);
   let tail = (storyTail || "").toString().slice(-1500);
-  let bible = (bibleText || "").toString().slice(0, 5000);
+  let bible = (bibleText || "").toString();
   if(!bible.trim()) bible = "(No story bible set.)";
   if(!tail.trim()) tail = "(Story just started.)";
   // v2.2.0 dedicated French judge prompt (JSON keys/format identical; only the
@@ -228,7 +228,7 @@ async function evaluateFateForAction(actionText) {
   let storyTail = "";
   try { storyTail = (storySoFarEl?.value || "").slice(-1500); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let bibleText = "";
-  try { bibleText = (getCombinedStoryBibleText() || "").slice(0, 5000); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
+  try { bibleText = getCombinedStoryBibleText(false, {action: actionText, max: 9000}) || ""; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let diffVal = "";
   try { diffVal = difficultyModeEl?.value || ""; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let effects = [];

@@ -81,16 +81,18 @@ function getSimCrewReadingPart(passage) {
   let sim = getLifeSim(), out = [], shape = [], needs = sim.needs.filter(n => n.npc), groups = sim.customFamilies.filter(f => !f.all && sim.customTraits.some(t => t.family === f.id));
   if(!sim.npcSkills.length && !needs.length && !groups.length) return null;
   let who = getSimPeopleIn(passage).filter(n => { let g = getSimProfileGaps(sim, n); return g.skills.length || g.needs.length || g.groups.length; }).slice(0, 6).map(n => literal(n.name));
-  out.push(simT(`- "profiles" : pour ${who.length ? who.join(", ") + " et " : ""}chaque personne NOUVELLE des Personnages, ce qui découle de son âge, son métier, son passé (sans "quote" ; la plupart des gens sont ordinaires).`, `- "profiles": for ${who.length ? who.join(", ") + " and " : ""}each NEW person of the Cast, what follows from their age, job and past (no "quote"; most people are ordinary).`)
-    + (sim.npcSkills.length ? simT(` "levels" : niveau dans chaque compétence, -1 aucune, 0 découverte, 1 bases, 2 correct, 3 solide, 4 maîtrise, 5 excellence : `, ` "levels": level in each skill, -1 none, 0 discovery, 1 basics, 2 fair, 3 solid, 4 mastery, 5 excellence: `) + sim.npcSkills.map(s => `${s.id} = ${literal(s.name)}`).join(" ; ") + "." : "")
-    + (needs.length ? simT(` "night" : true si cette personne dort le jour et vit la nuit. "without" : besoins que sa nature exclut, parmi `, ` "night": true if they sleep by day and live by night. "without": needs their nature excludes, among `) + needs.map(n => `${n.id} = ${literal(n.name)}`).join(" ; ") + "." : "")
-    + (groups.length ? simT(` "groups" : les catégories auxquelles elle appartient, sinon [] : `, ` "groups": the categories they belong to, else []: `) + groups.map(f => `${f.id} = ${literal(f.about || f.name)}`).join(" ; ") + "." : ""));
-  shape.push(`"profiles":[{"who":"…"${sim.npcSkills.length ? `,"levels":{"${sim.npcSkills[0].id}":1}` : ""}${needs.length ? `,"night":false,"without":[]` : ""}${groups.length ? `,"groups":[]` : ""}}]`);
+  if(who.length || mayBringSomeoneNew(passage)) {
+    out.push(simT(`- "profiles" : pour ${who.length ? who.join(", ") + " et " : ""}chaque personne NOUVELLE des Personnages, ce qui découle de son âge, son métier, son passé (sans "quote" ; la plupart des gens sont ordinaires).`, `- "profiles": for ${who.length ? who.join(", ") + " and " : ""}each NEW person of the Cast, what follows from their age, job and past (no "quote"; most people are ordinary).`)
+      + (sim.npcSkills.length ? simT(` "levels" : niveau dans chaque compétence, -1 aucune, 0 découverte, 1 bases, 2 correct, 3 solide, 4 maîtrise, 5 excellence : `, ` "levels": level in each skill, -1 none, 0 discovery, 1 basics, 2 fair, 3 solid, 4 mastery, 5 excellence: `) + sim.npcSkills.map(s => `${s.id} = ${literal(s.name)}`).join(" ; ") + "." : "")
+      + (needs.length ? simT(` "night" : true si cette personne dort le jour et vit la nuit. "without" : besoins que sa nature exclut, parmi `, ` "night": true if they sleep by day and live by night. "without": needs their nature excludes, among `) + needs.map(n => `${n.id} = ${literal(n.name)}`).join(" ; ") + "." : "")
+      + (groups.length ? simT(` "groups" : les catégories auxquelles elle appartient, sinon [] : `, ` "groups": the categories they belong to, else []: `) + groups.map(f => `${f.id} = ${literal(f.about || f.name)}`).join(" ; ") + "." : ""));
+    shape.push(`"profiles":[{"who":"…"${sim.npcSkills.length ? `,"levels":{"${sim.npcSkills[0].id}":1}` : ""}${needs.length ? `,"night":false,"without":[]` : ""}${groups.length ? `,"groups":[]` : ""}}]`);
+  }
   if(needs.length) {
     out.push(simT(`- "states" : seulement si le passage MONTRE l'état d'une autre personne que le héros, ou qu'elle vient de combler ou d'épuiser un besoin : "need" parmi ${needs.map(n => `${n.id} (${literal(n.name)})`).join(", ")} ; "level" 0 au plus bas (épuisée, affamée…), 1 faible, 2 moyen, 3 bon, 4 comblé.`, `- "states": only if the passage SHOWS the state of someone other than the hero, or they have just filled or drained a need: "need" among ${needs.map(n => `${n.id} (${literal(n.name)})`).join(", ")}; "level" 0 at its lowest (exhausted, starving…), 1 low, 2 medium, 3 good, 4 filled.`));
     shape.push(`"states":[{"who":"…","need":"${needs[0].id}","level":1,"quote":"…"}]`);
   }
-  return {text: out.join("\n"), shape: shape.join(",")};
+  return out.length ? {text: out.join("\n"), shape: shape.join(",")} : null;
 }
 
 // After the pages are up to date, so that new people have their sheet. Returns true when a trait was drawn.

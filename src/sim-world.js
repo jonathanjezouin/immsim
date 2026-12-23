@@ -221,7 +221,7 @@ function canSimThreadBeBorn(sim) { return !sim.threadsOff && getSimActiveThreads
 
 function buildSimWorldPrompt(sim, storyText, t) {
   let fr = getUiLanguage() === "fr", out = [], data = getNotebookDataForScope("bible"), people = Object.values(sim.npcs).filter(n => !n.away);
-  let ask = people.filter(n => !n.goal).slice(0, 6), threads = sim.threadsOff ? [] : getSimActiveThreads(sim), birth = canSimThreadBeBorn(sim), pages = hideSimGuesses(getCombinedStoryBibleText() || "").slice(0, 6000);
+  let ask = people.filter(n => !n.goal).slice(0, 6), threads = sim.threadsOff ? [] : getSimActiveThreads(sim), birth = canSimThreadBeBorn(sim), pages = hideSimGuesses(getCombinedStoryBibleText(false, {max: 7500}) || "");
   out.push(fr ? "Tu prépares EN COULISSES la suite d'un jeu de rôle textuel : ce que les autres personnages veulent et font, jamais ce que fait le héros. Le joueur ne lira pas ta réponse. Tu ne racontes pas : tu notes des intentions courtes et concrètes." : "You prepare BACKSTAGE what comes next in a text role-playing game: what the other characters want and do, never what the hero does. The player will not read your answer. You do not narrate: you note short, concrete intentions.");
   out.push((fr ? "PRÉSENTATION (ce que le joueur veut vivre) : " : "OVERVIEW (what the player wants to live): ") + `"""${(window.storyOverviewEl?.value || "").trim().slice(0, 2500) || "—"}"""`);
   out.push((fr ? "PAGES DE L'HISTOIRE : " : "STORY PAGES: ") + `"""${pages}"""`);

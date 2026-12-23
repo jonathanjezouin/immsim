@@ -415,15 +415,17 @@ async function generateBibleSection(options) {
 }
 
 //  Helper function to build the combined story bible text
-function getCombinedStoryBibleText(prompt) {
+// Written for a prompt: shortened to what the scene needs (src/prompt-size.js).
+// action: what the player is about to do. max: chars at most, shared between the pages.
+function getCombinedStoryBibleText(prompt, {action = "", max = 0} = {}) {
 
   const order = getBibleSectionTitles();
   let sortedTabs = getSortedBibleTabs(getNotebookDataForScope("bible"));
 
   // Map content by title (not position), so missing tabs can't mislabel other sections.
-  const contentByTitle = {};
-  for (let t of (sortedTabs || [])) contentByTitle[t.title] = hideSimGuesses(localizeBibleText(t.content)).trim();
-  const sectionContents = order.map(title => contentByTitle[title] || "");
+  const contentByTitle = {}, scene = prompt === true ? "" : getBriefScene(action);
+  for (let t of (sortedTabs || [])) contentByTitle[t.title] = hideSimGuesses(localizeBibleText(getBriefBiblePage(t.title, t.content, scene))).trim();
+  const sectionContents = fitBriefPages(order.map(title => contentByTitle[title] || ""), max);
 
    // If prompt=true, return array of objects with boolean + data (v2.3.0: the
    // old `marker` field is gone — sections track updates via bibleCursors).

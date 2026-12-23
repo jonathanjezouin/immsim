@@ -375,7 +375,7 @@ function getSimReadingPart(titles, passage) {
   if(titles.includes("<Life>")) {
     out.push((fr ? `- "activity" : l'activité principale, une de ` : `- "activity": the main activity, one of `) + Object.keys(SIM_MINUTES).join(", ") + ".");
     shape.push(`"activity":"talk"`);
-    out.push((fr ? `- "feelings" : 0 à 2 moments qui touchent vraiment LE HÉROS. "kind" parmi : ` : `- "feelings": 0 to 2 moments that really affect THE HERO. "kind" among: `) + SIM_FEELINGS.map(f => fr ? `${f.id} (${f.fr})` : f.id).join(", ") + (fr ? `. "size" 1 léger, 2 net, 3 bouleversant. "why" : la cause en 2 à 6 mots, sans jugement.` : `. "size" 1 slight, 2 clear, 3 overwhelming. "why": the cause in 2 to 6 words, no judgement.`));
+    out.push((fr ? `- "feelings" : 0 à 2 moments qui touchent vraiment LE HÉROS. "kind" parmi : ` : `- "feelings": 0 to 2 moments that really affect THE HERO. "kind" among: `) + SIM_FEELINGS.map(f => f.id).join(", ") + (fr ? `. "size" 1 léger, 2 net, 3 bouleversant. "why" : la cause en 2 à 6 mots, sans jugement.` : `. "size" 1 slight, 2 clear, 3 overwhelming. "why": the cause in 2 to 6 words, no judgement.`));
     shape.push(`"feelings":[{"kind":"joy","size":1,"why":"…","quote":"…"}]`);
     let acts = sim.needs.filter(n => n.refill !== "sleep");
     if(acts.length) {
@@ -393,7 +393,7 @@ function getSimReadingPart(titles, passage) {
       shape.push(`"projects":[{"id":"${projects[0].id}","quote":"…"}]`);
     }
     let skills = getSimSkillsReadingPart();
-    for(let part of [skills, getSimBodyReadingPart(), getSimWearReadingPart(getNotebookDataForScope("bible")), getSimPlacesReadingPart(getNotebookDataForScope("bible")), getSimSceneReadingPart()]) if(part) { out.push(part.text); if(part.shape) shape.push(part.shape); }
+    for(let part of [skills, getSimBodyReadingPart(), getSimWearReadingPart(getNotebookDataForScope("bible"), passage), getSimPlacesReadingPart(getNotebookDataForScope("bible")), getSimSceneReadingPart()]) if(part) { out.push(part.text); if(part.shape) shape.push(part.shape); }
     if(sim.struggles.length) {
       out.push((fr ? `- "struggles" : le héros agit contre son penchant ("dir":1) ou y cède ("dir":-1) : ` : `- "struggles": the hero acts against the tendency ("dir":1) or gives in to it ("dir":-1): `) + sim.struggles.map(s => `${s.from} = ${simTraitName(s.from)} (${simTraitDef(s.from)}) → ${simTraitName(s.to)}`).join(" ; "));
       shape.push(`"struggles":[{"id":"${sim.struggles[0].from}","dir":1,"quote":"…"}]`);
@@ -419,9 +419,12 @@ function getSimReadingPart(titles, passage) {
   let crew = titles.includes("<Life>") && getSimCrewReadingPart(passage);
   if(crew) { out.push(crew.text); shape.push(crew.shape); }
   if(titles.includes("<Cast>")) {
-    out.push((fr ? `- "people" : pour chaque personne NOUVELLE ajoutée aux Personnages : "gender" f, m ou x ; "close" 0 inconnue, 1 connaissance, 2 amie, 3 intime ; "shown" : au plus 1 trait clairement montré ; "not" : traits que la scène contredit. Identifiants : ` : `- "people": for each NEW person added to Cast: "gender" f, m or x; "close" 0 stranger, 1 acquaintance, 2 friend, 3 intimate; "shown": at most 1 trait clearly shown; "not": traits the scene contradicts. Ids: `) + getSimTraits().map(t => t.custom ? `${t.id} (${literal(t.frM)})` : t.id).join(", ")
+    // The long list of traits is only useful when someone may appear.
+    let ids = mayBringSomeoneNew(passage) && getSimTraits().map(t => t.custom ? `${t.id} (${literal(t.frM)})` : t.id).join(", ");
+    out.push((fr ? `- "people" : pour chaque personne NOUVELLE ajoutée aux Personnages : "gender" f, m ou x ; "close" 0 inconnue, 1 connaissance, 2 amie, 3 intime` : `- "people": for each NEW person added to Cast: "gender" f, m or x; "close" 0 stranger, 1 acquaintance, 2 friend, 3 intimate`)
+      + (ids ? (fr ? ` ; "shown" : au plus 1 trait clairement montré ; "not" : traits que la scène contredit. Identifiants : ` : `; "shown": at most 1 trait clearly shown; "not": traits the scene contradicts. Ids: `) + ids : "")
       + (fr ? ". Ajoute une personne seulement si elle a un nom ou un rôle durable, pas un figurant." : ". Add a person only if they have a name or a lasting role, not an extra."));
-    shape.push(`"people":[{"name":"…","gender":"f","close":0,"shown":[],"not":[],"quote":"…"}]`);
+    shape.push(`"people":[{"name":"…","gender":"f","close":0,${ids ? `"shown":[],"not":[],` : ""}"quote":"…"}]`);
   }
   let words = getSimUnknownOwnTraits(sim, getNotebookDataForScope("bible"));
   if(words.length) {
