@@ -90,6 +90,8 @@ constants and the prompt lists) are undefined there — they only exist as
   `src/core.js`): copies the `main.pjs` names listed above from `root`
   onto `window`, so the existing bare calls throughout `src/` work
   unchanged. Idempotent and quiet if `root` is not ready yet.
+  A new `main.pjs` name used in `src/` must be added to its list:
+  `tests/pjs-bridge.test.js` fails otherwise.
 - **Editor creation is now failure-proof**: a theme/rules error can no
   longer stop it; a plain textarea is guaranteed as fallback and the
   placeholder is always replaced.
