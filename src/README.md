@@ -1,9 +1,34 @@
 # Purple's RPG Stories — project notes
 
-Open-world text RPG generator. `main.pjs` holds lists, prompt builders, all
-game logic (transparent Fate d20 judging, Story Bible auto-update, Life
-clock+HUD, multi-story KV persistence). `index.html` holds the UI; both talk
-via bare element-id globals in classic scripts / `root.*` in pjs.
+Open-world text RPG generator for Perchance.
+
+## Where things are
+
+`main.pjs` holds only the settings, the Perchance plugins and the **prompts**.
+`index.html` holds the UI and loads the code below, in this order. These are
+plain scripts: functions are global, and can use the plugins and prompts of
+`main.pjs` by bare name. **All of these files must be uploaded together.**
+
+| File in `src/` | Content |
+|---|---|
+| `pftexteditor.bundle.js` | vendored text editor |
+| `i18n.js` | interface texts, English / French |
+| `bible-lang.js` | bible labels, dates and keywords in both languages |
+| `core.js` | language, error reporting, small helpers |
+| `fate.js` | Fate d20 |
+| `story-drive.js` | hidden 10-step thread |
+| `storage.js` | story data format, saving, switching stories |
+| `generation.js` | continue, regenerate, stop, suggestions, ratings |
+| `summaries.js` | background summaries of long stories |
+| `bible.js` | Story Bible logic, AI updates and their section formats |
+| `bible-panel.js` | Story Bible panel, tabs, editor |
+| `life.js` | life clock and HUD, prompts derived from the bible |
+| `import-export.js` | loading a story, import, export, shared links |
+| `media-theme.js` | music, backgrounds, colours, settings window |
+
+A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
+read the page element instead. Older notes below may say "in `main.pjs`" for
+code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
 ## UI language — English (default) / Français (post-v1.9.0)
 

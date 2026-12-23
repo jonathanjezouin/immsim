@@ -1,6 +1,6 @@
 const test = require("node:test"), assert = require("node:assert");
 const B = require("../src/bible-lang.js");
-const { loadApp, read } = require("./load-pjs.js");
+const { loadApp, read } = require("./load-app.js");
 const at = (...a) => new Date(...a).getTime();
 const ENGLISH_WORDS = /\b(Clock|Weather|Schedule|Today|Duties|Money|Needs|Status|Becoming|Tastes|Pull|Energy|Food|Hygiene|until|due|overdue|none|Not discovered|Wearing|Stored|Done|Open|Name|Look|Where|Now)\b/;
 
@@ -72,7 +72,7 @@ test("French mode: nothing sent to the AI about the bible asks for English", () 
 });
 test("every [call()] inside the French updater prompt exists", () => {
   const src = read("main.pjs"), app = loadApp();
-  const block = src.slice(src.indexOf("bibleAutoUpdatePromptFr //"), src.indexOf("getBibleAutoUpdatePrompt() =>"));
+  const block = src.slice(src.indexOf("bibleAutoUpdatePromptFr //"), src.indexOf("runObserver"));
   for (const m of block.matchAll(/\[([\p{L}\d_$]+)\(/gu)) assert.equal(typeof app[m[1]], "function", m[1]);
 });
 test("opening a story: old French bible is converted, English one is untouched", () => {
