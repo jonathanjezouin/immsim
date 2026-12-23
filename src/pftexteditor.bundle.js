@@ -7,6 +7,11 @@
 // take generators.pftexteditor.code, replace the `$output(opts) =>` header with
 // `function pftexteditorOutput(opts) {`, replace `getCodemirror6Imports() =>` with
 // `function getCodemirror6Imports() {`, close both functions, append the window export line below.
+// Local patch (v2.3.0): the caret observer's getObservation() below guards
+// against coordsAtPos() returning null (caret inside a display:none or
+// otherwise unmeasured range) and a missing first .cm-line. Unguarded, that
+// threw inside a MutationObserver when clicking empty/hidden lines at the
+// top of the story editor ("Script error." in the console).
 function pftexteditorOutput(opts) {
   delete window.EditContext; // <-- until this is fixed: https://issues.chromium.org/issues/371791303
   
@@ -590,12 +595,20 @@ function pftexteditorOutput(opts) {
     let caretObserveCallbacks = [];
     function addCaretObservers() {
       function getObservation() {
-        let caretCoords = editorView.coordsAtPos(editorView.state.selection.main.head, editorView.state.selection.main.assoc);
+        // v2.3.0 local patch: coordsAtPos can return null (or throw) for a
+        // caret in a hidden/unmeasured range; never let that escape into the
+        // caret MutationObserver below as an uncaught error.
+        let caretCoords = null;
+        try { caretCoords = editorView.coordsAtPos(editorView.state.selection.main.head, editorView.state.selection.main.assoc); } catch(e) {}
         let scrollDOM = editorView.scrollDOM;
         let scrollDOMRect = scrollDOM.getBoundingClientRect();
 
         // hacky, but it'll do for now:
-        let caretHeight = Number(getComputedStyle(scrollDOM.querySelector(".cm-line")).fontSize.replace("px", ""))*1.13;
+        let firstLineEl = null;
+        try { firstLineEl = scrollDOM.querySelector(".cm-line"); } catch(e) {}
+        let caretHeight = 0;
+        try { if(firstLineEl) caretHeight = Number(getComputedStyle(firstLineEl).fontSize.replace("px", ""))*1.13; } catch(e) {}
+        if(!caretCoords) caretCoords = {left: scrollDOMRect.left, top: scrollDOMRect.top};
 
         const isVisible = document.hasFocus() && scrollDOM.contains(document.activeElement);
         return {
@@ -624,10 +637,10 @@ function pftexteditorOutput(opts) {
         }
       }
       
-      let caretMutationObserver = new MutationObserver(mutations => { 
+      let caretMutationObserver = new MutationObserver(mutations => {
         if(mutations.some(m => m.attributeName === "style")) {
           runCaretObserverCallbacks();
-          cachedCaretObservation = getObservation();
+          try { cachedCaretObservation = getObservation(); } catch(e) {}
         }
       });
       caretMutationObserver.observe(caretCtn, { attributes: true, attributeFilter: ['style', 'top', 'left'] });
