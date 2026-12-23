@@ -22,6 +22,8 @@
     "Tastes": "Goûts",
     "Inventory": "Inventaire",
     "Where": "Lieu",
+    "Body": "Corps",
+    "Marks": "Marques",
     "Skills": "Compétences",
     "Needs": "Besoins",
     "Status": "Statut",

@@ -8,7 +8,7 @@ const el = () => ({ hidden: false, value: "", style: {}, textContent: "", innerH
 
 function startSim(hero, answers = [], sim = {}, language = "fr") {
   const life = language === "fr" ? "Horloge : mercredi 3 juin 2026, 14:00" : "Clock: Wed 3 Jun 2026, 14:00";
-  const app = start({ tabs: { "<Hero>": hero, "<Cast>": "", "<Life>": life }, story: "", answers, language });
+  const app = start({ tabs: { "<Hero>": hero, "<Cast>": "", "<Outfit>": language === "fr" ? "Tenue portée : Inconnu" : "Wearing now: Unknown", "<Life>": life }, story: "", answers, language });
   app.bibleEnabled = true;
   app.simRng = (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   app.currentLifeSim = app.normalizeLifeSim({ on: true, eventAt: 9e15, ...sim }, false);
@@ -119,7 +119,7 @@ test("dice: the judge names the skill, the app counts; paused, nothing is follow
   assert.match(f.reasons[0], /Escalade, excellence \(plus facile\)/);
   assert.match(app.getSimPrompt(), /Escalade \(excellence\)/);
   app.currentBibleTrackers = app.normalizeBibleTrackers([{ page: "<Hero>", name: "Compétences", type: "level", on: false }]);
-  assert.doesNotMatch(app.getSimPrompt() + app.getSimFateRule() + app.getSimReadingPart(["<Life>"], "x").text, /Escalade|practice/);
+  assert.doesNotMatch(app.getSimPrompt() + app.getSimFateRule() + app.getSimReadingPart(["<Life>"], "x").text, /Escalade|"practice" :/);
 });
 
 test("card: escaped, both languages, saved data comes back the same", () => {

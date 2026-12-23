@@ -29,7 +29,7 @@ function setSimBlockLine(lines, from, to, label, value) {
     let known = canonicalBibleLabel(splitBibleLine(lines[k]).label);
     if(known === label) { i = k; break; }
     if(["Name", "Age / look", "Look", "Status"].includes(known) && label === "Traits") after = k;
-    if(label === "Skills" && known === "Traits") after = k;
+    if({Body: ["Name", "Age / look", "Traits"], Marks: ["Name", "Age / look", "Traits", "Body"], Skills: ["Traits", "Body", "Marks"]}[label]?.includes(known)) after = k;
     if(label === "Needs" && lines[k].trim()) after = k;
   }
   if(value === null) { if(i >= 0) lines.splice(i, 1); return i >= 0 ? to - 1 : to; }
@@ -100,6 +100,11 @@ function syncSimPages(data, hints) {
     let lines = hero.content.split("\n");
     let values = getSimHeroValues(hero.content);
     let to = setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own, sim.hero.traits, sim.hero.gender));
+    adoptSimBody(sim, lifeLineValue(hero.content, "Body"), now, isSimHeroMinor(data));
+    to = setSimBlockLine(lines, 0, lines.length, "Body", writeSimBodyLine(sim, now) || null);
+    adoptSimMarks(sim, lifeLineValue(hero.content, "Marks"), now);
+    to = setSimBlockLine(lines, 0, lines.length, "Marks", writeSimMarksLine(sim, now) || null);
+    to = lines.length;
     if(simSkillsOn()) {
       adoptSimSkills(sim, lifeLineValue(hero.content, "Skills"), now);
       to = setSimBlockLine(lines, 0, to, "Skills", writeSimSkillsLine(sim, now) || null);
@@ -144,7 +149,10 @@ function syncSimPagesByHand() {
 // overview and the first text; if it fails, a minimal page is used.
 async function ensureSimPages(storyText, isStale) {
   if(!storyText.trim()) return true;
-  for(let title of ["<Life>", "<Hero>"]) {
+  // Older stories: the clothes are read from the same point as the rest, not from further back.
+  if(!getBibleCursor("<Outfit>") && getBibleCursor("<Life>")) window.currentBibleCursors["<Outfit>"] = simClone(getBibleCursor("<Life>"));
+  for(let title of ["<Life>", "<Hero>", "<Outfit>"]) {
+    if(!getSimTab(getNotebookDataForScope("bible"), title)) continue;
     syncOpenBiblePage();
     let content = getSimTab(getNotebookDataForScope("bible"), title)?.content || "";
     if(title === "<Life>" ? parseLifeClock(content) : content.trim()) continue;
@@ -169,7 +177,7 @@ async function ensureSimPages(storyText, isStale) {
       day.setHours(8, 0, 0, 0);
       result = (getUiLanguage() === "fr" ? "Horloge : " : "Clock: ") + window.BibleLang.formatDate(day, getUiLanguage() === "fr") + (result ? "\n" + result : "");
     }
-    if(!result) result = simT("Nom : Inconnu", "Name: Unknown");
+    if(!result) result = title === "<Outfit>" ? simT("Tenue portée : Inconnu\n  Rangé : aucun", "Wearing now: Unknown\n  Stored: none") : simT("Nom : Inconnu", "Name: Unknown");
     tab.content = placeTrackerLines(result, title, getBibleTrackers());
     tab.lastEditedTime = Date.now();
     if(created) { advanceBibleCursorToEnd(title, storyText); addSimCreatedPage(data, title); }
@@ -186,7 +194,10 @@ function addSimCreatedPage(data, title) {
   if(title === "<Hero>") {
     let ids = sim.started || sim.heroPick.length ? [] : readSimTraitsLine(lifeLineValue(tab.content, "Traits")).sure.slice(0, 3);
     let skills = readSimSkillsLine(lifeLineValue(tab.content, "Skills")).filter(s => s.band >= 0).slice(0, 5);
+    let size = readSimBodyLine(lifeLineValue(tab.content, "Body")), marks = lifeLineValue(tab.content, "Marks");
     let lines = tab.content.split("\n").filter(l => !isSimOwnedLine(title, l));
+    if(size.height && size.weight) setSimBlockLine(lines, 0, lines.length, "Body", `${formatSimHeight(size.height)}, ${formatSimWeight(size.weight)}`);
+    if(readSimMarksLine(marks).length) setSimBlockLine(lines, 0, lines.length, "Marks", marks);
     if(skills.length) setSimBlockLine(lines, 0, lines.length, "Skills", skills.map(s => `${s.name} (${simSkillWord(s.band)})`).join(" ; "));
     if(ids.length) setSimBlockLine(lines, 0, lines.length, "Traits", ids.map(id => simTraitName(id)).join(" ; "));
     tab.content = lines.join("\n");
@@ -204,7 +215,7 @@ function addSimCreatedPage(data, title) {
 }
 
 // Pages always read with the simulation, whatever the auto-update boxes say.
-const SIM_PAGES = ["<Hero>", "<Cast>", "<Life>"];
+const SIM_PAGES = ["<Hero>", "<Cast>", "<Outfit>", "<Life>"];
 
 // ── Reading ──
 // Time never freezes: each kind of activity takes at least a few minutes.
@@ -256,7 +267,7 @@ function getSimReadingPart(titles, passage) {
       shape.push(`"projects":[{"id":"${projects[0].id}","quote":"…"}]`);
     }
     let skills = getSimSkillsReadingPart();
-    if(skills) { out.push(skills.text); shape.push(skills.shape); }
+    for(let part of [skills, getSimBodyReadingPart(), getSimWearReadingPart(getNotebookDataForScope("bible")), getSimSceneReadingPart()]) if(part) { out.push(part.text); shape.push(part.shape); }
     if(sim.struggles.length) {
       out.push((fr ? `- "struggles" : le héros agit contre son penchant ("dir":1) ou y cède ("dir":-1) : ` : `- "struggles": the hero acts against the tendency ("dir":1) or gives in to it ("dir":-1): `) + sim.struggles.map(s => `${s.from} = ${simTraitName(s.from)} (${simTraitDef(s.from)}) → ${simTraitName(s.to)}`).join(" ; "));
       shape.push(`"struggles":[{"id":"${sim.struggles[0].from}","dir":1,"quote":"…"}]`);
@@ -282,13 +293,13 @@ function getSimReadingPart(titles, passage) {
       + (fr ? ". Ajoute une personne seulement si elle a un nom ou un rôle durable, pas un figurant." : ". Add a person only if they have a name or a lasting role, not an extra."));
     shape.push(`"people":[{"name":"…","gender":"f","close":0,"shown":[],"not":[],"quote":"…"}]`);
   }
-  out.push(fr ? "- Les lignes Traits, Compétences et Besoins sont écrites par l'application : n'y touche pas. Dans Attirance / freins, note le symptôme (évite la salle quand il y a du monde), jamais la cause supposée." : "- The Traits, Skills and Needs lines are written by the app: never touch them. In Pull / friction, note the symptom (avoids the gym when it is crowded), never the supposed cause.");
+  out.push(fr ? "- Les lignes Traits, Corps, Marques, Compétences et Besoins sont écrites par l'application : n'y touche pas. Dans Attirance / freins, note le symptôme (évite la salle quand il y a du monde), jamais la cause supposée." : "- The Traits, Body, Marks, Skills and Needs lines are written by the app: never touch them. In Pull / friction, note the symptom (avoids the gym when it is crowded), never the supposed cause.");
   return {text: out.join("\n"), shape: `"sim":{${shape.join(",")}}`};
 }
 
 // The app owns these lines in simulation mode.
 function isSimOwnedLine(title, text) {
-  return simOn() && ["<Hero>", "<Cast>"].includes(title) && ["Traits", "Needs", ...(title === "<Hero>" ? ["Skills"] : [])].includes(canonicalBibleLabel(splitBibleLine(text).label));
+  return simOn() && ["<Hero>", "<Cast>"].includes(title) && ["Traits", "Needs", ...(title === "<Hero>" ? ["Skills", "Body", "Marks"] : [])].includes(canonicalBibleLabel(splitBibleLine(text).label));
 }
 
 // Identity change: one stage at a time. Returns true when the edit jumps further.
@@ -342,6 +353,12 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     for(let s of list(a.aims).slice(0, 2)) news.push(["aim", s.id, simAimStep(sim, s.id, s.size, s.quote, t)]);
     for(let p of list(a.projects)) news.push(["project", p.id, simProjectSession(sim, p.id, t)]);
     news.push(...applySimPractice(sim, list(a.practice), time, t));
+    news.push(...applySimBody(sim, a, list, time, t, isSimHeroMinor(data)));
+    applySimMarks(sim, list(a.marks), t);
+    if(a.scene) sim.scene = normalizeSimScene(a.scene);
+    applySimSheets(sim, a.sheets, data);
+    applySimLooks(sim, data, time.minutes - time.asleep, t);
+    sim.denied = (time.trades?.names || []).slice(0, 5);
     for(let s of list(a.struggles)) { let to = sim.struggles.find(x => x.from === s.id)?.to; news.push(["struggle", to, simStruggleStep(sim, s.id, Number(s.dir) || 0, t)]); }
     for(let c of list(a.trust)) simTrustChange(sim, c.who, c.change, t);
     for(let s of list(a.signs)) {
@@ -363,6 +380,7 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     let why = getSimTopCauses(sim, time.start + time.minutes * 60000).find(c => Math.sign(c.d) === Math.sign(moved))?.w;
     said.push((moved < 0 ? simT("Ton moral chute", "Your mood drops") : simT("Ton moral remonte", "Your mood lifts")) + (why ? simT(" : ", ": ") + why : "") + ".");
   }
+  said.push(...(time.trades?.refused || []).slice(0, 3));
   if(said.length) showStoryDriveNotice(said.join("\n"));
 }
 
@@ -372,6 +390,7 @@ function describeSimNews(news) {
     if(kind === "hero") return sure ? simT(`Tu le sais maintenant : ${name}. L'assumer ou lutter ? Vois ta carte.`, `Now you know: ${name}. Accept it or fight it? See your card.`) : simT(`Tu te découvres peut-être : ${name} ?`, `You may be discovering in yourself: ${name}?`);
     if(kind === "npc") return sure ? simT(`${who} : tu en es sûr, ${name}.`, `${who}: you are sure, ${name}.`) : simT(`${who} : ${name} ?`, `${who}: ${name}?`);
     if(kind === "bond") return simT(`Un rapport particulier avec ${getLifeSim().needs.find(n => n.id === what.need)?.name} ${sure ? "est clair" : "se dessine"}.`, `A special relation with ${getLifeSim().needs.find(n => n.id === what.need)?.name} ${sure ? "is clear" : "is showing"}.`);
+    if(kind === "body") return simT(`Ton corps change : ${what}.`, `Your body changes: ${what}.`);
     if(kind === "skill") return state === "new" ? simT(`Nouvelle compétence : ${what}.`, `New skill: ${what}.`) : simT(`${what} : tu progresses (${state}).`, `${what}: you are improving (${state}).`);
     if(kind === "project") return simT(`Projet : ${state === "done" ? "accompli !" : "un palier est franchi."}`, `Project: ${state === "done" ? "accomplished!" : "a stage is reached."}`);
     if(kind === "struggle") return state === "done" ? simT(`Tu as changé : ${name}.`, `You have changed: ${name}.`) : simT("Ton combat contre toi-même avance ou recule d'un cran.", "Your struggle with yourself moves one step.");
@@ -398,7 +417,7 @@ function getSimPrompt() {
   let sim = getLifeSim(), fr = getUiLanguage() === "fr", out = [], fate = window.lastFate?.sim || null;
   let data = getNotebookDataForScope("bible"), values = getSimHeroValues(getSimTab(data, "<Hero>")?.content);
   let join = l => l.map(x => literal(x)).join(" ; ");
-  out.push(fr ? "# SIMULATION — ces règles priment sur les conseils précédents. Tout ce qui suit est SECRET : montre-le par des actes et des sensations, ne le nomme jamais, ne cite aucun chiffre." : "# SIMULATION — these rules override the advice above. All of this is SECRET: show it through acts and sensations, never name it, never quote a number.");
+  out.push(fr ? "# SIMULATION — ces règles priment sur les conseils précédents. Tout ce qui suit est SECRET : montre-le par des actes et des sensations, ne le nomme jamais, ne cite aucun chiffre, sauf un prix." : "# SIMULATION — these rules override the advice above. All of this is SECRET: show it through acts and sensations, never name it, never quote a number, except a price.");
   out.push(fr ? "- Le monde ne cherche pas à plaire au joueur. Ce qu'il écrit est une INTENTION : si son action contient aussi le résultat ou la réaction de quelqu'un, ignore cette partie et raconte ce qui arrive vraiment. Rien ne s'obtient sans effort, délai ou contrepartie ; aucun sauvetage, compliment ou hasard heureux gratuit. Reste juste : la dureté vient du quotidien crédible, pas d'une avalanche de malheurs."
     : "- The world does not try to please the player. What they write is an INTENTION: if the action also contains its result or someone's reaction, ignore that part and tell what really happens. Nothing comes without effort, delay or trade-off; no free rescue, praise or lucky chance. Stay fair: hardship comes from credible daily life, not from an avalanche of misfortunes.");
   let length = typeof storyWritingLengthEl !== "undefined" ? storyWritingLengthEl.value : "";
@@ -417,6 +436,7 @@ function getSimPrompt() {
   for(let s of sim.struggles) out.push((fr ? "- Le héros essaie de changer : de " : "- The hero is trying to change: from ") + `${simTraitName(s.from)} → ${simTraitName(s.to)} (${simT(...SIM_STAGES[s.stage])})` + (fr ? ". Rechutes et maladresses sont normales, surtout sous stress." : ". Relapses and clumsiness are normal, above all under stress."));
   let skills = getSimSkillsPrompt();
   if(skills) out.push(skills);
+  for(let part of [getSimBodyPrompt(isSimHeroMinor(data)), getSimFreePrompt()]) if(part) out.push(part);
   let tail = (window.storySoFarEl?.value || "").slice(-2500);
   let people = getSimPeopleIn(tail).slice(0, 5);
   if(people.length) {
@@ -427,12 +447,14 @@ function getSimPrompt() {
       out.push(`  - ${literal(n.name)} (${simT("envers le héros", "toward the hero")} : ${getSimTrustWord(n.trust).toLowerCase()}) : ${shown}` + (hides ? simT(`. FAÇADE : paraît l'inverse de sa vraie nature (${simTraitDef(hides)}) — il ou elle affiche : ${simTraitDef(front.id)} ; de rares détails sonnent faux`, `. FRONT: seems the opposite of their true nature (${simTraitDef(hides)}) — displays: ${simTraitDef(front.id)}; rare details ring false`) : "") + ".");
     }
   }
+  out.push(getSimWearPrompt(people));
   let event = SIM_EVENTS.find(e => e.id === sim.event);
   if(event) out.push((fr ? "- IMPRÉVU décidé par l'application, à faire survenir maintenant, adapté à cet univers et à ce moment, sans le résoudre : " : "- UNPLANNED EVENT decided by the app, to happen now, adapted to this world and moment, without resolving it: ") + simT(event.fr, event.en) + ".");
   if(fate) {
     if(fate.choice === "force") out.push(fr ? "- Le héros se FORCE à agir alors qu'il n'en a plus la force : montre ce que cela lui coûte." : "- The hero FORCES themselves though they have no strength left: show what it costs.");
     else if(fate.choice === "half") out.push(fr ? "- Le héros agit sans conviction, à moitié : gestes bâclés, attention qui fuit." : "- The hero acts half-heartedly: sloppy gestures, wandering attention.");
     else if(fate.tier >= 2) out.push(fr ? "- Cette action coûte vraiment au héros : montre-le brièvement." : "- This action really costs the hero: show it briefly.");
+    if(fate.blocked) out.push((fr ? "- IMPOSSIBLE, à montrer comme un obstacle concret, sans solution offerte : " : "- IMPOSSIBLE, to be shown as a concrete obstacle, with no solution offered: ") + literal(fate.blocked));
     if(fate.refused) out.push((fr ? "- REFUS certain : " : "- Certain REFUSAL: ") + literal(fate.refused) + (fr ? " n'accorde pas ce qui est demandé, à sa manière et pour ses raisons. Pas de revirement dans ce passage." : " does not grant what is asked, in their own way and for their own reasons. No change of heart in this passage."));
   }
   out.push(fr ? "- Respecte strictement le verdict des dés et les coûts ci-dessus : ne les adoucis pas." : "- Strictly respect the dice verdict and the costs above: do not soften them.");
@@ -448,8 +470,8 @@ function getSimBecomingRules(section, created) {
   let known = simT("Traits : seulement si l'histoire ou la présentation l'établit clairement, ", "Traits: only if the story or overview clearly establishes it, ");
   let names = simT(" parmi exactement : ", " among exactly: ") + SIM_TRAITS.filter(t => t.family !== "drive").map(t => simTraitName(t.id, "m")).join(", ") + simT(". Sinon, omets la ligne Traits.", ". Else omit the Traits line.");
   if(section === "<Cast>") return created ? simT("PERSONNES : ", "PEOPLE: ") + "\n- " + known + simT("1 trait par personne au plus,", "1 trait per person at most,") + names : "";
-  return simT(`ÉVOLUTION DU HÉROS :\n- Format court « direction — étape ; qui le sait ». Étapes, dans l'ordre, une seule à la fois : ${SIM_STAGES.map(s => s[0]).join(" / ")} (ou en partance / abandonné). Ajoute cette ligne seulement pour un changement répété et montré ; une intention reste « curieux ».` + (created ? "\n- " + known + "3 au plus," + names + `\n- Compétences : 5 au plus, seulement ce que la présentation ou l'histoire établit, sur une ligne : « Compétences : Piano (solide) ; Cuisine (bases) ». Niveaux : ${SIM_SKILL_BANDS.map(b => b.fr).join(", ")}. Sinon, omets la ligne.` : ""),
-    `THE HERO'S CHANGE:\n- Short format "direction — stage; who knows". Stages, in order, one at a time: ${SIM_STAGES.map(s => s[1]).join(" / ")} (or leaving / given up). Add this line only for a repeated, shown change; an intention remains "curious".` + (created ? "\n- " + known + "3 at most," + names + `\n- Skills: 5 at most, only what the overview or story establishes, on one line: "Skills: Piano (solid); Cooking (basics)". Levels: ${SIM_SKILL_BANDS.map(b => b.en).join(", ")}. Else omit the line.` : ""));
+  return simT(`ÉVOLUTION DU HÉROS :\n- Format court « direction — étape ; qui le sait ». Étapes, dans l'ordre, une seule à la fois : ${SIM_STAGES.map(s => s[0]).join(" / ")} (ou en partance / abandonné). Ajoute cette ligne seulement pour un changement répété et montré ; une intention reste « curieux ».` + (created ? "\n- " + known + "3 au plus," + names + `\n- Compétences : 5 au plus, seulement ce que la présentation ou l'histoire établit, sur une ligne : « Compétences : Piano (solide) ; Cuisine (bases) ». Niveaux : ${SIM_SKILL_BANDS.map(b => b.fr).join(", ")}. Sinon, omets la ligne.\n- Corps : « Corps : 1 m 70, 65 kg », estimation plausible selon la présentation (héros non humain compris). Marques (tatouage, piercing, cicatrice, coiffure) : « Marques : tatouage de serpent (bras gauche) », seulement si c'est établi.` : ""),
+    `THE HERO'S CHANGE:\n- Short format "direction — stage; who knows". Stages, in order, one at a time: ${SIM_STAGES.map(s => s[1]).join(" / ")} (or leaving / given up). Add this line only for a repeated, shown change; an intention remains "curious".` + (created ? "\n- " + known + "3 at most," + names + `\n- Skills: 5 at most, only what the overview or story establishes, on one line: "Skills: Piano (solid); Cooking (basics)". Levels: ${SIM_SKILL_BANDS.map(b => b.en).join(", ")}. Else omit the line.\n- Body: "Body: 170 cm, 65 kg", a plausible estimate from the overview (also for a hero who is not human). Marks (tattoo, piercing, scar, hair): "Marks: snake tattoo (left arm)", only if established.` : ""));
 }
 
 // "?" and guesses are the player's view: the other prompts do not need them.
@@ -464,7 +486,7 @@ function getSimFateRule() {
   if(!simOn()) return "";
   let fr = getUiLanguage() === "fr", people = Object.values(getLifeSim().npcs).filter(n => !n.away).map(n => sanitizeFateText(n.name, 40)).slice(0, 20).join(", ");
   return (fr ? `- SIMULATION : l'action est une INTENTION. Si le joueur écrit aussi son résultat (« et elle accepte »), ignore ce résultat et juge la tentative. Ne compte pas la faim, la fatigue, le moral ni les relations dans modifier : l'application s'en charge. Ajoute TOUJOURS au JSON : "effort" (0 agréable ou anodin, 1 petite corvée, 2 pénible, 3 très dur), "nature" (${SIM_NATURES.join(", ")} ; restraint = se retenir d'une envie), "target" (personne à qui le héros demande quelque chose, parmi : ${people || "aucune"} ; sinon ""), "ask" (${SIM_ASKS.join(", ")}), "size" (1 petite demande, 2 vraie faveur, 3 énorme).`
-    : `- SIMULATION: the action is an INTENTION. If the player also writes its result ("and she accepts"), ignore that result and judge the attempt. Do not count hunger, tiredness, mood or relations in modifier: the app does. ALWAYS add to the JSON: "effort" (0 pleasant or trivial, 1 small chore, 2 hard, 3 very hard), "nature" (${SIM_NATURES.join(", ")}; restraint = holding back an urge), "target" (person the hero asks something of, among: ${people || "none"}; else ""), "ask" (${SIM_ASKS.join(", ")}), "size" (1 small request, 2 real favour, 3 huge).`) + getSimSkillsFateRule();
+    : `- SIMULATION: the action is an INTENTION. If the player also writes its result ("and she accepts"), ignore that result and judge the attempt. Do not count hunger, tiredness, mood or relations in modifier: the app does. ALWAYS add to the JSON: "effort" (0 pleasant or trivial, 1 small chore, 2 hard, 3 very hard), "nature" (${SIM_NATURES.join(", ")}; restraint = holding back an urge), "target" (person the hero asks something of, among: ${people || "none"}; else ""), "ask" (${SIM_ASKS.join(", ")}), "size" (1 small request, 2 real favour, 3 huge).`) + getSimSkillsFateRule() + getSimFreeFateRule(getNotebookDataForScope("bible"));
 }
 
 // Changes the judged action by what the hero is and feels. May ask the player. Returns null if they give up.
@@ -472,7 +494,13 @@ async function applySimToFate(parsed) {
   let sim = getLifeSim(), data = getNotebookDataForScope("bible"), now = getSimNow(data);
   simPayPending(sim, now); // an earlier action whose scene was never read
   let v = simVerdict(sim, parsed.sim, getSimHeroValues(getSimTab(data, "<Hero>")?.content), now);
-  let choice = "", mood = 0;
+  let free = getSimFreeVerdict(sim, parsed.sim, data, now), choice = "", mood = 0;
+  if(free.blocked) { // the body or the purse decides: nothing is spent
+    sim.pending = null;
+    return {...parsed, needsRoll: false, autoOutcome: "fail", modifier: 0, reasons: [], reason: free.blocked, sim: {feeling: "", tier: 0, choice: "", refused: "", blocked: free.blocked, pending: null}};
+  }
+  v.modifier += free.bonus;
+  v.reasons = [...v.reasons, ...free.reasons].slice(0, 4);
   if(parsed.autoOutcome !== "fail" && !v.refused && (v.short || v.tier === 3)) {
     choice = await askSimChoice(v);
     if(choice === "drop") return null;
@@ -535,7 +563,7 @@ function cancelSimAction() {
   requestSaveCurrentStory({immediate: true});
 }
 
-// ── Switching the mode ──
+// ── Older stories ──
 // "Énergie 80% ; fatigué" on an older page -> needs with the speeds they had.
 function convertOldSimNeeds(sim, content) {
   if(sim.needs.length) return;
@@ -560,24 +588,20 @@ function convertOldSimNeeds(sim, content) {
   return values;
 }
 
-function setSimEnabled(on) {
+// A story from before the simulation, or that had turned it off: its pages become sheets, once.
+function convertOldSimStory() {
   let sim = getLifeSim();
-  if(!!on === sim.on) return;
-  sim.on = !!on;
-  if(on) {
-    window.bibleEnabled = true;
-    if(typeof storyBibleSendToAiCheckBox !== "undefined") storyBibleSendToAiCheckBox.checked = true;
-    syncOpenBiblePage();
-    let data = getNotebookDataForScope("bible"), hero = getSimTab(data, "<Hero>");
-    let values = convertOldSimNeeds(sim, hero?.content);
-    if(values && sim.needs.length) hero.content = window.BibleLang.setLineValue(hero.content, "Needs", writeSimNeedValues(sim, values));
-    // Older stories without automatic reading: start from here, do not read everything again.
-    for(let title of SIM_PAGES) if(!getBibleCursor(title) && (getSimTab(data, title)?.content || "").trim()) advanceBibleCursorToEnd(title, storySoFarEl.value);
-    setNotebookDataForScope("bible", data);
-    if((storySoFarEl.value || "").trim()) syncSimPagesByHand();
-  }
+  if(!sim.legacy) return;
+  sim.legacy = false;
+  sim.on = true;
+  let data = getNotebookDataForScope("bible"), hero = getSimTab(data, "<Hero>");
+  let values = convertOldSimNeeds(sim, hero?.content);
+  if(values && sim.needs.length) hero.content = window.BibleLang.setLineValue(hero.content, "Needs", writeSimNeedValues(sim, values));
+  // Without automatic reading so far: start from here, do not read everything again.
+  for(let title of SIM_PAGES) if(!getBibleCursor(title) && (getSimTab(data, title)?.content || "").trim()) advanceBibleCursorToEnd(title, storySoFarEl.value);
+  setNotebookDataForScope("bible", data);
+  if((storySoFarEl.value || "").trim()) syncSimPagesByHand();
   rememberSimNeeds();
-  requestSaveCurrentStory({debounceMs: 400});
   updateLifeHud();
 }
 

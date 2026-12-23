@@ -12,14 +12,14 @@ const SIM_HERO = "Nom : Maya\n  Inventaire : couteau";
 const el = () => ({ hidden: false, disabled: false, value: "", style: {}, textContent: "", innerHTML: "", contains: () => false, scrollTop: 0, classList: { add() {}, remove() {}, toggle() {} }, querySelector: () => null });
 
 function startSim({ tabs, story = "", answers = [], sim = {}, language = "fr" }) {
-  const app = start({ tabs, story, answers, language });
+  const app = start({ tabs: { ...tabs, "<Outfit>": tabs["<Outfit>"] ?? (language === "fr" ? "Tenue portée : Inconnu" : "Wearing now: Unknown") }, story, answers, language });
   app.bibleEnabled = true;
   app.simRng = (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   app.currentLifeSim = app.normalizeLifeSim({ on: true, needs: [SANG], eventAt: 9e15, ...sim }, false);
   app.notices = [];
   app.showStoryDriveNotice = t => app.notices.push(t);
   app.whatHappensNextEl = el();
-  for (const n of ["difficultyModeEl", "fateStatusEl", "diceRollBtn", "generateBtn", "storyWritingLengthEl", "simHudEl", "simCardsEl", "simTextBtn", "simSettingsEl", "simSetupBtn", "notepadEditorCtn"]) app[n] = el();
+  for (const n of ["difficultyModeEl", "fateStatusEl", "diceRollBtn", "generateBtn", "storyWritingLengthEl", "simHudEl", "simCardsEl", "simTextBtn", "simSettingsEl", "simSetupBtn", "simSetupHintEl", "notepadEditorCtn"]) app[n] = el();
   app.sim = () => app.getLifeSim();
   return app;
 }
@@ -28,7 +28,7 @@ const TABS = () => ({ "<Hero>": SIM_HERO, "<Cast>": "", "<Life>": SIM_LIFE });
 test("catalogue: opposites agree, every id used elsewhere exists", () => {
   const app = loadApp();
   const { traits, feelings } = require("vm").runInContext("({traits: SIM_TRAITS, feelings: SIM_FEELINGS})", app);
-  assert.equal(traits.length, 48);
+  assert.equal(traits.length, 55);
   for (const t of traits) {
     if (t.opposite) assert.equal(app.simTrait(t.opposite).opposite, t.id, t.id);
     for (const k of Object.keys(t.bent)) assert.ok(require("vm").runInContext("SIM_NATURES", app).includes(k), k);
@@ -39,10 +39,13 @@ test("catalogue: opposites agree, every id used elsewhere exists", () => {
   for (const f of feelings) for (const k of Object.keys(f.traits)) assert.ok(app.simTrait(k), k);
 });
 
-test("a new story has the simulation, an older one keeps its behaviour; no need by default", () => {
+test("the simulation is always on, an older story is marked for conversion; no need by default", () => {
   const app = loadApp();
   assert.equal(app.normalizeStoryData({}).lifeSim.on, true);
-  assert.equal(app.normalizeStoryData({ storySoFar: "Il était." }).lifeSim.on, false);
+  const old = app.normalizeStoryData({ storySoFar: "Il était.", lifeSim: { on: false } }).lifeSim;
+  assert.ok(old.on && old.legacy);
+  assert.equal(app.normalizeStoryData({}).lifeSim.legacy, false);
+  assert.equal(app.normalizeStoryData({ storySoFar: "x", lifeSim: { on: true } }).lifeSim.legacy, false);
   assert.equal(app.normalizeStoryData({}).lifeSim.needs.length, 0);
   const saved = app.normalizeStoryData({ lifeSim: { on: true, needs: [SANG, { id: `x');alert(1)`, name: "A" }], hero: { traits: [{ id: "pride", state: "hidden" }, { id: "nope" }] } } });
   assert.equal(J(app.normalizeStoryData(JSON.parse(J(saved))).lifeSim), J(saved.lifeSim));
@@ -208,7 +211,7 @@ test("a long project pays at its stages, an illusion does not make happy", () =>
 });
 
 test("missing pages are created, a failed creation still gives a clock", async () => {
-  const app = startSim({ tabs: { "<Hero>": "", "<Cast>": "", "<Life>": "" }, answers: ["Météo : pluie", "Nom : Maya\n  Traits : Franchise ; gentille ; Prudence\n  Besoins : Énergie 80%\n  Lieu : gare", { time: { minutes: 5 }, sim: {} }] });
+  const app = startSim({ tabs: { "<Hero>": "", "<Cast>": "", "<Life>": "", "<Outfit>": "" }, answers: ["Météo : pluie", "Nom : Maya\n  Traits : Franchise ; gentille ; Prudence\n  Besoins : Énergie 80%\n  Lieu : gare", "Tenue portée :\n  manteau : usé", { time: { minutes: 5 }, sim: {} }] });
   await app.turn("Maya descend du train.");
   assert.match(app.page("<Life>"), /^Horloge : .*08:00\nMétéo : pluie$/);
   assert.match(app.page("<Hero>"), /Traits : Franc\/Franche ; Prudent\(e\) ; [^?]+ ; \? ; \?/);
@@ -229,17 +232,18 @@ test("clock buttons move the hero too, and survive a later cancellation", async 
   assert.ok(app.sim().mood < before, "the time of the buttons stays");
 });
 
-test("turning it on in an older story converts its needs and keeps its traits", () => {
-  const app = startSim({ tabs: { "<Hero>": HERO, "<Cast>": CAST, "<Life>": LIFE }, story: "x", sim: { on: false, needs: [] } });
+test("opening an older story converts its needs and keeps its traits", () => {
+  const app = startSim({ tabs: { "<Hero>": HERO, "<Cast>": CAST, "<Life>": LIFE }, story: "x", sim: { on: false, legacy: true, needs: [] } });
   assert.equal(app.getSimPrompt(), "");
-  app.setSimEnabled(true);
+  app.convertOldSimStory();
   assert.equal(J(app.sim().needs.map(n => n.name)), J(["Énergie", "Satiété", "Hygiène"]));
   assert.match(app.page("<Hero>"), /Besoins : Énergie 80% ; Satiété 40% ; Hygiène 70%/);
   assert.match(app.page("<Hero>"), /Traits : Courageuse ; \? ; \?/);
   assert.match(app.page("<Hero>"), /couteau/);
   assert.match(app.page("<Cast>"), /Traits : \?/);
-  app.setSimEnabled(false);
-  assert.equal(app.getSimPrompt(), "");
+  const page = app.page("<Hero>");
+  app.convertOldSimStory();
+  assert.equal(app.page("<Hero>"), page, "once");
 });
 
 test("cards: everything shown is escaped, secrets are hidden until revealed, both languages", async () => {

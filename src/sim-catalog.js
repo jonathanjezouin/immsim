@@ -26,6 +26,11 @@ const SIM_TRAITS = [
   ["optimism", "temper", "pessimism", "Optimiste", "Optimistic", "Optimisme|Optimism", "s'attend au mieux, se relève vite, néglige les signaux d'alerte", "expects the best, recovers fast, overlooks warnings", {risk: -1}, {forgive: 10}],
   ["pessimism", "temper", "optimism", "Pessimiste", "Pessimistic", "Pessimisme|Pessimism", "s'attend à l'échec, prévoit les ennuis, décourage les élans", "expects failure, foresees trouble, dampens enthusiasm", {risk: 1, social: 1}, {follow: -10}],
 
+  ["modest", "temper", "unashamed", "Pudique", "Modest about their body", "Pudeur|Modesty", "cache son corps, supporte mal d'être vu peu vêtu", "hides their body, hates being seen lightly dressed", {intimacy: 1, body: 1}, {intimacy: -10}],
+  ["unashamed", "temper", "modest", "À l'aise avec son corps", "At ease with their body", "Aisance corporelle|Body ease", "se montre sans gêne, bouge librement devant les autres", "shows their body without unease, moves freely before others", {intimacy: -1, body: -1}, {intimacy: 5}],
+  ["stylish", "temper", "careless_looks", "Coquet|Coquette", "Stylish", "Coquetterie|Stylishness", "soigne sa tenue, vérifie son reflet, remarque celle des autres", "cares about clothes, checks their reflection, notices what others wear", {}, {}],
+  ["careless_looks", "temper", "stylish", "Se moque de son apparence", "Careless about looks", "Négligence vestimentaire|Carelessness about looks", "enfile ce qui vient, oublie de se coiffer, ne voit pas le problème", "wears whatever comes, forgets to comb their hair, sees no problem", {}, {}],
+
   ["warmth", "social", "coldness", "Chaleureux|Chaleureuse", "Warm", "Chaleur|Warmth", "va vers les autres, met à l'aise, touche et complimente", "goes toward others, puts them at ease, touches and praises", {social: -1, intimacy: -1}, {favor: 10, intimacy: 5}],
   ["coldness", "social", "warmth", "Froid|Froide", "Cold", "Froideur|Coldness", "garde ses distances, répond court, décourage les confidences", "keeps a distance, answers briefly, discourages confidences", {social: 1, intimacy: 1}, {favor: -5, intimacy: -15}],
   ["distrust", "social", "trusting", "Méfiant|Méfiante", "Distrustful", "Méfiance|Distrust", "cherche l'intention cachée, teste les gens, révèle peu", "looks for hidden motives, tests people, reveals little", {intimacy: 2, social: 1}, {secret: -20, money: -10, follow: -10}],
@@ -48,6 +53,9 @@ const SIM_TRAITS = [
   ["order", "value", "rebellion", "Respectueux des règles|Respectueuse des règles", "Rule-abiding", "Respect des règles|Rule-following", "suit la règle même absurde, juge ceux qui trichent", "follows even absurd rules, judges cheaters", {risk: 1, routine: -1}, {follow: 5}],
   ["rebellion", "value", "order", "Rebelle", "Rebellious", "Rébellion|Rebellion", "fait l'inverse de ce qu'on lui impose", "does the opposite of what is imposed", {routine: 1, conflict: -1}, {follow: -20}],
 
+  ["brands", "value", "sober", "Amateur de grandes marques|Amatrice de grandes marques", "Loves fine brands", "Goût du luxe|Taste for luxury", "juge à l'étiquette, dépense trop pour ce qui se voit", "judges by the label, overspends on what shows", {}, {money: -5}],
+  ["sober", "value", "brands", "Goûts simples", "Simple tastes", "Sobriété|Sobriety", "préfère l'utile et le durable, trouve le luxe gênant", "prefers the useful and lasting, finds luxury embarrassing", {}, {money: 5}],
+
   ["recognition", "drive", "", "En quête de reconnaissance", "Seeks recognition", "Besoin de reconnaissance|Need for recognition", "veut être vu, cité, félicité ; souffre d'être ignoré", "wants to be seen, quoted, praised; suffers when ignored", {}, {favor: 5}],
   ["power", "drive", "", "Assoiffé de pouvoir|Assoiffée de pouvoir", "Power-hungry", "Soif de pouvoir|Thirst for power", "cherche à contrôler les décisions et les gens", "seeks control over decisions and people", {}, {follow: -15}],
   ["security", "drive", "", "En quête de sécurité", "Seeks security", "Besoin de sécurité|Need for security", "protège son toit, son argent, sa place avant tout", "protects home, money and position first", {}, {money: -10}],
@@ -64,6 +72,7 @@ const SIM_TRAITS = [
   ["guilt", "flaw", "", "Rongé par la culpabilité|Rongée par la culpabilité", "Guilt-ridden", "Culpabilité|Guilt", "s'excuse trop, se punit, n'ose pas profiter", "apologises too much, self-punishes, dares not enjoy", {conflict: 1, restraint: -1}, {favor: 15, money: 10}],
   ["pride", "flaw", "", "Orgueilleux|Orgueilleuse", "Proud", "Orgueil|Pride", "refuse l'aide et les excuses, ment plutôt que d'admettre une faiblesse", "refuses help and apologies, lies rather than admit weakness", {intimacy: 2, routine: 1}, {forgive: -15}],
   ["control", "flaw", "", "Veut tout contrôler", "Needs control", "Besoin de contrôle|Need for control", "ne délègue rien, s'effondre quand le plan change", "delegates nothing, falls apart when the plan changes", {risk: 2, restraint: -1}, {follow: -15}],
+  ["body_shame", "flaw", "", "Complexé par son corps|Complexée par son corps", "Self-conscious about their body", "Complexe physique|Body shame", "évite les miroirs et les photos, se croit jugé sur son physique", "avoids mirrors and photos, feels judged on their body", {intimacy: 1, body: 1}, {intimacy: -10}],
   ["fear_intimacy", "flaw", "", "Craint l'intimité", "Fears intimacy", "Peur de l'intimité|Fear of intimacy", "plaisante ou s'enfuit quand on devient proche", "jokes or runs away when someone gets close", {intimacy: 2}, {intimacy: -25, secret: -10}],
 ].map(r => {
   let [m, f = m] = r[3].split("|");

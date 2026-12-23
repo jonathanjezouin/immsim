@@ -10,7 +10,7 @@ const SIM_CLUE_GAP_H = 2;     // two clues count twice only if they come from di
 const SIM_MINUTES = {talk: 3, wait: 5, move: 10, cook: 20, rest: 20, study: 30, sport: 30, work: 60, other: 5}; // least time a turn takes
 const SIM_LEVELS = {soft: 0.7, normal: 1, hard: 1.3}; // how hard bad things hit
 // What goes back when a reading is cancelled. Settings (needs, level...) are not in it.
-const SIM_LIVE = ["hero", "aims", "npcs", "mood", "balance", "will", "before", "causes", "habits", "later", "event", "eventAt", "struggles", "pending"];
+const SIM_LIVE = ["hero", "aims", "npcs", "mood", "balance", "will", "before", "causes", "habits", "later", "event", "eventAt", "struggles", "pending", "scene", "lookKey", "denied"];
 
 function simRandom() { return (window.simRng || Math.random)(); }
 function simPick(list) { return list[Math.floor(simRandom() * list.length)]; }
@@ -54,13 +54,15 @@ function normalizeLifeSim(raw, hasStory) {
   let npcs = {};
   for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = {name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits)};
   return {
-    v: 1, on: raw ? !!r.on : !hasStory, started: !!r.started, level: simOneOf(r.level, Object.keys(SIM_LEVELS), "normal"),
+    v: 1, on: raw ? !!r.on : !hasStory, legacy: !!r.legacy, started: !!r.started, level: simOneOf(r.level, Object.keys(SIM_LEVELS), "normal"),
     heroPick: (Array.isArray(r.heroPick) ? r.heroPick : []).filter(simTrait).slice(0, 3),
     aimsPick: (Array.isArray(r.aimsPick) ? r.aimsPick : []).filter(simAimInfo).slice(0, 1),
     pool: Array.isArray(r.pool) ? [...new Set(r.pool)].filter(id => simTrait(id) && simTrait(id).family !== "drive") : null,
     needs,
     bonds: list(r.bonds).filter(b => simBondInfo(b.kind) && needs.some(n => n.id === b.need)).map(b => ({...normalizeSimEntry(b), maybe: !!b.maybe, active: b.active !== false})),
     skills: normalizeSimSkills(list(r.skills)),
+    body: normalizeSimBody(r.body), marks: normalizeSimMarks(list(r.marks)), things: normalizeSimThings(list(r.things)),
+    scene: normalizeSimScene(r.scene), lookKey: simText(r.lookKey, 400), denied: (Array.isArray(r.denied) ? r.denied : []).map(x => simText(x, 60)).filter(Boolean).slice(0, 5),
     projects: list(r.projects).map(p => ({id: simId(p.id) || "p" + Math.floor(Math.random() * 1e9).toString(36), name: simText(p.name, 60), sessions: Math.round(simNum(p.sessions, 1, 1000, 20)), done: Math.round(simNum(p.done, 0, 1000, 0)), last: Number(p.last) || 0, aim: simAimInfo(p.aim) ? p.aim : ""})).filter(p => p.name).slice(0, 6),
     hero: {gender: simOneOf(r.hero?.gender, ["f", "m", "x"], ""), traits: traits(r.hero?.traits)},
     aims: list(r.aims).filter(a => simAimInfo(a.id)).map(a => ({...normalizeSimEntry(a), real: a.real !== false, progress: simNum(a.progress, 0, 100, 0)})),
@@ -79,6 +81,8 @@ function simSnapshot(sim) {
   let s = Object.fromEntries(SIM_LIVE.map(k => [k, simClone(sim[k])]));
   s.bonds = sim.bonds.map(b => ({need: b.need, kind: b.kind, state: b.state, clues: simClone(b.clues)}));
   s.skills = simClone(sim.skills);
+  s.marks = simClone(sim.marks);
+  s.body = simClone(sim.body);
   s.projects = sim.projects.map(p => ({id: p.id, done: p.done, last: p.last}));
   return s;
 }
@@ -97,7 +101,9 @@ function simRestore(sim, snap) {
     if(old.stance === "fight" && s && !sim.struggles.some(x => x.from === t.id)) sim.struggles.push({...s, stage: 0, points: 0});
   }
   for(let b of sim.bonds) { let o = (snap.bonds || []).find(x => x.need === b.need && x.kind === b.kind); if(o) { b.state = o.state; b.clues = simClone(o.clues) || []; } }
-  simRestoreSkills(sim, snap.skills);
+  sim.skills = simRestoreList(sim.skills, snap.skills);
+  sim.marks = simRestoreList(sim.marks, snap.marks);
+  if(snap.body !== undefined && (sim.body?.rev || 0) === (snap.body?.rev || 0)) sim.body = simClone(snap.body);
   for(let p of sim.projects) { let o = (snap.projects || []).find(x => x.id === p.id); if(o) { p.done = o.done; p.last = o.last; } }
 }
 

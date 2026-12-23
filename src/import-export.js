@@ -83,6 +83,7 @@ function loadChatDataIntoInputAreas(data) {
   updateOverviewToggleText();
   checkOverlyLongFixedTokens();
   renderNotepadTabs();
+  try { convertOldSimStory(); } catch(e) { console.error(e); }
   try { updateLifeHud(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }

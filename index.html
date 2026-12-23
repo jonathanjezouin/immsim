@@ -42,6 +42,9 @@ window.__bridgePjsGlobals();
 <script src="src/sim-catalog.js"></script>
 <script src="src/sim.js"></script>
 <script src="src/sim-skills.js"></script>
+<script src="src/sim-body.js"></script>
+<script src="src/sim-wear.js"></script>
+<script src="src/sim-free.js"></script>
 <script src="src/sim-story.js"></script>
 <script src="src/sim-cards.js"></script>
 <script src="src/import-export.js"></script>
@@ -167,7 +170,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.10.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.11.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -1559,6 +1562,7 @@ else ai({preload:true});
   .simEye { background: none; border: none; cursor: pointer; font-size: 1rem; padding: 0.2rem 0.4rem; color: inherit; opacity: 0.6; }
   .simEye.isOn { opacity: 1; }
   .simNeed { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 3rem; align-items: center; gap: 0.5rem; width: 100%; background: none; border: none; color: inherit; font: inherit; text-align: left; padding: 0.4rem 0; cursor: pointer; }
+  .simNeed.simMark { grid-template-columns: minmax(0, 1fr) auto; white-space: normal; }
   .simNeed.simSkill { grid-template-columns: minmax(0, 1fr) 4rem minmax(0, 8.5rem); white-space: normal; }
   .simBar { display: inline-block; vertical-align: middle; width: 100%; height: 0.5rem; border-radius: 0.25rem; background: var(--border); overflow: hidden; }
   .simBar > span { display: block; height: 100%; background: var(--accent); }

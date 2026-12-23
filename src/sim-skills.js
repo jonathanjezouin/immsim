@@ -102,11 +102,11 @@ function simAddSkill(sim, name, family, band, t, rev) {
 // Help or hindrance on the d20: -1 for a complete beginner, +5 for an expert in good form.
 function simSkillBonus(state) { return simClamp(Math.round(state.use / 14) - 1, -1, 5); }
 
-// A cancelled reading: skills go back, except those the player has changed since.
-function simRestoreSkills(sim, saved) {
-  if(!Array.isArray(saved)) return;
-  let out = saved.map(o => { let now = sim.skills.find(s => s.id === o.id); return now && now.rev !== o.rev ? now : simClone(o); });
-  sim.skills = [...out, ...sim.skills.filter(s => s.rev && !out.some(o => o.id === s.id))];
+// A cancelled reading: skills and marks go back, except those the player has changed since.
+function simRestoreList(now, saved) {
+  if(!Array.isArray(saved)) return now;
+  let out = saved.map(o => { let n = now.find(s => s.id === o.id); return n && n.rev !== o.rev ? n : simClone(o); });
+  return [...out, ...now.filter(s => s.rev && !out.some(o => o.id === s.id))];
 }
 
 // ── Hero page ──
@@ -166,6 +166,7 @@ function applySimPractice(sim, entries, time, t) {
   let awake = Math.max(5, time.minutes - time.asleep), days = Math.max(1, Math.ceil(time.minutes / 1440));
   for(let p of entries.slice(0, 3)) {
     let skill = findSimSkill(sim, (p.skill ?? "").toString()), fresh = !skill;
+    if(sim.body && /^(endurance|musculation|muscles?|body ?building|fitness)$/.test(normalizeForMatch(p.skill))) continue; // the body: src/sim-body.js
     if(fresh) skill = simAddSkill(sim, p.skill, p.family, SIM_SKILL_BEFORE[Math.round(simNum(p.before, 0, 3, 0))], t, 0);
     if(!skill || seen.has(skill.id)) continue;
     seen.add(skill.id);
@@ -237,14 +238,16 @@ function forgetSimSkills(sim, ids) {
   let last = window.lastBibleReading?.sim;
   if(Array.isArray(last?.skills)) last.skills = last.skills.filter(s => !ids.includes(s.id));
 }
-function deleteSimSkill(id) {
+function deleteSimSkill(id) { deleteSimHeroEntry("Skills", sim => forgetSimSkills(sim, [id]), writeSimSkillsLine); }
+
+// Removes something from the sheet and from its line of the Hero page, else the line would bring it back.
+function deleteSimHeroEntry(label, forget, write) {
   syncOpenBiblePage();
   let data = getNotebookDataForScope("bible"), hero = getSimTab(data, "<Hero>");
-  forgetSimSkills(getLifeSim(), [id]);
-  // Out of the page first, else its line would bring it back.
+  forget(getLifeSim());
   if((hero?.content || "").trim()) {
     let lines = hero.content.split("\n");
-    setSimBlockLine(lines, 0, lines.length, "Skills", writeSimSkillsLine(getLifeSim(), getSimNow(data)) || null);
+    setSimBlockLine(lines, 0, lines.length, label, write(getLifeSim(), getSimNow(data)) || null);
     hero.content = lines.join("\n");
     setNotebookDataForScope("bible", data);
     showBiblePagesAfterChange();

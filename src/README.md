@@ -26,9 +26,12 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `bible-items.js` | clothes and objects: effects, moves, story prompt and d20 bonus |
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
-| `sim-catalog.js` | life simulation: closed lists (48 traits, aspirations, feelings, events) |
+| `sim-catalog.js` | life simulation: closed lists (55 traits, aspirations, feelings, events) |
 | `sim.js` | life simulation: rules and arithmetic, no AI and no page |
 | `sim-skills.js` | life simulation: skills, from the rules to the card |
+| `sim-body.js` | life simulation: height, weight, build, endurance, marks on the body |
+| `sim-wear.js` | life simulation: sheets of clothes and objects, purchase, resale, looks |
+| `sim-free.js` | life simulation: scene, availability of body and mind, impossible actions |
 | `sim-story.js` | life simulation: bible pages, readings, prompts, verdict before an action |
 | `sim-cards.js` | life simulation: mood bar, Hero / Cast / Life cards, needs form |
 | `import-export.js` | loading a story, import, export, shared links |
@@ -38,9 +41,32 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.11.0 — Body, clothes, purchases, looks, availability
+
+- **Always on**: no switch any more. An older story is converted once when opened
+  (`legacy`, `convertOldSimStory`). The Outfit page is always read, like Hero, Cast and Life.
+- **Body** (`sim.body`): height, fat, muscle, endurance; weight is computed. Numbers for height
+  and weight, words for the rest. The reading reports unusual meals and training; without news,
+  nothing moves but training that is lost. Not human or under 18 = `plain`: no build, no parts.
+- **Marks** (`sim.marks`): tattoos, piercings, wounds, hair, makeup; they heal, fade or grow out.
+- The Hero page has the lines Body and Marks, written by the app and editable by the player.
+- **Sheets** (`sim.things`, by object name): zones hidden, fit, occasions, warmth, comfort,
+  hindrance, bulk, quality, brand, price. Filled once by the reading, corrected on the card.
+- **Trades**: `prepareSimTrades` runs before `applyBibleReading`. An object enters the pages only
+  with a source told by the story (not by the player's own line) and enough money; the app moves
+  the money once. What is refused goes to `sim.denied`, so that the next text corrects it.
+- **Looks** (`getSimLooks`): suitability, bare skin beyond what the place accepts, harmony,
+  condition, fit against the body. Felt once per scene, through traits (`SIM_LOOK_TRAITS`).
+  Seven new traits. Other people have a taste, always the same for one name.
+- Under 18 (age or words of the look line, else of the overview): no remark on parts of the body
+  or attractiveness. Attraction is only between adults, in every story.
+- **Availability** (`getSimFree`): scene reported at the end of each passage (place, eyes,
+  position, hands, load, bonds, drunkenness, pain, worry) + clothes, needs, mood. The fate judge
+  says what the action requires; full hands, bonds, no money or a missing object stop it.
+
 ## v2.10.0 — Skills: learn, practise, forget
 
-`src/sim-skills.js`, with the life simulation on. Without it, skills remain a `level` tracker.
+`src/sim-skills.js`.
 
 - A skill = `hours` learned (half is never lost) + `form` (rusts in weeks, returns in a few
   hours). Nothing ticks: `getSimSkillState(skill, t)` computes both from the last practice.
@@ -51,10 +77,6 @@ code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
   (solide, rouillé)`. The player may edit it; old `Cuisine 2` lines are converted.
 - The fate judge names the `skill` used, the app adds -1 to +5.
 - `rev` counts the player's own changes: cancelling a reading never undoes them.
-- Next steps agreed with the author: body (weight and height in numbers, the rest in words;
-  endurance belongs there), clothes with purchase and resale (strict: no money or no source =
-  refused, manual correction always possible), looks and traits about them, then availability
-  of body and mind. Full detail for the hero, a light version for other people.
 
 ## v2.9.1 — Clearer hero, firmer point of view
 
@@ -67,8 +89,8 @@ code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 ## v2.9.0 — Life simulation
 
 The app computes and decides; the AI only spots facts (with a quote) and narrates.
-On for new stories, off for older ones: Story Settings, "Life simulation". Everything is
-saved with the story as `lifeSim` (`normalizeLifeSim`), and off = the behaviour of v2.8.
+Always on since v2.11.0 (paused only when "send the bible to the AI" is off). Everything is
+saved with the story as `lifeSim` (`normalizeLifeSim`).
 
 - **Traits** come from a closed list; the AI answers with ids. Hero: 3 known + 2 hidden,
   1 known aspiration (may be an illusion) + 1 hidden (v2.9.2; older stories keep their 3). People of the Cast page: drawn

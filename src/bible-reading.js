@@ -660,7 +660,9 @@ async function readBiblePassages(titles, storyText, extra) {
       let before = Object.fromEntries(data.tabs.map(t => [t.title, t.content || ""]));
       if(answer) {
         if(simOn() && !record.sim) record.sim = simSnapshot(getLifeSim());
+        let trades = simOn() ? prepareSimTrades(data, sent, answer, next.passage) : null;
         let result = applyBibleReading(data, sent, answer, next.passage);
+        if(trades) Object.assign(result, {trades});
         if(simOn()) applySimReading(data, before["<Hero>"], answer.sim, result, next.passage, next.titles);
         if(result.refused.length) console.info("Bible reading: refused changes:\n" + result.refused.join("\n"));
         if(codeDebug || aiDebug) console.log("bible reading:", next.titles, answer, result);

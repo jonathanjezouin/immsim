@@ -112,7 +112,7 @@ function normalizeStoryData(data) {
     bibleLastReading: normalizeBibleReading(data.bibleLastReading),
     bibleTrackers: normalizeBibleTrackers(data.bibleTrackers),
     trackerSuggestions: normalizeTrackerSuggestions(data.trackerSuggestions),
-    lifeSim: normalizeLifeSim(data.lifeSim, !!(migratedBible.text || "").trim()),
+    lifeSim: normalizeLifeSim({...(data.lifeSim || {}), on: true, legacy: !!data.lifeSim?.legacy || (!data.lifeSim?.on && !!(migratedBible.text || "").trim())}, false), // always on
     whatHappensNext: (data.whatHappensNext ?? ""),
     paragraphLimit,
     backgroundVisual: (data.backgroundVisual ?? ""),

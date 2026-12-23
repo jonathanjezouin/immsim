@@ -25,9 +25,9 @@ function cleanItemText(tracker, text) {
 }
 
 // Every object of the pages: {name, detail, effects, place: "worn" | "carried" | "stored", title}
-function getBibleItems() {
+function getBibleItems(data) {
   let items = [];
-  for(let tab of getNotebookDataForScope("bible").tabs) {
+  for(let tab of (data || getNotebookDataForScope("bible")).tabs) {
     if(!BIBLE_BASE_TRACKERS[tab.title] || !(tab.content || "").trim()) continue;
     let texts = tab.content.split("\n");
     texts.forEach((text, i) => {
