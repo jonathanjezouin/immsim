@@ -427,6 +427,7 @@ function applyBibleLineAdd(pages, byId, add, passage) {
     let nameOf = s => normalizeForMatch(canonicalBibleLabel(s.label) === "Name" ? s.value : s.label);
     let wanted = nameOf(first);
     if(!wanted) return "no name";
+    if(isSimRemovedPerson(wanted)) return "removed by the player";
     if(live.some(r => { let s = splitBibleLine(r.text); return bibleIndent(r.text) === 0 && nameOf(s) === wanted; })) return "already there";
     let followed = l => { let label = splitBibleLine(l).label; return !label || findBibleTracker(title, label)?.on; };
     lines = [lines[0].trim(), ...lines.slice(1).filter(followed).map(l => "  " + l.trim())];

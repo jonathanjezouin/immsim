@@ -419,3 +419,66 @@ test("a struggle that is won: the old trait does not come back from the page", a
   assert.equal(J(app.sim().hero.traits.map(t => t.id)), J(["lenience"]));
   assert.match(app.page("<Hero>"), /Traits : Indulgente/);
 });
+
+test("traits in the player's own words: contradictions asked once, applied, corrected by hand", async () => {
+  const tabs = { ...TABS(), "<Hero>": "Nom : Maya\n  Traits : Franche ; Téméraire", "<Cast>": "Nom : Léo\n  Traits : Casanier" };
+  const app = startSim({ tabs, sim: { started: true, hero: { gender: "f", traits: [{ id: "frankness", state: "known" }, { id: "prudence", state: "hidden" }] } }, answers: [
+    a => { assert.match(a, /"opposites".*Téméraire ; Casanier/); return { time: { minutes: 5 }, sim: { opposites: [{ name: "téméraire", against: ["prudence", "nope", "anxiety"] }, { name: "Casanier", against: ["curiosity"] }, { name: "Autre", against: ["pride"] }] } }; },
+    a => { assert.doesNotMatch(a, /"opposites"/); return { time: { minutes: 5 } }; }] });
+  await app.turn("Maya saute du pont.");
+  const ids = () => app.sim().hero.traits.map(t => t.id);
+  assert.equal(J(app.sim().own.map(o => [o.key, o.against])), J([["temeraire", ["prudence", "anxiety"]], ["casanier", ["curiosity"]]]));
+  assert.ok(!ids().includes("prudence") && ids().length === 2 && app.sim().hero.traits[1].state === "hidden");
+  assert.ok(!app.sim().npcs.leo.traits.some(t => t.id === "curiosity"));
+  assert.doesNotMatch(app.notices.join(), /Prudent/, "a hidden trait is not given away");
+  await app.turn("Maya nage.");
+  assert.equal(J(app.normalizeLifeSim(JSON.parse(J(app.sim()))).own), J(app.sim().own));
+
+  app.show("<Hero>"); app.simUi = { hud: "", item: "o0", need: "" }; app.renderSimCards(true);
+  assert.match(app.simCardsEl.innerHTML, /setSimOpposite\('temeraire','anxiety',false\)/);
+  app.setSimOpposite("temeraire", "anxiety", false);
+  app.setSimOpposite("temeraire", "frankness", true);
+  assert.equal(J(app.sim().own[0].against), J(["prudence", "frankness"]));
+  assert.ok(!ids().includes("frankness"));
+  assert.match(app.notices.at(-1), /Franche : retiré, incompatible avec Téméraire/);
+  // Written after the word: the new trait wins.
+  app.changeBiblePagesByHand((t, text) => t === "<Hero>" ? text.replace("Téméraire", "Téméraire ; Prudente") : text);
+  app.syncSimPagesByHand();
+  assert.match(app.page("<Hero>"), /Traits : Prudente/);
+  assert.match(app.notices.at(-1), /Téméraire : retiré, incompatible avec Prudente/);
+
+  // At the start of a story, nothing contradictory is drawn.
+  for (let i = 0; i < 200; i++) {
+    const sim = app.normalizeLifeSim({ on: true, heroPick: ["prudence"] });
+    app.simDrawHero(sim, true, ["prudence", "pride"]);
+    assert.ok(!sim.hero.traits.some(t => ["prudence", "pride"].includes(t.id)) && sim.hero.traits.length === 2);
+  }
+});
+
+test("someone removed by the player: gone with their sheet, never added again, can be put back", async () => {
+  const add = (name, quote) => ({ page: "Cast", text: `Nom : ${name}\n  Statut : actif`, quote });
+  const app = startSim({ tabs: { ...TABS(), "<Cast>": "Nom : Léo\n  Statut : actif\nNom : Zoé\n  Statut : actif" }, sim: { started: true }, answers: [
+    { time: { minutes: 5 }, adds: [add("Léo Martin", "Léo Martin revient"), add("Ana", "avec Ana")] }] });
+  app.syncSimPagesByHand();
+  const traits = J(app.sim().npcs.leo.traits), page = app.page("<Cast>");
+  app.confirm = () => false; app.removeSimPerson(0);
+  assert.equal(app.page("<Cast>"), page);
+  app.confirm = () => true; app.removeSimPerson(0);
+  assert.doesNotMatch(app.page("<Cast>"), /Léo/);
+  assert.equal(J(Object.keys(app.sim().npcs)), J(["zoe"]));
+  await app.turn("Léo Martin revient avec Ana.");
+  assert.doesNotMatch(app.page("<Cast>"), /Léo/);
+  assert.match(app.page("<Cast>"), /Ana/);
+  app.undoLastBibleReading();
+  assert.doesNotMatch(app.page("<Cast>"), /Léo|Ana/);
+  app.currentLifeSim = app.normalizeLifeSim(JSON.parse(J(app.sim())));
+  app.show("<Cast>"); app.renderSimCards(true);
+  assert.match(app.simCardsEl.innerHTML, /restoreSimPerson\(0\)">↩ Léo/);
+  app.restoreSimPerson(0);
+  assert.match(app.page("<Cast>"), /Zoé[^]*Léo/);
+  assert.equal(J(app.sim().npcs.leo.traits), traits);
+  assert.equal(app.sim().removed.length, 0);
+  app.removeSimPerson(1); app.removeSimPerson(0);
+  assert.equal(app.page("<Cast>").trim(), "");
+  assert.match(app.renderSimCastCard(""), /restoreSimPerson\(1\)/);
+});

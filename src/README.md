@@ -42,6 +42,14 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.15.0 — Own traits and removed people
+
+- A trait written in the player's own words gets the list of the traits it contradicts (`sim.own`):
+  asked once in the usual reading (`opposites`), shown and corrected on the card. The word wins over
+  the traits it contradicts, unless one of them is written after it. A hidden one is drawn again.
+- 🗑 on the Cast card removes someone (`sim.removed`): the AI cannot add them again; a button at the
+  bottom of the page puts them back with their sheet.
+
 ## v2.14.1 — Incompatible traits
 
 - One rule, `simTraitsClash()` (`src/sim-catalog.js`): opposites, a flaw and what replaces it, and

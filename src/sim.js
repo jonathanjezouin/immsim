@@ -51,14 +51,19 @@ function normalizeLifeSim(raw, hasStory) {
   let list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object");
   let traits = v => list(v).filter(x => simTrait(x.id)).map(normalizeSimEntry);
   let needs = list(r.needs).map(normalizeSimNeed).filter(n => n.name).slice(0, 12);
+  let person = n => ({name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits)});
   let npcs = {};
-  for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = {name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits)};
+  for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = person(n);
   return {
     v: 1, on: raw ? !!r.on : !hasStory, legacy: !!r.legacy, wardrobe: !!r.wardrobe, started: !!r.started, level: simOneOf(r.level, Object.keys(SIM_LEVELS), "normal"),
     heroPick: simCompatibleTraits((Array.isArray(r.heroPick) ? r.heroPick : []).filter(simTrait)).slice(0, 3),
     aimsPick: (Array.isArray(r.aimsPick) ? r.aimsPick : []).filter(simAimInfo).slice(0, 1),
     pool: Array.isArray(r.pool) ? [...new Set(r.pool)].filter(id => simTrait(id) && simTrait(id).family !== "drive") : null,
     needs,
+    // Traits written in the player's own words, and those of the list they contradict (src/sim-story.js).
+    own: list(r.own).map(o => ({key: normalizeForMatch(o.key), against: [...new Set(Array.isArray(o.against) ? o.against : [])].filter(simTrait), hand: !!o.hand})).filter(o => o.key).slice(-60),
+    // People the player took off the Cast page: never added again by the AI, can be put back.
+    removed: list(r.removed).map(p => ({name: simText(p.name, 60), text: (p.text ?? "").toString().slice(0, 4000), npc: p.npc && typeof p.npc === "object" ? person(p.npc) : null})).filter(p => p.name && p.text).slice(-40),
     bonds: list(r.bonds).filter(b => simBondInfo(b.kind) && needs.some(n => n.id === b.need)).map(b => ({...normalizeSimEntry(b), maybe: !!b.maybe, active: b.active !== false})),
     skills: normalizeSimSkills(list(r.skills)),
     body: normalizeSimBody(r.body), marks: normalizeSimMarks(list(r.marks)), things: normalizeSimThings(list(r.things)),
@@ -114,14 +119,16 @@ function simDrawTrait(have, families, allowed) {
   return ok.length ? simPick(ok).id : "";
 }
 
-// keep: traits already written by the player on the page (they are never replaced).
-function simDrawHero(sim, hasOwnWords) {
+function getSimHiddenPool(sim) { return sim.pool && sim.pool.length >= SIM_MIN_POOL ? sim.pool : SIM_TRAITS.map(t => t.id); }
+
+// not: traits that contradict their own words. Traits already written by the player on the page (they are never replaced).
+function simDrawHero(sim, hasOwnWords, not = []) {
   if(sim.started) return;
   let have = () => sim.hero.traits.map(t => t.id);
-  let add = (id, state) => { if(id && !have().includes(id)) sim.hero.traits.push({id, state, clues: []}); };
+  let add = (id, state) => { if(id && !have().includes(id) && !not.includes(id)) sim.hero.traits.push({id, state, clues: []}); };
   for(let id of sim.heroPick) if(!have().some(x => simTraitsClash(x, id))) add(id, "known");
   if(!hasOwnWords) while(have().length < 3) add(simDrawTrait(have(), ["temper", "social", "value"]), "known");
-  let pool = sim.pool && sim.pool.length >= SIM_MIN_POOL ? sim.pool : null;
+  let pool = getSimHiddenPool(sim).filter(id => !not.includes(id));
   let all = ["temper", "social", "value", "flaw"];
   add(simDrawTrait(have(), ["flaw"], pool) || simDrawTrait(have(), all, pool), "hidden");
   add(simDrawTrait(have(), all, pool), "hidden");
@@ -144,7 +151,7 @@ function simDrawNpc(sim, name, hint, t) {
   if(!key || sim.npcs[key]) return sim.npcs[key] || null;
   hint = hint || {};
   let ids = v => (Array.isArray(v) ? v : []).filter(simTrait);
-  let shown = simCompatibleTraits(ids(hint.shown)).slice(0, 2);
+  let shown = simCompatibleTraits(ids(hint.shown).filter(id => !ids(hint.not).includes(id))).slice(0, 2);
   let not = [...ids(hint.not), ...shown.flatMap(simClashesOf)];
   let npc = {name: simText(name, 60), gender: simOneOf(hint.gender, ["f", "m", "x"], ""), trust: [22, 38, 58, 74][Math.round(simNum(hint.close, 0, 3, 0))], traits: []};
   for(let family of ["temper", "social", "value", "drive", "flaw"]) {

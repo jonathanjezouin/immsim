@@ -40,16 +40,59 @@ function setSimBlockLine(lines, from, to, label, value) {
 
 const SIM_SUSPECTED = /\s*\((?:soupçonnée?|suspected)\)\s*$/i;
 
-// What is written on a Traits line -> {own: words outside the catalogue, sure: trait ids}
+// What is written on a Traits line -> {own: words outside the catalogue, sure: trait ids, order: both, as written}
 function readSimTraitsLine(value) {
-  let own = [], sure = [];
+  let own = [], sure = [], order = [];
   if(window.BibleLang.isNone(value) || window.BibleLang.isUnknown(value)) value = "";
   for(let seg of (value || "").split(";").map(s => s.trim()).filter(Boolean)) {
     if(/^\?+$/.test(seg) || SIM_SUSPECTED.test(seg)) continue;
     let t = simTraitByName(seg);
     if(t) sure.push(t.id); else own.push(seg);
+    order.push(t ? t.id : seg);
   }
-  return {own, sure};
+  return {own, sure, order};
+}
+
+// ── Traits in the player's own words ──
+// The AI finds once which traits of the list they contradict; the player may correct it on the card.
+function findSimOwnTrait(sim, word) { let key = normalizeForMatch(word); return sim.own.find(o => o.key === key) || null; }
+function getSimOwnAgainst(sim, words) { return [...new Set(words.flatMap(w => findSimOwnTrait(sim, w)?.against || []))]; }
+
+// Words of the Hero and Cast pages whose contradictions are still unknown.
+function getSimUnknownOwnTraits(sim, data) {
+  let words = ["<Hero>", "<Cast>"].flatMap(t => (getSimTab(data, t)?.content || "").split("\n")).filter(l => canonicalBibleLabel(splitBibleLine(l).label) === "Traits").flatMap(l => readSimTraitsLine(splitBibleLine(l).value).own);
+  return words.filter((w, i) => normalizeForMatch(w) && !findSimOwnTrait(sim, w) && words.findIndex(x => normalizeForMatch(x) === normalizeForMatch(w)) === i).slice(0, 8);
+}
+
+function applySimOwnTraits(sim, answer, data) {
+  let asked = getSimUnknownOwnTraits(sim, data);
+  for(let o of (Array.isArray(answer) ? answer : []).filter(o => o && Array.isArray(o.against))) {
+    let word = asked.find(w => normalizeForMatch(w) === normalizeForMatch(o.name));
+    if(word && !findSimOwnTrait(sim, word)) sim.own.push({key: normalizeForMatch(word), against: [...new Set(o.against)].filter(simTrait).slice(0, 6), hand: false});
+  }
+}
+
+// Own words against the traits of the list. The word wins, except against a trait written after it.
+// Changes read and entries; a hidden trait that goes is replaced by another. tell(removed, kept): for the player.
+function settleSimOwnTraits(sim, read, entries, pool, tell) {
+  for(let word of [...read.own]) {
+    let against = getSimOwnAgainst(sim, [word]), at = read.order.indexOf(word);
+    let winner = read.sure.find(id => against.includes(id) && read.order.indexOf(id) > at && !entries.some(x => x.id === id && ["known", "found"].includes(x.state)));
+    if(!winner) continue;
+    read.own.splice(read.own.indexOf(word), 1);
+    tell(word, winner);
+  }
+  let not = getSimOwnAgainst(sim, read.own), by = id => read.own.find(w => getSimOwnAgainst(sim, [w]).includes(id));
+  for(let x of entries.filter(x => !x.frontOf && not.includes(x.id))) {
+    entries.splice(0, entries.length, ...entries.filter(e => e !== x && e.frontOf !== x.id));
+    if(["known", "found"].includes(x.state)) { tell(x.id, by(x.id)); continue; }
+    let allowed = pool.filter(id => id !== x.id && !not.includes(id)), have = [...entries.map(e => e.id), ...read.sure];
+    let id = simDrawTrait(have, [simTrait(x.id).family], allowed) || simDrawTrait(have, ["temper", "social", "value", "flaw"], allowed);
+    if(id) entries.push({id, state: "hidden", clues: []});
+  }
+  for(let id of read.sure.filter(id => not.includes(id) && !entries.some(x => x.id === id))) tell(id, by(id));
+  read.sure = read.sure.filter(id => !not.includes(id));
+  return not;
 }
 
 // A trait written by the player is a fact: it takes the place of those it contradicts, else of a hidden one.
@@ -100,6 +143,14 @@ function getSimCastBlocks(lines) {
   return starts.map((s, k) => ({...s, to: starts[k + 1]?.from ?? lines.length}));
 }
 
+// ── People taken off the page by the player ──
+// "Léa" also stands for "Léa Martin".
+function isSimRemovedPerson(name) {
+  if(!simOn()) return false;
+  let a = ` ${simNpcKey(name)} `;
+  return !!a.trim() && getLifeSim().removed.some(p => { let b = ` ${simNpcKey(p.name)} `; return !!b.trim() && (a.includes(b) || b.includes(a)); });
+}
+
 // Pages and sheets agree: draws the hero and the new people, writes the Traits and Needs lines.
 // hints: person key -> what the scene showed of them. Returns what to tell the player.
 function syncSimPages(data, hints) {
@@ -107,11 +158,21 @@ function syncSimPages(data, hints) {
   let sim = getLifeSim(), now = getSimNow(data);
   let hero = getSimTab(data, "<Hero>"), cast = getSimTab(data, "<Cast>");
   let lost = [], note = (entries, ids, who, gender) => { for(let [out, by] of adoptSimTraits(entries, ids)) lost.push(simT(`${who}${simTraitName(out, gender)} : retiré, incompatible avec ${simTraitName(by, gender)}.`, `${who}${simTraitName(out, gender)}: removed, incompatible with ${simTraitName(by, gender)}.`)); };
-  let {own, sure} = readSimTraitsLine(lifeLineValue(hero?.content || "", "Traits"));
+  // Own words are settled first: what they contradict is neither drawn nor kept.
+  let settle = (read, entries, pool, who, gender) => {
+    let name = x => simTrait(x) ? simTraitName(x, gender) : x, seen = [];
+    return settleSimOwnTraits(sim, read, entries, pool, (out, by) => {
+      if(seen.includes(out)) return;
+      seen.push(out);
+      lost.push(simT(`${who}${name(out)} : retiré, incompatible avec ${name(by)}.`, `${who}${name(out)}: removed, incompatible with ${name(by)}.`));
+    });
+  };
+  let read = readSimTraitsLine(lifeLineValue(hero?.content || "", "Traits"));
+  let not = settle(read, sim.hero.traits, getSimHiddenPool(sim), "", sim.hero.gender), {own, sure} = read;
   if(!sim.started) {
     if(!(hero?.content || "").trim()) return []; // the hero is drawn once the story says who they are
     note(sim.hero.traits, sure, "", sim.hero.gender);
-    simDrawHero(sim, own.length > 0);
+    simDrawHero(sim, own.length > 0, not);
   } else note(sim.hero.traits, sure, "", sim.hero.gender);
   sim.struggles = sim.struggles.filter(s => sim.hero.traits.some(x => x.id === s.from));
   if((hero?.content || "").trim()) {
@@ -133,6 +194,7 @@ function syncSimPages(data, hints) {
   }
   if(!(cast?.content || "").trim()) return lost;
   let lines = cast.content.split("\n"), blocks = getSimCastBlocks(lines);
+  sim.removed = sim.removed.filter(p => !blocks.some(b => simNpcKey(b.name) === simNpcKey(p.name))); // written again by the player
   // Same number of people, one name gone and one new: someone was renamed.
   let keys = blocks.map(b => simNpcKey(b.name)), here = Object.keys(sim.npcs).filter(k => !sim.npcs[k].away);
   let gone = here.filter(k => !keys.includes(k)), fresh = keys.filter(k => !sim.npcs[k]);
@@ -142,9 +204,10 @@ function syncSimPages(data, hints) {
   for(let b of blocks.reverse()) {
     let key = simNpcKey(b.name), line = lines.slice(b.from, b.to).find(l => canonicalBibleLabel(splitBibleLine(l).label) === "Traits");
     let read = readSimTraitsLine(line ? splitBibleLine(line).value : "");
-    let npc = sim.npcs[key] || simDrawNpc(sim, b.name, {...(hints || {})[key], not: [...((hints || {})[key]?.not || []), ...read.sure.flatMap(simClashesOf)]}, now);
+    let npc = sim.npcs[key] || simDrawNpc(sim, b.name, {...(hints || {})[key], not: [...((hints || {})[key]?.not || []), ...getSimOwnAgainst(sim, read.own), ...read.sure.flatMap(simClashesOf)]}, now);
     if(!npc) continue;
     npc.name = b.name;
+    settle(read, npc.traits, SIM_TRAITS.map(t => t.id), b.name + simT(" : ", ": "), npc.gender);
     note(npc.traits, read.sure, b.name + simT(" : ", ": "), npc.gender);
     let end = b.to;
     while(end > b.from + 1 && !lines[end - 1].trim()) end--;
@@ -256,6 +319,7 @@ function addSimCreatedPage(data, title) {
   }
   if(title === "<Cast>") {
     let lines = tab.content.split("\n");
+    for(let b of getSimCastBlocks(lines).reverse()) if(isSimRemovedPerson(b.name)) lines.splice(b.from, b.to - b.from);
     for(let b of getSimCastBlocks(lines)) {
       let line = lines.slice(b.from, b.to).find(l => isSimOwnedLine(title, l));
       if(line) hints[simNpcKey(b.name)] = {shown: readSimTraitsLine(splitBibleLine(line).value).sure.slice(0, 1), quote: simT("Établi au début de l'histoire", "Established at the start of the story")};
@@ -345,6 +409,11 @@ function getSimReadingPart(titles, passage) {
       + (fr ? ". Ajoute une personne seulement si elle a un nom ou un rôle durable, pas un figurant." : ". Add a person only if they have a name or a lasting role, not an extra."));
     shape.push(`"people":[{"name":"…","gender":"f","close":0,"shown":[],"not":[],"quote":"…"}]`);
   }
+  let words = getSimUnknownOwnTraits(sim, getNotebookDataForScope("bible"));
+  if(words.length) {
+    out.push((fr ? `- "opposites" : pour chacun de ces traits de caractère écrits par le joueur (${words.map(w => literal(w)).join(" ; ")}), les identifiants qui le CONTREDISENT vraiment (0 à 6 ; une simple tension ne compte pas ; [] si aucun). Sans "quote". Identifiants : ` : `- "opposites": for each of these character traits written by the player (${words.map(w => literal(w)).join("; ")}), the ids that truly CONTRADICT it (0 to 6; mere tension does not count; [] if none). No "quote". Ids: `) + SIM_TRAITS.map(t => t.id).join(", "));
+    shape.push(`"opposites":[{"name":${JSON.stringify(literal(words[0]))},"against":["${SIM_TRAITS[0].id}"]}]`);
+  }
   out.push(fr ? "- Les lignes Traits, Corps, Marques, Compétences et Besoins sont écrites par l'application : n'y touche pas. Dans Attirance / freins, note le symptôme (évite la salle quand il y a du monde), jamais la cause supposée." : "- The Traits, Body, Marks, Skills and Needs lines are written by the app: never touch them. In Pull / friction, note the symptom (avoids the gym when it is crowded), never the supposed cause.");
   return {text: out.join("\n"), shape: `"sim":{${shape.join(",")}}`};
 }
@@ -382,6 +451,7 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
   let told = getSimNarrated(passage);
   let list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object" && isQuoteInPassage(x.quote, told)).slice(0, 8);
   let hints = {};
+  applySimOwnTraits(sim, a.opposites, data);
   for(let g of (Array.isArray(a.genders) ? a.genders : []).filter(g => ["f", "m", "x"].includes(g?.is))) {
     let who = normalizeForMatch(g.who) === "hero" ? sim.hero : sim.npcs[simNpcKey(g.who)];
     if(who && !who.gender) who.gender = g.is;
@@ -417,7 +487,7 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
       // The page still shows the old trait: read again, it would chase the new one.
       let tab = getSimTab(data, "<Hero>"), lines = (tab?.content || "").split("\n"), {own} = readSimTraitsLine(lifeLineValue(tab?.content || "", "Traits"));
       if(!tab?.content) continue;
-      setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own, sim.hero.traits, sim.hero.gender));
+      setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own.filter(w => !getSimOwnAgainst(sim, [w]).includes(to)), sim.hero.traits, sim.hero.gender));
       tab.content = lines.join("\n");
     }
     for(let c of list(a.trust)) simTrustChange(sim, c.who, c.change, t);

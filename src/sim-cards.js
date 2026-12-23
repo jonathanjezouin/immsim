@@ -268,6 +268,24 @@ function describeSimTrait(x, hero, gender) {
   return {...x, name: simTraitName(x.id, gender), def: simTraitDef(x.id), extra, mark: x.stance === "accept" ? "✓" : fight ? "⚔" : ""};
 }
 
+// A trait in the player's own words, with what it contradicts. The key holds only letters, digits and spaces.
+function describeSimOwnTrait(word, sim) {
+  let key = normalizeForMatch(word), own = findSimOwnTrait(sim, word), against = own?.against || [];
+  let extra = !key ? "" : `<div class="simNote">${own ? simT("Contredit (touche pour enlever) :", "Contradicts (tap to remove):") + (against.length ? "" : simT(" rien", " nothing")) : simT("Ce qu'il contredit sera trouvé à la prochaine lecture, ou choisis-le ici.", "What it contradicts will be found at the next reading, or choose it here.")}</div>
+    <div class="simButtons">${against.map(id => `<button class="btn" onclick="setSimOpposite('${key}','${id}',false)">${escapeHtml(simTraitName(id))} ✕</button>`).join("")}<select aria-label="${simT("Ajouter un trait contraire", "Add an opposite trait")}" onchange="setSimOpposite('${key}',this.value,true)">${simOptions(simTraitChoices(t => !against.includes(t.id)), "", simT("+ trait contraire…", "+ opposite trait…"))}</select></div>`;
+  return {name: word, state: "known", clues: [], def: simT("trait écrit avec tes mots", "trait in your own words"), extra, mark: ""};
+}
+function setSimOpposite(key, id, on) {
+  if(!simTrait(id)) return;
+  if(isBibleBusy()) { alert(uiT("bible.busy")); renderSimCards(true); return; }
+  changeSimByHand(sim => {
+    let own = sim.own.find(o => o.key === key);
+    if(!own) sim.own.push(own = {key, against: [], hand: true});
+    own.hand = true;
+    own.against = on ? [...new Set([...own.against, id])] : own.against.filter(x => x !== id);
+  });
+}
+
 // Remaining lines of a page: the card shows the bible, it does not replace it.
 function renderSimLines(lines, skip) {
   let out = [];
@@ -347,7 +365,7 @@ function renderSimHeroCard(content) {
       ${renderSimGauge(simT("Plénitude", "Fulfilment"), getSimFulfilment(sim), getSimFulfilmentWord(getSimFulfilment(sim)), simT("Ton but à long terme. Bouge sur des mois, quand tu avances vers tes vraies aspirations.", "Your long-term goal. Moves over months, as you advance toward your true aspirations."), 0, 0)}</section>`);
     html.push(renderSimFree(sim, getNotebookDataForScope("bible"), now));
     let own = readSimTraitsLine(lifeLineValue(content, "Traits")).own;
-    html.push(`<section><h4>${simT("Traits", "Traits")} <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button><select class="simSmall" aria-label="${simT("Accord des mots", "Gender")}" onchange="setSimHeroGender(this.value)">${simOptions([["f", simT("au féminin", "she")], ["m", simT("au masculin", "he")], ["x", simT("neutre", "they")]], sim.hero.gender, simT("accord ?", "gender?"))}</select></h4><div class="simNote">${simT("Touche un trait pour son explication. Les « ? » se découvrent en jouant.", "Tap a trait for its explanation. Each \"?\" is discovered by playing.")}</div>${own.length ? `<div class="simLine">${escapeHtml(own.join(" ; "))}</div>` : ""}${renderSimChips(sortSimTraits(sim.hero.traits).map(t => describeSimTrait(t, sim)), "h")}</section>`);
+    html.push(`<section><h4>${simT("Traits", "Traits")} <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button><select class="simSmall" aria-label="${simT("Accord des mots", "Gender")}" onchange="setSimHeroGender(this.value)">${simOptions([["f", simT("au féminin", "she")], ["m", simT("au masculin", "he")], ["x", simT("neutre", "they")]], sim.hero.gender, simT("accord ?", "gender?"))}</select></h4><div class="simNote">${simT("Touche un trait pour son explication. Les « ? » se découvrent en jouant.", "Tap a trait for its explanation. Each \"?\" is discovered by playing.")}</div>${own.length ? renderSimChips(own.map(w => describeSimOwnTrait(w, sim)), "o") : ""}${renderSimChips(sortSimTraits(sim.hero.traits).map(t => describeSimTrait(t, sim)), "h")}</section>`);
     html.push(`<section><h4>${simT("Aspirations", "Aspirations")}</h4><div class="simNote">${simT("Ce que ton héros veut faire de sa vie. S'en approcher remplit la plénitude. Touche une aspiration connue pour en changer : elle peut se révéler décevante. Celle qui est marquée « ? » reste à découvrir en jouant.", "What your hero wants from life. Getting closer fills fulfilment. Tap a known one to change it: it may prove disappointing. The one marked \"?\" is to be discovered by playing.")}</div>${renderSimChips(sim.aims.map(a => {
       let felt = a.doubt === 2 || (window.simRevealed && !a.real) ? simT("Ce n'est pas ce qui te rend heureux.", "This is not what makes you happy.") : a.doubt ? simT("Tu espérais ressentir davantage.", "You hoped to feel more.") : getSimBand(a.progress, [3, 20, 50, 80], simT("Pas encore commencé.|Les premiers pas.|Cela prend forme.|Tu y es presque.|Accompli.", "Not started.|First steps.|Taking shape.|Almost there.|Accomplished.").split("|"));
       let visible = a.state !== "hidden" || window.simRevealed;
@@ -379,17 +397,48 @@ function renderSimHeroCard(content) {
 }
 
 // ── Cast, Life ──
+function removeSimPerson(i) {
+  if(window.currentlyGenerating || isBibleBusy()) { alert(uiT("bible.busy")); return; }
+  syncOpenBiblePage();
+  let find = text => getSimCastBlocks((text || "").split("\n"))[i];
+  let person = find(getSimTab(getNotebookDataForScope("bible"), "<Cast>")?.content);
+  if(!person || !confirm(simT(`Retirer ${person.name} des personnages ? L'IA ne l'ajoutera plus. Tu pourras annuler en bas de cette page.`, `Remove ${person.name} from the cast? The AI will not add them again. You can undo this at the bottom of this page.`))) return;
+  let sim = getLifeSim(), key = simNpcKey(person.name);
+  changeBiblePagesByHand((title, text) => {
+    if(title !== "<Cast>") return text;
+    let lines = text.split("\n"), gone = lines.splice(person.from, person.to - person.from);
+    sim.removed = [...sim.removed.filter(p => simNpcKey(p.name) !== key), {name: person.name, text: gone.join("\n").trimEnd(), npc: sim.npcs[key] || null}].slice(-40);
+    return lines.join("\n").trimEnd();
+  });
+  delete sim.npcs[key];
+  getSimUi().item = "";
+  syncSimPagesByHand();
+  renderSimCards(true);
+}
+
+function restoreSimPerson(i) {
+  if(window.currentlyGenerating || isBibleBusy()) { alert(uiT("bible.busy")); return; }
+  let sim = getLifeSim(), person = sim.removed[i];
+  if(!person) return;
+  sim.removed.splice(i, 1);
+  if(person.npc) sim.npcs[simNpcKey(person.name)] = person.npc;
+  changeBiblePagesByHand((title, text) => title === "<Cast>" ? (text.trim() ? text.trimEnd() + "\n" : "") + person.text : text);
+  syncSimPagesByHand();
+  renderSimCards(true);
+}
+
 function renderSimCastCard(content) {
   let sim = getLifeSim(), lines = content.split("\n"), blocks = getSimCastBlocks(lines);
-  if(!blocks.length) return `<div class="simNote">${simT("Les personnes qui comptent apparaîtront ici.", "People who matter will appear here.")}</div>`;
+  let back = sim.removed.length ? `<section><details><summary>${simT("Personnages retirés", "Removed people")} (${sim.removed.length})</summary><div class="simNote">${simT("L'IA ne les ajoutera plus à cette page.", "The AI will not add them to this page again.")}</div><div class="simButtons">${sim.removed.map((p, i) => `<button class="btn" onclick="restoreSimPerson(${i})">↩ ${escapeHtml(p.name)}</button>`).join("")}</div></details></section>` : "";
+  if(!blocks.length) return `<div class="simNote">${simT("Les personnes qui comptent apparaîtront ici.", "People who matter will appear here.")}</div>` + back;
   return blocks.map((b, i) => {
     let npc = sim.npcs[simNpcKey(b.name)], own = lines.slice(b.from, b.to), traits = own.find(l => canonicalBibleLabel(splitBibleLine(l).label) === "Traits");
     let first = splitBibleLine(own[0]), rest = canonicalBibleLabel(first.label) === "Name" ? own.slice(1) : first.label && first.value ? [first.value, ...own.slice(1)] : first.label ? own.slice(1) : own;
     let free = readSimTraitsLine(traits ? splitBibleLine(traits).value : "").own;
     let shown = npc ? sortSimTraits(npc.traits).filter(t => !t.frontOf || t.state !== "hidden" || window.simRevealed).map(t => { let d = describeSimTrait(t, null, npc.gender); return t.frontOf && (window.simRevealed || npc.traits.some(x => x.id === t.frontOf && x.state === "found")) ? {...d, mark: "🎭"} : d; }) : [];
-    return `<section><h4>${escapeHtml(b.name)}${npc ? ` <span class="simTag">${getSimTrustWord(npc.trust)}</span>` : ""}${i === 0 ? ` <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button>` : ""}</h4>
-      ${renderSimLines(rest, ["Traits"])}${npc && npc.trust >= 45 ? `<div class="simLine"><span>${simT("Goût vestimentaire", "Taste in clothes")}</span> ${simT(simNpcTaste(npc.name)[1], simNpcTaste(npc.name)[2])}</div>` : ""}${free.length ? `<div class="simLine">${escapeHtml(free.join(" ; "))}</div>` : ""}${renderSimChips(shown, "n" + i + "_")}</section>`;
-  }).join("");
+    return `<section><h4>${escapeHtml(b.name)}${npc ? ` <span class="simTag">${getSimTrustWord(npc.trust)}</span>` : ""}${i === 0 ? ` <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button>` : ""} <button class="simEye" title="${simT("Retirer ce personnage", "Remove this person")}" aria-label="${escapeHtml(simT("Retirer ", "Remove ") + b.name)}" onclick="removeSimPerson(${i})">🗑</button></h4>
+      ${renderSimLines(rest, ["Traits"])}${npc && npc.trust >= 45 ? `<div class="simLine"><span>${simT("Goût vestimentaire", "Taste in clothes")}</span> ${simT(simNpcTaste(npc.name)[1], simNpcTaste(npc.name)[2])}</div>` : ""}${free.length ? renderSimChips(free.map(w => describeSimOwnTrait(w, sim)), "p" + i + "_") : ""}${renderSimChips(shown, "n" + i + "_")}</section>`;
+  }).join("") + back;
 }
 
 function renderSimLifeCard(content) {
