@@ -108,7 +108,8 @@ function renderSimTraitsScreen(force) {
 function renderSimTraitFamily(f, sim) {
   let set = (key, max, value, label) => `<label class="simField"><span>${label}</span><span><input class="simText" type="text" maxlength="${max}" value="${escapeHtml(value)}" onchange="setSimCustomFamily('${f.id}','${key}',this.value)"></span></label>`;
   return `<div class="simForm">${set("name", 40, f.own.name, simT("Nom", "Name"))}${set("about", 120, f.own.about, simT("Qui elle concerne", "Whom it concerns"))}
-    <label class="simNote"><input type="checkbox"${f.own.all ? " checked" : ""} onchange="setSimCustomFamily('${f.id}','all',this.checked)"> ${simT("vaut pour tous les personnages (sinon l'IA repère qui est concerné)", "applies to everyone (else the AI spots who is concerned)")}</label>
+    <label class="simNote"><input type="checkbox"${f.own.all ? " checked" : ""} onchange="setSimCustomFamily('${f.id}','all',this.checked)"> ${simT("Donner un trait de cette catégorie à chaque nouveau personnage", "Give a trait of this category to every new character")}</label>
+    <div class="simNote">${simT("Décoché : seulement à ceux que l'IA juge concernés.", "Unticked: only to those the AI finds concerned.")}</div>
     <div class="simButtons">${sim.started ? `<button class="btn" onclick="drawSimHeroTrait('${f.id}')">${simT("🎲 Un trait caché pour le héros", "🎲 A hidden trait for the hero")}</button>` : ""}<button class="btn-danger" onclick="deleteSimCustom('${f.id}')">${simT("Supprimer la catégorie", "Delete the category")}</button></div></div>`;
 }
 

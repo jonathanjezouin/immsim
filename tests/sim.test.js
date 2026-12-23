@@ -184,7 +184,7 @@ test("verdict: hidden traits stay vague, needs weigh, people refuse, too hard as
   assert.equal(await app.evaluateFateForAction("je recommence"), null);
 });
 
-test("fighting a trait: one stage at a time, then it is replaced", () => {
+test("fighting a trait: one stage at a time, then it is gone", () => {
   const app = loadApp(), d = 86400000;
   const sim = app.normalizeLifeSim({ on: true, started: true, hero: { traits: [{ id: "grudge", state: "found" }] } });
   app.simSetStance(sim, "grudge", "fight");
@@ -194,7 +194,7 @@ test("fighting a trait: one stage at a time, then it is replaced", () => {
   let last = "";
   for (let i = 3; i < 12 && last !== "done"; i++) last = app.simStruggleStep(sim, "grudge", 1, i * d);
   assert.equal(last, "done");
-  assert.equal(J(sim.hero.traits.map(t => t.id)), J(["lenience"]));
+  assert.equal(sim.hero.traits.length + sim.struggles.length, 0);
   assert.equal(app.isSimStageJump("punk — curieux ; personne ne sait", "punk — public ; tous"), true);
   assert.equal(app.isSimStageJump("punk — curieux", "punk — essaie en secret"), false);
 });
@@ -280,17 +280,18 @@ test("cards: everything shown is escaped, secrets are hidden until revealed, bot
     assert.match(app.simCardsEl.innerHTML, /pickSimStart/);
     await app.turn("Rien.");
     const secret = app.simTraitName(app.sim().hero.traits.find(t => t.state === "hidden").id).replace(/[()]/g, "\\$&");
+    const cards = () => app.simCardsEl.innerHTML.replace(/<details[^>]*\.gain=[^]*?<\/details>/, ""); // that list names every trait
     for (const t of ["<Hero>", "<Cast>", "<Life>"]) {
       app.show(t);
       app.simUi = { hud: "sang", item: "h0", need: "sang" };
       app.renderSimUi();
       assert.doesNotMatch(app.simCardsEl.innerHTML + app.simHudEl.innerHTML, /<b>Léa|<i>x|<img|<u>|undefined|NaN/, t);
-      assert.doesNotMatch(app.simCardsEl.innerHTML, new RegExp(secret), t);
+      assert.doesNotMatch(cards(), new RegExp(secret), t);
     }
     app.show("<Hero>");
     app.simRevealed = true;
     app.renderSimUi();
-    assert.match(app.simCardsEl.innerHTML, new RegExp(secret));
+    assert.match(cards(), new RegExp(secret));
     assert.match(app.getSimPrompt(), language === "fr" ? /IGNORE de lui-même/ : /does NOT know/);
   }
 });
@@ -414,10 +415,12 @@ test("incompatible traits: never together, whatever the way they arrive", async 
 test("a struggle that is won: the old trait does not come back from the page", async () => {
   const app = startSim({ tabs: { ...TABS(), "<Hero>": "Nom : Maya\n  Traits : Rancunière" }, sim: { started: true, hero: { gender: "f", traits: [{ id: "grudge", state: "known", stance: "fight" }] }, struggles: [{ from: "grudge", to: "lenience", stage: 0, points: 1 }] },
     answers: [{ time: { minutes: 5 }, sim: { struggles: [{ id: "grudge", dir: 1, quote: "Maya pardonne" }] } }] });
-  app.sim().struggles[0].stage = require("vm").runInContext("SIM_STAGES.length", app) - 2;
+  app.sim().struggles[0].stage = require("vm").runInContext("SIM_FADES.length", app) - 2;
   await app.turn("Maya pardonne à Léo.");
-  assert.equal(J(app.sim().hero.traits.map(t => t.id)), J(["lenience"]));
-  assert.match(app.page("<Hero>"), /Traits : Indulgente/);
+  assert.equal(app.sim().hero.traits.length, 0);
+  assert.doesNotMatch(app.page("<Hero>"), /Rancunière|Indulgente/);
+  app.syncSimPagesByHand();
+  assert.equal(app.sim().hero.traits.length, 0);
 });
 
 test("traits in the player's own words: contradictions asked once, applied, corrected by hand", async () => {

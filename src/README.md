@@ -51,6 +51,13 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.21.0 — Losing and gaining traits
+
+- **Fighting a trait** (`simStruggleStep`): any catalogue trait can be fought. Overcome, it is simply gone
+  (`SIM_FADES`); its opposite no longer takes its place. `sim.struggles` is `{from, stage, points, t}`.
+- **Gaining one** (`drawSimGain`, Mind card): drawn among the traits the player ticks, hidden, and marked
+  `hand` so that redoing a passage keeps it. A clash with a hidden trait is never shown.
+
 ## v2.20.0 — Trait catalogue
 
 - **Own screen** (`src/sim-traits.js`), opened from the main page, the settings and the Mind card: every trait,

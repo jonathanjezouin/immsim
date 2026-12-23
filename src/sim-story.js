@@ -14,6 +14,7 @@ function setCurrentLifeSim(data) {
   window.currentLifeSim = data;
   window.simRevealed = false;
   window.simTextMode = false;
+  window.simGainPicks = null;
   rememberSimNeeds();
   rememberSimTraits(getLifeSim());
 }
@@ -396,7 +397,7 @@ function getSimReadingPart(titles, passage) {
     let skills = getSimSkillsReadingPart();
     for(let part of [skills, getSimBodyReadingPart(), getSimWearReadingPart(getNotebookDataForScope("bible"), passage), getSimPlacesReadingPart(getNotebookDataForScope("bible")), getSimSceneReadingPart()]) if(part) { out.push(part.text); if(part.shape) shape.push(part.shape); }
     if(sim.struggles.length) {
-      out.push((fr ? `- "struggles" : le héros agit contre son penchant ("dir":1) ou y cède ("dir":-1) : ` : `- "struggles": the hero acts against the tendency ("dir":1) or gives in to it ("dir":-1): `) + sim.struggles.map(s => `${s.from} = ${simTraitName(s.from)} (${simTraitDef(s.from)}) → ${simTraitName(s.to)}`).join(" ; "));
+      out.push((fr ? `- "struggles" : le héros agit contre son penchant ("dir":1) ou y cède ("dir":-1) : ` : `- "struggles": the hero acts against the tendency ("dir":1) or gives in to it ("dir":-1): `) + sim.struggles.map(s => `${s.from} = ${simTraitName(s.from)} (${simTraitDef(s.from)})`).join(" ; "));
       shape.push(`"struggles":[{"id":"${sim.struggles[0].from}","dir":1,"quote":"…"}]`);
     }
     let unknown = [...(sim.hero.gender ? [] : ["hero"]), ...getSimPeopleIn(passage).filter(n => !n.gender).map(n => n.name)];
@@ -502,13 +503,13 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     moveSimBagContents(sim, data, time.trades?.bags);
     applySimLooks(sim, data, time.minutes - time.asleep, t);
     sim.denied = (time.trades?.names || []).slice(0, 5);
-    for(let s of list(a.struggles)) { let to = sim.struggles.find(x => x.from === s.id)?.to; let step = simStruggleStep(sim, s.id, Number(s.dir) || 0, t);
-      news.push(["struggle", to, step]);
+    for(let s of list(a.struggles)) { let step = simStruggleStep(sim, s.id, Number(s.dir) || 0, t);
+      news.push(["struggle", s.id, step]);
       if(step !== "done") continue;
-      // The page still shows the old trait: read again, it would chase the new one.
+      // The page still shows the old trait: read again, it would come back.
       let tab = getSimTab(data, "<Hero>"), lines = (tab?.content || "").split("\n"), {own} = readSimTraitsLine(lifeLineValue(tab?.content || "", "Traits"));
       if(!tab?.content) continue;
-      setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own.filter(w => !getSimOwnAgainst(sim, [w]).includes(to)), sim.hero.traits, sim.hero.gender));
+      setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own, sim.hero.traits, sim.hero.gender));
       tab.content = lines.join("\n");
     }
     for(let c of list(a.trust)) simTrustChange(sim, c.who, c.change, t);
@@ -557,7 +558,7 @@ function describeSimNews(news) {
     if(kind === "body") return simT(`Ton corps change : ${what}.`, `Your body changes: ${what}.`);
     if(kind === "skill") return state === "new" ? simT(`Nouvelle compétence : ${what}.`, `New skill: ${what}.`) : simT(`${what} : tu progresses (${state}).`, `${what}: you are improving (${state}).`);
     if(kind === "project") return simT(`Projet : ${state === "done" ? "accompli !" : "un palier est franchi."}`, `Project: ${state === "done" ? "accomplished!" : "a stage is reached."}`);
-    if(kind === "struggle") return state === "done" ? simT(`Tu as changé : ${name}.`, `You have changed: ${name}.`) : simT("Ton combat contre toi-même avance ou recule d'un cran.", "Your struggle with yourself moves one step.");
+    if(kind === "struggle") return state === "done" ? simT(`Trait surmonté : ${name}. Il disparaît.`, `Trait overcome: ${name}. It is gone.`) : simT("Ton combat contre toi-même avance ou recule d'un cran.", "Your struggle with yourself moves one step.");
     if(state === "doubt") return simT(`${simAimName(what)} : tu espérais ressentir davantage.`, `${simAimName(what)}: you hoped to feel more.`);
     if(state === "illusion") return simT(`${simAimName(what)} : ce n'est pas ce qui te rend heureux.`, `${simAimName(what)}: this is not what makes you happy.`);
     return sure ? simT(`Voilà ce qui te rend heureux : ${simAimName(what)}.`, `This is what makes you happy: ${simAimName(what)}.`) : simT(`Et si ${simAimName(what)} comptait plus que tu ne crois ?`, `What if ${simAimName(what)} mattered more than you think?`);
@@ -597,7 +598,7 @@ function getSimPrompt() {
   if(open.length) out.push((fr ? "- Caractère connu du héros : " : "- Known character of the hero: ") + open.map(t => `${simTraitName(t.id, sim.hero.gender)} (${simTraitDef(t.id)})${t.stance === "accept" ? simT(", assumé", ", accepted") : t.stance === "fight" ? simT(", qu'il combat", ", which they fight") : ""}`).join(" ; ") + ".");
   if(secret.length) out.push((fr ? "- Ce que le héros IGNORE de lui-même : " : "- What the hero does NOT know about themselves: ") + secret.map(t => simTraitDef(t.id)).join(" ; ") + (fr ? ". Quand la scène s'y prête, laisse-le affleurer une fois : une gêne, un élan, une facilité inattendue, la remarque d'un proche. N'explique jamais, et n'agis jamais à la place du joueur." : ". When the scene lends itself to it, let it surface once: unease, an impulse, unexpected ease, a remark from someone close. Never explain, and never act in the player's place."));
   for(let b of sim.bonds.filter(b => b.active)) out.push((fr ? "- Rapport particulier du héros avec " : "- The hero's special relation with ") + literal(sim.needs.find(n => n.id === b.need)?.name || "") + (fr ? " : " : ": ") + simT(simBondInfo(b.kind).defFr, simBondInfo(b.kind).defEn) + (fr ? ". Montre le vécu et ce que cela coûte ; sans le glorifier, sans méthode ni chiffres." : ". Show the lived experience and what it costs; without glorifying it, no method or figures."));
-  for(let s of sim.struggles) out.push((fr ? "- Le héros essaie de changer : de " : "- The hero is trying to change: from ") + `${simTraitName(s.from)} → ${simTraitName(s.to)} (${simT(...SIM_STAGES[s.stage])})` + (fr ? ". Rechutes et maladresses sont normales, surtout sous stress." : ". Relapses and clumsiness are normal, above all under stress."));
+  for(let s of sim.struggles) out.push((fr ? "- Le héros lutte contre un trait pour s'en défaire : " : "- The hero fights a trait to be rid of it: ") + `${simTraitName(s.from, sim.hero.gender)} (${simT(...SIM_FADES[s.stage])})` + (fr ? ". Rechutes et maladresses sont normales, surtout sous stress." : ". Relapses and clumsiness are normal, above all under stress."));
   let skills = getSimSkillsPrompt();
   if(skills) out.push(skills);
   for(let part of [getSimBodyPrompt(isSimHeroMinor(data)), getSimFreePrompt()]) if(part) out.push(part);

@@ -62,7 +62,7 @@ function dropSimUnknownTraits(sim) {
   let ok = x => simTrait(x.id) && (!x.frontOf || simTrait(x.frontOf));
   sim.hero.traits = sim.hero.traits.filter(ok);
   for(let n of [...Object.values(sim.npcs), ...sim.removed.map(p => p.npc).filter(Boolean)]) n.traits = n.traits.filter(ok);
-  sim.struggles = sim.struggles.filter(s => simTrait(s.from) && simTrait(s.to));
+  sim.struggles = sim.struggles.filter(s => simTrait(s.from));
   sim.heroPick = sim.heroPick.filter(simTrait);
   if(sim.pool) sim.pool = sim.pool.filter(simTrait);
   for(let o of sim.own) o.against = o.against.filter(simTrait);
@@ -240,6 +240,44 @@ function drawSimHeroTrait(family) {
   sim.hero.traits.push({id, state: "hidden", clues: []});
   syncSimPagesByHand();
   showStoryDriveNotice(simT("Un trait caché a été tiré. À toi de le découvrir.", "A hidden trait was drawn. Yours to discover."));
+}
+// ── A new hidden trait, drawn among those the player ticked ──
+// Those that clash with a trait the player can see cannot be ticked. A clash with a hidden one is not shown
+// (it would betray it): that trait is just not drawn.
+function getSimGainBlock(sim, id) {
+  let seen = sim.hero.traits.filter(t => t.state !== "hidden"), own = readSimTraitsLine(lifeLineValue(getSimTab(getNotebookDataForScope("bible"), "<Hero>")?.content || "", "Traits")).own;
+  if(seen.some(t => t.id === id)) return simT("déjà là", "already there");
+  let by = seen.find(t => simTraitsClash(t.id, id));
+  return by ? simTraitName(by.id, sim.hero.gender) : own.find(w => getSimOwnAgainst(sim, [w]).includes(id)) || "";
+}
+function tickSimGain(id, on) {
+  let picks = window.simGainPicks || (window.simGainPicks = new Set());
+  if(on) picks.add(id); else picks.delete(id);
+}
+function drawSimGain() {
+  let sim = getLifeSim(), picks = [...(window.simGainPicks || [])].filter(id => simTrait(id) && !getSimGainBlock(sim, id));
+  if(isBibleBusy()) return alert(uiT("bible.busy"));
+  if(!sim.started) return;
+  if(picks.length < 2) return showStoryDriveNotice(simT("Coche au moins deux traits : avec un seul, il n'y aurait pas de surprise.", "Tick at least two traits: with only one there would be no surprise."));
+  let id = simDrawTrait(sim.hero.traits.map(t => t.id), Object.keys(getSimFamilies()), picks);
+  if(!id) return showStoryDriveNotice(simT("Aucun des traits cochés ne convient à ce héros. Choisis-en d'autres.", "None of the ticked traits suits this hero. Tick others."));
+  sim.hero.traits.push({id, state: "hidden", clues: [], hand: true});
+  window.simGainPicks = new Set();
+  getSimUi().gain = false;
+  syncSimPagesByHand();
+  renderSimCards(true);
+  showStoryDriveNotice(simT("Ton héros a un nouveau trait caché. À toi de le découvrir.", "Your hero has a new hidden trait. Yours to discover."));
+}
+function renderSimGain(sim) {
+  let picks = window.simGainPicks || new Set();
+  let box = t => {
+    let block = getSimGainBlock(sim, t.id), name = escapeHtml(simTraitName(t.id, sim.hero.gender));
+    return `<label${block ? ` style="opacity:0.45"` : ""} title="${escapeHtml(block ? simT("Impossible : ", "Not possible: ") + block : simT(t.defFr, t.defEn))}"><input type="checkbox"${block ? " disabled" : picks.has(t.id) ? " checked" : ""} onchange="tickSimGain('${t.id}',this.checked)"> ${name}</label>`;
+  };
+  return `<details${getSimUi().gain ? " open" : ""} ontoggle="getSimUi().gain=this.open"><summary>${simT("🎲 Gagner un trait caché", "🎲 Gain a hidden trait")}</summary>
+    <div class="simNote">${simT("Coche les traits possibles : l'un d'eux est tiré au sort et reste caché. Ceux en gris sont déjà là ou s'opposent à un trait actuel.", "Tick the possible traits: one is drawn at random and stays hidden. Those in grey are already there or oppose a current trait.")}</div>
+    ${Object.entries(getSimFamilies()).map(([f, n]) => { let list = getSimTraits().filter(t => t.family === f); return list.length ? `<b>${escapeHtml(simT(...n))}</b><div class="simPool">${list.map(box).join("")}</div>` : ""; }).join("")}
+    <div class="simButtons"><button class="btn" onclick="drawSimGain()">${simT("🎲 Tirer au sort", "🎲 Draw")}</button></div></details>`;
 }
 // Takes these traits off the Traits lines. who: "hero", a person key, or nothing for everyone.
 function dropSimTraitsFromPages(ids, who) {

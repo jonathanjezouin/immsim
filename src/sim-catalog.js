@@ -178,7 +178,10 @@ const SIM_EVENTS = [
 // Identity change: one step at a time (fr, en).
 const SIM_STAGES = [["curieux", "curious"], ["essaie en secret", "secretly trying"], ["intermittent", "intermittent"], ["à moitié assumé", "half-claimed"], ["public", "public"], ["intégré", "integrated"]];
 
-// What replaces a flaw that is fought successfully: having both at once makes no sense.
+// A trait the hero fights: how far it has faded. At the last one it is gone, and nothing takes its place.
+const SIM_FADES = [["en prend conscience", "becoming aware of it"], ["résiste parfois", "resists now and then"], ["résiste une fois sur deux", "resists half the time"], ["y cède rarement", "rarely gives in"], ["presque surmonté", "nearly overcome"], ["surmonté", "overcome"]];
+
+// What a flaw excludes: having both at once makes no sense.
 const SIM_WAY_OUT = {fear_abandonment: "independence", fear_ridicule: "audacity", fear_failure: "optimism", jealousy: "generosity", guilt: "lenience", pride: "frankness", control: "trusting", fear_intimacy: "warmth", body_shame: "unashamed"};
 // Other pairs whose behaviours contradict each other. Mere tensions (warm but distrustful) stay possible.
 const SIM_CLASHES = [["prudence", "impulsiveness"], ["composure", "impulsiveness"], ["anxiety", "audacity"], ["anxiety", "optimism"], ["warmth", "indifference"], ["effacement", "rebellion"], ["effacement", "power"], ["effacement", "pride"], ["effacement", "control"],

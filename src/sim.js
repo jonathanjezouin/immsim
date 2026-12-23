@@ -50,7 +50,12 @@ function normalizeSimEntry(e) {
 function normalizeLifeSim(raw, hasStory) {
   let r = raw && typeof raw === "object" ? simClone(raw) : {}, before = window.simCustomScope;
   let custom = window.simCustomScope = normalizeSimCustom(r); // its own traits are known while it is read
-  try { return {...buildLifeSim(r, !!raw, hasStory), ...custom}; }
+  try {
+    let sim = {...buildLifeSim(r, !!raw, hasStory), ...custom};
+    // Before v2.21.0 a trait without opposite could be marked as fought, and nothing moved.
+    for(let x of sim.hero.traits) if(x.stance === "fight" && !sim.struggles.some(s => s.from === x.id)) sim.struggles.push({from: x.id, stage: 0, points: 0, t: 0});
+    return sim;
+  }
   finally { window.simCustomScope = before; }
 }
 function buildLifeSim(r, raw, hasStory) {
@@ -85,7 +90,7 @@ function buildLifeSim(r, raw, hasStory) {
     habits: r.habits && typeof r.habits === "object" ? r.habits : {},
     later: list(r.later).slice(-20).map(l => ({t: Number(l.t) || 0, d: simNum(l.d, -20, 20, 0), w: simText(l.w, 90)})),
     eventAt: Number(r.eventAt) || 0,
-    struggles: list(r.struggles).filter(s => simTrait(s.from) && simTrait(s.to)).map(s => ({from: s.from, to: s.to, stage: Math.round(simNum(s.stage, 0, SIM_STAGES.length - 1, 0)), points: Math.round(simNum(s.points, -3, 3, 0)), t: Number(s.t) || 0})),
+    struggles: list(r.struggles).filter(s => simTrait(s.from)).map(s => ({from: s.from, stage: Math.round(simNum(s.stage, 0, SIM_FADES.length - 2, 0)), points: Math.round(simNum(s.points, -3, 3, 0)), t: Number(s.t) || 0})),
     pending: r.pending && typeof r.pending === "object" ? {price: simNum(r.pending.price, 0, 100, 0), mood: simNum(r.pending.mood, -30, 0, 0), why: simText(r.pending.why, 90), talk: normalizeSimTalk(r.pending.talk)} : null,
   };
 }
@@ -105,11 +110,12 @@ function simSnapshot(sim) {
 // Puts the live part back. What the player decided since (settings, stance on a trait) stays.
 function simRestore(sim, snap) {
   if(!snap || typeof snap !== "object") return;
-  let people = sim.npcs, stances = sim.hero.traits.filter(t => t.stance), struggles = sim.struggles, gender = sim.hero.gender;
+  let people = sim.npcs, stances = sim.hero.traits.filter(t => t.stance), drawn = sim.hero.traits.filter(t => t.hand), struggles = sim.struggles, gender = sim.hero.gender;
   for(let k of SIM_LIVE) if(snap[k] !== undefined) sim[k] = simClone(snap[k]);
   if(gender) sim.hero.gender = gender;
   dropSimUnknownTraits(sim); // deleted since by the player
   keepSimCrewByHand(sim, people);
+  for(let x of drawn) if(!sim.hero.traits.some(t => t.id === x.id || simTraitsClash(t.id, x.id))) sim.hero.traits.push({id: x.id, state: "hidden", clues: [], hand: true});
   for(let old of stances) {
     let t = sim.hero.traits.find(x => x.id === old.id && ["known", "found"].includes(x.state));
     if(!t) continue;
@@ -479,8 +485,7 @@ function simSetStance(sim, id, stance) {
   if(!tr) return false;
   tr.stance = simOneOf(stance, ["accept", "fight"], "");
   sim.struggles = sim.struggles.filter(s => s.from !== id);
-  let to = simTrait(id).opposite || SIM_WAY_OUT[id];
-  if(tr.stance === "fight" && to) sim.struggles.push({from: id, to, stage: 0, points: 0, t: 0});
+  if(tr.stance === "fight") sim.struggles.push({from: id, stage: 0, points: 0, t: 0});
   return true;
 }
 
@@ -494,13 +499,11 @@ function simStruggleStep(sim, from, dir, t) {
   s.stage += Math.sign(s.points);
   s.points = 0;
   if(s.stage < 0) { s.stage = 0; return ""; }
-  if(s.stage < SIM_STAGES.length - 1) return "stage";
-  // Integrated: the new way replaces the old one.
+  if(s.stage < SIM_FADES.length - 1) return "stage";
+  // Overcome: the trait is gone. The player may draw another one (drawSimGain).
   sim.struggles = sim.struggles.filter(x => x !== s);
-  sim.hero.traits = sim.hero.traits.filter(x => x.id !== s.from && x.id !== s.to && !simTraitsClash(x.id, s.to));
-  sim.struggles = sim.struggles.filter(x => sim.hero.traits.some(e => e.id === x.from));
-  sim.hero.traits.push({id: s.to, state: "found", clues: [], stance: "accept"});
-  simFeel(sim, "achievement", 3, simTraitName(s.to, sim.hero.gender).toLowerCase(), t);
+  sim.hero.traits = sim.hero.traits.filter(x => x.id !== s.from);
+  simFeel(sim, "achievement", 3, simT("surmonté : ", "overcome: ") + simTraitName(s.from, sim.hero.gender).toLowerCase(), t);
   return "done";
 }
 

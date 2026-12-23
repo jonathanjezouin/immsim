@@ -98,3 +98,33 @@ test("no roll: the reason follows the language", () => {
   assert.equal(open().formatFateStatusLine({ reason: "fate.whyNoAction" }), "🎲 Pas de lancer — aucune action risquée");
   assert.match(open({}, "en").formatFateStatusLine({ reason: "fate.whyNoAction" }), /No roll — no risky action/);
 });
+
+const hero = (...traits) => ({ hero: { gender: "f", traits: traits.map(([id, state]) => ({ id, state })) } });
+test("a trait without opposite can be fought", () => {
+  const app = open(hero(["revenge", "known"])), sim = app.getLifeSim();
+  app.simSetStance(sim, "revenge", "fight");
+  assert.equal(sim.struggles.length, 1);
+  assert.match(app.describeSimTrait(sim.hero.traits.find(t => t.id === "revenge"), sim).extra, /1\/5\) : en prend conscience/);
+});
+
+test("gaining a hidden trait among those ticked", () => {
+  const app = open(hero(["prudence", "known"], ["warmth", "hidden"])), sim = app.getLifeSim(), ids = () => sim.hero.traits.map(t => t.id).join();
+  const before = ids(), html = app.renderSimGain(sim);
+  assert.match(html, /disabled[^>]*'audacity'/, "opposed to a known trait");
+  assert.doesNotMatch(html, /disabled[^>]*'(coldness|warmth)'/, "the hidden one is not betrayed");
+  app.tickSimGain("curiosity", true);
+  app.drawSimGain();
+  assert.equal(ids(), before, "one is not a draw");
+  app.tickSimGain("audacity", true);
+  app.drawSimGain();
+  assert.equal(ids(), before, "an opposed one does not count");
+  app.tickSimGain("coldness", true);
+  const snap = app.simSnapshot(sim);
+  app.drawSimGain();
+  const got = sim.hero.traits.find(t => t.id === "curiosity");
+  assert.equal(got.state, "hidden");
+  assert.doesNotMatch(app.page("<Hero>") + app.notices.join(), /Curieu/);
+  app.simRestore(sim, snap);
+  assert.ok(sim.hero.traits.some(t => t.id === "curiosity"), "kept when a passage is redone");
+  assert.ok(app.normalizeLifeSim(sim, true).hero.traits.find(t => t.id === "curiosity").hand);
+});
