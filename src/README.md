@@ -28,7 +28,8 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
 | `sim-catalog.js` | life simulation: closed lists (55 traits, aspirations, feelings, events) |
-| `sim-custom.js` | life simulation: traits and categories created by the AI for one story |
+| `sim-custom.js` | life simulation: traits and categories created for one story, usual traits reworded |
+| `sim-traits.js` | life simulation: screen of the trait catalogue, reserve of the player's traits |
 | `sim.js` | life simulation: rules and arithmetic, no AI and no page |
 | `sim-people.js` | life simulation: what people want, remember, grant or refuse |
 | `sim-world.js` | life simulation: rules of the story, initiatives, events, hidden threads, world turn |
@@ -49,6 +50,18 @@ plain scripts: functions are global, and can use the plugins and prompts of
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.20.0 — Trait catalogue
+
+- **Own screen** (`src/sim-traits.js`), opened from the main page, the settings and the Mind card: every trait,
+  usual or own, with search, wording, category, draw box, "give to". Creation by the AI or by hand.
+- **Reworded usual traits**: `sim.traitEdits`. Read traits with `getSimTraits()` / `simTrait()`, not `SIM_TRAITS`.
+  Earlier names (`was`) are still understood on the pages.
+- **Saved with the story** (save, file, JSON) but kept by "Clear all"; the screen has its own reset. Every own
+  trait also goes to a reserve (`localStorage.simTraitLibrary`), from which any story can take it.
+- **Bar under the story**: mood, availability, willpower, body, needs. The temperature is next to the date:
+  `scene.degrees` from the reading, else the Weather line (`getLifeTemperature`).
+- `clearFateStatus()` takes a key of `i18n.js`, so its reason follows the language.
 
 ## v2.19.0 — Shorter prompts, faster cards
 

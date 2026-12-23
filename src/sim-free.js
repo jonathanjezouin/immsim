@@ -12,7 +12,7 @@ function normalizeSimScene(s) {
   if(!s || typeof s !== "object") return null;
   let n = (v, a, b) => Math.round(simNum(v, a, b, 0));
   return {
-    register: simOneOf(s.register, SIM_REGISTERS.map(r => r.id), "casual"), eyes: n(s.eyes, 0, 2), temp: n(s.temp, -2, 2), posture: simOneOf(s.posture, SIM_POSTURES.map(p => p[0]), "standing"),
+    register: simOneOf(s.register, SIM_REGISTERS.map(r => r.id), "casual"), eyes: n(s.eyes, 0, 2), temp: n(s.temp, -2, 2), degrees: s.degrees === null || s.degrees === "" || !Number.isFinite(Number(s.degrees)) ? null : n(s.degrees, -90, 200), posture: simOneOf(s.posture, SIM_POSTURES.map(p => p[0]), "standing"),
     hands: n(s.hands, 0, 2), holding: simText(s.holding, 60), load: n(s.load, 0, 3), bound: simOneOf(s.bound, SIM_BONDS_NOW.map(b => b[0]), "none"), drunk: n(s.drunk, 0, 3), pain: n(s.pain, 0, 3), busy: simText(s.busy, 60),
     near: Array.isArray(s.near) ? s.near.map(p => simText(p, 60)).filter(Boolean).slice(0, 15) : null,
   };
@@ -20,9 +20,9 @@ function normalizeSimScene(s) {
 
 function getSimSceneReadingPart() {
   return {
-    text: simT(`- "scene" : TOUJOURS, l'état du héros à la FIN du passage : "register" ce que le lieu attend comme tenue (${SIM_REGISTERS.map(r => r.id).join(", ")}) ; "eyes" 0 seul ou avec un intime, 1 quelques personnes, 2 en public ; "temp" ressentie de -2 glacial à 2 brûlant ; "posture" ${SIM_POSTURES.map(p => p[0]).join(", ")} ; "hands" mains occupées 0 à 2 et "holding" par quoi ; "load" charge portée 0 à 3 ; "bound" none, hands, legs ou whole (attaché, coincé) ; "drunk" ivresse ou drogue 0 à 3 ; "pain" douleur 0 à 3 ; "busy" ce qui accapare son esprit, en 2 à 6 mots, sinon "".`,
-      `- "scene": ALWAYS, the hero's state at the END of the passage: "register" what clothes the place expects (${SIM_REGISTERS.map(r => r.id).join(", ")}); "eyes" 0 alone or with an intimate, 1 a few people, 2 in public; felt "temp" from -2 freezing to 2 burning; "posture" ${SIM_POSTURES.map(p => p[0]).join(", ")}; "hands" busy 0 to 2 and "holding" what; "load" carried 0 to 3; "bound" none, hands, legs or whole (tied, stuck); "drunk" or drugged 0 to 3; "pain" 0 to 3; "busy" what occupies their mind, in 2 to 6 words, else "".`),
-    shape: `"scene":{"register":"casual","eyes":1,"temp":0,"posture":"standing","hands":0,"holding":"","load":0,"bound":"none","drunk":0,"pain":0,"busy":""}`,
+    text: simT(`- "scene" : TOUJOURS, l'état du héros à la FIN du passage : "register" ce que le lieu attend comme tenue (${SIM_REGISTERS.map(r => r.id).join(", ")}) ; "eyes" 0 seul ou avec un intime, 1 quelques personnes, 2 en public ; "temp" ressentie de -2 glacial à 2 brûlant ; "degrees" température réelle de l'air en °C là où il est, plausible selon la saison, l'heure, la météo, dedans ou dehors ; "posture" ${SIM_POSTURES.map(p => p[0]).join(", ")} ; "hands" mains occupées 0 à 2 et "holding" par quoi ; "load" charge portée 0 à 3 ; "bound" none, hands, legs ou whole (attaché, coincé) ; "drunk" ivresse ou drogue 0 à 3 ; "pain" douleur 0 à 3 ; "busy" ce qui accapare son esprit, en 2 à 6 mots, sinon "".`,
+      `- "scene": ALWAYS, the hero's state at the END of the passage: "register" what clothes the place expects (${SIM_REGISTERS.map(r => r.id).join(", ")}); "eyes" 0 alone or with an intimate, 1 a few people, 2 in public; felt "temp" from -2 freezing to 2 burning; "degrees" real air temperature in °C where they are, plausible for the season, hour, weather, indoors or outdoors; "posture" ${SIM_POSTURES.map(p => p[0]).join(", ")}; "hands" busy 0 to 2 and "holding" what; "load" carried 0 to 3; "bound" none, hands, legs or whole (tied, stuck); "drunk" or drugged 0 to 3; "pain" 0 to 3; "busy" what occupies their mind, in 2 to 6 words, else "".`),
+    shape: `"scene":{"register":"casual","eyes":1,"temp":0,"degrees":19,"posture":"standing","hands":0,"holding":"","load":0,"bound":"none","drunk":0,"pain":0,"busy":""}`,
   };
 }
 

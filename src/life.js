@@ -192,6 +192,14 @@ function lifeWeatherEmoji(weather) {
   return "";
 }
 
+// Where the hero is, told by the last reading; else what the Weather line says.
+const LIFE_DEGREES = /[,;(]?\s*(?:\d{1,3}\s*(?:[-–−]|à|to)\s*)?([-−]?\d{1,3})(?:[.,]\d)?\s*°\s*([CF])?(?![a-z])\)?/i;
+function getLifeTemperature(weather) {
+  let here = simOn() ? getLifeSim().scene?.degrees : null, said = (weather || "").match(LIFE_DEGREES);
+  if(Number.isFinite(here)) return `${here} °C`;
+  return said ? `${said[1].replace("−", "-")} °${(said[2] || "C").toUpperCase()}` : "";
+}
+
 function truncateLifeText(s, n) {
   s = (s || "").toString().replace(/\s+/g, " ").trim();
   let first = s.split(";")[0].trim();
@@ -232,8 +240,10 @@ function updateLifeHud() {
     let mm = String(d.getMinutes()).padStart(2, "0");
     let parts = [`${weekdays[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} · ${hh}:${mm}`];
     let weather = lifeLineValue(content, "Weather");
+    let degrees = getLifeTemperature(weather);
+    if(degrees) parts.push(`🌡️ ${degrees}`);
     if(weather) {
-      let wTxt = truncateLifeText(weather, 30);
+      let wTxt = truncateLifeText(weather.replace(LIFE_DEGREES, "").replace(/^[\s,;]+/, ""), 30);
       parts.push(wTxt ? `${lifeWeatherEmoji(weather)} ${wTxt}`.trim() : "");
     }
     let next = getNextLifeTodayItem(content, parsed);

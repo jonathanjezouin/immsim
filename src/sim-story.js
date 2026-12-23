@@ -15,6 +15,7 @@ function setCurrentLifeSim(data) {
   window.simRevealed = false;
   window.simTextMode = false;
   rememberSimNeeds();
+  rememberSimTraits(getLifeSim());
 }
 
 // ── Bible pages ──

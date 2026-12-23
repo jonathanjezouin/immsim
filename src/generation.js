@@ -451,8 +451,8 @@ async function continueStory(opts) {
     try { if(typeof diceRollBtn !== "undefined" && diceRollBtn) diceRollBtn.disabled = true; } catch(e) { logIgnoredError(e, "continueStory"); }
   } else {
     try {
-      if(window.continueMode === "inline") clearFateStatus("Inline continuation — no roll");
-      else if(!continueWithAction) clearFateStatus("No risky action — no roll");
+      if(window.continueMode === "inline") clearFateStatus("fate.whyInline");
+      else if(!continueWithAction) clearFateStatus("fate.whyNoAction");
       else clearFateStatus("");
     } catch(e) { logIgnoredError(e, "continueStory"); }
   }

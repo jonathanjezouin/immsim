@@ -7,6 +7,7 @@ function isFateEnabled() {
   return true; // Fate rolls are always on (toggle removed in v1.9.0).
 }
 
+// reason: a key of i18n.js, so that the words follow the language.
 function clearFateStatus(reason) {
   window.lastFate = { enabled: isFateEnabled(), needsRoll: false, autoOutcome: "none", dc: 12, modifier: 0, roll: null, total: null, outcome: "no-roll", reasons: [], reason: (reason || ""), action: "" };
   try { updateFateUI(); } catch(e) { console.error(e); }
@@ -86,7 +87,7 @@ function formatFateStatusLine(fate) {
     let label = outcomeLabelKeys[fate.outcome] ? uiT(outcomeLabelKeys[fate.outcome]) : (fate.outcomeLabel || fate.outcome || "");
     return uiT("fate.needRollRolled", {action: action, dc: fate.dc, mod: formatFateModifier(fate.modifier), reasons: reasonPart, roll: fate.roll, total: fate.total, label: label});
   }
-  let reason = sanitizeFateText(fate.reason || (fate.reasons || []).join("; "), 140);
+  let reason = sanitizeFateText(/^fate\.why/.test(fate.reason) ? uiT(fate.reason) : fate.reason || (fate.reasons || []).join("; "), 140);
   if(fate.outcome === "auto-fail") return uiT("fate.autoFail", {reason: reason ? `: ${reason}` : ""});
   if(fate.outcome === "auto-success") return uiT("fate.autoSuccess", {reason: reason ? `: ${reason}` : ""});
   return uiT("fate.noRollReason", {reason: reason ? ` — ${reason}` : ""});
@@ -222,7 +223,7 @@ function parseFateJudgeJson(raw) {
 // Returns window.lastFate, or null when the player gives the action up (simulation).
 async function evaluateFateForAction(actionText) {
   actionText = (actionText || "").toString().trim().slice(0, 500);
-  if(!actionText) { clearFateStatus("Empty action"); return window.lastFate; }
+  if(!actionText) { clearFateStatus("fate.whyEmpty"); return window.lastFate; }
   try { updateFateUIEvaluating(actionText); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   try { if(typeof diceRollBtn !== "undefined" && diceRollBtn) diceRollBtn.disabled = true; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let storyTail = "";

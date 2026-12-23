@@ -5,6 +5,7 @@
 // usual ones: simTrait(id), getSimTraits(). The AI proposes, normalizeSimCustomTrait() bounds the effects.
 // A category concerns everyone, or only some people ("about"): the reading then says whom it fits
 // (src/sim-crew.js) and the app draws one hidden trait of the category for them.
+// The usual traits can be reworded for a story: sim.traitEdits [{id, m, f, def}]. Screen: src/sim-traits.js.
 
 const SIM_CUSTOM_MAX = 60, SIM_CUSTOM_FAMILY_MAX = 8;
 const simCustomCache = new WeakMap(); // saved trait -> trait with the shape of the catalogue
@@ -15,24 +16,34 @@ function getSimCustomTraits() {
   return (getSimCustomScope().customTraits || []).map(t => {
     if(!simCustomCache.has(t)) {
       let both = simBothGenders(t.m, t.f);
-      simCustomCache.set(t, {id: t.id, family: t.family, opposite: t.opposite, against: t.against, custom: true, fr: both, frM: t.m, frF: t.f, en: both, names: [...new Set([both, t.m, t.f])], defFr: t.def, defEn: t.def, bent: t.bent, open: t.open, feel: t.feel});
+      simCustomCache.set(t, {id: t.id, family: t.family, opposite: t.opposite, against: t.against, custom: true, fr: both, frM: t.m, frF: t.f, en: both, names: [...new Set([both, t.m, t.f, ...t.was])], defFr: t.def, defEn: t.def, bent: t.bent, open: t.open, feel: t.feel});
     }
     return simCustomCache.get(t);
   });
 }
-function getSimTraits() { let own = getSimCustomTraits(); return own.length ? [...SIM_TRAITS, ...own] : SIM_TRAITS; }
+// A usual trait as the player reworded it. Its old names are still understood on the pages.
+function getSimUsualTrait(t) {
+  let e = t && (getSimCustomScope().traitEdits || []).find(x => x.id === t.id);
+  if(!e) return t;
+  if(!simCustomCache.has(e)) { let both = simBothGenders(e.m, e.f); simCustomCache.set(e, {...t, fr: both, frM: e.m, frF: e.f, en: both, names: [...new Set([both, e.m, e.f, ...e.was, ...t.names])], defFr: e.def, defEn: e.def}); }
+  return simCustomCache.get(e);
+}
+function getSimTraits() { let own = getSimCustomTraits(), usual = getSimCustomScope().traitEdits?.length ? SIM_TRAITS.map(getSimUsualTrait) : SIM_TRAITS; return own.length ? [...usual, ...own] : usual; }
 function getSimFamilies() { return {...SIM_FAMILIES, ...Object.fromEntries((getSimCustomScope().customFamilies || []).map(f => [f.id, [f.name, f.name]]))}; }
 // Families a hidden trait of the hero may come from.
 function getSimHeroFamilies() { return Object.keys(getSimFamilies()).filter(f => f !== "drive"); }
 
 // ── Saved data ──
 function cleanSimTraitName(v) { return simText(v, 60).replace(/[;:()?|"“”«»]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim(); }
+function normalizeSimTraitWords(t) {
+  let m = cleanSimTraitName(t.m || t.f);
+  return {m, f: cleanSimTraitName(t.f) || m, def: simText(t.def, 160), was: [...new Set((Array.isArray(t.was) ? t.was : []).map(v => simText(v, 90).replace(/[;:|]/g, " ")))].filter(Boolean).slice(-12)}; // was: earlier names, as pages may have them
+}
 function normalizeSimCustomTrait(t, families) {
-  let m = cleanSimTraitName(t.m || t.f), f = cleanSimTraitName(t.f) || m;
   let weights = (v, keys, min, max, round) => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter(([k, n]) => keys.includes(k) && Number.isFinite(Number(n))).map(([k, n]) => [k, round(simClamp(Number(n), min, max))]));
   let ids = v => [...new Set((Array.isArray(v) ? v : []).map(simId))].filter(Boolean);
   return {
-    id: simId(t.id), family: families.includes(t.family) ? t.family : "temper", m, f, def: simText(t.def, 160), opposite: simId(t.opposite), against: ids(t.against).slice(0, 8),
+    id: simId(t.id), family: families.includes(t.family) ? t.family : "temper", ...normalizeSimTraitWords(t), opposite: simId(t.opposite), against: ids(t.against).slice(0, 8),
     bent: weights(t.bent, SIM_NATURES.slice(1), -2, 2, Math.round), open: weights(t.open, SIM_ASKS.slice(1), -30, 30, Math.round), feel: weights(t.feel, SIM_FEELINGS.map(x => x.id), 0.3, 2, n => Math.round(n * 10) / 10),
   };
 }
@@ -43,7 +54,8 @@ function normalizeSimCustom(r) {
   let traits = list(r.customTraits).map(t => normalizeSimCustomTrait(t, ids)).filter((t, i, l) => t.id && t.m && t.def && !SIM_TRAITS.some(x => x.id === t.id) && l.findIndex(x => x.id === t.id) === i).slice(0, SIM_CUSTOM_MAX);
   let known = id => SIM_TRAITS.some(t => t.id === id) || traits.some(t => t.id === id);
   for(let t of traits) { t.against = t.against.filter(id => known(id) && id !== t.id); if(!known(t.opposite) || t.opposite === t.id) t.opposite = ""; }
-  return {customTraits: traits, customFamilies: families};
+  let edits = list(r.traitEdits).map(t => ({id: simId(t.id), ...normalizeSimTraitWords(t)})).filter((t, i, l) => t.m && t.def && SIM_TRAITS.some(x => x.id === t.id) && l.findIndex(x => x.id === t.id) === i);
+  return {customTraits: traits, customFamilies: families, traitEdits: edits};
 }
 // A trait that no longer exists plays no part anywhere.
 function dropSimUnknownTraits(sim) {
@@ -59,7 +71,7 @@ function dropSimUnknownTraits(sim) {
 // ── Creation ──
 function getSimTraitMakerPrompt(request) {
   let families = Object.entries(getSimFamilies()).map(([id, n]) => `${id} = ${simT(...n)}`).join(" ; "), own = getSimCustomTraits().map(t => `${t.id} = ${t.frM}`).join(" ; ");
-  let list = SIM_TRAITS.map(t => `${t.id} (${simT(t.frM, t.en)})`).join(", "), overview = simText(window.storyOverviewEl?.value, 1200), hero = simText(getSimTab(getNotebookDataForScope("bible"), "<Hero>")?.content, 600);
+  let list = SIM_TRAITS.map(getSimUsualTrait).map(t => `${t.id} (${simT(t.frM, t.en)})`).join(", "), overview = simText(window.storyOverviewEl?.value, 1200), hero = simText(getSimTab(getNotebookDataForScope("bible"), "<Hero>")?.content, 600);
   let shape = `{"categories":[{"name":"…","about":"…","all":false}],"traits":[{"m":"…","f":"…","category":"…","def":"…","opposite":"","against":[],"bent":{"conflict":-1},"open":{"favor":-5},"feel":{"fear":0.7}}]}`;
   return simT(`Tu crées des traits de caractère pour les personnages d'une histoire interactive.
 
@@ -128,16 +140,17 @@ function addSimCustomTraits(sim, answer) {
   let idOf = v => { let w = plain(v); return !w ? "" : SIM_TRAITS.some(t => t.id === v) ? v : traits.find(x => x.id === v || plain(x.m) === w || plain(x.f) === w)?.id || simTraitByName(v)?.id || ""; };
   for(let t of fresh) { t.opposite = idOf(t.opposite); t.against = (Array.isArray(t.against) ? t.against : []).map(idOf).filter(Boolean); }
   for(let t of fresh) { let o = fresh.find(x => x.id === t.opposite); if(o && !o.opposite) o.opposite = t.id; }
-  Object.assign(sim, normalizeSimCustom({customTraits: traits, customFamilies: families}));
+  Object.assign(sim, normalizeSimCustom({...sim, customTraits: traits, customFamilies: families}));
   if(sim.pool) sim.pool.push(...fresh.map(t => t.id).filter(id => simTrait(id) && simTrait(id).family !== "drive"));
+  rememberSimTraits(sim);
   return done;
 }
 
 async function createSimTraits() {
   let ui = getSimUi(), request = simText(window.simTraitRequest, 1500), sim = getLifeSim(), say = "";
   if(!request || ui.traitsBusy) return;
-  ui.traitsBusy = true; ui.maker = true; ui.traitsSay = "";
-  renderSimCards(true);
+  ui.traitsBusy = true; ui.traitsSay = "";
+  refreshSimTraits();
   try {
     for(let n = 0; n < 2; n++) {
       let reply = await askBibleReader(getSimTraitMakerPrompt(request), "traits");
@@ -153,29 +166,60 @@ async function createSimTraits() {
   finally {
     ui.traitsBusy = false;
     if(getLifeSim() === sim) ui.traitsSay = say || simT("L'IA n'a pas donné de réponse exploitable. Réessaie.", "The AI did not give a usable answer. Try again.");
-    renderSimCards(true);
+    refreshSimTraits();
   }
 }
 
 // ── Changes by the player ──
-function setSimCustomFamily(id, all) { let f = getLifeSim().customFamilies.find(x => x.id === id); if(f) f.all = !!all; requestSaveCurrentStory({debounceMs: 400}); }
-function setSimCustomDef(id, def) {
-  let sim = getLifeSim();
-  if(!simText(def, 160)) return renderSimCards(true);
-  sim.customTraits = sim.customTraits.map(t => t.id === id ? {...t, def: simText(def, 160)} : t);
-  requestSaveCurrentStory({debounceMs: 400});
-  renderSimCards(true);
+function setSimCustomFamily(id, field, value) {
+  let sim = getLifeSim(), f = sim.customFamilies.find(x => x.id === id);
+  if(!f) return;
+  if(field === "all") f.all = !!value;
+  if(field === "about") f.about = simText(value, 120);
+  if(field === "name" && cleanSimTraitName(value) && !Object.entries(getSimFamilies()).some(([k, n]) => k !== id && n.some(x => normalizeForMatch(x) === normalizeForMatch(value)))) f.name = cleanSimTraitName(value);
+  saveSimTraits(sim);
 }
+// field: m, f, def, or family (own traits only). The pages follow, whatever the name they were written with.
+function setSimTraitWords(id, field, value) {
+  let sim = getLifeSim(), own = sim.customTraits.find(t => t.id === id), t = simTrait(id);
+  if(!t) return;
+  if(isBibleBusy()) { alert(uiT("bible.busy")); return refreshSimTraits(); }
+  if(field === "family") { if(own && getSimFamilies()[value]) own.family = value; return saveSimTraits(sim); }
+  let old = own || sim.traitEdits.find(e => e.id === id) || {id, m: simT(t.frM, t.en), f: simT(t.frF, t.en), def: simTraitDef(id), was: []};
+  let next = field === "def" ? {...old, def: simText(value, 160)} : {...old, [field]: cleanSimTraitName(value), was: [...old.was, old.m, old.f, simBothGenders(old.m, old.f)]};
+  if(field === "m" && (old.f === old.m || getUiLanguage() !== "fr")) next.f = next.m; // one word for both
+  let taken = field !== "def" && simTraitByName(value);
+  if(!next[field] || (taken && taken.id !== id)) {
+    showStoryDriveNotice(next[field] ? simT(`« ${value} » existe déjà.`, `"${value}" already exists.`) : simT("Ce champ ne peut pas être vide.", "This field cannot be empty."));
+    return refreshSimTraits();
+  }
+  if(own) { if(field !== "def") forgetSimTrait(old.m); sim.customTraits = sim.customTraits.map(x => x === own ? next : x); }
+  else sim.traitEdits = [...sim.traitEdits.filter(e => e.id !== id), next];
+  if(field !== "def") syncSimPagesByHand();
+  saveSimTraits(sim);
+}
+function resetSimTraitWords(id) {
+  if(isBibleBusy()) return alert(uiT("bible.busy"));
+  let sim = getLifeSim(), e = sim.traitEdits.find(x => x.id === id);
+  if(!e) return;
+  // The pages still hold the player's word: they are written again before it is forgotten.
+  let usual = SIM_TRAITS.find(t => t.id === id);
+  sim.traitEdits = [...sim.traitEdits.filter(x => x !== e), {id, m: simT(usual.frM, usual.en), f: simT(usual.frF, usual.en), def: e.def, was: [...e.was, e.m, e.f, simBothGenders(e.m, e.f)]}];
+  syncSimPagesByHand();
+  sim.traitEdits = sim.traitEdits.filter(x => x.id !== id);
+  saveSimTraits(sim);
+}
+function saveSimTraits(sim) { rememberSimTraits(sim); requestSaveCurrentStory({debounceMs: 400}); refreshSimTraits(); }
 // who: "hero" or the key of a person. The trait is then known, as if it had been written on the page.
 function giveSimTrait(id, who) {
   let t = simTrait(id), sim = getLifeSim();
   if(!t || !who) return;
-  if(isBibleBusy()) { alert(uiT("bible.busy")); renderSimCards(true); return; }
+  if(isBibleBusy()) { alert(uiT("bible.busy")); refreshSimTraits(); return; }
   if(who === "hero" && !sim.started) {
     let clash = sim.heroPick.some(x => x === id || simTraitsClash(x, id));
     if(clash || sim.heroPick.length >= 3) showStoryDriveNotice(simT("Trois traits connus au plus, compatibles entre eux.", "Three known traits at most, compatible with each other."));
     else pickSimStart("heroPick", sim.heroPick.length, id);
-    return renderSimCards(true);
+    return refreshSimTraits();
   }
   let npc = who === "hero" ? null : sim.npcs[who], entries = who === "hero" ? sim.hero.traits : npc?.traits;
   if(!entries) return;
@@ -184,7 +228,7 @@ function giveSimTrait(id, who) {
   if(lost.length) dropSimTraitsFromPages(lost.map(l => l[0]), who);
   syncSimPagesByHand();
   showStoryDriveNotice([`${npc ? npc.name : simT("Héros", "Hero")} : ${simTraitName(id, gender)}.`, ...lost.map(([out]) => simT(`${simTraitName(out, gender)} : retiré, incompatible.`, `${simTraitName(out, gender)}: removed, incompatible.`))].join("\n"));
-  renderSimCards(true);
+  refreshSimTraits();
 }
 // A surprise: one hidden trait of this category for the hero, in the place of another hidden one.
 function drawSimHeroTrait(family) {
@@ -212,28 +256,22 @@ function deleteSimCustom(id) {
   if(isBibleBusy()) return alert(uiT("bible.busy"));
   let sim = getLifeSim(), family = sim.customFamilies.find(f => f.id === id), gone = sim.customTraits.filter(t => t.id === id || (family && t.family === id)).map(t => t.id);
   if(family && gone.length && !confirm(simT(`Supprimer la catégorie ${family.name} et ses ${gone.length} trait(s) ?`, `Delete the category ${family.name} and its ${gone.length} trait(s)?`))) return;
+  removeSimCustom(sim, gone, family ? [family.id] : []);
+  refreshSimTraits();
+}
+function clearSimCustom() {
+  if(isBibleBusy()) return alert(uiT("bible.busy"));
+  let sim = getLifeSim();
+  if(!confirm(simT(`Retirer de cette histoire tes ${sim.customTraits.length} trait(s) et tes modifications des traits d'origine ?`, `Remove your ${sim.customTraits.length} trait(s) and your changes to the usual traits from this story?`))) return;
+  for(let e of [...sim.traitEdits]) resetSimTraitWords(e.id);
+  removeSimCustom(sim, sim.customTraits.map(t => t.id), sim.customFamilies.map(f => f.id));
+  refreshSimTraits();
+}
+function removeSimCustom(sim, gone, families) {
+  rememberSimTraits(sim); // they stay in the reserve
   dropSimTraitsFromPages(gone);
   sim.customTraits = sim.customTraits.filter(t => !gone.includes(t.id)).map(t => ({...t, opposite: gone.includes(t.opposite) ? "" : t.opposite, against: t.against.filter(x => !gone.includes(x))}));
-  sim.customFamilies = sim.customFamilies.filter(f => f !== family);
+  sim.customFamilies = sim.customFamilies.filter(f => !families.includes(f.id));
   dropSimUnknownTraits(sim);
   syncSimPagesByHand();
-  renderSimCards(true);
-}
-
-// ── Card ──
-function renderSimTraitMaker(sim) {
-  let ui = getSimUi(), busy = ui.traitsBusy ? " disabled" : "", people = Object.entries(sim.npcs).filter(([, n]) => !n.away && !n.passer);
-  let give = id => `<select aria-label="${simT("Donner ce trait", "Give this trait")}" onchange="giveSimTrait('${id}',this.value)">${simOptions([["hero", simT("au héros", "to the hero")], ...people.map(([k, n]) => [escapeHtml(k), n.name])], "", simT("Donner à…", "Give to…"))}</select>`;
-  let families = Object.entries(getSimFamilies()).map(([id, name]) => ({id, name: simT(...name), own: sim.customFamilies.find(f => f.id === id), traits: sim.customTraits.filter(t => t.family === id)})).filter(f => f.own || f.traits.length);
-  return `<section><details${ui.maker ? " open" : ""} ontoggle="getSimUi().maker=this.open"><summary>${simT("✨ Créer des traits avec l'IA", "✨ Create traits with the AI")}${sim.customTraits.length ? ` (${sim.customTraits.length})` : ""}</summary>
-    <div class="simNote">${simT("Décris un ou plusieurs traits, ou toute une catégorie. Ils servent ensuite comme les autres : tirages, actions, humeur, personnages.", "Describe one or more traits, or a whole category. They are then used like the others: draws, actions, mood, people.")}</div>
-    <textarea rows="3" maxlength="1500" style="width:100%;box-sizing:border-box;" placeholder="${escapeHtml(simT("ex. 8 caractéristiques de boxeurs ; un trait « superstitieux » et son contraire", "e.g. 8 characteristics of boxers; a \"superstitious\" trait and its opposite"))}" oninput="window.simTraitRequest=this.value"${busy}>${escapeHtml(window.simTraitRequest || "")}</textarea>
-    <div class="simButtons"><button class="btn" onclick="createSimTraits()"${busy}>${busy ? simT("Création…", "Creating…") : simT("Créer", "Create")}</button></div>
-    ${ui.traitsSay ? `<div class="simNote" role="status">${escapeHtml(ui.traitsSay)}</div>` : ""}
-    ${families.map(f => `<h4>${escapeHtml(f.name)}${f.own ? ` <button class="simEye" title="${simT("Supprimer la catégorie", "Delete the category")}" onclick="deleteSimCustom('${f.id}')">🗑</button>` : ""}</h4>
-      ${f.own ? `<div class="simNote">${f.own.about ? simT("Concerne : ", "Concerns: ") + escapeHtml(f.own.about) : ""}</div><label class="simNote"><input type="checkbox"${f.own.all ? " checked" : ""} onchange="setSimCustomFamily('${f.id}',this.checked)"> ${simT("vaut pour tous les personnages (sinon l'IA repère qui est concerné)", "applies to everyone (else the AI spots who is concerned)")}</label>${sim.started ? `<div class="simButtons"><button class="btn" onclick="drawSimHeroTrait('${f.id}')">${simT("🎲 Un trait caché pour le héros", "🎲 A hidden trait for the hero")}</button></div>` : ""}` : ""}
-      ${f.traits.map(t => `<div class="simForm"><div class="simNeed simMark"><b>${escapeHtml(simTraitName(t.id, ""))}</b><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimCustom('${t.id}')">✕</button></div>
-        <input class="simText" style="width:100%;box-sizing:border-box;" type="text" maxlength="160" aria-label="${simT("Comportement", "Behaviour")}" value="${escapeHtml(t.def)}" onchange="setSimCustomDef('${t.id}',this.value)">
-        ${t.opposite || t.against.length ? `<div class="simNote">${simT("Incompatible avec : ", "Incompatible with: ")}${[...new Set([t.opposite, ...t.against])].filter(Boolean).map(x => escapeHtml(simTraitName(x))).join(", ")}</div>` : ""}${give(t.id)}</div>`).join("")}`).join("")}
-  </details></section>`;
 }

@@ -7,7 +7,7 @@
 function getSimUi() { return window.simUi || (window.simUi = {hud: "", item: "", need: "", project: false, setup: false}); }
 
 function renderSimUi() {
-  try { renderSimHud(); renderSimCards(); renderSimSettings(); } catch(e) { console.error(e); }
+  try { renderSimHud(); renderSimCards(); renderSimSettings(); renderSimTraitsScreen(false); } catch(e) { console.error(e); }
 }
 
 // ── Changes made by the player ──
@@ -90,7 +90,7 @@ function setSimPool(id, on) {
   else if(on) pool.add(id); else pool.delete(id);
   sim.pool = pool.size === all.length ? null : [...pool];
   requestSaveCurrentStory({debounceMs: 400});
-  renderSimCards(true);
+  refreshSimTraits();
 }
 
 function chooseSimStance(id, stance) {
@@ -398,7 +398,7 @@ function renderSimHeroCard(content) {
       return {...a, name: simAimName(a.id), def: simT(simAimInfo(a.id).defFr, simAimInfo(a.id).defEn), extra: visible ? `<div class="simNote">${felt}</div>${a.state === "known" ? `<select aria-label="${simT("Changer d'aspiration", "Change aspiration")}" onchange="changeSimAim('${a.id}',this.value)">${simOptions(SIM_AIMS.filter(x => !sim.aims.some(y => y.id === x.id && y.state !== "hidden")).map(x => [x.id, simT(x.fr, x.en) + " : " + simT(x.defFr, x.defEn)]), "", simT("Changer (repart de zéro)…", "Change (starts from zero)…"))}</select>` : ""}` : "", mark: a.doubt === 2 ? "✕" : ""};
     }), "a")}</section>`);
   }
-  html.push(renderSimTraitMaker(sim), renderSimSkills(sim, now));
+  html.push(`<div class="simButtons"><button class="btn" onclick="openSimTraits()">${simT("🎭 Catalogue des traits", "🎭 Trait catalogue")}${sim.customTraits.length ? ` (${simT("dont", "incl.")} ${sim.customTraits.length} ${simT("à toi", "of yours")})` : ""}</button></div>`, renderSimSkills(sim, now));
   // Projects
   let d = window.simProjectDraft || (window.simProjectDraft = {});
   html.push(`<section><h4>${simT("Projets longs", "Long projects")}</h4>${sim.projects.filter(p => !p.place).map(p => `<div class="simNeed"><span>${escapeHtml(p.name)}${p.aim ? ` <i>${escapeHtml(simAimName(p.aim))}</i>` : ""}</span><span class="simBar"><span style="width:${Math.round(p.done / p.sessions * 100)}%"></span></span><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimProject('${p.id}')">✕</button></div>`).join("")}
@@ -518,11 +518,15 @@ function renderSimHud() {
   if(!simOn() || !sim.started) { simHudEl.hidden = true; return; }
   let values = getSimHeroValues(getSimTab(data, "<Hero>")?.content), open = getSimUi().hud, now = getSimNow(data);
   let free = getSimFree(sim, data, now), chip = (id, html) => `<button class="simHudBtn${open === id ? " isOpen" : ""}" aria-expanded="${open === id}" onclick="toggleSimHud('${id}')">${html}</button>`;
-  let html = chip("mind", `${simT("Esprit", "Mind")} ${renderSimBar(sim.mood, 26, 48)} <span><b>${getSimMindWord(sim, free)}</b></span>`)
+  let html = chip("mind", `${simT("Moral", "Mood")} ${renderSimBar(sim.mood, 26, 48)} <span><b>${getSimMoodWord(sim.mood)}</b></span>`)
+    + (sim.scene ? chip("free", `${simT("Disponibilité", "Availability")} ${renderSimBar(free.mind.v, 25, 50)} <span><b>${getSimMindFreeWord(free)}</b></span>`) : "")
+    + chip("will", `${simT("Volonté", "Willpower")} ${renderSimBar(sim.will, 26, 48)} <span><b>${getSimWillWord(sim.will)}</b></span>`)
     + (sim.scene ? chip("body", `${simT("Corps", "Body")} ${renderSimBar(free.body.v, 25, 50)} <span><b>${escapeHtml(simWord(SIM_POSTURES, sim.scene.posture))}, ${getSimBodyFreeWord(free)}</b></span>`) : "")
     + sim.needs.map(n => chip(n.id, `${escapeHtml(n.name)} ${renderSimNeedBar(n, values[n.id])}`)).join("");
   let need = sim.needs.find(n => n.id === open), detail = "";
-  if(open === "mind") detail = `<div class="simNote">${getSimMoodOutlook(sim)}</div>${renderSimCauses(sim, now)}${sim.scene && free.mind.why.length ? `<div class="simLine"><span>${simT("Ce qui occupe l'esprit :", "What occupies the mind:")}</span> ${getSimWhyFree(free.mind.why)}</div>` : ""}<div class="simLine"><span>${simT("Volonté :", "Willpower:")}</span> ${getSimWillWord(sim.will).toLowerCase()}</div>`;
+  if(open === "mind") detail = `<div class="simNote">${getSimMoodOutlook(sim)}</div>${renderSimCauses(sim, now)}`;
+  if(open === "free" && sim.scene) detail = `<div class="simNote">${simT("Ce qui occupe l'esprit : ", "What occupies the mind: ")}${free.mind.why.length ? getSimWhyFree(free.mind.why) : simT("rien.", "nothing.")}</div>`;
+  if(open === "will") detail = `<div class="simNote">${simT("Ta réserve pour faire ce qui te coûte. Le sommeil la remplit.", "Your reserve for doing what is hard. Sleep refills it.")}</div>`;
   if(sim.scene && open === "body") {
     let on = listSimCarried(sim, data, x => escapeHtml(x));
     detail = `<div class="simNote">${getSimWhyFree(free.body.why)}</div>${on ? `<div class="simLine"><span>${simT("Sur toi :", "On you:")}</span> ${on}</div>` : ""}`;

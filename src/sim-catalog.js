@@ -192,7 +192,7 @@ function simClashesOf(id) { return getSimTraits().map(t => t.id).filter(x => sim
 function simCompatibleTraits(ids) { return ids.reduce((kept, id) => kept.includes(id) || kept.some(k => simTraitsClash(k, id)) ? kept : [...kept, id], []); }
 
 // Usual traits, then those created for this story (src/sim-custom.js).
-function simTrait(id) { return SIM_TRAITS.find(t => t.id === id) || getSimCustomTraits().find(t => t.id === id) || null; }
+function simTrait(id) { return getSimUsualTrait(SIM_TRAITS.find(t => t.id === id)) || getSimCustomTraits().find(t => t.id === id) || null; }
 // gender: "f", "m", or anything else when unknown
 function simTraitName(id, gender) { let t = simTrait(id); return t ? simT(gender === "f" ? t.frF : gender === "m" ? t.frM : t.fr, t.en) : ""; }
 function simTraitDef(id) { let t = simTrait(id); return t ? simT(t.defFr, t.defEn) : ""; }

@@ -42,6 +42,7 @@ window.__bridgePjsGlobals();
 <script src="src/life.js"></script>
 <script src="src/sim-catalog.js"></script>
 <script src="src/sim-custom.js"></script>
+<script src="src/sim-traits.js"></script>
 <script src="src/sim.js"></script>
 <script src="src/sim-people.js"></script>
 <script src="src/sim-world.js"></script>
@@ -178,7 +179,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.19.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.20.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -278,6 +279,7 @@ if(localStorage.welcomeComplete) {
       <div style="margin-top:0.45rem;"><button class="btn-danger" id="clearAllBtn" onclick="clearAllCurrentStory()" data-i18n="clearAll.btn">🧹 Clear All</button></div>
     </div>
     <div class="modalSection" id="simSettingsEl"></div>
+    <div style="margin:-0.35rem 0 0.85rem;"><button class="btn" onclick="closeStorySettingsModal(); openSimTraits()" data-i18n="traits.settings">🎭 Trait catalogue</button></div>
     <div class="modalRow modalSectionRow"> <!--Perspective / Difficulty-->
       <div class="modalSection modalSectionHalf">
         <div class="modalSectionTitle" data-i18n="settings.perspective">Perspective</div>
@@ -396,6 +398,14 @@ if(localStorage.welcomeComplete) {
     </div>
     <div id="bibleTrackersBodyEl"></div>
   </div></div>
+<div id="simTraitsModalEl" class="modalOverlay" hidden>
+  <div class="modalBox" style="max-width:min(95vw, 640px);">
+    <div class="modalHeader">
+      <div style="font-weight:bold;">🎭 <span data-i18n="traits.title">Character traits</span></div>
+      <button class="modalCloseBtn" onclick="closeSimTraits()" data-i18n-title="common.close" title="Close">✕</button>
+    </div>
+    <div id="simTraitsBodyEl"></div>
+  </div></div>
 <div id="storyDriveModalEl" class="modalOverlay" hidden>
   <div class="modalBox" style="max-width:min(95vw, 560px);">
     <div class="modalHeader">
@@ -415,6 +425,7 @@ if(localStorage.welcomeComplete) {
   }
   setupModalOverlayDismiss(typeof storySettingsModalEl !== "undefined" ? storySettingsModalEl : null, closeStorySettingsModal);
   setupModalOverlayDismiss(typeof bibleTrackersModalEl !== "undefined" ? bibleTrackersModalEl : null, closeTrackersModal);
+  setupModalOverlayDismiss(typeof simTraitsModalEl !== "undefined" ? simTraitsModalEl : null, closeSimTraits);
   setupModalOverlayDismiss(typeof importModalEl !== "undefined" ? importModalEl : null, closeImportModal);
   if(typeof notepadOverlay !== "undefined") {
     notepadOverlay.addEventListener("pointerdown", e => {
@@ -517,6 +528,7 @@ if(localStorage.welcomeComplete) {
   <button class="bibleQuickBtn" data-bible-page="Cast" onclick="openBibleTab('Cast')" data-i18n-title="bible.page.castTitle" title="Story's Bible — Cast: one short entry per person (relation + want, optional core traits, optional group link + stance toward hero's change)" data-i18n-aria="bible.page.castTitle" aria-label="Open Cast page"><span class="bibleQuickIcon">[icon("users","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.cast">Cast</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" data-bible-page="World" onclick="openBibleTab('World')" data-i18n-title="bible.page.worldTitle" title="Story's Bible — World: places, groups/factions and rules" data-i18n-aria="bible.page.worldTitle" aria-label="Open World page"><span class="bibleQuickIcon">[icon("globe","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.world">World</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" data-bible-page="Plot" onclick="openBibleTab('Plot')" data-i18n-title="bible.page.plotTitle" title="Story's Bible — Plot: what's done, open threads and clues" data-i18n-aria="bible.page.plotTitle" aria-label="Open Plot page"><span class="bibleQuickIcon">[icon("scroll","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.plot">Plot</span><span class="bibleQuickDot" hidden></span></button>
+  <button class="bibleQuickBtn hasContent" id="simTraitsQuickBtn" onclick="openSimTraits()" data-i18n-title="traits.quickTitle" title="Trait catalogue: see, create, change" data-i18n-aria="traits.quickTitle" aria-label="Trait catalogue"><span class="bibleQuickIcon">[icon("masks-theater","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="traits.quick">Traits</span></button>
   <button class="bibleQuickBtn hasContent" id="bibleTrackersQuickBtn" onclick="openTrackersModal()" data-i18n-title="track.quickTitle" title="Choose what the bible follows" data-i18n-aria="track.quickTitle" aria-label="Choose what the bible follows"><span class="bibleQuickIcon">[icon("list-check","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="track.quick">Track</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" id="storyDriveQuickBtn" onclick="openStoryDriveModal()" data-i18n-title="drive.quickTitle" title="Living world: hidden threads, pace of surprises, rules of the story" data-i18n-aria="drive.quickTitle" aria-label="Open Living world"><span class="bibleQuickIcon">[icon("compass","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="drive.quickLabel">Threads</span><span class="bibleQuickBadge" id="storyDriveQuickBadgeEl"></span><span class="bibleQuickDot" id="storyDriveQuickDotEl" hidden></span></button>
 </div>
@@ -1536,6 +1548,11 @@ else ai({preload:true});
   
   .bibleQuickBadge { font-size: 0.62rem; opacity: 0.85; min-height: 0.78rem; line-height: 1.1; }
   .storyDriveBlurred { filter: blur(4px); }
+  #simTraitsBodyEl { text-align: left; font-size: 0.88rem; line-height: 1.45; }
+  #simTraitsBodyEl input[type=text], #simTraitsBodyEl textarea, #simTraitsBodyEl select { box-sizing: border-box; max-width: 100%; }
+  .traitRow summary { flex-wrap: wrap; }
+  .traitRow summary b { flex: 1; min-width: 8rem; }
+  .traitRow [hidden], .traitRow[hidden], .traitFamily[hidden] { display: none !important; }
   .trackerRow { border: 1px solid var(--border); border-radius: 6px; padding: 0.35rem 0.55rem; margin: 0.3rem 0; }
   .trackerRow summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
   .trackerFields { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
