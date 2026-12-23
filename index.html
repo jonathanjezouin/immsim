@@ -10,6 +10,7 @@
 <script src="src/bible.js"></script>
 <script src="src/bible-reading.js"></script>
 <script src="src/bible-trackers.js"></script>
+<script src="src/bible-items.js"></script>
 <script src="src/bible-panel.js"></script>
 <script src="src/life.js"></script>
 <script src="src/import-export.js"></script>
@@ -135,7 +136,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.7.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.8.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -473,7 +474,7 @@ if(localStorage.welcomeComplete) {
   <button class="bibleQuickBtn" data-bible-page="World" onclick="openBibleTab('World')" data-i18n-title="bible.page.worldTitle" title="Story's Bible — World: places, groups/factions and rules" data-i18n-aria="bible.page.worldTitle" aria-label="Open World page"><span class="bibleQuickIcon">[icon("globe","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.world">World</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" data-bible-page="Plot" onclick="openBibleTab('Plot')" data-i18n-title="bible.page.plotTitle" title="Story's Bible — Plot: what's done, open threads and clues" data-i18n-aria="bible.page.plotTitle" aria-label="Open Plot page"><span class="bibleQuickIcon">[icon("scroll","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.plot">Plot</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" data-bible-page="Life" onclick="openBibleTab('Life')" data-i18n-title="bible.page.lifeTitle" title="Story's Bible — Life: clock (ticks Hero needs/status expiry, Today + overdue duties and outfit wear), weather, schedule, today, duties, money" data-i18n-aria="bible.page.lifeTitle" aria-label="Open Life page"><span class="bibleQuickIcon">[icon("clock","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.life">Life</span><span class="bibleQuickDot" hidden></span></button>
-  <button class="bibleQuickBtn hasContent" id="bibleTrackersQuickBtn" onclick="openTrackersModal()" data-i18n-title="track.quickTitle" title="Choose what the bible follows" data-i18n-aria="track.quickTitle" aria-label="Choose what the bible follows"><span class="bibleQuickIcon">[icon("list-check","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="track.quick">Track</span></button>
+  <button class="bibleQuickBtn hasContent" id="bibleTrackersQuickBtn" onclick="openTrackersModal()" data-i18n-title="track.quickTitle" title="Choose what the bible follows" data-i18n-aria="track.quickTitle" aria-label="Choose what the bible follows"><span class="bibleQuickIcon">[icon("list-check","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="track.quick">Track</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" id="storyDriveQuickBtn" onclick="openStoryDriveModal()" data-i18n-title="drive.quickTitle" title="Story Drive — the hidden 10-step thread steering this story (sealed; tap to open)" data-i18n-aria="drive.quickTitle" aria-label="Open Story Drive"><span class="bibleQuickIcon">[icon("compass","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="drive.quickLabel">Drive</span><span class="bibleQuickBadge" id="storyDriveQuickBadgeEl"></span><span class="bibleQuickDot" id="storyDriveQuickDotEl" hidden></span></button>
 </div>
 <div id="storyDriveHudEl" hidden style="width:100%; text-align:center; margin:-0.35rem 0 0.55rem; box-sizing:border-box;">

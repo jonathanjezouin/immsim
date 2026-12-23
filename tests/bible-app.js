@@ -24,6 +24,7 @@ function start({ tabs, story, answers = [], language = "fr" }) {
     onChunk({ textChunk: typeof a === "string" ? a : JSON.stringify(a) });
     return { stopReason: "end" };
   };
+  app.getTrackerSuggestions().asked = true;
   for (const t of Object.keys(tabs)) app.localStorage[app.getBibleAutoKey(t)] = "1";
   app.page = t => app.getNotebookDataForScope("bible").tabs.find(x => x.title === t).content;
   app.show = t => { app.currentStoryNotebookData.activeTabId = t; app.notepadEditorEl.value = app.page(t); };

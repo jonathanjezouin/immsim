@@ -142,7 +142,7 @@ function getFateDifficultyShift() {
   return { amount: 0, label: "" };
 }
 
-function buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal) {
+function buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal, effects) {
   let a = (actionText || "").toString().trim().slice(0, 500);
   let tail = (storyTail || "").toString().slice(-1500);
   let bible = (bibleText || "").toString().slice(0, 2500);
@@ -165,6 +165,8 @@ function buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal) {
     frLines.push(`- needsRoll=false pour : les actes triviaux/sûrs (marcher, saluer, regarder, demander une information simple), la narration pure/les questions, les échanges émotionnels sans enjeu, OU les actes impossibles/interdits (pas de magie dans ce monde, un personnage mort qui agit, rupture de la physique). Pour les actes impossibles, mets autoOutcome="fail". Pour les actes triviaux, mets autoOutcome="success". Pour la narration sans enjeu, mets autoOutcome="none".`);
     frLines.push(`- Si needsRoll=true : dc 5-20 en base (8 facile, 12 standard, 14 difficile, 16 très difficile, 18 presque impossible). modifier −5..+5, le bonus NET ajouté au lancer de d20, déterminé par la bible + l'histoire UNIQUEMENT (positif aide le héros : outils, aide, préparation, talent, vraie pratique ; négatif nuit : blessures, fatigue, obscurité, chaos, débutant complet en ceci, jamais essayé en public). reasons : 1 à 3 fragments très courts et simples nommant le facteur et sa direction, par exemple « serrure rouillée (plus dur) », « possède des outils de crochetage (plus facile) », « obscurité (plus dur) » — n'écris jamais de nombres de DC ni de +/−N dans reasons, le nombre du modificateur porte déjà le net. Garde chacun sous 12 mots. Préfère moins de facteurs, mais plus forts. Écris chaque fragment de reasons et le résumé reason en français.`);
     frLines.push(`- Sois malin et juste : un héros compétent, préparé, en bonne santé avec les bons outils dans une scène calme obtient DC8-10 et/ou +2..+4. Un héros blessé, épuisé, sans compétence qui tente l'absurde dans le chaos obtient DC16-18 et/ou −3..−5. Une action que la bible/l'histoire rend impossible ne doit PAS être lancée — échec automatique avec une raison en une ligne.`);
+    let frEffects = getFateEffectsRule(effects || []);
+    if(frEffects) frLines.push(frEffects);
     frLines.push(`- Sors UNIQUEMENT du JSON strict, sans markdown ni commentaire : {"needsRoll":true,"dc":12,"modifier":0,"reasons":["..."],"autoOutcome":"none","reason":"..."}. Quand needsRoll=true, autoOutcome doit être "none" et reason un résumé de 5 à 12 mots. Quand needsRoll=false, dc=12 modifier=0 reasons=[] autoOutcome success/fail/none + reason de moins de 20 mots. Les clés JSON restent en anglais exactement comme ci-dessus ; seules les valeurs reasons/reason sont en français.`);
     return frLines.join("\n");
   }
@@ -179,6 +181,8 @@ function buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal) {
   lines.push(`- needsRoll=false for: trivial/safe acts (walk, greet, look, ask simple info), pure narration/questions, emotional talk with no stakes, OR impossible/banned acts (no magic in this world, dead character acting, physics-breaking). For impossible acts set autoOutcome="fail". For trivial acts set autoOutcome="success". For no-stakes narration set autoOutcome="none".`);
   lines.push(`- If needsRoll=true: dc 5-20 base (8 easy, 12 standard, 14 hard, 16 very hard, 18 near-impossible). modifier -5..+5 NET bonus added to the d20 roll from bible+story ONLY (positive helps the hero: tools, help, prep, talent, real practice; negative hinders: wounds, fatigue, darkness, chaos, complete beginner at this, untried in public). reasons: 1-3 very short plain fragments naming the factor and direction, e.g. "rusted lock (harder)", "has thieves tools (easier)", "darkness (harder)" — never write DC numbers or +/-N in reasons, the modifier number already carries the net. Keep each under 12 words. Prefer fewer, stronger factors.`);
   lines.push(`- Be clever and fair: a skilled, prepared, healthy hero with the right tools in a calm scene gets DC8-10 and/or +2..+4. A wounded, exhausted, unskilled hero attempting the absurd in chaos gets DC16-18 and/or -3..-5. An action the bible/story makes impossible must NOT roll — auto-fail with a one-line reason.`);
+  let effectsRule = getFateEffectsRule(effects || []);
+  if(effectsRule) lines.push(effectsRule);
   lines.push(`- Output ONLY strict JSON, no markdown, no commentary: {"needsRoll":true,"dc":12,"modifier":0,"reasons":["..."],"autoOutcome":"none","reason":"..."}. When needsRoll=true, autoOutcome must be "none" and reason a 5-12 word summary. When needsRoll=false, dc=12 modifier=0 reasons=[] autoOutcome success/fail/none + reason under 20 words.`);
   try { let judgeLangLine = uiT("fate.judgeLangLine"); if(judgeLangLine) lines.push(judgeLangLine); } catch(e) { logIgnoredError(e, "buildFateJudgeInstruction"); }
   return lines.join("\n");
@@ -207,7 +211,8 @@ function parseFateJudgeJson(raw) {
     let reason = sanitizeFateText(o.reason, 200);
     if(needsRoll) { autoOutcome = "none"; if(!reason) { let _fr = false; try { _fr = getUiLanguage() === "fr"; } catch(e2) { logIgnoredError(e2, "parseFateJudgeJson"); } reason = _fr ? "Action risquée — les dés décident." : "Risky action — dice decides."; } }
     else { dc = 12; modifier = 0; if(autoOutcome !== "success" && autoOutcome !== "fail") autoOutcome = "none"; }
-    return { needsRoll, dc, modifier, reasons, autoOutcome, reason };
+    let effects = Array.isArray(o.effects) ? o.effects.map(e => String(e).trim().toUpperCase()) : [];
+    return { needsRoll, dc, modifier, reasons, autoOutcome, reason, effects };
   } catch(e) { logIgnoredError(e, "parseFateJudgeJson"); return null; }
 }
 
@@ -222,8 +227,10 @@ async function evaluateFateForAction(actionText) {
   try { bibleText = (getCombinedStoryBibleText() || "").slice(0, 2500); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let diffVal = "";
   try { diffVal = difficultyModeEl?.value || ""; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
+  let effects = [];
+  try { effects = getFateEffects(); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let instruction = "";
-  try { instruction = buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal); } catch(e) { console.error(e); }
+  try { instruction = buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal, effects); } catch(e) { console.error(e); }
   let raw = "";
   try {
     let buf = "";
@@ -238,6 +245,7 @@ async function evaluateFateForAction(actionText) {
   if(!parsed) {
     parsed = (getUiLanguage() === "fr") ? { needsRoll: true, dc: 12, modifier: 0, reasons: ["juge incertain — DC12 par défaut"], autoOutcome: "none", reason: "Juge incertain, utilisation d'un lancer standard." } : { needsRoll: true, dc: 12, modifier: 0, reasons: ["judge unclear — default DC12"], autoOutcome: "none", reason: "Judge unclear, using a standard roll." };
   }
+  parsed = applyFateEffects(parsed, effects);
   try {
     let shift = getFateDifficultyShift();
     if(parsed.needsRoll && shift && shift.amount) {

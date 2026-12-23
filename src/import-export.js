@@ -65,7 +65,10 @@ function loadChatDataIntoInputAreas(data) {
   try { window.currentBibleCursors = normalizeBibleCursors(data.bibleCursors || {}, data.storySoFar || ""); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); window.currentBibleCursors = {}; }
   window.lastBibleReading = normalizeBibleReading(data.bibleLastReading);
   window.currentBibleTrackers = normalizeBibleTrackers(data.bibleTrackers);
+  window.currentTrackerSuggestions = normalizeTrackerSuggestions(data.trackerSuggestions);
+  window.trackersStoryEpoch = (window.trackersStoryEpoch || 0) + 1;
   window.bibleTrackersDraft = "";
+  updateTrackersBadge();
   for(let title of getBibleSectionTitles()) localStorage[getBibleAutoKey(title)] = data["storyBibleAuto_" + title.slice(1, -1)] || "";
   diceRollBtn.innerHTML = `${icon("dice-d20")}` + localStorage.dieRoll || `${icon("dice-d20")}`;
   diceRollBtn.hidden = false; // fate rolls are always on
@@ -254,6 +257,7 @@ function getCurrentStoryData() {
     bibleCursors: normalizeBibleCursors(window.currentBibleCursors, storySoFarEl.value.trim()),
     bibleLastReading: window.lastBibleReading || null,
     bibleTrackers: getBibleTrackers(),
+    trackerSuggestions: getTrackerSuggestions(),
     shortcutButtons: JSON.parse(localStorage.shortcutButtons || "[]"),
   };
 }

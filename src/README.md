@@ -23,6 +23,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `bible.js` | Story Bible pages, read cursors, change notices, creation of an empty page |
 | `bible-reading.js` | how the bible follows the story: AI reports changes, the app checks and applies |
 | `bible-trackers.js` | tracking list: what the bible follows in each story |
+| `bible-items.js` | clothes and objects: effects, moves, story prompt and d20 bonus |
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
 | `import-export.js` | loading a story, import, export, shared links |
@@ -72,6 +73,25 @@ To add a language: add a locale to `UI_I18N` in `src/i18n.js`, its bible
 vocabulary in `src/bible-lang.js`, add the
 `<option>`, and extend `getUiLanguage()`/`onUiLanguageSelectChange` (currently
 `fr` vs `en` only).
+
+## v2.8.0 — Proposals, clothes and objects with effects
+
+- **Proposals**: after its first text, each story is looked at once
+  (`suggestTrackersOnce`) and 2 to 5 changes to the list are proposed; a reading may add
+  one when something lasting appears. They wait in the Track window (badge on its
+  button) until the player accepts or refuses; a refused name is not proposed again.
+  Saved as `trackerSuggestions` `{asked, pending, refused}`.
+- **Objects** (`src/bible-items.js`, type `item`: Wearing now, Stored, Inventory and the
+  player's own lists): one line per object, `Cape : usée ; Discrétion +2`. Older
+  one-line outfits still work and open into a list when an object moves.
+- The reading reports `moves` (put on, take off, lose): the app moves the whole line, so
+  its details are never retyped.
+- Numeric effects (max +/-5): the AI may write them only where the "numeric effects"
+  option of the tracker is on, with a quote about the object. The player always can.
+- The fate judge only names the effects that apply; the app adds them to the d20. Worn
+  and carried objects count, stored ones do not.
+- `getItemsPrompt()` (main.pjs) tells the story what is worn, and that its suitability
+  depends on place, weather and occasion.
 
 ## v2.7.0 — Tracking list: free choice, strict updates
 

@@ -86,6 +86,7 @@ function buildBibleReadingInstruction(pages, next, extra) {
   let clock = life && parseLifeClock(life.content);
   let hero = pages.find(p => p.title === "<Hero>");
   let gauges = hero && isBibleTracked("<Hero>", "Needs") && /%/.test(lifeLineValue(hero.content, "Needs"));
+  let items = getBibleTrackers().some(t => t.on && t.type === "item" && pages.some(p => p.title === t.page));
   let paused = getPausedTrackersText(pages.map(p => p.title));
   let owns = fr ? {
     "<Hero>": "le protagoniste : traits, évolution, inventaire, lieu, besoins, statuts temporaires, humeur",
@@ -129,6 +130,8 @@ function buildBibleReadingInstruction(pages, next, extra) {
 - Écris court, en français, avec les libellés existants.`);
     if(gauges) out.push("BESOINS EN % : la baisse avec le temps et le sommeil sont calculés par l'application. Utilise \"changes\" sur cette ligne seulement pour un effet montré (manger, se laver, se reposer sans dormir, épuisement) : par ex. 40 pour un vrai repas, -15 pour un gros effort.");
     else if(hero) out.push("BESOINS EN MOTS : fais-les évoluer si des heures passent ou si le passage montre un repas, du sommeil ou une toilette ; cite alors les mots qui montrent le temps ou l'action.");
+    if(items) out.push("OBJETS (vêtements, inventaire, équipement) : un objet par ligne, écrit Nom : état ; détail utile. \"moves\" déplace un objet entier vers un autre titre avec tout ce qui est écrit sur lui (mettre, enlever, ranger, ramasser) : \"id\" = sa ligne, \"to\" = la ligne du titre d'arrivée ; \"to\" vide = objet perdu, donné ou détruit. Un objet nouveau va dans \"adds\", sous son titre. Son état change par \"edits\". Un effet chiffré ne change que si le passage le dit.");
+    out.push(`PROPOSITION : si le passage installe quelque chose de DURABLE que ces pages ne suivent pas et que le joueur voudrait sûrement suivre (une dette, un pouvoir, une activité régulière), tu peux ajouter au plus un "suggest". Rarement ; sinon [].`);
     if(paused) out.push(`EN PAUSE, ne signale rien pour : ${paused}.`);
     if(extra) out.push(`DEMANDE DU JOUEUR pour cette lecture : ${extra}`);
   } else {
@@ -157,6 +160,8 @@ function buildBibleReadingInstruction(pages, next, extra) {
 - Write short values, with the existing labels.`);
     if(gauges) out.push("NEEDS IN %: decay over time and sleep are computed by the app. Use \"changes\" on that line only for a shown effect (eating, washing, resting without sleep, exhaustion): e.g. 40 for a real meal, -15 for a big effort.");
     else if(hero) out.push("NEEDS IN WORDS: update them if hours pass or if the passage shows a meal, sleep or washing; quote the words showing that time or action.");
+    if(items) out.push("OBJECTS (clothes, inventory, equipment): one object per line, written Name: state; useful detail. \"moves\" takes a whole object to another title with everything written about it (put on, take off, store, pick up): \"id\" = its line, \"to\" = the line of the destination title; empty \"to\" = lost, given away or destroyed. A new object goes in \"adds\", under its title. Its state changes with \"edits\". A numeric effect changes only if the passage says so.");
+    out.push(`PROPOSAL: if the passage sets up something LASTING that these pages do not follow and the player would surely want followed (a debt, a power, a regular activity), you may add at most one "suggest". Rarely; else [].`);
     if(paused) out.push(`PAUSED, report nothing for: ${paused}.`);
     if(extra) out.push(`PLAYER'S REQUEST for this reading: ${extra}`);
   }
@@ -169,6 +174,8 @@ function buildBibleReadingInstruction(pages, next, extra) {
   if(clock) shape.push(`"time":{"minutes":10,"asleep":0,"quote":"…"}`);
   shape.push(`"changes":[{"id":"${BIBLE_LINE_PREFIX[pages.at(-1).title]}5","name":"","change":-15,"quote":"…"}]`);
   shape.push(`"edits":[{"id":"${first}2","old":"…","new":"…","quote":"…"}]`, `"adds":[{"page":"${pages[0].title.slice(1, -1)}","after":"${first}3","text":"…","quote":"…"}]`);
+  if(items) shape.push(`"moves":[{"id":"${first}3","to":"${first}6","quote":"…"}]`);
+  shape.push(`"suggest":[{"name":"…","page":"Life","type":"text|list|item|gauge|level|amount","rule":"…","why":"…","quote":"…"}]`);
   out.push((fr ? "Réponds UNIQUEMENT par ce JSON, sans commentaire (les noms de champs restent en anglais ; les pages s'écrivent Hero, Cast, Outfit, World, Plot, Life) :\n" : "Answer ONLY with this JSON, no comment:\n") + `{${shape.join(",")}}`);
   return out.join("\n\n");
 }
@@ -188,9 +195,9 @@ function parseLooseJson(raw) {
 
 function parseBibleReading(raw) {
   let answer = parseLooseJson(raw);
-  if(!answer || typeof answer !== "object" || !(answer.time || Array.isArray(answer.edits) || Array.isArray(answer.adds) || Array.isArray(answer.changes))) return null;
+  if(!answer || typeof answer !== "object" || !(answer.time || Array.isArray(answer.edits) || Array.isArray(answer.adds) || Array.isArray(answer.changes) || Array.isArray(answer.moves))) return null;
   let list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object").slice(0, 40);
-  return {time: answer.time && typeof answer.time === "object" ? answer.time : null, changes: list(answer.changes), edits: list(answer.edits), adds: list(answer.adds)};
+  return {time: answer.time && typeof answer.time === "object" ? answer.time : null, changes: list(answer.changes), edits: list(answer.edits), adds: list(answer.adds), moves: list(answer.moves), suggest: list(answer.suggest)};
 }
 
 // ── Time ──
@@ -278,7 +285,8 @@ function applyBibleReading(data, sent, answer, passage) {
   let isFollowed = (title, rec) => {
     let live = pages[title].filter(r => !r.deleted);
     let tracker = getLineTracker(title, live.map(r => r.text), live.indexOf(rec)).tracker;
-    return {tracker, on: tracker ? tracker.on : getBibleTrackers().some(t => t.page === title && t.on)};
+    let item = !!tracker && getLineTracker(title, live.map(r => r.text), live.indexOf(rec)).item;
+    return {tracker, item, on: tracker ? tracker.on : getBibleTrackers().some(t => t.page === title && t.on)};
   };
 
   // 3. Numbers: the AI gives a difference, the app computes.
@@ -300,8 +308,14 @@ function applyBibleReading(data, sent, answer, passage) {
   for(let edit of answer.edits) {
     let hit = byId[(edit.id ?? "").toString().trim().toUpperCase()];
     let owner = hit && !hit.rec.deleted && isFollowed(hit.title, hit.rec);
-    let why = !owner ? "unknown line" : !owner.on ? "paused" : applyBibleLineEdit(pages[hit.title], hit, edit, passage, newDay, owner.tracker);
+    let why = !owner ? "unknown line" : !owner.on ? "paused" : applyBibleLineEdit(pages[hit.title], hit, edit, passage, newDay, owner.tracker, owner.item);
     if(why) refuse(edit, why); else applied++;
+  }
+
+  // Objects put on, taken off, picked up, lost.
+  for(let move of answer.moves) {
+    let why = applyBibleItemMove(pages, byId, move, passage);
+    if(why) refuse(move, why); else applied++;
   }
 
   // 5. New lines.
@@ -317,7 +331,7 @@ function applyBibleReading(data, sent, answer, passage) {
 }
 
 // Returns "" when applied, else the reason of the refusal.
-function applyBibleLineEdit(recs, hit, edit, passage, newDay, tracker) {
+function applyBibleLineEdit(recs, hit, edit, passage, newDay, tracker, item) {
   let rec = hit.rec, title = hit.title;
   if(rec.deleted) return "unknown line";
   let clean = v => (v ?? "").toString().replace(/\s+/g, " ").trim();
@@ -327,7 +341,7 @@ function applyBibleLineEdit(recs, hit, edit, passage, newDay, tracker) {
   if(known === "Clock") return "clock is computed";
   // Gauges and levels only move through "changes"; the text around them can be edited.
   let numbers = v => ["gauge", "level"].includes(tracker?.type) ? getNumberPieces(tracker.type, v).map(p => p.name + p.num).join("|") : "";
-  let numbersBefore = numbers(value);
+  let numbersBefore = numbers(value), effectsBefore = itemEffectsKey(value);
   let dayLine = newDay && title === "<Life>" && (known === "Today" || known === "Weather");
   if(!dayLine && !isQuoteInPassage(edit.quote, passage)) return "quote";
   // The label itself can never change: accept a piece that repeats it, keep only the value.
@@ -353,6 +367,14 @@ function applyBibleLineEdit(recs, hit, edit, passage, newDay, tracker) {
     if(!newText) value = value.replace(/;\s*;/g, ";").replace(/^[\s;,]+|[\s;,]+$/g, "").replace(/ {2,}/g, " ");
   }
   if(numbers(value) !== numbersBefore) return "use changes";
+  if(tracker?.type === "item" && value && itemEffectsKey(value) !== effectsBefore) {
+    if(!tracker.bonus) return "numeric effects are off";
+    value = cleanItemText(tracker, value);
+    // The quote must be about this object or this effect.
+    let about = [item ? label || value.split(/[;,(]/)[0] : value, ...getItemEffects(value).map(e => e.name)].flatMap(t => normalizeForMatch(t).split(" ")).filter(w => w.length > 2);
+    if(!normalizeForMatch(edit.quote).split(" ").some(w => about.includes(w))) return "effect not in the quote";
+  }
+  if(!value && item && label) { rec.text = head.trimEnd().replace(/\s*:$/, ""); return ""; } // an object without details is still there
   if(!value) {
     let i = recs.indexOf(rec);
     let next = recs.slice(i + 1).find(r => !r.deleted && r.text.trim());
@@ -420,7 +442,11 @@ function applyBibleLineAdd(pages, byId, add, passage) {
     // Only what the tracking list follows. Items of a followed list are free.
     let owner = hit ? getLineTracker(title, live.map(r => r.text), live.indexOf(hit.rec)) : {tracker: null, item: false};
     let hitLine = hit && splitBibleLine(hit.rec.text);
-    let isItem = !!owner.tracker && (owner.item || (!!hitLine.label && !hitLine.value));
+    let isOwnTitle = !!owner.tracker && !owner.item && findBibleTracker(title, hitLine.label) === owner.tracker;
+    let opens = isOwnTitle && owner.tracker.on && (owner.tracker.type === "item" || (owner.tracker.type === "list" && window.BibleLang.isNone(hitLine.value)));
+    let isItem = !!owner.tracker && (owner.item || opens || (!!hitLine.label && !hitLine.value));
+    if(isItem) lines = lines.map(l => cleanItemText(owner.tracker, l)).filter(l => l.trim());
+    if(!lines.length) return "empty";
     let own = lines.map(l => findBibleTracker(title, splitBibleLine(l).label));
     if(own.some(t => t && !t.on)) return "paused";
     if(!own[0]) {
@@ -431,6 +457,7 @@ function applyBibleLineAdd(pages, byId, add, passage) {
     let existing = new Set(scope.map(r => normalizeForMatch(r.text)));
     if(lines.every(l => existing.has(normalizeForMatch(l)))) return "already there";
     if(hit && !lines.some(l => /^\s/.test(l))) {
+      if(opens && !own[0]) openBibleTitle(recs, hit.rec);
       let prev = splitBibleLine(hit.rec.text);
       let isList = prev.label && !prev.value && !findBibleTracker(title, splitBibleLine(lines[0]).label);
       // Same level as the line before, except right under the top line of a block or a list title.
@@ -571,15 +598,15 @@ function setBibleReadingBusy(titles, busy) {
 }
 
 // ── Reading ──
-async function askBibleReader(instruction) {
+async function askBibleReader(instruction, slot = "reading") {
   let buffer = "";
   let call = ai({instruction, onChunk: d => { if(d && !d.isFromStartWith && d.textChunk) buffer += d.textChunk; }});
-  window.currentAutoBibleGeneration.reading = call;
+  window.currentAutoBibleGeneration[slot] = call;
   try {
     let res = await call;
     if(res && (res.stopReason === "error" || res.stopReason === "user")) return {stopped: res.stopReason};
     return {text: buffer.trim() || (res?.text ?? res?.generatedText ?? "").toString()};
-  } finally { delete window.currentAutoBibleGeneration.reading; }
+  } finally { delete window.currentAutoBibleGeneration[slot]; }
 }
 
 // Reads the unread story for these pages. Returns {ok, read}: read = at least one passage was read.
@@ -619,6 +646,10 @@ async function readBiblePassages(titles, storyText, extra) {
         if(result.refused.length) console.info("Bible reading: refused changes:\n" + result.refused.join("\n"));
         if(codeDebug || aiDebug) console.log("bible reading:", next.titles, answer, result);
       }
+      if(answer) for(let s of answer.suggest.slice(0, 1)) {
+        let [proposal] = normalizeTrackerProposals([{...s, kind: "add", page: `<${s.page}>`}]);
+        if(proposal && isQuoteInPassage(s.quote, next.passage)) suggestTracker(proposal);
+      }
       for(let title of next.titles) {
         let tab = data.tabs.find(t => t.title === title);
         if(!record.pages[title]) record.pages[title] = {before: before[title], after: "", cursor: getBibleCursor(title)};
@@ -657,6 +688,8 @@ function readBibleAfterGeneration() {
   let epoch = window.bibleUpdateEpoch ?? 0;
   let titles = getBibleAutoTitles();
   if(titles.length) queueBibleReading(() => (window.bibleUpdateEpoch ?? 0) === epoch ? readBiblePassages(titles, storyText, "") : null);
+  // After the reading, and outside the chain: the next turn never waits for proposals.
+  (window.bibleAutoUpdateChain || Promise.resolve()).then(suggestTrackersOnce);
 }
 
 function getBibleAutoTitles() {

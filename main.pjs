@@ -123,6 +123,7 @@ sharedInstructionPrefix // stuff that we put before all tasks - i.e. general con
   [getLifeRhythmPrompt()]
   [getBecomingPrompt()]
   [getNpcTraitsPrompt()]
+  [getItemsPrompt()]
   # Overall, here's what the adventure should be about[storySoFarEl.value.trim().length < 1000 ? " (lead into this slowly)" : ""]: // while the story is less than 1000 characters long, we tell the AI to lead into it slowly, so it doesn't try to immediately jump to important plot points that are specified in the overview
   OVERVIEW: [literal(storyOverviewEl.value.trim()) || "(Unsure, you decide.)"]
   [""]
@@ -169,6 +170,7 @@ sharedInstructionPrefixFr // v2.0.0 French variant of sharedInstructionPrefix �
   [getLifeRhythmPrompt()]
   [getBecomingPrompt()]
   [getNpcTraitsPrompt()]
+  [getItemsPrompt()]
   # Ce à quoi doit ressembler l'aventure dans l'ensemble[storySoFarEl.value.trim().length < 1000 ? " (amène-y doucement)" : ""] :
   PRÉSENTATION : [literal(storyOverviewEl.value.trim()) || "(À toi de décider.)"]
   [""]

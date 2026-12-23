@@ -8,14 +8,14 @@
 
 // Fields every story starts with. "Name" and "Clock" are not here: they are always kept.
 const BIBLE_BASE_TRACKERS = {
-  "<Hero>": {"Age / look": "text", "Traits": "text", "Becoming": "text", "Pull / friction": "text", "Tastes": "text", "Inventory": "list", "Where": "text", "Needs": "gauge", "Status": "text", "Now": "text"},
+  "<Hero>": {"Age / look": "text", "Traits": "text", "Becoming": "text", "Pull / friction": "text", "Tastes": "text", "Inventory": "item", "Where": "text", "Needs": "gauge", "Status": "text", "Now": "text"},
   "<Cast>": {"Status": "text", "Look": "text", "Traits": "text", "Relation / want": "text"},
-  "<Outfit>": {"Wearing now": "text", "Condition": "text", "Stored": "list"},
+  "<Outfit>": {"Wearing now": "item", "Condition": "text", "Stored": "item"},
   "<World>": {"Place": "list", "Groups / factions / rules": "list"},
   "<Plot>": {"Done": "list", "Open": "list"},
   "<Life>": {"Weather": "text", "Schedule": "text", "Today": "list", "Duties": "list", "Money": "amount"},
 };
-const BIBLE_TRACKER_TYPES = ["text", "list", "gauge", "level", "amount"];
+const BIBLE_TRACKER_TYPES = ["text", "list", "item", "gauge", "level", "amount"];
 const BIBLE_LABEL_ALIASES = {"Wearing": "Wearing now", "Places": "Place"};
 
 function cleanTrackerName(name) {
@@ -29,7 +29,7 @@ function normalizeBibleTrackers(raw) {
   let out = [];
   for(let [page, fields] of Object.entries(BIBLE_BASE_TRACKERS)) for(let [name, type] of Object.entries(fields)) {
     let old = saved.find(t => t.base && t.page === page && t.name === name);
-    out.push({base: true, page, name, type, on: old ? old.on !== false : true, rule: rule(old)});
+    out.push({base: true, page, name, type, on: old ? old.on !== false : true, rule: rule(old), bonus: type === "item" && !!old?.bonus});
   }
   for(let t of saved) {
     let name = cleanTrackerName(t.name);
@@ -38,6 +38,7 @@ function normalizeBibleTrackers(raw) {
       base: false, page: t.page, name, type: BIBLE_TRACKER_TYPES.includes(t.type) ? t.type : "text", on: t.on !== false, rule: rule(t),
       start: (t.start ?? "").toString().replace(/\s+/g, " ").trim().slice(0, 80),
       perDay: t.type === "gauge" ? Math.max(-2400, Math.min(2400, Number(t.perDay) || 0)) : 0,
+      bonus: t.type === "item" && !!t.bonus,
       auto: !!t.auto,
     });
   }
@@ -82,7 +83,9 @@ function getLineTracker(page, texts, i) {
       let below = texts.slice(k + 1).find(l => l.trim());
       if(closed || !isTitle || bibleIndent(below) > level) { closed = closed || !!tracker; continue; }
     }
-    if(tracker) return {tracker, item: isTitle};
+    // Under a title that also has fields (Outfit), what comes after a field is not an object.
+    if(tracker) return isTitle && closed && level < indent ? {tracker: null, item: false} : {tracker, item: isTitle};
+    if(level < indent) closed = false;
     indent = level;
   }
   return {tracker: null, item: false};
@@ -210,9 +213,15 @@ function tickBibleGauges(data, fromDate, toDate) {
 // ── In the prompts ──
 function describeTracker(t) {
   let fr = getUiLanguage() === "fr";
-  let type = (fr ? {text: "texte court", list: "liste séparée par des points-virgules", gauge: "jauge en %", level: "niveau : nombre entier, ou plusieurs sous la forme Nom 2 ; Nom 1", amount: "quantité avec son unité"}
-    : {text: "short text", list: "list separated by semicolons", gauge: "gauge in %", level: "level: whole number, or several written Name 2; Name 1", amount: "amount with its unit"})[t.type];
+  let type = (fr ? {text: "texte court", list: "liste séparée par des points-virgules", item: "objets, un par ligne en dessous", gauge: "jauge en %", level: "niveau : nombre entier, ou plusieurs sous la forme Nom 2 ; Nom 1", amount: "quantité avec son unité"}
+    : {text: "short text", list: "list separated by semicolons", item: "objects, one per line below", gauge: "gauge in %", level: "level: whole number, or several written Name 2; Name 1", amount: "amount with its unit"})[t.type];
+  if(t.type === "item") type += " — " + describeItemLine(t);
   return t.rule ? `${type} — ${t.rule}` : type;
+}
+
+function describeItemLine(t) {
+  if(getUiLanguage() === "fr") return "un objet par ligne, en retrait, écrit Nom : état ; détail utile" + (t.bonus ? " ; effet chiffré comme Discrétion +2 seulement si l'histoire l'établit" : " (aucun bonus chiffré)");
+  return "one object per line, indented, written Name: state; useful detail" + (t.bonus ? "; numeric effect such as Stealth +2 only if the story establishes it" : " (no numeric bonus)");
 }
 
 // Expected labels of a page: the usual ones that are followed, then the story's own.
@@ -222,6 +231,7 @@ function bibleSectionFormat(section) {
   let lines = bibleSectionBaseFormat(section).split("\n").filter(Boolean).map(line => {
     let t = findBibleTracker(section, splitBibleLine(line).label);
     if(t && !t.on) return "";
+    if(t?.type === "item") line += ` — ${describeItemLine(t)}`;
     return t && t.rule ? `${line} — ${fr ? "règle du joueur" : "player's rule"} : ${t.rule}` : line;
   });
   for(let t of getBibleTrackers()) if(!t.base && t.on && t.page === section) lines.push(`${indent}${t.name}${fr ? " " : ""}: (${describeTracker(t)})`);
@@ -238,7 +248,12 @@ function getTrackerStart(t) {
   return {gauge: "50%", level: "0", amount: "0"}[t.type] || (getUiLanguage() === "fr" ? "aucun" : "none");
 }
 
-function trackerLine(t) { return t.name + (getUiLanguage() === "fr" ? " : " : ": ") + getTrackerStart(t); }
+// The line(s) that start a tracker. Objects are listed under their title.
+function trackerLines(t, indent) {
+  let title = indent + t.name + (getUiLanguage() === "fr" ? " :" : ":");
+  if(t.type !== "item") return [title + " " + getTrackerStart(t)];
+  return [title, ...(t.start || "").split(";").map(x => x.trim()).filter(x => x && !window.BibleLang.isNone(x)).map(x => indent + "  " + x)];
+}
 
 // Writes the missing line(s) of these trackers. An empty page is left empty: its lines come when it is created.
 function placeTrackerLines(content, page, trackers) {
@@ -248,7 +263,7 @@ function placeTrackerLines(content, page, trackers) {
     if(t.base || !t.on || t.page !== page) continue;
     let has = (from, to) => lines.slice(from, to).some(l => findBibleTracker(page, splitBibleLine(l).label) === t);
     if(page !== "<Cast>") {
-      if(!has(0, lines.length)) lines.push((page === "<Hero>" || page === "<Outfit>" ? "  " : "") + trackerLine(t));
+      if(!has(0, lines.length)) lines.push(...trackerLines(t, page === "<Hero>" || page === "<Outfit>" ? "  " : ""));
       continue;
     }
     // One line per person.
@@ -257,7 +272,7 @@ function placeTrackerLines(content, page, trackers) {
       let end = starts[k + 1] ?? lines.length;
       if(has(starts[k], end)) continue;
       while(end > starts[k] + 1 && !lines[end - 1].trim()) end--;
-      lines.splice(end, 0, "  " + trackerLine(t));
+      lines.splice(end, 0, ...trackerLines(t, "  "));
     }
   }
   return lines.join("\n");
@@ -289,6 +304,7 @@ function addBibleTracker(def) {
   if(tracker) {
     tracker.on = true;
     if(def.rule) tracker.rule = def.rule.toString();
+    if(def.bonus) tracker.bonus = true;
   } else list.push(tracker = {...def, base: false, page, name, on: true, auto: false});
   window.currentBibleTrackers = normalizeBibleTrackers(list);
   tracker = findBibleTracker(tracker.page, tracker.name);
@@ -312,97 +328,197 @@ function removeBibleTracker(tracker) {
   window.currentBibleTrackers = getBibleTrackers().filter(t => t !== tracker);
 }
 
-// ── A request in plain words -> changes to the list ──
+// ── Plain words or the story -> changes to the list ──
+// request = the player's sentence (applied), or "" to ask for proposals (the player decides).
 function buildTrackersInstruction(request) {
   let fr = getUiLanguage() === "fr";
   let pages = Object.keys(BIBLE_BASE_TRACKERS).map(p => p.slice(1, -1)).join(", ");
   let current = getBibleTrackers().map(t => `- ${getTrackerLabel(t)} (${t.page.slice(1, -1)}, ${t.type}${t.on ? "" : fr ? ", en pause" : ", paused"})`).join("\n");
   let overview = (storyOverviewEl?.value || "").trim().slice(0, 1200);
-  let shape = `{"add":[{"name":"…","page":"Life","type":"list","start":"","per_day":0,"rule":"…"}],"pause":["…"],"resume":["…"]}`;
-  return fr ? `Tu règles la liste de ce que suit une histoire interactive, d'après la demande du joueur. Fais exactement ce qu'il demande, rien de plus.
+  let story = (storySoFarEl?.value || "").trim().slice(-3000);
+  let refused = getTrackerSuggestions().refused.join(", ");
+  let shape = `{"add":[{"name":"…","page":"Life","type":"list","start":"","per_day":0,"rule":"…","why":"…"}],"pause":[{"name":"…","why":"…"}],"resume":[{"name":"…"}],"rules":[{"name":"…","rule":"…","bonus":false,"why":"…"}]}`;
+  return fr ? `Tu règles la liste de ce que suit une histoire interactive. ${request ? "Fais exactement ce que demande le joueur, rien de plus." : `Propose au joueur ce qui servirait vraiment CETTE histoire : 2 à 5 propositions au total, selon son genre et sa situation. Une vie quotidienne détaillée peut suivre ménage, courses et compétences courantes ; un médiéval fantastique, niveaux, équipement et mana ; une enquête, les indices. Ne propose rien que la liste couvre déjà.`}
 
-DEMANDE DU JOUEUR : """${request}"""
+${request ? `DEMANDE DU JOUEUR : """${request}"""` : `DÉBUT OU SUITE RÉCENTE DE L'HISTOIRE : """${story || "(pas encore commencée)"}"""${refused ? `\nDÉJÀ REFUSÉ PAR LE JOUEUR (ne repropose pas) : ${refused}` : ""}`}
 
 LISTE ACTUELLE :
 ${current}
 
-HISTOIRE (contexte) : """${overview || "(non précisée)"}"""
+PRÉSENTATION DE L'HISTOIRE (contexte) : """${overview || "(non précisée)"}"""
 
 RÈGLES :
 - "add" : nouveaux éléments. Si un élément existant convient déjà, ne le recrée pas ; s'il est en pause, mets son nom dans "resume".
-- "pause" : ce que le joueur ne veut plus suivre, avec le nom exact de la liste.
+- "pause" : ce qu'il ne faut plus suivre, avec le nom exact de la liste.
+- "rules" : précise un élément existant. Exemples pour Tenue portée : « réaliste : état et convenance selon le lieu » avec "bonus":false ; « vêtements enchantés possibles » avec "bonus":true. "bonus" autorise les effets chiffrés (Discrétion +2) sur des objets : true seulement si l'univers ou la demande s'y prête.
 - "name" : libellé court en français (Courses, Ménage, Mana, Compétences).
 - "page" : ${pages}. Hero = le corps, les compétences et l'esprit du héros ; Cast = une valeur pour CHAQUE personnage ; Outfit = vêtements ; World = lieux et groupes ; Plot = quêtes et intrigue ; Life = quotidien, logement, argent.
-- "type" : text ; list (choses à faire, à acheter, à collecter) ; gauge (0 à 100 %, monte et descend souvent) ; level (rang ou compétence, progresse lentement) ; amount (nombre avec unité).
+- "type" : text ; list (choses à faire, à acheter) ; item (objets avec un état ou des effets) ; gauge (0 à 100 %, monte et descend souvent) ; level (rang ou compétence, progresse lentement) ; amount (nombre avec unité).
 - Plusieurs compétences ou monnaies de même nature : un seul élément (Compétences, type level).
 - "start" : valeur de départ si la demande ou l'histoire la donne (Cuisine 2 ; Épée 1), sinon "".
 - "per_day" : seulement pour une gauge qui change d'elle-même, points par jour (propreté du logement : -10 ; mana qui remonte : 100). Sinon 0.
-- "rule" : une phrase courte qui dit ce qui la fait changer, ou "".
+- "rule" : une phrase courte qui dit ce qui le fait changer, ou "". "why" : l'intérêt pour cette histoire, 12 mots au plus.
 
-Réponds UNIQUEMENT par ce JSON (noms de champs, pages et types en anglais) :
-${shape}` : `You set up the list of what an interactive story follows, from the player's request. Do exactly what is asked, nothing more.
+Réponds UNIQUEMENT par ce JSON (noms de champs, pages et types en anglais, listes vides permises) :
+${shape}` : `You set up the list of what an interactive story follows. ${request ? "Do exactly what the player asks, nothing more." : `Propose to the player what would really serve THIS story: 2 to 5 proposals in all, given its genre and situation. A detailed daily life may follow chores, shopping and everyday skills; a medieval fantasy, levels, equipment and mana; an investigation, clues. Propose nothing the list already covers.`}
 
-PLAYER'S REQUEST: """${request}"""
+${request ? `PLAYER'S REQUEST: """${request}"""` : `START OR RECENT PART OF THE STORY: """${story || "(not started yet)"}"""${refused ? `\nALREADY REFUSED BY THE PLAYER (do not propose again): ${refused}` : ""}`}
 
 CURRENT LIST:
 ${current}
 
-STORY (context): """${overview || "(not given)"}"""
+STORY OVERVIEW (context): """${overview || "(not given)"}"""
 
 RULES:
 - "add": new items. If an existing item already fits, do not create it again; if it is paused, put its name in "resume".
-- "pause": what the player no longer wants followed, with its exact name from the list.
+- "pause": what should no longer be followed, with its exact name from the list.
+- "rules": details an existing item. Examples for Wearing now: "realistic: condition and suitability for the place" with "bonus":false; "enchanted clothes possible" with "bonus":true. "bonus" allows numeric effects (Stealth +2) on objects: true only if the world or the request calls for it.
 - "name": short label (Shopping, Chores, Mana, Skills).
 - "page": ${pages}. Hero = the hero's body, skills and mind; Cast = one value for EACH character; Outfit = clothes; World = places and groups; Plot = quests and plot; Life = daily life, home, money.
-- "type": text; list (things to do, buy, collect); gauge (0 to 100%, often up and down); level (rank or skill, slow progress); amount (number with a unit).
+- "type": text; list (things to do, buy); item (objects with a state or effects); gauge (0 to 100%, often up and down); level (rank or skill, slow progress); amount (number with a unit).
 - Several skills or currencies of the same kind: one item (Skills, type level).
 - "start": starting value if the request or the story gives it (Cooking 2; Sword 1), else "".
 - "per_day": only for a gauge that changes by itself, points per day (home cleanliness: -10; mana coming back: 100). Else 0.
-- "rule": one short sentence saying what makes it change, or "".
+- "rule": one short sentence saying what makes it change, or "". "why": the interest for this story, 12 words at most.
 
-Answer ONLY with this JSON:
+Answer ONLY with this JSON (empty lists allowed):
 ${shape}`;
 }
 
-// Applies the AI's answer. Returns the names, or null when the answer is unusable.
-function applyTrackersAnswer(raw) {
+// AI answer -> [{kind: "add" | "pause" | "resume" | "rule", ...}], or null when unusable.
+function parseTrackerProposals(raw) {
   let answer = parseLooseJson(raw);
-  if(!answer || !["add", "pause", "resume"].some(k => Array.isArray(answer[k]))) return null;
-  let done = {added: [], paused: []};
-  let strings = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string").slice(0, 30);
-  for(let name of strings(answer.pause)) {
-    let bare = normalizeForMatch(name.replace(/\(.*$/, ""));
-    for(let t of getBibleTrackers()) if(t.on && (normalizeForMatch(getTrackerLabel(t)) === bare || normalizeForMatch(t.name) === bare)) { t.on = false; done.paused.push(getTrackerLabel(t)); }
+  if(!answer || !["add", "pause", "resume", "rules"].some(k => Array.isArray(answer[k]))) return null;
+  let out = [];
+  for(let [key, kind] of [["pause", "pause"], ["resume", "resume"], ["add", "add"], ["rules", "rule"]]) {
+    for(let d of (Array.isArray(answer[key]) ? answer[key] : []).slice(0, 12)) {
+      if(typeof d === "string") d = {name: d};
+      if(d && typeof d === "object") out.push({...d, kind, page: `<${(d.page ?? "").toString().replace(/[<>]/g, "")}>`, perDay: d.per_day ?? d.perDay});
+    }
   }
-  for(let name of strings(answer.resume)) {
-    let bare = normalizeForMatch(name.replace(/\(.*$/, ""));
-    let t = getBibleTrackers().find(t => !t.on && (normalizeForMatch(getTrackerLabel(t)) === bare || normalizeForMatch(t.name) === bare));
-    if(t && addBibleTracker({name: t.name, page: t.page})) done.added.push(getTrackerLabel(t));
-  }
-  for(let def of (Array.isArray(answer.add) ? answer.add : []).filter(d => d && typeof d === "object").slice(0, 12)) {
-    let t = addBibleTracker({name: def.name, page: `<${(def.page ?? "").toString().replace(/[<>]/g, "")}>`, type: def.type, start: def.start, perDay: def.per_day, rule: def.rule});
-    if(t) done.added.push(getTrackerLabel(t));
-  }
-  return done;
+  return normalizeTrackerProposals(out);
 }
 
-async function requestTrackersFromModal() {
-  let request = (window.bibleTrackersDraft || "").trim();
-  if(!request || window.bibleTrackersBusy) return;
-  let storyId = window.currentStoryId;
+function normalizeTrackerProposals(raw) {
+  let short = (v, n) => (v ?? "").toString().replace(/\s+/g, " ").trim().slice(0, n);
+  return (Array.isArray(raw) ? raw : []).filter(p => p && ["add", "pause", "resume", "rule"].includes(p.kind)).map(p => ({
+    kind: p.kind, name: cleanTrackerName((p.name ?? "").toString().replace(/\(.*$/, "")), page: BIBLE_BASE_TRACKERS[p.page] ? p.page : "",
+    type: BIBLE_TRACKER_TYPES.includes(p.type) ? p.type : "text", start: short(p.start, 80), perDay: Number(p.perDay) || 0,
+    rule: short(p.rule, 200), bonus: p.bonus === true, why: short(p.why, 140),
+  })).filter(p => p.name);
+}
+
+function findTrackerByName(name, page) {
+  return findBibleTracker(page, name) || Object.keys(BIBLE_BASE_TRACKERS).map(p => findBibleTracker(p, name)).find(Boolean) || null;
+}
+
+// Returns {added} or {paused} with the label, or null when it changes nothing.
+function applyTrackerProposal(p) {
+  let t = findTrackerByName(p.name, p.page);
+  if(p.kind === "add") { t = addBibleTracker({...p, page: p.page || "<Life>"}); return t && {added: getTrackerLabel(t)}; }
+  if(!t) return null;
+  if(p.kind === "pause") { if(!t.on) return null; t.on = false; return {paused: getTrackerLabel(t)}; }
+  if(p.kind === "rule") { if(p.rule) t.rule = p.rule; t.bonus = t.type === "item" && p.bonus; t.auto = false; }
+  t = addBibleTracker({name: t.name, page: t.page});
+  return t && {added: getTrackerLabel(t)};
+}
+
+// ── Proposals waiting for the player ──
+// {asked: the story was looked at once, pending: [proposal], refused: [name]}: saved with the story.
+function normalizeTrackerSuggestions(raw) {
+  let r = raw && typeof raw === "object" ? raw : {};
+  return {asked: !!r.asked, pending: normalizeTrackerProposals(r.pending).slice(0, 12), refused: (Array.isArray(r.refused) ? r.refused : []).map(cleanTrackerName).filter(Boolean).slice(-40)};
+}
+
+function getTrackerSuggestions() {
+  if(!window.currentTrackerSuggestions) window.currentTrackerSuggestions = normalizeTrackerSuggestions(null);
+  return window.currentTrackerSuggestions;
+}
+
+// Keeps a proposal only if it is new. Returns true when kept.
+function suggestTracker(p) {
+  let box = getTrackerSuggestions();
+  let same = name => normalizeForMatch(name) === normalizeForMatch(p.name);
+  let t = findTrackerByName(p.name, p.page);
+  let useless = p.kind === "add" ? t?.on || ["Name", "Clock"].includes(canonicalBibleLabel(p.name)) : p.kind === "pause" ? !t?.on : p.kind === "resume" ? !t || t.on : !t || (t.rule === p.rule && t.bonus === p.bonus);
+  if(useless || box.pending.length >= 12 || box.pending.some(x => same(x.name)) || box.refused.some(same)) return false;
+  box.pending.push(p);
+  updateTrackersBadge();
+  requestSaveCurrentStory({debounceMs: 400});
+  return true;
+}
+
+function answerTrackerSuggestions(indexes, accept) {
+  let box = getTrackerSuggestions();
+  let chosen = box.pending.filter((p, i) => indexes.includes(i));
+  box.pending = box.pending.filter(p => !chosen.includes(p));
+  let names = [];
+  for(let p of chosen) {
+    if(!accept) { box.refused.push(p.name); continue; }
+    let done = applyTrackerProposal(p);
+    if(done) names.push(done);
+  }
+  updateTrackersBadge();
+  requestSaveCurrentStory({debounceMs: 400});
+  renderTrackersModal(describeTrackerChanges(names));
+}
+
+function describeTrackerChanges(done) {
+  let names = key => [...new Set(done.map(d => d[key]).filter(Boolean))].join(", ");
+  return [names("added") && uiT("track.added", {names: names("added")}), names("paused") && uiT("track.paused", {names: names("paused")})].filter(Boolean).join(" ");
+}
+
+function updateTrackersBadge() {
+  if(typeof bibleTrackersQuickBtn === "undefined") return;
+  let n = getTrackerSuggestions().pending.length;
+  bibleTrackersQuickBtn.classList.toggle("hasUnseenUpdate", n > 0);
+  let dot = bibleTrackersQuickBtn.querySelector(".bibleQuickDot");
+  if(dot) { dot.hidden = !n; dot.textContent = n || ""; }
+}
+
+// Asks the AI; two tries. null = no usable answer, or the story changed meanwhile.
+async function askTrackerProposals(request) {
+  let storyId = window.currentStoryId, epoch = window.trackersStoryEpoch;
+  for(let attempt = 0; attempt < 2; attempt++) {
+    let reply = await askBibleReader(buildTrackersInstruction(request), "trackers");
+    if(window.currentStoryId !== storyId || window.trackersStoryEpoch !== epoch) return null;
+    let proposals = parseTrackerProposals(reply.text);
+    if(proposals) return proposals;
+  }
+  return null;
+}
+
+// Once per story, after its first text: propose what fits. Never delays the story.
+async function suggestTrackersOnce() {
+  let box = getTrackerSuggestions();
+  if(box.asked || window.bibleTrackersBusy || window.bibleEnabled === false) return;
+  box.asked = true;
+  try {
+    let proposals = await askTrackerProposals("");
+    if(box !== getTrackerSuggestions()) return;
+    if(proposals) proposals.forEach(suggestTracker);
+    renderTrackersModal("");
+  } catch(e) { logIgnoredError(e, "suggestTrackersOnce"); } // the button of the window remains
+}
+
+// Window buttons: "Update the list" applies the sentence, "Propose" only adds proposals.
+async function requestTrackersFromModal(propose) {
+  let request = propose ? "" : (window.bibleTrackersDraft || "").trim();
+  if((!request && !propose) || window.bibleTrackersBusy) return;
   window.bibleTrackersBusy = true;
   renderTrackersModal("");
   let status = uiT("track.failed");
   try {
-    let done = null;
-    for(let attempt = 0; attempt < 2 && !done; attempt++) {
-      let reply = await askBibleReader(buildTrackersInstruction(request));
-      if(window.currentStoryId !== storyId) return;
-      done = applyTrackersAnswer(reply.text);
-    }
-    if(done) {
+    let epoch = window.trackersStoryEpoch;
+    let proposals = await askTrackerProposals(request);
+    if(window.trackersStoryEpoch !== epoch) status = "";
+    else if(proposals && propose) {
+      getTrackerSuggestions().asked = true;
+      status = proposals.filter(suggestTracker).length ? "" : uiT("track.noProposal");
+    } else if(proposals) {
       window.bibleTrackersDraft = "";
-      status = [done.added.length ? uiT("track.added", {names: done.added.join(", ")}) : "", done.paused.length ? uiT("track.paused", {names: done.paused.join(", ")}) : ""].filter(Boolean).join(" ") || uiT("track.nothing");
+      status = describeTrackerChanges(proposals.map(applyTrackerProposal).filter(Boolean)) || uiT("track.nothing");
+      requestSaveCurrentStory({debounceMs: 400});
     }
   } catch(e) { console.error(e); }
   finally {
@@ -429,7 +545,8 @@ function renderTrackersModal(status) {
   let html = [`<div class="modalSection" style="text-align:left;line-height:1.45;font-size:88%;">
     <p style="margin-top:0;">${uiT("track.intro")}</p>
     <textarea rows="2" style="width:100%;box-sizing:border-box;" oninput="window.bibleTrackersDraft=this.value" placeholder="${escapeHtml(uiT("track.requestPh"))}"${busy}>${escapeHtml(window.bibleTrackersDraft || "")}</textarea>
-    <button onclick="requestTrackersFromModal()" style="margin-top:0.4rem;"${busy}>${uiT(busy ? "track.working" : "track.request")}</button>
+    <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.4rem;"><button onclick="requestTrackersFromModal(false)"${busy}>${uiT(busy ? "track.working" : "track.request")}</button>
+    <button onclick="requestTrackersFromModal(true)"${busy}>${uiT("track.propose")}</button></div>
     ${status ? `<div role="status" style="margin-top:0.4rem;color:var(--accent);">${escapeHtml(status)}</div>` : ""}
     <details style="margin-top:0.6rem;"><summary>${uiT("track.manual")}</summary>
       <div class="trackerFields">
@@ -439,6 +556,18 @@ function renderTrackersModal(status) {
         <input id="trackerStartInput" type="text" maxlength="80" placeholder="${escapeHtml(uiT("track.start"))}">
         <button onclick="addTrackerFromModal()">${uiT("track.add")}</button>
       </div></details></div>`];
+  let pending = getTrackerSuggestions().pending;
+  if(pending.length) {
+    html.push(`<div class="modalSection" style="text-align:left;font-size:88%;border-color:var(--accent);"><div class="modalSectionTitle">${uiT("track.proposals")}</div>`);
+    pending.forEach((p, i) => {
+      let details = [p.page && p.kind === "add" ? getBiblePageLabel(p.page) : "", p.kind === "add" ? uiT("track.type." + p.type) : "", p.bonus ? uiT("track.bonus") : "", p.start, p.rule].filter(Boolean).join(" · ");
+      html.push(`<div class="trackerRow"><b>${escapeHtml(uiT("track.kind." + p.kind, {name: p.name}))}</b>
+        ${details ? `<div>${escapeHtml(details)}</div>` : ""}${p.why ? `<div style="opacity:0.7;">${escapeHtml(p.why)}</div>` : ""}
+        <div class="trackerFields"><button onclick="answerTrackerSuggestions([${i}],true)">${uiT("track.accept")}</button><button onclick="answerTrackerSuggestions([${i}],false)">${uiT("track.refuse")}</button></div></div>`);
+    });
+    if(pending.length > 1) html.push(`<button onclick="answerTrackerSuggestions([${pending.map((p, i) => i)}],true)">${uiT("track.acceptAll")}</button>`);
+    html.push(`</div>`);
+  }
   for(let page of Object.keys(BIBLE_BASE_TRACKERS)) {
     html.push(`<div class="modalSection" style="text-align:left;font-size:88%;"><div class="modalSectionTitle">${escapeHtml(getBiblePageLabel(page))}</div>`);
     list.forEach((t, i) => {
@@ -449,6 +578,7 @@ function renderTrackersModal(status) {
         <div class="trackerFields">
           ${t.base ? "" : `<select aria-label="${escapeHtml(uiT("track.type"))}" onchange="setTracker(${i},'type',this.value)">${types(t.type)}</select>`}
           ${!t.base && t.type === "gauge" ? `<label>${uiT("track.perDay")} <input type="number" step="1" style="width:5rem;" value="${t.perDay}" onchange="setTracker(${i},'perDay',this.value)"></label>` : ""}
+          ${t.type === "item" ? `<label><input type="checkbox" onchange="setTracker(${i},'bonus',this.checked)"${t.bonus ? " checked" : ""}> ${uiT("track.bonus")}</label>` : ""}
           <input type="text" maxlength="200" style="flex:1 1 100%;" placeholder="${escapeHtml(uiT("track.rule"))}" aria-label="${escapeHtml(uiT("track.rule"))}" value="${escapeHtml(t.rule)}" onchange="setTracker(${i},'rule',this.value)">
           ${t.base ? "" : `<button onclick="deleteTrackerFromModal(${i})">${uiT("track.delete")}</button>`}
         </div></details>`);
@@ -460,13 +590,13 @@ function renderTrackersModal(status) {
 
 function setTracker(index, key, value) {
   let t = getBibleTrackers()[index];
-  if(!t || !["on", "type", "perDay", "rule"].includes(key)) return;
+  if(!t || !["on", "type", "perDay", "rule", "bonus"].includes(key)) return;
   t[key] = value;
   if(key !== "on") t.auto = false;
   window.currentBibleTrackers = normalizeBibleTrackers(getBibleTrackers());
   if(key === "on" && value) addBibleTracker({name: t.name, page: t.page});
   requestSaveCurrentStory({debounceMs: 400});
-  if(key !== "rule") renderTrackersModal("");
+  if(!["rule", "bonus"].includes(key)) renderTrackersModal("");
 }
 
 function addTrackerFromModal() {
