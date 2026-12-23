@@ -340,11 +340,13 @@ function getPreprocessedStoryText() {
 
 function regenerateLast() {
   if(codeDebug) {console.log("regenerateLast");}
+  if(window.currentBibleGeneration) { alert(uiT("bible.busy")); return; }
 
   let paragraphs = storySoFarEl.value.trim().split('\n\n');
   let lastPara = paragraphs[paragraphs.length - 1];
   if(lastPara.startsWith('>')) {
     if(codeDebug) console.log("Found user action, generating paragraph instead");
+    if(isBibleBusy()) { showStoryDriveNotice(uiT("bible.wait")); return; }
     storySoFarEl.value = storySoFarEl.value.trim()+"\n"
     return continueStory({regen:true});
   }
@@ -368,14 +370,9 @@ async function continueStory(opts) {
     return;
   }
   
+  if(!opts.regen && isBibleBusy()) { showStoryDriveNotice(uiT("bible.wait")); return; } // the player's text stays in the box
   window.currentlyGenerating = true;
   
-  if(!opts.regen && window.bibleReadingsPending) {
-    generateBtn.disabled = true;
-    generateBtn.innerHTML = `${icon("spinner spin-pulse")} ${uiT("bible.reading")}`;
-    await waitForBibleReading();
-  }
-
   // Check if first story run
   if(opts.storyBegin) {
     storyBeginBtn.textContent = uiT("story.loading");
@@ -618,6 +615,7 @@ function updateButtonsDisplay() {
     bottomButtonsCtn.style.display = "flex";
     generateBtn.textContent = uiT("gen.continueStory"); // Game Mode removed in v1.9.0
   }
+  if(isBibleBusy()) updateStorySubmitLock();
   try { updateLifeHud(); } catch(e) { console.error(e); }
 }
 
@@ -630,16 +628,20 @@ function hasActualStoryContent() {
 
 function deleteLastParagraph() {
   if (codeDebug) console.log("deleteLastParagraph");
+  if(window.currentlyGenerating || window.currentBibleGeneration) { alert(uiT("bible.busy")); return; }
+  syncOpenBiblePage();
+  let state = {...saveBibleState(), drive: simClone(getStoryDrive())}, storyId = window.currentStoryId;
   window.storyTextBeforeLastParagraphDelete = storySoFarEl.value;
   if(window.storyTextBeforeLastGeneration) window.storyTextBeforeLastGeneration_beforeParagraphDelete = window.storyTextBeforeLastGeneration;
   window.storyTextBeforeLastGeneration = null;
   let textBeforeDeleteForCursorClamp = storySoFarEl.value;
   antiAntiLayoutJank(() => { storySoFarEl.value=storySoFarEl.value.trim().split('\n\n').slice(0, -1).join('\n\n'); storySoFarEl.scrollTop=storySoFarEl.scrollHeight; });
-  // If the bible had read this paragraph, that reading is cancelled: whatever text
-  // remains (or comes back with "undo") is simply unread, and read next time.
+  // If the bible had read this paragraph, that reading is cancelled. "Undo" puts everything back;
+  // else the text that remains is read again, once the undo button is gone.
   let undone = undoBibleReadingBeyond(textBeforeDeleteForCursorClamp, storySoFarEl.value.length);
   window.simPendingBeforeDelete = getLifeSim().pending;
   getLifeSim().pending = null;
+  window.bibleStateBeforeParagraphDelete = {...state, undone, kept: storySoFarEl.value};
   window.bibleCursorsBeforeParagraphDelete = undone ? null : cloneBibleCursors(window.currentBibleCursors);
   try { clampBibleCursorsAfterTruncation(textBeforeDeleteForCursorClamp, storySoFarEl.value); } catch(e) { console.error(e); }
   requestSaveCurrentStory({immediate:true});
@@ -648,19 +650,30 @@ function deleteLastParagraph() {
   clearTimeout(window.undoDeleteButtonHideTimeout);
   window.undoDeleteButtonHideTimeout = setTimeout(() => {
     undoDeleteLastParagraphCtn.style.display = "none";
+    if(window.currentStoryId === storyId) readRemainingStory();
   }, 1000*4);
 }
   
 function undoDeleteLastParagraph() {
   if(window.storyTextBeforeLastParagraphDelete) {
+    clearTimeout(window.undoDeleteButtonHideTimeout);
+    let state = window.bibleStateBeforeParagraphDelete;
+    if(state?.kept !== storySoFarEl.value) state = null; // the story went on meanwhile
     antiAntiLayoutJank(() => storySoFarEl.value = window.storyTextBeforeLastParagraphDelete);
     if(window.storyTextBeforeLastGeneration_beforeParagraphDelete) window.storyTextBeforeLastGeneration = window.storyTextBeforeLastGeneration_beforeParagraphDelete;
     window.storyTextBeforeLastGeneration_beforeParagraphDelete = null;
     try { if(window.bibleCursorsBeforeParagraphDelete) window.currentBibleCursors = cloneBibleCursors(window.bibleCursorsBeforeParagraphDelete); } catch(e) { console.error(e); }
     window.bibleCursorsBeforeParagraphDelete = null;
+    window.bibleStateBeforeParagraphDelete = null;
+    if(state?.undone) {
+      restoreBibleState(state);
+      showBiblePagesAfterChange();
+    }
+    if(state?.drive) { window.currentStoryDrive = state.drive; updateStoryDriveUI(); }
     getLifeSim().pending = window.simPendingBeforeDelete || null;
     requestSaveCurrentStory({immediate:true});
     undoDeleteLastParagraphCtn.style.display = "none";
+    readRemainingStory();
   } else {
     console.error("??? should not have been able to click delete button.");
   }

@@ -10,7 +10,7 @@ const SIM_CLUE_GAP_H = 2;     // two clues count twice only if they come from di
 const SIM_MINUTES = {talk: 3, wait: 5, move: 10, cook: 20, rest: 20, study: 30, sport: 30, work: 60, other: 5}; // least time a turn takes
 const SIM_LEVELS = {soft: 0.7, normal: 1, hard: 1.3}; // how hard bad things hit
 // What goes back when a reading is cancelled. Settings (needs, level...) are not in it.
-const SIM_LIVE = ["hero", "aims", "npcs", "mood", "balance", "will", "before", "causes", "habits", "later", "event", "eventAt", "struggles", "pending", "scene", "lookKey", "denied"];
+const SIM_LIVE = ["hero", "aims", "npcs", "mood", "balance", "will", "before", "causes", "habits", "later", "event", "eventAt", "struggles", "pending", "scene", "lookKey", "denied", "started"];
 
 function simRandom() { return (window.simRng || Math.random)(); }
 function simPick(list) { return list[Math.floor(simRandom() * list.length)]; }

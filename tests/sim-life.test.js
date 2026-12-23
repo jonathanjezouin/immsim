@@ -11,7 +11,7 @@ const TOP = ["chest", "belly", "back"], LOW = ["hips", "legs"];
 const THINGS = [S("T-shirt", TOP, ["casual", "sport"]), S("Jean", LOW, ["casual", "outdoor"], { price: 60 }), S("Manteau", [...TOP, "arms"], ["casual", "work"], { price: 100, warmth: 4 })];
 
 function startSim({ hero = "Nom : Maya\n  Âge / apparence : 28 ans, brune\n  Inventaire :\n    clés", outfit = OUTFIT, money = "50 €", answers = [], sim = {}, story = "", language = "fr" }) {
-  const app = start({ tabs: { "<Hero>": hero, "<Cast>": "", "<Life>": `Horloge : mercredi 3 juin 2026, 14:00\nArgent : ${money}`, "<Outfit>": outfit }, story, answers, language });
+  const app = start({ tabs: { "<Hero>": hero, "<World>": "Lieu : port", "<Plot>": "En cours : le vol", "<Cast>": "", "<Life>": `Horloge : mercredi 3 juin 2026, 14:00\nArgent : ${money}`, "<Outfit>": outfit }, story, answers, language });
   app.simRng = (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   app.currentLifeSim = app.normalizeLifeSim({ on: true, eventAt: 9e15, things: THINGS, ...sim }, false);
   app.notices = [];

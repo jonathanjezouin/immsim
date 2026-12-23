@@ -12,6 +12,7 @@ function normalizeStoryDrive(data) {
     status: "pending",
     completedAt: Number(s?.completedAt || 0) || 0,
     evidence: sanitizeFateText(s?.evidence, 160),
+    at: s?.at && typeof s.at === "object" ? {offset: Number(s.at.offset) || 0, anchor: (s.at.anchor ?? "").toString().slice(0, 200)} : null, // end of the story when the AI judged it done
   }));
   if(!steps.length) return null;
   while(steps.length < 10) steps.push({ title: "Step " + (steps.length + 1), trigger: "", hint: "", doneWhen: "", status: "pending", completedAt: 0, evidence: "" });
@@ -256,10 +257,9 @@ async function checkStoryDriveCompletion(opts) {
   let step = drive.steps[drive.currentIndex];
   if(!step) return false;
   window.storyDriveJudging = true;
-  let parsed = null;
+  let parsed = null, tail = "", at = null;
   try {
-    let tail = "";
-    try { tail = (storySoFarEl?.value || "").slice(-2500); } catch(e) { logIgnoredError(e, "checkStoryDriveCompletion"); }
+    try { tail = storySoFarEl.value.slice(-2500); at = {offset: storySoFarEl.value.length, anchor: storySoFarEl.value.slice(-120)}; } catch(e) { logIgnoredError(e, "checkStoryDriveCompletion"); }
     let lines = [];
     // v2.2.0 dedicated French judge prompt (JSON keys identical; evidence in French).
     let _frJudge = false;
@@ -289,9 +289,10 @@ async function checkStoryDriveCompletion(opts) {
     parsed = parseStoryDriveJudgeJson(raw);
   } catch(e) { console.error("story drive judge failed:", e); }
   window.storyDriveJudging = false;
+  if(!storySoFarEl.value.includes(tail)) return false; // regenerated or deleted meanwhile
   window.lastStoryDriveJudgedKey = key;
   if(parsed && parsed.done) {
-    advanceStoryDrive({ evidence: parsed.evidence || (getUiLanguage() === "fr" ? "Terminé dans l'histoire." : "Completed in the story.") });
+    advanceStoryDrive({ at, evidence: parsed.evidence || (getUiLanguage() === "fr" ? "Terminé dans l'histoire." : "Completed in the story.") });
     return true;
   }
   return false;
@@ -305,6 +306,7 @@ function advanceStoryDrive(opts) {
   drive.steps[idx].status = "done";
   drive.steps[idx].completedAt = Date.now();
   drive.steps[idx].evidence = sanitizeFateText(opts.evidence, 160);
+  drive.steps[idx].at = opts.at || null;
   drive.currentIndex = idx + 1;
   if(drive.currentIndex < 10) drive.steps[drive.currentIndex].status = "current";
   drive.updatedAt = Date.now();
@@ -319,6 +321,16 @@ function advanceStoryDrive(opts) {
   return drive;
 }
 
+// The end of the story is about to be removed: the step it had completed is to be done again.
+function undoStoryDriveBeyond(storyText, keptLength) {
+  let drive = getStoryDrive();
+  while(drive?.currentIndex > 0) {
+    let at = drive.steps[drive.currentIndex - 1].at;
+    if(!at || resolveBibleCursor(at, storyText) <= keptLength) return;
+    drive = stepBackStoryDrive();
+  }
+}
+
 function stepBackStoryDrive() {
   let drive = getStoryDrive();
   if(!drive || drive.currentIndex <= 0) return null;
@@ -326,6 +338,7 @@ function stepBackStoryDrive() {
   let s = drive.steps[drive.currentIndex];
   s.completedAt = 0;
   s.evidence = "";
+  s.at = null;
   drive.updatedAt = Date.now();
   drive = normalizeStoryDrive(drive);
   window.currentStoryDrive = drive;

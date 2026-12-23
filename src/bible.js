@@ -335,6 +335,7 @@ function finishBibleGeneration(title) {
   window.bibleOptionalPrompt = "";
   updateLifeHud();
   updateBibleQuickBar();
+  updateStorySubmitLock();
 }
 
 // Buttons of the bible panel while the AI works on a page.
@@ -357,7 +358,7 @@ function setBiblePanelBusy(busy) {
 async function generateBibleSection(options) {
   let title = getActiveBibleTitle();
   if(!getBibleSectionTitles().includes(title)) return;
-  if(window.currentlyGenerating || window.bibleReadingsPending || window.currentBibleGeneration) { alert(uiT("bible.busy")); return; }
+  if(window.currentlyGenerating || isBibleBusy()) { alert(uiT("bible.busy")); return; }
   let extra = options?.extra ?? prompt(uiT("misc.bibleOptionalPrompt"));
   if(extra === null) return; // they clicked cancel
   saveNotepadEditorToActiveTab();
@@ -381,6 +382,7 @@ async function generateBibleSection(options) {
       instruction: getBibleAutoUpdatePrompt(),
       onChunk: d => { if(!d.isFromStartWith) { buffer += d.textChunk; editor.value = buffer; } }
     });
+    updateStorySubmitLock();
     let data = await window.currentBibleGeneration;
     if(data.stopReason !== "error" && data.stopReason !== "user") result = localizeBibleText(buffer).trim() || null;
   } catch(e) { console.error("AI call failed:", e); }

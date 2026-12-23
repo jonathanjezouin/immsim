@@ -498,6 +498,7 @@ function resetPerStoryEphemeralState() {
   window.storyTextBeforeLastGeneration_beforeParagraphDelete = null;
   window.lastBiblePageCreation = null;
   window.bibleCursorsBeforeParagraphDelete = null;
+  window.bibleStateBeforeParagraphDelete = null;
   window.currentStoryDrive = null;
   window.storyDriveRevealed = false;
   window.lastStoryDriveJudgedKey = "";

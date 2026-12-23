@@ -5,7 +5,7 @@ function loadChatDataIntoInputAreas(data) {
   if (codeDebug) console.log("loadChatDataIntoInputAreas : START");
   if (codeDebug) console.log(data);
   try { clearBibleViewHighlight(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
-  window.bibleUpdateEpoch = (window.bibleUpdateEpoch ?? 0) + 1;
+  dropRunningBibleReading();
   // this function accepts a data object, or if it's not specified then it loads from storyManager.currentData (if present)
   if(!data) {
     try {

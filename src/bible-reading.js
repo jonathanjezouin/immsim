@@ -11,6 +11,7 @@
 
 const BIBLE_PASSAGE_MAX = 9000;   // chars read per AI call; a longer backlog is read in several calls
 const BIBLE_CALLS_PER_READING = 4; // the rest of a longer backlog is read next time, never dropped
+const BIBLE_SILENCE_MAX = 90000;  // ms without a word from the AI
 const BIBLE_LINE_PREFIX = {"<Hero>":"H", "<Cast>":"C", "<Outfit>":"O", "<World>":"W", "<Plot>":"P", "<Life>":"L"};
 
 // ── Small text helpers ──
@@ -489,7 +490,7 @@ function normalizeBibleReading(raw) {
   let pages = {};
   for(let title of getBibleSectionTitles()) {
     let p = raw.pages[title];
-    if(p && typeof p === "object") pages[title] = {before: (p.before ?? "").toString(), after: (p.after ?? "").toString(), cursor: p.cursor || null};
+    if(p && typeof p === "object") pages[title] = {before: (p.before ?? "").toString(), after: (p.after ?? "").toString(), cursor: p.cursor || null, created: !!p.created};
   }
   return Object.keys(pages).length ? {end: raw.end, pages, sim: raw.sim && typeof raw.sim === "object" ? raw.sim : null} : null;
 }
@@ -537,14 +538,15 @@ function undoBibleLines(before, after, current) {
 // Cancels the last reading: pages, needs and clock go back, and its passage is unread again.
 function undoLastBibleReading() {
   let last = window.lastBibleReading;
-  window.bibleUpdateEpoch = (window.bibleUpdateEpoch ?? 0) + 1; // a reading still running is dropped
+  dropRunningBibleReading();
   if(!last) return false;
   syncOpenBiblePage();
   let data = getNotebookDataForScope("bible");
   for(let [title, page] of Object.entries(last.pages)) {
     let tab = data.tabs.find(t => t.title === title);
     if(!tab) continue;
-    tab.content = undoBibleLines(page.before, page.after, tab.content || "");
+    // A page written with this reading goes away, unless the player has changed it since.
+    if(!page.created || tab.content === page.after) tab.content = undoBibleLines(page.before, page.after, tab.content || "");
     tab.unseenLines = [];
     tab.unseenAt = 0;
     if(page.cursor) window.currentBibleCursors[title] = page.cursor; else delete window.currentBibleCursors[title];
@@ -559,9 +561,29 @@ function undoLastBibleReading() {
 // The end of the story is about to be removed: cancel the last reading if it read that part.
 function undoBibleReadingBeyond(storyText, keptLength) {
   let last = window.lastBibleReading;
+  undoStoryDriveBeyond(storyText, keptLength);
   if(last && resolveBibleCursor(last.end, storyText) > keptLength) return undoLastBibleReading();
-  window.bibleUpdateEpoch = (window.bibleUpdateEpoch ?? 0) + 1;
+  dropRunningBibleReading();
   return false;
+}
+
+// Whatever the AI is still reading or writing for the pages no longer counts.
+function dropRunningBibleReading() {
+  window.bibleUpdateEpoch = (window.bibleUpdateEpoch ?? 0) + 1;
+  for(let call of Object.values(window.currentAutoBibleGeneration)) call?.stop?.();
+}
+
+// Everything a reading changes, to put it back exactly.
+function saveBibleState() {
+  return {last: window.lastBibleReading, cursors: cloneBibleCursors(window.currentBibleCursors), contents: getNotebookDataForScope("bible").tabs.map(t => [t.title, t.content]), sim: simSnapshot(getLifeSim())};
+}
+function restoreBibleState(saved) {
+  let data = getNotebookDataForScope("bible");
+  for(let tab of data.tabs) tab.content = saved.contents.find(c => c[0] === tab.title)?.[1] ?? tab.content;
+  setNotebookDataForScope("bible", data);
+  window.lastBibleReading = saved.last;
+  simRestore(getLifeSim(), saved.sim);
+  window.currentBibleCursors = saved.cursors;
 }
 
 // Clock buttons: shift the remembered pages too, so that a later cancellation keeps the shift.
@@ -615,24 +637,30 @@ function setBibleReadingBusy(titles, busy) {
 }
 
 // ── Reading ──
+// An AI that stays silent for BIBLE_SILENCE_MAX is given up: the player is waiting for it.
 async function askBibleReader(instruction, slot = "reading") {
-  let buffer = "";
-  let call = ai({instruction, onChunk: d => { if(d && !d.isFromStartWith && d.textChunk) buffer += d.textChunk; }});
+  let buffer = "", timer, giveUp;
+  let silent = new Promise(resolve => { giveUp = () => resolve("silent"); });
+  let wait = () => { clearTimeout(timer); timer = setTimeout(giveUp, BIBLE_SILENCE_MAX); };
+  wait();
+  let call = ai({instruction, onChunk: d => { wait(); if(d && !d.isFromStartWith && d.textChunk) buffer += d.textChunk; }});
   window.currentAutoBibleGeneration[slot] = call;
   try {
-    let res = await call;
+    let res = await Promise.race([call, silent]);
+    if(res === "silent") { call.stop?.(); return {stopped: "silent"}; }
     if(res && (res.stopReason === "error" || res.stopReason === "user")) return {stopped: res.stopReason};
     return {text: buffer.trim() || (res?.text ?? res?.generatedText ?? "").toString()};
-  } finally { delete window.currentAutoBibleGeneration[slot]; }
+  } finally { clearTimeout(timer); delete window.currentAutoBibleGeneration[slot]; }
 }
 
 // Reads the unread story for these pages. Returns {ok, read}: read = at least one passage was read.
 // On failure the passage stays unread and will be read next time.
-async function readBiblePassages(titles, storyText, extra) {
+// made: pages just written by ensureSimPages, cancelled together with this reading.
+async function readBiblePassages(titles, storyText, extra, made) {
   let epoch = window.bibleUpdateEpoch ?? 0;
   let storyId = window.currentStoryId;
   let stale = () => (window.bibleUpdateEpoch ?? 0) !== epoch || window.currentStoryId !== storyId;
-  let record = {end: null, pages: {}};
+  let record = {end: null, pages: made?.pages || {}, sim: made?.sim || null};
   let read = false;
   syncOpenBiblePage();
   syncBibleTrackersFromPages();
@@ -650,7 +678,7 @@ async function readBiblePassages(titles, storyText, extra) {
         for(let attempt = 0; attempt < 2 && !answer; attempt++) {
           let reply = await askBibleReader(instruction);
           if(stale()) return {ok: false, read};
-          if(reply.stopped === "user") return {ok: false, read};
+          if(["user", "silent"].includes(reply.stopped)) return {ok: false, read};
           answer = parseBibleReading(reply.text);
         }
         if(!answer) { console.warn("Bible reading: no usable answer, the passage will be read next time."); return {ok: false, read}; }
@@ -680,11 +708,11 @@ async function readBiblePassages(titles, storyText, extra) {
         record.pages[title].after = tab.content;
         if(next.titles.includes(title)) setBibleCursorAt(title, next.end, storyText);
       }
-      record.end = getBibleCursor(next.titles[0]);
+      record.end = made?.end || getBibleCursor(next.titles[0]);
       setNotebookDataForScope("bible", data);
       // Another page read separately up to the same point belongs to the same reading.
       let last = window.lastBibleReading;
-      let sameEnd = last && resolveBibleCursor(last.end, storyText) === next.end;
+      let sameEnd = last && !made?.end && resolveBibleCursor(last.end, storyText) === next.end;
       window.lastBibleReading = {end: record.end, pages: mergeBibleReadings(sameEnd ? last.pages : {}, record.pages), sim: (sameEnd && last.sim) || record.sim || null};
       read = true;
       showBiblePagesAfterChange();
@@ -696,15 +724,16 @@ async function readBiblePassages(titles, storyText, extra) {
 
 function mergeBibleReadings(old, now) {
   let pages = {...old};
-  for(let [title, p] of Object.entries(now)) pages[title] = old[title]?.after === p.before ? {...p, before: old[title].before, cursor: old[title].cursor} : p;
+  for(let [title, p] of Object.entries(now)) pages[title] = old[title]?.after === p.before ? {...p, before: old[title].before, cursor: old[title].cursor, created: old[title].created} : p;
   return pages;
 }
 
 // Readings run one after the other.
 function queueBibleReading(task) {
   window.bibleReadingsPending = (window.bibleReadingsPending || 0) + 1;
+  updateStorySubmitLock();
   let run = (window.bibleAutoUpdateChain || Promise.resolve()).then(task).catch(e => { console.error(e); return {ok: false, read: false}; });
-  window.bibleAutoUpdateChain = run.finally(() => { window.bibleReadingsPending--; });
+  window.bibleAutoUpdateChain = run.finally(() => { window.bibleReadingsPending--; updateStorySubmitLock(); });
   return run;
 }
 
@@ -714,9 +743,40 @@ function readBibleAfterGeneration() {
   let titles = getBibleAutoTitles();
   let stale = () => (window.bibleUpdateEpoch ?? 0) !== epoch;
   if(titles.length) queueBibleReading(async () => {
-    if(stale() || (simOn() && !(await ensureSimPages(storyText, stale)))) return null;
-    return readBiblePassages(titles, storyText, "");
+    if(stale()) return null;
+    let result = await followStory(titles, storyText, "", stale);
+    if(!result.ok && !stale() && !window.userStoppedBible) showStoryDriveNotice(uiT("bible.unread"));
+    return result;
   });
+}
+
+// Writes the missing pages, then reads what is new.
+async function followStory(titles, storyText, extra, stale) {
+  window.userStoppedBible = false;
+  let made = simOn() ? await ensureSimPages(storyText, stale, extra) : null;
+  if(simOn() && !made) return {ok: false, read: false};
+  return readBiblePassages(titles, storyText, extra, made);
+}
+
+// After a deletion, the reading that was cancelled may also have covered text that remains.
+function readRemainingStory() {
+  if(window.currentlyGenerating || isBibleBusy()) return;
+  let tabs = getNotebookDataForScope("bible").tabs, titles = getBibleAutoTitles().filter(t => (t === "<Cast>" && simOn()) || (tabs.find(x => x.title === t)?.content || "").trim());
+  let next = getNextBiblePassage(titles, storySoFarEl.value);
+  if(next && getSimNarrated(next.passage).trim()) readBibleAfterGeneration();
+}
+
+// The story only continues from an up-to-date bible: no new passage meanwhile.
+function isBibleBusy() { return !!(window.bibleReadingsPending || window.currentBibleGeneration); }
+function updateStorySubmitLock() {
+  if(typeof generateBtn === "undefined") return;
+  if(isBibleBusy()) {
+    generateBtn.disabled = true;
+    generateBtn.innerHTML = `${icon("spinner spin-pulse")} ${uiT("bible.reading")}`;
+  } else if(!window.currentlyGenerating) {
+    generateBtn.disabled = false;
+    generateBtn.textContent = uiT(storySoFarEl.value.trim() ? "gen.continueStory" : "gen.newStory");
+  }
 }
 
 // Every page is always read, in one call; a page the passage does not concern stays as it is.
@@ -724,24 +784,11 @@ function getBibleAutoTitles() {
   return getNotebookDataForScope("bible").tabs.map(t => t.title).filter(t => getBibleSectionTitles().includes(t));
 }
 
-// The story must continue from an up-to-date bible. Gives up after 30 s (90 with
-// the simulation, which must know the state of the hero): the passage stays unread.
-async function waitForBibleReading() {
-  if(!window.bibleReadingsPending) return;
-  let timer;
-  let late = new Promise(resolve => { timer = setTimeout(() => resolve("late"), simOn() ? 90000 : 30000); });
-  if(await Promise.race([window.bibleAutoUpdateChain, late]) === "late") {
-    window.bibleUpdateEpoch = (window.bibleUpdateEpoch ?? 0) + 1;
-    try { window.currentAutoBibleGeneration.reading?.stop?.(); } catch(e) { logIgnoredError(e, "waitForBibleReading"); }
-  }
-  clearTimeout(timer);
-}
-
 // "Refresh" button: cancel the last reading and read the same passage again from the same state.
 async function refreshBiblePage() {
   let title = getActiveBibleTitle();
   if(!getBibleSectionTitles().includes(title)) return;
-  if(window.currentlyGenerating || window.bibleReadingsPending || window.currentBibleGeneration) { alert(uiT("bible.busy")); return; }
+  if(window.currentlyGenerating || isBibleBusy()) { alert(uiT("bible.busy")); return; }
   saveNotepadEditorToActiveTab();
   let storyText = storySoFarEl.value;
   let last = window.lastBibleReading;
@@ -757,19 +804,13 @@ async function refreshBiblePage() {
   try {
     let result = await queueBibleReading(async () => {
       if(!again) return readBiblePassages([title], storyText, extra.trim());
-      let saved = {last, cursors: cloneBibleCursors(window.currentBibleCursors), contents: getNotebookDataForScope("bible").tabs.map(t => [t.title, t.content]), sim: simSnapshot(getLifeSim())};
+      let saved = saveBibleState();
       undoLastBibleReading();
       let storyId = window.currentStoryId, epoch = window.bibleUpdateEpoch;
-      let res = await readBiblePassages(Object.keys(last.pages), storyText, extra.trim());
-      if(!res.ok && !res.read && window.currentStoryId === storyId && window.bibleUpdateEpoch === epoch) {
-        // No answer: keep the previous result rather than a cancelled page.
-        let data = getNotebookDataForScope("bible");
-        for(let tab of data.tabs) tab.content = saved.contents.find(c => c[0] === tab.title)?.[1] ?? tab.content;
-        setNotebookDataForScope("bible", data);
-        window.lastBibleReading = saved.last;
-        simRestore(getLifeSim(), saved.sim);
-        window.currentBibleCursors = saved.cursors;
-      }
+      let same = () => window.currentStoryId === storyId && window.bibleUpdateEpoch === epoch;
+      let res = await followStory(Object.keys(last.pages), storyText, extra.trim(), () => !same());
+      // No answer: keep the previous result rather than a cancelled page.
+      if(!res.ok && !res.read && same()) restoreBibleState(saved);
       return res;
     });
     if(!result?.ok && !window.userStoppedBible) alert(uiT("bible.readingFailed"));
@@ -783,5 +824,5 @@ async function refreshBiblePage() {
 function stopBibleGeneration() {
   window.userStoppedBible = true;
   window.currentBibleGeneration?.stop?.();
-  window.currentAutoBibleGeneration.reading?.stop?.();
+  for(let call of Object.values(window.currentAutoBibleGeneration)) call?.stop?.();
 }

@@ -53,7 +53,7 @@ function isCurrentStoryEmptyForUiLanguage() {
 
 function refreshUiLanguageDynamicTexts() {
   try {
-    if(typeof generateBtn !== "undefined" && generateBtn && !window.currentlyGenerating) {
+    if(typeof generateBtn !== "undefined" && generateBtn && !window.currentlyGenerating && !isBibleBusy()) {
       generateBtn.textContent = (window.storySoFarEl?.value || "").trim() ? uiT("gen.continueStory") : uiT("gen.newStory");
     }
   } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }

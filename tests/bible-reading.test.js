@@ -148,15 +148,58 @@ test("Generate writes an empty page once; Refresh right after can write it again
   assert.match(app.page("<Life>"), /12:10/);
   assert.doesNotMatch(app.prompts[2], /ménage\s*$/m);
 });
-test("the story waits for the bible, then gives up on a late reading without corrupting it", async () => {
-  const app = start({ tabs: { "<Life>": LIFE }, story: "Une heure passe.", answers: [() => new Promise(r => setTimeout(() => r({ time: { minutes: 60 } }), 60))] });
+test("no submission while the bible is read; a silent AI is given up, its passage stays unread", async () => {
+  const slow = () => new Promise(r => setTimeout(() => r({ time: { minutes: 60 } }), 40));
+  const app = withStory(start({ tabs: { "<Life>": LIFE }, story: "Une heure passe.", answers: [slow] }));
+  app.whatHappensNextEl.value = "Je sors";
   app.readBibleAfterGeneration();
-  await app.waitForBibleReading();
+  assert.equal(app.generateBtn.disabled, true);
+  await app.continueStory();
+  assert.ok(!app.currentlyGenerating);
+  assert.equal(app.whatHappensNextEl.value, "Je sors");
+  assert.equal(app.storySoFarEl.value, "Une heure passe.");
+  await app.bibleAutoUpdateChain;
+  assert.equal(app.generateBtn.disabled, false);
   assert.match(app.page("<Life>"), /15:00/);
-  const late = start({ tabs: { "<Life>": LIFE }, story: "Une heure passe.", answers: [() => new Promise(r => setTimeout(() => r({ time: { minutes: 60 } }), 60))] });
+  const late = withStory(start({ tabs: { "<Life>": LIFE }, story: "Une heure passe.", answers: [slow] }));
   late.setTimeout = fn => setTimeout(fn, 5);
   late.readBibleAfterGeneration();
-  await late.waitForBibleReading(); await late.bibleAutoUpdateChain;
+  await late.bibleAutoUpdateChain;
+  assert.equal(late.generateBtn.disabled, false);
   assert.equal(late.page("<Life>"), LIFE);
+  assert.equal(late.notices.length, 1);
   assert.equal(late.getNextBiblePassage(["<Life>"], "Une heure passe.").passage, "Une heure passe.");
+});
+function withStory(app) {
+  const el = () => ({ value: "", style: {}, hidden: false, innerHTML: "", textContent: "" });
+  for (const n of ["generateBtn", "whatHappensNextEl", "undoDeleteLastParagraphCtn", "bottomButtonsCtn"]) app[n] = el();
+  Object.assign(app, { notices: [], antiAntiLayoutJank: fn => fn() });
+  app.showStoryDriveNotice = t => app.notices.push(t);
+  app.localStorage.welcomeComplete = "1";
+  return app;
+}
+test("delete last: undo puts all back without the AI; without undo, what remains is read again", async () => {
+  const app = withStory(start({ tabs: { "<Life>": LIFE }, story: "", answers: [{ time: { minutes: 60 } }, { time: { minutes: 20 } }] }));
+  let timer;
+  app.setTimeout = (fn, ms) => ms === 4000 ? (timer = fn, 1) : setTimeout(fn, ms);
+  app.clearTimeout = t => t !== 1 && clearTimeout(t);
+  const step = i => ({ title: "s" + i, trigger: "", hint: "", doneWhen: "" });
+  app.currentStoryDrive = app.normalizeStoryDrive({ goal: "g", currentIndex: 0, steps: [step(0), step(1)] });
+  await app.turn("Vingt minutes passent.\n\nPuis quarante.");
+  const text = app.storySoFarEl.value, end = { offset: text.length, anchor: text.slice(-120) };
+  app.advanceStoryDrive({ at: end, evidence: "fait" });
+  assert.equal(app.getStoryDrive().currentIndex, 1);
+  app.deleteLastParagraph();
+  assert.match(app.page("<Life>"), /14:00/);
+  assert.equal(app.getStoryDrive().currentIndex, 0);
+  app.undoDeleteLastParagraph();
+  assert.equal(app.storySoFarEl.value, text);
+  assert.match(app.page("<Life>"), /15:00/);
+  assert.equal(app.getStoryDrive().currentIndex, 1);
+  assert.equal(app.prompts.length, 1);
+  assert.equal(app.getNextBiblePassage(["<Life>"], text), null);
+  app.deleteLastParagraph();
+  timer();
+  await app.bibleAutoUpdateChain;
+  assert.match(app.page("<Life>"), /14:20/);
 });

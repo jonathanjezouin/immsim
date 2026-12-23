@@ -41,11 +41,23 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.13.0 — The story waits for the bible, and a cancelled text is cancelled everywhere
+
+- **No submission while the bible is written or read** (`isBibleBusy`, `updateStorySubmitLock`):
+  the button waits, what the player types stays. Regenerate and Delete stay possible: they drop
+  the running work. An AI silent for 90 s is given up; its passage is read with the next one.
+- **World and Plot are created too**; missing pages are all written at the same time.
+- **Pages written after a passage belong to its reading**: regenerating or deleting that passage
+  takes them back, and the drawn hero with them, unless the player has edited the page since.
+- **Delete last**: "undo" restores the pages exactly, without the AI. Without undo, the text that
+  remains but was in the cancelled reading is read again when the undo button goes away.
+- **Story Drive**: a step judged done remembers where the story was (`at`); removing that text
+  makes it the current step again.
+
 ## v2.12.0 — The bible is always followed and always sent
 
 - The checkboxes "Auto-update" and "Send to AI" are gone: every page that has text is read after
   each passage, in one call, and a page the passage does not concern stays as it is.
-  World and Plot still start with their Generate button.
 - Older story with an unticked page: at most the last 9000 characters are caught up
   (`startReadingOldBiblePages`). The saved flags remain, always on.
 

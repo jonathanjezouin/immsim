@@ -145,31 +145,34 @@ function syncSimPagesByHand() {
   requestSaveCurrentStory({debounceMs: 400});
 }
 
-// Hero and Life must exist: without a clock nothing ever changes. Written once by the AI from the
-// overview and the first text; if it fails, a minimal page is used.
-async function ensureSimPages(storyText, isStale) {
-  if(!storyText.trim()) return true;
+// Missing pages are written by the AI from the overview and the recent story, all at the same time.
+// Hero and Life must exist (without a clock nothing ever changes): if the AI fails, a minimal page
+// is used. The Cast page is filled by the reading. Returns null if the work was dropped, else what
+// was written, in the shape of a reading: cancelling that reading also takes these pages back.
+async function ensureSimPages(storyText, isStale, extra) {
+  let made = {end: null, pages: {}, sim: null};
+  if(!storyText.trim()) return made;
   // Older stories: the clothes are read from the same point as the rest, not from further back.
   if(!getBibleCursor("<Outfit>") && getBibleCursor("<Life>")) window.currentBibleCursors["<Outfit>"] = simClone(getBibleCursor("<Life>"));
-  for(let title of ["<Life>", "<Hero>", "<Outfit>"]) {
-    if(!getSimTab(getNotebookDataForScope("bible"), title)) continue;
+  syncOpenBiblePage();
+  let jobs = [];
+  for(let title of ["<Life>", "<Hero>", "<Outfit>", "<World>", "<Plot>"]) {
+    let tab = getSimTab(getNotebookDataForScope("bible"), title), content = tab?.content || "";
+    if(!tab || (title === "<Life>" ? parseLifeClock(content) : content.trim())) continue;
+    jobs.push({title, created: !content.trim(), result: content});
+  }
+  let writing = jobs.filter(j => j.created);
+  setBibleReadingBusy(writing.map(j => j.title), true);
+  try {
+    let replies = await Promise.all(writing.map(async job => {
+      try { return await askBibleReader(getBibleCreationPrompt(job.title, storyText, extra), "create" + job.title); }
+      catch(e) { logIgnoredError(e, "ensureSimPages"); return {stopped: "error"}; }
+    }));
+    if(isStale() || replies.some(r => r.stopped === "user")) return null;
+    writing.forEach((job, i) => { job.result = localizeBibleText(replies[i].text || "").trim(); });
+  } finally { setBibleReadingBusy(writing.map(j => j.title), false); }
+  for(let {title, created, result} of jobs) {
     syncOpenBiblePage();
-    let content = getSimTab(getNotebookDataForScope("bible"), title)?.content || "";
-    if(title === "<Life>" ? parseLifeClock(content) : content.trim()) continue;
-    let result = "", created = !content.trim();
-    if(created) {
-      window.newEventsForPrompt = capNewEventsForBible(stripBibleUpdateMarkers(storyText));
-      window.existingSectionContentForPrompt = "";
-      window.bibleOptionalPrompt = "";
-      window.generatingBibleSectionName = title;
-      try {
-        let reply = await askBibleReader(getBibleAutoUpdatePrompt());
-        if(isStale() || reply.stopped === "user") return false;
-        result = localizeBibleText(reply.text || "").trim();
-      } catch(e) { if(isStale()) return false; logIgnoredError(e, "ensureSimPages"); }
-      finally { window.generatingBibleSectionName = null; window.newEventsForPrompt = null; window.existingSectionContentForPrompt = null; }
-      syncOpenBiblePage();
-    } else result = content;
     let data = getNotebookDataForScope("bible"), tab = getSimTab(data, title);
     if(created && (tab.content || "").trim()) continue; // written by the player meanwhile
     if(title === "<Life>" && !parseLifeClock(result)) {
@@ -177,14 +180,29 @@ async function ensureSimPages(storyText, isStale) {
       day.setHours(8, 0, 0, 0);
       result = (getUiLanguage() === "fr" ? "Horloge : " : "Clock: ") + window.BibleLang.formatDate(day, getUiLanguage() === "fr") + (result ? "\n" + result : "");
     }
+    if(!result && ["<World>", "<Plot>"].includes(title)) continue; // tried again after the next passage
     if(!result) result = title === "<Outfit>" ? simT("Tenue portée : Inconnu\n  Rangé : aucun", "Wearing now: Unknown\n  Stored: none") : simT("Nom : Inconnu", "Name: Unknown");
+    let before = Object.fromEntries(data.tabs.map(t => [t.title, t.content || ""])), cursor = getBibleCursor(title);
+    if(!made.sim) made.sim = simSnapshot(getLifeSim());
     tab.content = placeTrackerLines(result, title, getBibleTrackers());
     tab.lastEditedTime = Date.now();
-    if(created) { advanceBibleCursorToEnd(title, storyText); addSimCreatedPage(data, title); }
+    if(created) { made.end = advanceBibleCursorToEnd(title, storyText); addSimCreatedPage(data, title); }
+    for(let t of data.tabs) if((t.content || "") !== before[t.title]) made.pages = mergeBibleReadings(made.pages, {[t.title]: {before: before[t.title], after: t.content, cursor: t === tab ? cursor : getBibleCursor(t.title), created: created && t === tab}});
     setNotebookDataForScope("bible", data);
     showBiblePagesAfterChange();
   }
-  return true;
+  if(made.end) window.lastBibleReading = {...made};
+  return made;
+}
+
+// The prompt writing an empty page. It reads these globals (main.pjs), at once.
+function getBibleCreationPrompt(title, storyText, extra) {
+  window.newEventsForPrompt = capNewEventsForBible(stripBibleUpdateMarkers(storyText));
+  window.existingSectionContentForPrompt = "";
+  window.bibleOptionalPrompt = extra || "";
+  window.generatingBibleSectionName = title;
+  try { return getBibleAutoUpdatePrompt(); }
+  finally { window.generatingBibleSectionName = null; window.newEventsForPrompt = null; window.existingSectionContentForPrompt = null; window.bibleOptionalPrompt = ""; }
 }
 
 // A page just written by the AI: its traits become entries of the sheets, its needs are dropped
@@ -214,7 +232,7 @@ function addSimCreatedPage(data, title) {
   return tab.content;
 }
 
-// Pages always read with the simulation, whatever the auto-update boxes say.
+// Pages with a card of the simulation.
 const SIM_PAGES = ["<Hero>", "<Cast>", "<Outfit>", "<Life>"];
 
 // ── Reading ──

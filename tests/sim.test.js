@@ -12,7 +12,7 @@ const SIM_HERO = "Nom : Maya\n  Inventaire : couteau";
 const el = () => ({ hidden: false, disabled: false, value: "", style: {}, textContent: "", innerHTML: "", contains: () => false, scrollTop: 0, classList: { add() {}, remove() {}, toggle() {} }, querySelector: () => null });
 
 function startSim({ tabs, story = "", answers = [], sim = {}, language = "fr" }) {
-  const app = start({ tabs: { ...tabs, "<Outfit>": tabs["<Outfit>"] ?? (language === "fr" ? "Tenue portée : Inconnu" : "Wearing now: Unknown") }, story, answers, language });
+  const app = start({ tabs: { ...tabs, "<World>": tabs["<World>"] ?? "Lieu : port", "<Plot>": tabs["<Plot>"] ?? "En cours : le vol", "<Outfit>": tabs["<Outfit>"] ?? (language === "fr" ? "Tenue portée : Inconnu" : "Wearing now: Unknown") }, story, answers, language });
   app.simRng = (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   app.currentLifeSim = app.normalizeLifeSim({ on: true, needs: [SANG], eventAt: 9e15, ...sim }, false);
   app.notices = [];
@@ -216,6 +216,32 @@ test("missing pages are created, a failed creation still gives a clock", async (
   assert.match(app.page("<Hero>"), /Traits : Franc\/Franche ; Prudent\(e\) ; [^?]+ ; \? ; \?/);
   assert.match(app.page("<Hero>"), /Besoins : Sang 100%/, "the AI never creates a need");
   assert.match(app.page("<Hero>"), /Lieu : gare/);
+});
+
+test("pages written with a passage go away with it, except one the player has edited", async () => {
+  const empty = Object.fromEntries(["Hero", "Cast", "Life", "Outfit", "World", "Plot"].map(t => [`<${t}>`, ""]));
+  const pages = n => ["Météo : pluie", "Nom : Maya " + n, "Tenue portée :\n  manteau : usé", "Lieu : gare " + n, ""];
+  const app = startSim({ tabs: empty, answers: [...pages(1), { time: { minutes: 5 }, adds: [{ after: "", page: "Cast", text: "Nom : Léa", quote: "Léa attend" }], sim: {} }, ...pages(2), { time: { minutes: 5 } }] });
+  const undone = () => app.undoBibleReadingBeyond(app.storySoFarEl.value, 0);
+  await app.turn("Maya descend du train. Léa attend.");
+  assert.equal(app.prompts.length, 6);
+  assert.match(app.page("<World>"), /gare 1/);
+  assert.equal(app.page("<Plot>"), "", "no answer: tried again later");
+  assert.ok(app.sim().started && app.sim().hero.traits.length);
+  app.lastBibleReading = app.normalizeBibleReading(JSON.parse(J(app.lastBibleReading)));
+  undone();
+  for (const t of Object.keys(empty)) assert.equal(app.page(t), "", t);
+  assert.equal(app.sim().started, false);
+  assert.equal(J(app.currentBibleCursors), "{}");
+  app.storySoFarEl.value = "";
+  await app.turn("Maya rate son train.");
+  assert.match(app.page("<Hero>"), /Maya 2[^]*Traits : /);
+  const data = app.getNotebookDataForScope("bible"), world = data.tabs.find(t => t.title === "<World>");
+  world.content += "\nLieu : mon phare";
+  app.setNotebookDataForScope("bible", data);
+  undone();
+  assert.equal(app.page("<World>"), "Lieu : gare 2\nLieu : mon phare");
+  assert.equal(app.page("<Hero>"), "");
 });
 
 test("clock buttons move the hero too, and survive a later cancellation", async () => {
