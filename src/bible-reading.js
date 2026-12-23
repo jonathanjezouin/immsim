@@ -719,8 +719,9 @@ function readBibleAfterGeneration() {
   });
 }
 
+// Every page is always read, in one call; a page the passage does not concern stays as it is.
 function getBibleAutoTitles() {
-  return getNotebookDataForScope("bible").tabs.map(t => t.title).filter(t => getBibleSectionTitles().includes(t) && (localStorage[getBibleAutoKey(t)] || (simOn() && SIM_PAGES.includes(t))));
+  return getNotebookDataForScope("bible").tabs.map(t => t.title).filter(t => getBibleSectionTitles().includes(t));
 }
 
 // The story must continue from an up-to-date bible. Gives up after 30 s (90 with

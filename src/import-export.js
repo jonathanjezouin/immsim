@@ -59,8 +59,6 @@ function loadChatDataIntoInputAreas(data) {
     if (codeDebug) console.log("storySoFarElInitialRenderTime:", window.storySoFarElInitialRenderTime);
   }
   
-  window.bibleEnabled = data.bibleEnabled !== false;
-  try { if(typeof storyBibleSendToAiCheckBox !== "undefined") storyBibleSendToAiCheckBox.checked = window.bibleEnabled !== false; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   try { window.currentStoryDrive = data.storyDrive || null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   try { window.currentBibleCursors = normalizeBibleCursors(data.bibleCursors || {}, data.storySoFar || ""); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); window.currentBibleCursors = {}; }
   window.lastBibleReading = normalizeBibleReading(data.bibleLastReading);
@@ -70,7 +68,6 @@ function loadChatDataIntoInputAreas(data) {
   window.trackersStoryEpoch = (window.trackersStoryEpoch || 0) + 1;
   window.bibleTrackersDraft = "";
   updateTrackersBadge();
-  for(let title of getBibleSectionTitles()) localStorage[getBibleAutoKey(title)] = data["storyBibleAuto_" + title.slice(1, -1)] || "";
   // v2.8.1: was `${icon(...)}` + localStorage.dieRoll || ... — with nothing stored
   // that evaluated to "<icon>undefined" (string concatenation wins over ||).
   let savedDieRoll = "";
@@ -83,6 +80,7 @@ function loadChatDataIntoInputAreas(data) {
   updateOverviewToggleText();
   checkOverlyLongFixedTokens();
   renderNotepadTabs();
+  try { startReadingOldBiblePages(data); } catch(e) { console.error(e); }
   try { convertOldSimStory(); } catch(e) { console.error(e); }
   try { updateLifeHud(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
@@ -241,11 +239,11 @@ function getCurrentStoryData() {
     sharedIntroMessage: window.currentSharedIntroMessage || "",
     storyWritingStyleResponseInput: storyWritingStyleResponseInputEl.value,
     storyWritingStyleCustomInput: storyWritingStyleCustomInputEl.value,
-    bibleEnabled: window.bibleEnabled !== false,
+    bibleEnabled: true,
     gameMode: "",
     storyNamingConventionSelect: "",
     storyDashesEnabled: false,
-    ...getBibleAutoFields(t => localStorage[getBibleAutoKey(t)]),
+    ...getBibleAutoFields(() => true),
     storyDiceEnabled: true,
     doNotSendStoryInputEnabled: false,
     toggleSendStoryInput: false,

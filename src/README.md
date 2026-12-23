@@ -41,6 +41,14 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.12.0 — The bible is always followed and always sent
+
+- The checkboxes "Auto-update" and "Send to AI" are gone: every page that has text is read after
+  each passage, in one call, and a page the passage does not concern stays as it is.
+  World and Plot still start with their Generate button.
+- Older story with an unticked page: at most the last 9000 characters are caught up
+  (`startReadingOldBiblePages`). The saved flags remain, always on.
+
 ## v2.11.0 — Body, clothes, purchases, looks, availability
 
 - **Always on**: no switch any more. An older story is converted once when opened
@@ -89,7 +97,7 @@ code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 ## v2.9.0 — Life simulation
 
 The app computes and decides; the AI only spots facts (with a quote) and narrates.
-Always on since v2.11.0 (paused only when "send the bible to the AI" is off). Everything is
+Always on since v2.11.0. Everything is
 saved with the story as `lifeSim` (`normalizeLifeSim`).
 
 - **Traits** come from a closed list; the AI answers with ids. Hero: 3 known + 2 hidden,
@@ -220,7 +228,7 @@ its value stays a normal line of the page.
 - The reading refuses anything paused or with a label outside the list. World
   and Plot entries, and items under a followed list, are free.
 - Filled by a sentence (AI call, validated by the app) or by hand. On <Cast> a tracker
-  gives one line per person. Adding a tracker turns on auto-update for its page.
+  gives one line per person.
 - Older stories: labels the player wrote on Hero, Cast, Outfit and Life join the
   list by themselves (`auto`), pages are not modified.
 - `bibleSectionFormat()` = usual labels (`bibleSectionBaseFormat`) adapted to the list.

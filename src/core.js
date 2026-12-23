@@ -89,7 +89,6 @@ async function clearAllCurrentStory() {
     blank.storyWritingStyleCustomInput = storyWritingStyleCustomInputEl.value;
     blank.storyWritingLength = storyWritingLengthEl.value;
     blank.welcomeComplete = localStorage.welcomeComplete || "";
-    Object.assign(blank, getBibleAutoFields(t => localStorage[getBibleAutoKey(t)]));
   } catch(e) { console.error(e); }
   loadChatDataIntoInputAreas(blank);
   try { if(typeof storyBeginBtn !== "undefined" && storyBeginBtn) { storyBeginBtn.hidden = false; storyBeginBtn.disabled = false; storyBeginBtn.textContent = uiT("story.begin"); } } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }

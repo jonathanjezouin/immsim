@@ -123,7 +123,7 @@ function normalizeStoryData(data) {
     appNotebook: normalizeNotebookData(data.appNotebook),
     sharedIntroMessage: (data.sharedIntroMessage ?? ""),
     doNotSendStoryInputEnabled: !!data.doNotSendStoryInputEnabled,
-    bibleEnabled: data.bibleEnabled === undefined ? true : !!data.bibleEnabled,
+    bibleEnabled: data.bibleEnabled === undefined ? true : !!data.bibleEnabled, // only read by startReadingOldBiblePages
     storyDashesEnabled: false,
     ...getBibleAutoFields(t => !!data["storyBibleAuto_" + t.slice(1, -1)]),
     storyDiceEnabled: true, // fate rolls always on (toggle removed in v1.9.0)
@@ -201,8 +201,8 @@ function getCurrentStoryDataForStorage() {
     appNotebook: normalizeNotebookData(window.appNotebookData),
     sharedIntroMessage: window.currentSharedIntroMessage || "",
     doNotSendStoryInputEnabled: false,
-    bibleEnabled: window.bibleEnabled !== false,
-    ...getBibleAutoFields(t => localStorage[getBibleAutoKey(t)]),
+    bibleEnabled: true,
+    ...getBibleAutoFields(() => true),
     storyDashesEnabled: false,
     storyDiceEnabled: true,
     toggleSendStoryInput: false,

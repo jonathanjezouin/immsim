@@ -137,7 +137,6 @@ window.createTextEditor = function(opts) {
   window.themeAdvancedReady = !!window.themeAdvancedReady;
   window.currentStoryNotebookData = window.currentStoryNotebookData || normalizeNotebookData(null);
   window.appNotebookData = window.appNotebookData || normalizeNotebookData(null);
-  window.bibleEnabled = window.bibleEnabled !== false;
   window.notepadScope = "bible";
   try {
     let savedNotepadWidth = Number(localStorage.notepadWidth || 0);
@@ -170,7 +169,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.11.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.12.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -201,8 +200,6 @@ if(localStorage.welcomeComplete) {
     <button id="storyBibleRegenBtn" onclick="refreshBiblePage()">[icon("arrows-rotate","color:var(--info)")] <span data-i18n="bible.regenerate">Refresh</span></button>
     <button id="storyBibleGenerateBtn" onclick="generateBibleSection()" data-i18n="bible.generate">✨ Generate</button>
     <button class="btn-icon" id="storyBibleDeleteBtn" onclick="{notepadEditorEl.value=''}; saveNotepadEditorToActiveTab(); storyBibleRegenBtn.hidden=true; storyBibleGenerateBtn.hidden=false;">[icon("trash","color:var(--danger);")]</button>
-    <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;"><input id="storyBibleAutoUpdateCheckBox" type="checkbox" oninput="onBibleAutoCheckboxChange(this.checked)"> <span data-i18n="bible.autoUpdate">Auto-update</span></label>
-    <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;" data-i18n-title="bible.sendToAiTitle" title="If off, the bible is stored but not sent to the AI"><input id="storyBibleSendToAiCheckBox" type="checkbox" checked onchange="window.bibleEnabled = this.checked; try { requestSaveCurrentStory({debounceMs:400}); } catch(e) { console.error(e); }"> <span data-i18n="bible.sendToAi">Send to AI</span></label>
   </div>
   <button id="simTextBtn" class="btn" hidden onclick="toggleSimText()"></button>
   <div id="simCardsEl" hidden></div>

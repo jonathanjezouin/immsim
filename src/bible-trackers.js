@@ -309,8 +309,6 @@ function addBibleTracker(def) {
   } else list.push(tracker = {...def, base: false, page, name, on: true, auto: false});
   window.currentBibleTrackers = normalizeBibleTrackers(list);
   tracker = findBibleTracker(tracker.page, tracker.name);
-  localStorage[getBibleAutoKey(tracker.page)] = "1"; // following something means reading its page
-  if(getActiveBibleTitle() === tracker.page && typeof storyBibleAutoUpdateCheckBox !== "undefined") storyBibleAutoUpdateCheckBox.checked = true;
   changeBiblePagesByHand((title, content) => title === tracker.page ? placeTrackerLines(content, title, [tracker]) : content);
   return tracker;
 }

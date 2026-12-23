@@ -8,7 +8,7 @@ function getLifeSim() {
   if(!window.currentLifeSim) window.currentLifeSim = normalizeLifeSim({on: false}, true);
   return window.currentLifeSim;
 }
-function simOn() { return window.bibleEnabled !== false && !!getLifeSim().on; }
+function simOn() { return !!getLifeSim().on; }
 
 function setCurrentLifeSim(data) {
   window.currentLifeSim = data;

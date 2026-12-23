@@ -1,5 +1,6 @@
 const test = require("node:test"), assert = require("node:assert");
 const { loadApp, appScripts, read } = require("./load-app.js");
+const { start } = require("./bible-app.js");
 
 test("every function called from an HTML attribute (onclick, onchange...) exists", () => {
   const html = read("index.html"), app = loadApp();
@@ -10,12 +11,32 @@ test("every function called from an HTML attribute (onclick, onchange...) exists
       if (!known.has(call[1]) && !(call[1] in app) && !(call[1] in globalThis) && !["if", "for", "while", "catch", "function", "confirm", "prompt", "update" /* Perchance built-in */].includes(call[1])) missing.add(call[1]);
   assert.deepEqual([...missing], []);
 });
-test("the auto-update checkboxes are saved with the story", () => {
-  const app = loadApp();
-  app.localStorage.storyBibleAutoCheckbox_Life = "1";
-  const saved = app.getBibleAutoFields(t => app.localStorage[app.getBibleAutoKey(t)]);
-  assert.equal(saved.storyBibleAuto_Life, "1");
-  assert.deepEqual(Object.keys(saved), ["Hero", "Cast", "Outfit", "World", "Plot", "Life"].map(n => "storyBibleAuto_" + n));
+test("every page is followed: read in one call, untouched when not concerned", async () => {
+  const world = "Lieux :\n  port : brumeux";
+  const app = start({ tabs: { "<World>": world, "<Plot>": "", "<Life>": "Horloge : mercredi 3 juin 2026, 14:00" }, story: "", answers: [{ time: { minutes: 10 } }] });
+  await app.turn("Maya attend dix minutes.");
+  assert.equal(app.prompts.length, 1);
+  assert.match(app.prompts[0], /port : brumeux/);
+  assert.equal(app.page("<World>"), world);
+  assert.match(app.page("<Life>"), /14:10/);
+  assert.equal(app.getNextBiblePassage(["<World>"], app.storySoFarEl.value), null);
+});
+test("older story: a page that was not ticked only catches up the recent part", () => {
+  const story = Array.from({ length: 2000 }, (_, i) => `Jour ${i}.`).join("\n\n"), T = { "<Hero>": "Nom : Maya", "<World>": "Lieux : port" };
+  const left = (data, from = 100) => {
+    const app = start({ tabs: T, story });
+    for (const t of Object.keys(T)) app.setBibleCursorAt(t, from, story);
+    app.startReadingOldBiblePages(app.normalizeStoryData({ storySoFar: story, ...data }));
+    return Object.keys(T).map(t => story.length - app.getBibleReadOffset(t, story));
+  };
+  const all = story.length - 100, short = n => n > 8900 && n <= 9000;
+  assert.ok(left({}).every(short));
+  assert.deepEqual(left({}, story.length - 50), [50, 50]);
+  let [hero, world] = left({ storyBibleAuto_World: "1" });
+  assert.ok(short(hero) && world === all);
+  [hero, world] = left({ lifeSim: { on: true } });
+  assert.ok(hero === all && short(world), "Hero was already followed by the simulation");
+  assert.ok(left({ lifeSim: { on: true }, bibleEnabled: false }).every(short));
 });
 test("no error is silently swallowed", () => {
   for (const f of ["main.pjs", "index.html", ...appScripts()])

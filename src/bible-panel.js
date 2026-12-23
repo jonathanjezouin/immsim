@@ -118,7 +118,6 @@ function loadNotepadTabContent(tabId) {
     let page = getBibleQuickPages().find(p => p.title === tab.title);
     notepadEditorEl.placeholder = uiT(page ? "bible.ph" + page.page : "bible.notesPh");
     window.notepadEditorEl.value = tab.content || "";
-    storyBibleAutoUpdateCheckBox.checked = !!localStorage[getBibleAutoKey(tab.title)];
     storyBibleRegenBtn.hidden = (window.notepadEditorEl.value.trim() === "");
     storyBibleDeleteBtn.hidden = (window.notepadEditorEl.value.trim() === "");
     storyBibleGenerateBtn.hidden = (window.notepadEditorEl.value.trim() !== "");
@@ -194,9 +193,6 @@ function updateNotepadHeaderMode() {
     let isBible = (scope === "bible");
     if(typeof notepadTabsMenuBtn !== "undefined") notepadTabsMenuBtn.hidden = isBible;
     if(typeof notepadBibleCtn !== "undefined") notepadBibleCtn.hidden = !isBible;
-    if(isBible && typeof storyBibleSendToAiCheckBox !== "undefined") {
-      try { storyBibleSendToAiCheckBox.checked = window.bibleEnabled !== false; } catch(e) { logIgnoredError(e, "updateNotepadHeaderMode"); }
-    }
   } catch(e) { console.error(e); }
 }
 

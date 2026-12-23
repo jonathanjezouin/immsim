@@ -9,7 +9,6 @@ const el = () => ({ hidden: false, value: "", style: {}, textContent: "", innerH
 function startSim(hero, answers = [], sim = {}, language = "fr") {
   const life = language === "fr" ? "Horloge : mercredi 3 juin 2026, 14:00" : "Clock: Wed 3 Jun 2026, 14:00";
   const app = start({ tabs: { "<Hero>": hero, "<Cast>": "", "<Outfit>": language === "fr" ? "Tenue portée : Inconnu" : "Wearing now: Unknown", "<Life>": life }, story: "", answers, language });
-  app.bibleEnabled = true;
   app.simRng = (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   app.currentLifeSim = app.normalizeLifeSim({ on: true, eventAt: 9e15, ...sim }, false);
   app.notices = [];

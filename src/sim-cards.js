@@ -414,9 +414,6 @@ function renderSimCards(force) {
   if(typeof simCardsEl === "undefined") return;
   let title = getActiveBibleTitle(), here = simOn() && SIM_PAGES.includes(title) && !window.currentBibleGeneration;
   let cards = here && !window.simTextMode;
-  let followed = simOn() && SIM_PAGES.includes(title); // always read, whatever the box says
-  storyBibleAutoUpdateCheckBox.disabled = followed;
-  storyBibleAutoUpdateCheckBox.checked = followed || !!localStorage[getBibleAutoKey(title)];
   simCardsEl.hidden = !cards;
   notepadEditorCtn.style.display = cards ? "none" : "flex";
   simTextBtn.hidden = !here;
@@ -469,5 +466,5 @@ function renderSimSettings() {
   if(simSettingsEl.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
   simSettingsEl.innerHTML = `<div class="modalSectionTitle">${simT("Simulation de vie", "Life simulation")}</div>
     ${sim.on ? `<div class="modalRow" style="margin-top:0.35rem;"><select aria-label="${simT("Exigence", "Demand")}" onchange="setSimLevel(this.value)">${simOptions([["soft", simT("Douce", "Gentle")], ["normal", simT("Normale", "Normal")], ["hard", simT("Dure", "Harsh")]], sim.level)}</select></div>` : ""}
-    <div style="font-size:78%; opacity:0.75; margin-top:0.25rem;">${sim.on && window.bibleEnabled === false ? simT("En pause : la bible n'est pas envoyée à l'IA.", "Paused: the bible is not sent to the AI.") : simT("Exigence du monde pour cette histoire. L'horloge, le Héros, les Personnages, la Tenue et la Vie sont toujours suivis.", "How demanding the world is in this story. The clock, Hero, Cast, Outfit and Life are always followed.")}</div>`;
+    <div style="font-size:78%; opacity:0.75; margin-top:0.25rem;">${simT("Exigence du monde pour cette histoire. L'horloge, le Héros, les Personnages, la Tenue et la Vie sont toujours suivis.", "How demanding the world is in this story. The clock, Hero, Cast, Outfit and Life are always followed.")}</div>`;
 }

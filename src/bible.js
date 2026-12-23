@@ -48,18 +48,22 @@ function getSortedBibleTabs(data) {
   return (data.tabs || []).filter(t => order.includes(t.title)).sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
 }
 
-// "Auto-update" checkbox of each page: live state in localStorage, saved in each
-// story as storyBibleAuto_Hero, storyBibleAuto_Cast, ...
-function getBibleAutoKey(title) {
-  return "storyBibleAutoCheckbox_" + (title || "").replace(/[<>\s\/]/g, "");
-}
-
-function onBibleAutoCheckboxChange(checked) {
-  localStorage[getBibleAutoKey(getActiveBibleTitle())] = checked ? "1" : "";
-}
-
+// Saved flags storyBibleAuto_Hero, storyBibleAuto_Cast...: since v2.12.0 all pages are always
+// read, so new saves have them all on. One that is off tells a story saved before that.
 function getBibleAutoFields(readFlag) {
   return Object.fromEntries(getBibleSectionTitles().map(title => ["storyBibleAuto_" + title.slice(1, -1), readFlag(title)]));
+}
+
+// Pages that were not read automatically: after a long delay only the recent
+// story is read (BIBLE_PASSAGE_MAX), not everything since the last reading.
+function startReadingOldBiblePages(data) {
+  let simPagesRead = data.lifeSim?.on && !data.lifeSim.legacy && data.bibleEnabled !== false;
+  let text = storySoFarEl.value;
+  for(let tab of getNotebookDataForScope("bible").tabs) {
+    let title = tab.title;
+    if(!getBibleSectionTitles().includes(title) || !(tab.content || "").trim() || data["storyBibleAuto_" + title.slice(1, -1)] || (simPagesRead && SIM_PAGES.includes(title))) continue;
+    if(text.length - getBibleReadOffset(title, text) > BIBLE_PASSAGE_MAX) delete window.currentBibleCursors[title]; // see getBibleReadOffset
+  }
 }
 
 function resolveBibleCursor(cursor, text) {
@@ -409,7 +413,6 @@ async function generateBibleSection(options) {
 
 //  Helper function to build the combined story bible text
 function getCombinedStoryBibleText(prompt) {
-  if(window.bibleEnabled === false) return "";
 
   const order = getBibleSectionTitles();
   let sortedTabs = getSortedBibleTabs(getNotebookDataForScope("bible"));

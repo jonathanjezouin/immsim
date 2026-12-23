@@ -11,7 +11,7 @@ function start({ tabs, story, answers = [], language = "fr" }) {
   const el = () => ({ hidden: false, disabled: false, value: "", style: {} });
   Object.assign(app, {
     generatingBibleSection: {}, currentAutoBibleGeneration: {}, currentBibleCursors: {}, currentStoryId: 1, bibleUpdateEpoch: 0,
-    storySoFarEl: { value: story }, storyOverviewEl: { value: "" }, storyBibleAutoUpdateCheckBox: el(), bibleTrackersBodyEl: el(), bibleTrackersModalEl: el(), notepadEditorEl: el(), storyBibleGenerateBtn: el(), storyBibleRegenBtn: el(), storyBibleDeleteBtn: el(), storyBibleStopBtn: el(),
+    storySoFarEl: { value: story }, storyOverviewEl: { value: "" }, bibleTrackersBodyEl: el(), bibleTrackersModalEl: el(), notepadEditorEl: el(), storyBibleGenerateBtn: el(), storyBibleRegenBtn: el(), storyBibleDeleteBtn: el(), storyBibleStopBtn: el(),
     storyBibleLoader: el(), closeNotepadBtn: el(), notepadTabsSelectEl: el(), prompts: [], alerts: [], prompt: () => "",
     getBibleAutoUpdatePrompt: () => "create", console: { ...console, info() {}, warn() {} },
   });
@@ -24,7 +24,6 @@ function start({ tabs, story, answers = [], language = "fr" }) {
     onChunk({ textChunk: typeof a === "string" ? a : JSON.stringify(a) });
     return { stopReason: "end" };
   };
-  for (const t of Object.keys(tabs)) app.localStorage[app.getBibleAutoKey(t)] = "1";
   app.page = t => app.getNotebookDataForScope("bible").tabs.find(x => x.title === t).content;
   app.show = t => { app.currentStoryNotebookData.activeTabId = t; app.notepadEditorEl.value = app.page(t); };
   app.show(Object.keys(tabs)[0]);

@@ -119,7 +119,6 @@ function applyBibleItemMove(pages, byId, move, passage) {
 
 // ── In the story prompt ──
 function getItemsPrompt() {
-  if(window.bibleEnabled === false) return "";
   let items = getBibleItems();
   let worn = items.filter(i => i.place === "worn");
   let effects = items.filter(i => i.place !== "stored" && i.effects.length);
@@ -142,7 +141,6 @@ function getItemsPrompt() {
 // ── Fate d20 ──
 // Effects offered to the fate judge, which only says which ones apply.
 function getFateEffects() {
-  if(window.bibleEnabled === false) return [];
   return getBibleItems().filter(i => i.place !== "stored").flatMap(i => i.effects.map(e => ({item: i.name, name: e.name, value: e.value, place: i.place})))
     .slice(0, 20).map((e, i) => ({...e, id: "E" + (i + 1)}));
 }

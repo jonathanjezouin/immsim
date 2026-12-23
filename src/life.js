@@ -222,7 +222,6 @@ function updateLifeHud() {
   try {
     renderSimUi();
     if(typeof lifeHudEl === "undefined" || !lifeHudEl) return;
-    if(window.bibleEnabled === false) { lifeHudEl.hidden = true; return; }
     let content = getLifeTabContent();
     let parsed = parseLifeClock(content);
     if(!content.trim() || !parsed) { lifeHudEl.hidden = true; return; }
@@ -328,7 +327,6 @@ function advanceLifeClock(step) {
 
 function getLifeRhythmPrompt() {
   try {
-    if(window.bibleEnabled === false) return "";
     let content = getLifeTabContent();
     if(!content.trim()) return "";
     let parsed = parseLifeClock(content);
@@ -386,7 +384,6 @@ function isEmptyBecomingLine(value) {
 // change get no extra prompt text and no behaviour change.
 function getBecomingPrompt() {
   try {
-    if(window.bibleEnabled === false) return "";
     let heroContent = getHeroTabContent();
     if(!heroContent.trim()) return "";
     let frMode = getUiLanguage() === "fr";
@@ -461,7 +458,7 @@ function parseCastTraits(content) {
 
 function getNpcTraitsPrompt() {
   try {
-    if(window.bibleEnabled === false || simOn()) return ""; // the simulation has its own sheet: getSimPrompt()
+    if(simOn()) return ""; // the simulation has its own sheet: getSimPrompt()
     let entries = parseCastTraits(getCastTabContent());
     if(!entries.length) return "";
     let frMode = getUiLanguage() === "fr";

@@ -13,7 +13,6 @@ const el = () => ({ hidden: false, disabled: false, value: "", style: {}, textCo
 
 function startSim({ tabs, story = "", answers = [], sim = {}, language = "fr" }) {
   const app = start({ tabs: { ...tabs, "<Outfit>": tabs["<Outfit>"] ?? (language === "fr" ? "Tenue portée : Inconnu" : "Wearing now: Unknown") }, story, answers, language });
-  app.bibleEnabled = true;
   app.simRng = (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   app.currentLifeSim = app.normalizeLifeSim({ on: true, needs: [SANG], eventAt: 9e15, ...sim }, false);
   app.notices = [];
