@@ -20,7 +20,8 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `storage.js` | story data format, saving, switching stories |
 | `generation.js` | continue, regenerate, stop, suggestions, ratings |
 | `summaries.js` | background summaries of long stories |
-| `bible.js` | Story Bible logic, AI updates and their section formats |
+| `bible.js` | Story Bible pages, read cursors, change notices, creation of an empty page |
+| `bible-reading.js` | how the bible follows the story: AI reports changes, the app checks and applies |
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
 | `import-export.js` | loading a story, import, export, shared links |
@@ -64,12 +65,36 @@ English). The opening paragraph's forced first word is localized too (Je/Tu;
 third person is left empty so the model picks il/elle).
 Since **v2.2.0** the same dedicated-prompt treatment covers summaries, style
 instructions, the Fate judge, Story Drive, ideas and the auto title. The
-internal bible-triage judge (JSON only, nothing user-visible) stays English.
+bible reading prompt has both languages; its JSON keys stay English.
 
 To add a language: add a locale to `UI_I18N` in `src/i18n.js`, its bible
 vocabulary in `src/bible-lang.js`, add the
 `<option>`, and extend `getUiLanguage()`/`onUiLanguageSelectChange` (currently
 `fr` vs `en` only).
+
+## v2.6.0 — The bible follows the story strictly
+
+Pages used to be rewritten whole by the AI, after a triage call. Results varied,
+lines vanished, the clock went backwards, and passages were read twice or skipped.
+Notes on older versions below about triage, rewinding cursors or reverting
+updates no longer apply. Now (`src/bible-reading.js`):
+
+- **One AI call per turn** reads the unread passage (the player's action included)
+  and returns JSON: elapsed time, small line edits, new lines. Lines are numbered
+  (`L5`), so lines written by the player are followed too, whatever their label.
+- **The app applies.** Each change needs a quote found in the passage. Refused:
+  clock edits, unknown or ambiguous text, duplicate people or labels. Refusals are
+  listed in the browser console. Everything not reported stays identical.
+- **Time**: the AI gives a duration or an arrival hour; `moveBibleClock` computes the
+  clock, needs in %, ended statuses and overdue duties (same code as the buttons).
+  A jump of more than a day needs a quote.
+- **Each passage is read once.** A backlog is read in parts of 9000 chars, 4 calls
+  per turn at most; the rest waits. No usable answer (2 tries): passage stays unread.
+- **`lastBibleReading`** (saved as `bibleLastReading`) keeps the pages before/after.
+  Refresh, regenerate and delete-paragraph first cancel that reading, line by line,
+  keeping the player's own edits. Only the latest reading can be cancelled.
+- The next story generation waits for the reading (30 s at most).
+- `bibleAutoUpdatePrompt` is only used to create an empty page (Generate button).
 
 ## v2.5.0 — Story Bible fully in French
 

@@ -82,6 +82,8 @@ function saveNotepadEditorToActiveTab() {
   let data = getNotebookDataForScope(scope);
   let active = data.tabs.find(t => t.id === data.activeTabId) || data.tabs[0];
   if(active) {
+    // A page written by hand describes the story as it is now: start following from here.
+    if(!(active.content || "").trim() && (window.notepadEditorEl.value || "").trim() && !window.currentBibleGeneration) advanceBibleCursorToEnd(active.title, storySoFarEl.value);
     active.content = window.notepadEditorEl.value || "";
     active.lastEditedTime = Date.now();
   }

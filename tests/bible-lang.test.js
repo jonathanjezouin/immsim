@@ -96,16 +96,3 @@ test("page names are translated but storage keys are not", () => {
   assert.equal(app.getBiblePageLabel("<Hero>"), "Héros");
   assert.equal(app.getActiveBibleTitle(), "<Hero>");
 });
-test("auto-update: an AI answer with English labels is stored in French, and can be reverted", async () => {
-  const app = loadApp({ tabs: { "<Life>": LIFE_FR } });
-  Object.assign(app, {
-    generatingBibleSection: {}, lastBibleGenerationData: {}, currentAutoBibleGeneration: {}, currentBibleCursors: {}, currentStoryId: 1,
-    storySoFarEl: { value: "Maya marche deux heures sous la pluie." },
-    closeNotepadPanel() {}, getBibleAutoUpdatePrompt: () => "prompt",
-    ai: async ({ onChunk }) => { onChunk({ textChunk: "Clock: Wed 3 Jun 2026, 16:00\nWeather: orage\nToday: none" }); return { stopReason: "end" }; },
-  });
-  await app.autoUpdateBibleSection({ title: "<Life>" });
-  assert.equal(app.getLifeTabContent(), "Horloge : mercredi 3 juin 2026, 16:00\nMétéo : orage\nAujourd'hui : aucun");
-  assert.equal(app.revertLastAutoBibleUpdates(), 1);
-  assert.equal(app.getLifeTabContent(), LIFE_FR);
-});

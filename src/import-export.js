@@ -4,7 +4,6 @@
 function loadChatDataIntoInputAreas(data) {
   if (codeDebug) console.log("loadChatDataIntoInputAreas : START");
   if (codeDebug) console.log(data);
-  window.lastAutoBibleUpdates = {};
   try { clearBibleViewHighlight(); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   window.bibleUpdateEpoch = (window.bibleUpdateEpoch ?? 0) + 1;
   // this function accepts a data object, or if it's not specified then it loads from storyManager.currentData (if present)
@@ -64,6 +63,7 @@ function loadChatDataIntoInputAreas(data) {
   try { if(typeof storyBibleSendToAiCheckBox !== "undefined") storyBibleSendToAiCheckBox.checked = window.bibleEnabled !== false; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   try { window.currentStoryDrive = data.storyDrive || null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   try { window.currentBibleCursors = normalizeBibleCursors(data.bibleCursors || {}, data.storySoFar || ""); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); window.currentBibleCursors = {}; }
+  window.lastBibleReading = normalizeBibleReading(data.bibleLastReading);
   for(let title of getBibleSectionTitles()) localStorage[getBibleAutoKey(title)] = data["storyBibleAuto_" + title.slice(1, -1)] || "";
   diceRollBtn.innerHTML = `${icon("dice-d20")}` + localStorage.dieRoll || `${icon("dice-d20")}`;
   diceRollBtn.hidden = false; // fate rolls are always on
@@ -250,6 +250,7 @@ function getCurrentStoryData() {
     storyArcInstruction: storyArcInstructionEl.value,
     storyDrive: window.currentStoryDrive || null,
     bibleCursors: normalizeBibleCursors(window.currentBibleCursors, storySoFarEl.value.trim()),
+    bibleLastReading: window.lastBibleReading || null,
     shortcutButtons: JSON.parse(localStorage.shortcutButtons || "[]"),
   };
 }

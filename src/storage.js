@@ -109,6 +109,7 @@ function normalizeStoryData(data) {
     storyOverview: (data.storyOverview ?? ""),
     storySoFar: migratedBible.text,
     bibleCursors: migratedBible.cursors,
+    bibleLastReading: normalizeBibleReading(data.bibleLastReading),
     whatHappensNext: (data.whatHappensNext ?? ""),
     paragraphLimit,
     backgroundVisual: (data.backgroundVisual ?? ""),
@@ -214,6 +215,7 @@ function getCurrentStoryDataForStorage() {
     storyArcInstruction: storyArcInstructionEl.value,
     storyDrive: window.currentStoryDrive || null,
     bibleCursors: window.currentBibleCursors || {},
+    bibleLastReading: window.lastBibleReading || null,
     welcomeComplete: localStorage.welcomeComplete,
     shortcutButtons: JSON.parse(localStorage.shortcutButtons || "[]"),
   });
@@ -488,7 +490,7 @@ function resetPerStoryEphemeralState() {
   window.storyTextBeforeLastGeneration = null;
   window.storyTextBeforeLastParagraphDelete = null;
   window.storyTextBeforeLastGeneration_beforeParagraphDelete = null;
-  window.bibleCursorsBeforeLastGeneration = null;
+  window.lastBiblePageCreation = null;
   window.bibleCursorsBeforeParagraphDelete = null;
   window.currentStoryDrive = null;
   window.storyDriveRevealed = false;

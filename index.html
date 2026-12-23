@@ -8,6 +8,7 @@
 <script src="src/generation.js"></script>
 <script src="src/summaries.js"></script>
 <script src="src/bible.js"></script>
+<script src="src/bible-reading.js"></script>
 <script src="src/bible-panel.js"></script>
 <script src="src/life.js"></script>
 <script src="src/import-export.js"></script>
@@ -88,10 +89,8 @@ window.createTextEditor = function(opts) {
 
   window.lastFate = null;
   window.currentBibleCursors = window.currentBibleCursors || {}; // v2.3.0 per-section bible update cursors (in story data, never in the text)
-  window.bibleCursorsBeforeLastGeneration = null;
   window.generatingBibleSection = {}; // Object to track generation per section
-  window.currentAutoBibleGeneration = [];
-  window.lastBibleGenerationData = window.lastBibleGenerationData || {};
+  window.currentAutoBibleGeneration = {};
   window.currentCustomBackgrounds = window.currentCustomBackgrounds || [];
   window.appCustomBackgrounds = window.appCustomBackgrounds || [];
   window.currentBackgroundVisual = window.currentBackgroundVisual || "";
@@ -135,7 +134,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.5.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.6.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -162,8 +161,8 @@ if(localStorage.welcomeComplete) {
   <div id="bibleChangedNoticeEl" hidden style="font-size:0.78rem; line-height:1.35; color:var(--accent); background:light-dark(rgba(217,119,6,0.14),rgba(251,191,36,0.16)); border:1px solid var(--accent); border-radius:6px; padding:0.3rem 0.5rem; box-sizing:border-box;"></div>
   <div id="notepadBibleCtn" hidden>
     <span id="storyBibleLoader" hidden>[icon("spinner spin-pulse")]</span>
-    <button id="storyBibleStopBtn" hidden onclick="if(window.currentBibleGeneration) window.currentBibleGeneration.stop();">[icon("circle-stop","color:var(--danger);")] <span data-i18n="bible.stop">Stop</span></button>
-    <button id="storyBibleRegenBtn" onclick="regenerateBibleSection()">[icon("arrows-rotate","color:var(--info)")] <span data-i18n="bible.regenerate">Regenerate</span></button>
+    <button id="storyBibleStopBtn" hidden onclick="stopBibleGeneration()">[icon("circle-stop","color:var(--danger);")] <span data-i18n="bible.stop">Stop</span></button>
+    <button id="storyBibleRegenBtn" onclick="refreshBiblePage()">[icon("arrows-rotate","color:var(--info)")] <span data-i18n="bible.regenerate">Refresh</span></button>
     <button id="storyBibleGenerateBtn" onclick="generateBibleSection()" data-i18n="bible.generate">✨ Generate</button>
     <button class="btn-icon" id="storyBibleDeleteBtn" onclick="{notepadEditorEl.value=''}; saveNotepadEditorToActiveTab(); storyBibleRegenBtn.hidden=true; storyBibleGenerateBtn.hidden=false;">[icon("trash","color:var(--danger);")]</button>
     <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;"><input id="storyBibleAutoUpdateCheckBox" type="checkbox" oninput="onBibleAutoCheckboxChange(this.checked)"> <span data-i18n="bible.autoUpdate">Auto-update</span></label>
@@ -529,7 +528,6 @@ if(localStorage.welcomeComplete) {
       storySoFarEl.addEventListener("input", function() {
 
         window.storyTextBeforeLastGeneration = null; // otherwise regen button clears edits that user has made since last generation
-        window.bibleCursorsBeforeLastGeneration = null; // v2.3.0: ditto for the cursor snapshot paired with it
         scheduleAutoNameCheck();
         
         clearTimeout(window.storySoFarSaveOnInputDebounceTimeout);

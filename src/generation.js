@@ -250,32 +250,7 @@ var generationEventHandlers = {
     requestSaveCurrentStory({immediate:true});
     
     if(!window.userClickedStop){
-      if (aiDebug) console.log("generationEventHandlers : onFinish : bibleUpdate");
-      // Story Bible auto-update, only when needed (v2.1.0): ONE triage judge
-      // reads the just-generated prose (the AI answer / storytelling) and plans
-      // which auto-checked sections truly changed; only those sections run
-      // their full updater. Serialize on a chain: each update uses shared
-      // window.* prompt globals, so parallel runs would clobber each other.
-      // Sections the judge skips keep their cursor (v2.3.0; formerly their
-      // in-text <update_marker_*>), so a later turn still sees their delta —
-      // nothing is lost by skipping.
-      if(!window.bibleAutoUpdateChain) window.bibleAutoUpdateChain = Promise.resolve();
-      let bibleCandidates = [];
-      try { bibleCandidates = getBibleAutoUpdateCandidates(); } catch(e) { console.error(e); }
-      if(bibleCandidates.length) {
-        let bibleNewText = "";
-        try { bibleNewText = getJustGeneratedStoryText(); } catch(e) { console.error(e); }
-        window.bibleAutoUpdateChain = window.bibleAutoUpdateChain.then(async () => {
-          let plannedTitles = [];
-          try { plannedTitles = await planBibleAutoUpdates(bibleCandidates, bibleNewText); } catch(e) { console.error(e); plannedTitles = bibleCandidates.map(c => c.title); }
-          for(let title of plannedTitles) {
-            try {
-              if(window.generatingBibleSection && window.generatingBibleSection[title]) continue;
-              await autoUpdateBibleSection({title});
-            } catch(e) { console.error(e); }
-          }
-        }).catch(e => console.error(e));
-      }
+      readBibleAfterGeneration(); // see src/bible-reading.js
       // Story Drive: judge whether the current hidden step happened in the new text.
       try {
         if(!window.storyDriveCheckChain) window.storyDriveCheckChain = Promise.resolve();
@@ -360,19 +335,11 @@ function regenerateLast() {
     storySoFarEl.value = storySoFarEl.value.trim()+"\n"
     return continueStory({regen:true});
   }
-  window.bibleUpdateEpoch = (window.bibleUpdateEpoch ?? 0) + 1;
-  if(window.storyTextBeforeLastGeneration) {
-    if(codeDebug) {console.log("regenerateLast : storyTextBeforeLastGeneration :\n" + window.storyTextBeforeLastGeneration);}
-    try { revertLastAutoBibleUpdates(); } catch(e) { console.error(e); }
-    storySoFarEl.value=window.storyTextBeforeLastGeneration;
-    // v2.3.0: roll the bible cursors back with the text, so the replacement
-    // paragraph is fully inside every section's next delta.
-    try { if(window.bibleCursorsBeforeLastGeneration) window.currentBibleCursors = cloneBibleCursors(window.bibleCursorsBeforeLastGeneration); } catch(e) { console.error(e); }
-  }
-  else {
-    try { for(let title of getBibleSectionTitles()) rewindBibleCursorBeforeLastParagraph(title, storySoFarEl.value); } catch(e) { console.error(e); }
-    storySoFarEl.value=storySoFarEl.value.trim().split('\n\n').slice(0, -1).join('\n\n');
-  };
+  // What the bible read from the removed text is cancelled first.
+  let fullText = storySoFarEl.value;
+  storySoFarEl.value = window.storyTextBeforeLastGeneration || fullText.trim().split('\n\n').slice(0, -1).join('\n\n');
+  undoBibleReadingBeyond(fullText, storySoFarEl.value.length);
+  clampBibleCursorsAfterTruncation(fullText, storySoFarEl.value);
   requestSaveCurrentStory({immediate:true}); 
   return continueStory({regen:true});
 }
@@ -389,7 +356,11 @@ async function continueStory(opts) {
   
   window.currentlyGenerating = true;
   
-  if(!opts.regen) window.lastAutoBibleUpdates = {};
+  if(!opts.regen && window.bibleReadingsPending) {
+    generateBtn.disabled = true;
+    generateBtn.innerHTML = `${icon("spinner spin-pulse")} ${uiT("bible.reading")}`;
+    await waitForBibleReading();
+  }
 
   // Check if first story run
   if(opts.storyBegin) {
@@ -412,22 +383,6 @@ async function continueStory(opts) {
   
   // important for summary stuff, since we need "normalized" paragraphs so that summary replacements/injections work properly:
   antiAntiLayoutJank(() => { storySoFarEl.value = storySoFarEl.value.trim().split(/\n{2,}/).map(p => p.trim()).join("\n\n"); storySoFarEl.scrollTop=storySoFarEl.scrollHeight; })
-  
-  const bibleData = getCombinedStoryBibleText(true);
-
-  if (window.bibleEnabled !== false && Array.isArray(bibleData)) {
-    // v2.3.0 cursor rewind (this used to insert/move <update_marker_*> in the
-    // story text): the last paragraph is re-fed as startWith on this
-    // generation, so each content-bearing section's cursor rewinds to before
-    // it — its next delta then covers that paragraph's final form plus the
-    // new text. Pure bookkeeping in story data; the text is never touched.
-    try {
-      for(let entry of bibleData) {
-        if(entry && entry.hasContent && entry.data && entry.data.title) rewindBibleCursorBeforeLastParagraph(entry.data.title, storySoFarEl.value);
-      }
-      requestSaveCurrentStory({debounceMs:400});
-    } catch(e) { console.error(e); }
-  }
   
   if(opts.continueInline) {
     if (codeDebug) console.log("continueStory : continueInline : START");
@@ -547,7 +502,6 @@ async function continueStory(opts) {
   console.log("Finished taskPrompt");
   console.log(window.taskPrompt);
   window.storyTextBeforeLastGeneration = storySoFarEl.value;
-  try { window.bibleCursorsBeforeLastGeneration = cloneBibleCursors(window.currentBibleCursors); } catch(e) { logIgnoredError(e, "continueStory"); window.bibleCursorsBeforeLastGeneration = null; }
   
   if(hasActualStoryContent()) {
     if (codeDebug) console.log("Continuing story");
@@ -663,15 +617,14 @@ function hasActualStoryContent() {
 function deleteLastParagraph() {
   if (codeDebug) console.log("deleteLastParagraph");
   window.storyTextBeforeLastParagraphDelete = storySoFarEl.value;
-  try { window.bibleCursorsBeforeParagraphDelete = cloneBibleCursors(window.currentBibleCursors); } catch(e) { logIgnoredError(e, "deleteLastParagraph"); window.bibleCursorsBeforeParagraphDelete = null; }
   if(window.storyTextBeforeLastGeneration) window.storyTextBeforeLastGeneration_beforeParagraphDelete = window.storyTextBeforeLastGeneration;
   window.storyTextBeforeLastGeneration = null;
-  try { if(window.bibleCursorsBeforeLastGeneration) window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete = cloneBibleCursors(window.bibleCursorsBeforeLastGeneration); } catch(e) { logIgnoredError(e, "deleteLastParagraph"); }
-  window.bibleCursorsBeforeLastGeneration = null;
   let textBeforeDeleteForCursorClamp = storySoFarEl.value;
   antiAntiLayoutJank(() => { storySoFarEl.value=storySoFarEl.value.trim().split('\n\n').slice(0, -1).join('\n\n'); storySoFarEl.scrollTop=storySoFarEl.scrollHeight; });
-  // v2.3.0: cursors that pointed into the deleted tail clamp to the new end
-  // (undo restores the snapshot cursors instead).
+  // If the bible had read this paragraph, that reading is cancelled: whatever text
+  // remains (or comes back with "undo") is simply unread, and read next time.
+  let undone = undoBibleReadingBeyond(textBeforeDeleteForCursorClamp, storySoFarEl.value.length);
+  window.bibleCursorsBeforeParagraphDelete = undone ? null : cloneBibleCursors(window.currentBibleCursors);
   try { clampBibleCursorsAfterTruncation(textBeforeDeleteForCursorClamp, storySoFarEl.value); } catch(e) { console.error(e); }
   requestSaveCurrentStory({immediate:true});
   // show undo button for a few seconds:
@@ -688,8 +641,6 @@ function undoDeleteLastParagraph() {
     if(window.storyTextBeforeLastGeneration_beforeParagraphDelete) window.storyTextBeforeLastGeneration = window.storyTextBeforeLastGeneration_beforeParagraphDelete;
     window.storyTextBeforeLastGeneration_beforeParagraphDelete = null;
     try { if(window.bibleCursorsBeforeParagraphDelete) window.currentBibleCursors = cloneBibleCursors(window.bibleCursorsBeforeParagraphDelete); } catch(e) { console.error(e); }
-    try { if(window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete) window.bibleCursorsBeforeLastGeneration = cloneBibleCursors(window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete); } catch(e) { logIgnoredError(e, "undoDeleteLastParagraph"); }
-    window.bibleCursorsBeforeLastGeneration_beforeParagraphDelete = null;
     window.bibleCursorsBeforeParagraphDelete = null;
     requestSaveCurrentStory({immediate:true});
     undoDeleteLastParagraphCtn.style.display = "none";

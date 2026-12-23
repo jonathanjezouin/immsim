@@ -88,7 +88,7 @@ async function clearAllCurrentStory() {
   try { if(typeof storyBeginBtn !== "undefined" && storyBeginBtn) { storyBeginBtn.hidden = false; storyBeginBtn.disabled = false; storyBeginBtn.textContent = uiT("story.begin"); } } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
   try { if(typeof storyGenerationAreaEl !== "undefined") storyGenerationAreaEl.hidden = true; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
   try { if(typeof storyBeginOptionsCtn !== "undefined") storyBeginOptionsCtn.hidden = false; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
-  try { window.currentStoryDrive = null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; window.storyDriveSeedDraft = ""; window.currentBibleCursors = {}; window.bibleCursorsBeforeLastGeneration = null; window.bibleCursorsBeforeParagraphDelete = null; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
+  try { window.currentStoryDrive = null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; window.storyDriveSeedDraft = ""; window.currentBibleCursors = {}; window.lastBibleReading = null; window.bibleCursorsBeforeParagraphDelete = null; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
   try { window.generatingBibleSection = {}; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
   try { localStorage.dieRoll = ""; localStorage.storyArcInstruction = ""; } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }
   try { clearFateStatus(""); } catch(e) { logIgnoredError(e, "clearAllCurrentStory"); }

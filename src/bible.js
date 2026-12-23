@@ -1,24 +1,8 @@
 // Story Bible: pages, cursors, change notices, AI updates and their prompts.
 // Plain script loaded by index.html; its functions are global. Prompt texts are in main.pjs.
 
-function regenerateBibleSection() {
-  let bibleSection = getActiveBibleTitle();
-  if(!bibleSection) return;
-  const lastData = window.lastBibleGenerationData && (window.lastBibleGenerationData[bibleSection] ?? window.lastBibleGenerationData[bibleSection.replace(/[<>\s\/]/g,'')]);
-  if (lastData) {
-    const targetTextarea = window.notepadEditorEl;
-    targetTextarea.value = lastData.existingContent;
-    generateBibleSection({ isRegeneration: true, previousNewEvents: lastData.newEvents });
-  } else {
-    generateBibleSection();
-  }
-}
-
 function capNewEventsForBible(text) {
-  // Keep update deltas small: last ~40 paragraphs / 9000 chars. Prior state
-  // already lives in EXISTING CONTENT + OVERVIEW, so old events add noise, not signal.
-  // Tolerate being handed the cached {newEvents, existingContent} object (or anything else).
-  if(text && typeof text === "object") text = text.newEvents ?? text.text ?? "";
+  // Creating a page reads the recent story only: last ~40 paragraphs / 9000 chars.
   if(typeof text !== "string") text = String(text ?? "");
   let t = text.trim();
   if(!t) return t;
@@ -46,11 +30,11 @@ function stripBibleUpdateMarkers(text) {
 //   { "<Hero>": {offset, anchor, len}, ... }
 // offset = chars of storySoFar already consumed; anchor = the last <=120
 // chars ending at offset (exact slice) at consumption time; len = story
-// length then. The delta for an updater is storySoFar.slice(resolvedOffset).
+// length then. The unread text of a page is storySoFar.slice(resolvedOffset).
 // Because the anchor travels with the cursor, edits/summary splices/regen
 // elsewhere in the text are resolved by finding the anchor (or its tail, or
-// as a last resort its head) near the expected offset; if it is gone entirely we fall back to offset 0, i.e.
-// re-read the (capped) recent story — always safe, just costs tokens. The
+// as a last resort its head) near the expected offset; if it is gone entirely
+// the expected offset is kept: reading old text again would count it twice. The
 // story text itself is never mutated by this bookkeeping again (the old
 // markers rendered as hidden empty lines that errored when clicked, leaked
 // into exports, and broke whenever the text around them changed).
@@ -105,28 +89,21 @@ function resolveBibleCursor(cursor, text) {
     }
     if(best >= 0) return best;
   }
-  // Last resort: the edit may sit inside the anchor's tail (breaking every
-  // suffix). Fall back to the anchor's HEAD: resume the delta right after it,
-  // re-reading at most the remaining anchor chars (harmless duplication).
-  let prefixLens = [60, 30];
-  for(let prefixLen of prefixLens) {
-    if(prefixLen <= 0 || prefixLen >= anchor.length) continue;
+  // Last resort: the end of the anchor was edited. Find its head and resume after
+  // that paragraph, which was already read.
+  for(let prefixLen of [60, 30]) {
+    if(prefixLen >= anchor.length) continue;
     let needle = anchor.slice(0, prefixLen);
-    let expectedPrefixEnd = expected - (anchor.length - prefixLen);
+    let expectedStart = expected - anchor.length;
     let best = -1;
-    let bestDist = Infinity;
-    let idx = text.indexOf(needle);
-    let guard = 0;
-    while(idx !== -1 && guard < 10000) {
-      guard++;
-      let cand = idx + needle.length;
-      let dist = Math.abs(cand - expectedPrefixEnd);
-      if(dist < bestDist) { bestDist = dist; best = cand; }
-      idx = text.indexOf(needle, idx + 1);
+    for(let idx = text.indexOf(needle); idx !== -1; idx = text.indexOf(needle, idx + 1)) {
+      if(best < 0 || Math.abs(idx - expectedStart) < Math.abs(best - expectedStart)) best = idx;
     }
-    if(best >= 0) return best;
+    if(best < 0) continue;
+    let paragraphEnd = text.indexOf("\n\n", Math.min(text.length, best + anchor.length - 1));
+    return paragraphEnd < 0 ? text.length : paragraphEnd;
   }
-  return 0;
+  return expected;
 }
 
 function normalizeBibleCursors(raw, storyText) {
@@ -171,21 +148,6 @@ function advanceBibleCursorToEnd(title, textSnapshot) {
 
 function cloneBibleCursors(raw) {
   try { return JSON.parse(JSON.stringify(raw || {})); } catch(e) { logIgnoredError(e, "cloneBibleCursors"); return {}; }
-}
-
-function getBibleDeltaText(title, storyText) {
-  let text = (storyText ?? "").toString();
-  let offset = resolveBibleCursor(getBibleCursor(title), text);
-  return capNewEventsForBible(stripBibleUpdateMarkers(text.slice(offset)));
-}
-
-function rewindBibleCursorBeforeLastParagraph(title, storyText) {
-  let text = (storyText ?? "").toString();
-  let trimmed = text.trimEnd();
-  let lastBreak = trimmed.lastIndexOf("\n\n");
-  let start = lastBreak >= 0 ? lastBreak + 2 : 0;
-  let current = resolveBibleCursor(getBibleCursor(title), text);
-  if(current > start) setBibleCursorAt(title, start, text);
 }
 
 function clampBibleCursorsAfterTruncation(beforeText, afterText) {
@@ -249,25 +211,12 @@ function migrateLegacyBibleMarkers(text, rawCursors) {
   return {text: finalText, cursors: out};
 }
 
-// ─── Bible change tracking (v2.1.0): update only when needed + unseen notices ───
-// After a generation, ONE triage judge reads the just-generated prose and
-// decides which auto-checked bible sections truly changed; only those run
-// their full updater (skipped sections keep their cursor, so their unconsumed
-// delta is retained — v2.3.0 replaced the in-text <update_marker_*> with
-// per-section bibleCursors in the story data). A section write whose text is
-// identical to what was already there is dropped in code (no write, no
-// timestamp).
+// ─── Bible change tracking ───
 // A real change records its changed lines on the tab (unseenLines): the
 // quick-bar icon shows a pulsing count badge until that page is opened.
 // Opening clears the badge and highlights the changed lines for that
 // viewing; the highlights clear on panel close / tab switch / first edit.
-
-function getJustGeneratedStoryText() {
-  let full = (storySoFarEl?.value || "").toString();
-  let base = (window.currentGenerationBaseText || "").toString();
-  let tail = (base && full.startsWith(base)) ? full.slice(base.length) : full;
-  return capNewEventsForBible(stripBibleUpdateMarkers(tail));
-}
+// How the bible follows the story: see src/bible-reading.js.
 
 function getBibleChangedLines(beforeText, afterText) {
   let splitLines = (t) => (t ?? "").toString().replace(/\r\n/g, "\n").split("\n");
@@ -319,20 +268,6 @@ function noteBibleTabChanged(tab, beforeContent) {
   tab.unseenAt = viewing ? 0 : Date.now();
   if(viewing) { try { setBibleViewHighlight(tab.title, lines); } catch(e) { console.error(e); } }
   return lines;
-}
-
-function applyBibleTabContent(tab, newContent) {
-  // The single write path for AI bible updates: identical text is dropped
-  // (no write, no timestamp bump, no notice); a real change records its
-  // changed lines as unseen — or highlights them live when being viewed.
-  if(!tab) return {changed:false, lines:[]};
-  let before = (tab.content || "").toString();
-  let after = (newContent ?? "").toString();
-  if(before.trim() === after.trim()) return {changed:false, lines:[]};
-  tab.content = after;
-  tab.lastEditedTime = Date.now();
-  let lines = noteBibleTabChanged(tab, before) || [];
-  return {changed:true, lines};
 }
 
 function getBibleHighlightRules() {
@@ -388,375 +323,84 @@ function clearBibleViewHighlight() {
   refreshBibleChangedHighlights();
 }
 
-function getBibleAutoUpdateCandidates() {
-  let data = getNotebookDataForScope("bible");
-  let out = [];
-  for(let title of getBibleSectionTitles()) {
-    let tab = (data.tabs || []).find(t => t.title === title);
-    if(!tab || !(tab.content || "").trim()) continue;
-    if(!localStorage[getBibleAutoKey(title)]) continue;
-    if(window.generatingBibleSection && window.generatingBibleSection[title]) continue;
-    out.push({title, content: (tab.content || "").toString()});
-  }
-  return out;
-}
-
-function getBibleSectionDigest(content) {
-  let lines = (content || "").toString().split("\n").map(l => l.trim()).filter(Boolean);
-  let shown = lines.slice(0, 14).map(l => l.length > 140 ? l.slice(0, 140).trim() + "…" : l);
-  let extra = lines.length > shown.length ? `\n(+${lines.length - shown.length} more lines)` : "";
-  return shown.join("\n") + extra;
-}
-
-function buildBibleTriageInstruction(candidates, newText) {
-  let ownership = {
-    "<Hero>": "the protagonist only — core traits, becoming/pull-friction/tastes if changing, inventory, where, body needs, temporary status, mood now",
-    "<Cast>": "everyone else, one short entry per person — relation to the hero + what they want, optional core traits if shown, optional group link + stance toward the hero's change, active/inactive",
-    "<Outfit>": "what the hero wears now, its condition snapshot now, and stored clothes/items",
-    "<World>": "places (name — vibe/note) and groups/factions/world rules",
-    "<Plot>": "what already happened (Done) and open threads with clues (Open)",
-    "<Life>": "Clock (always first line), weather, weekly schedule, today's timed events, duties/deadlines, money",
-  };
-  let lines = [];
-  lines.push("You are the Story Bible triage judge for an open-world text RPG. A new story passage was just generated. Decide which Story Bible sections genuinely need an update FROM THAT PASSAGE ALONE. Be strict: most passages touch only 0-2 sections. Updating a section that did not change wastes effort and risks rewriting settled facts, so omit every section not listed below as needed.");
-  lines.push(`NEW STORY PASSAGE (judge only what happens or is established HERE, not earlier story): """${(newText || "").toString().trim()}"""`);
-  lines.push("CANDIDATE SECTIONS (only these may be updated; each digest shows what is already recorded):");
-  for(let c of (candidates || [])) {
-    lines.push(`- ${c.title} — owns: ${ownership[c.title] || "this section"}. Already recorded:\n${getBibleSectionDigest(c.content) || "(empty)"}`);
-  }
-  lines.push("RULES:");
-  lines.push("- Include a section ONLY if the passage establishes a NEW fact, changes an existing fact, or opens/resolves a thread in that section's ownership. A mere mention of an existing person, place or item, ordinary dialogue that reveals nothing new, or scenery already recorded is NOT a reason to update.");
-  lines.push("- <Hero>: inventory gained/lost/used up, hero moved to a new where, body needs/status/mood materially changed (injured, ate, drank, slept, washed, got drunk…), becoming stage/pull/tastes genuinely shifted. Core traits change only on repeated/identity-shattering evidence.");
-  lines.push("- <Cast>: a person first appears, a relation or want is revealed or changes, a core trait is established or genuinely changes (repeated evidence or an identity-shattering event only — a one-off mood or act is not enough), someone leaves or becomes inactive, a group link or stance toward the hero is shown.");
-  lines.push("- <Outfit>: garments put on/removed/changed/stored, or the condition visibly worsens/improves (mud, rain, tearing, washing, repair).");
-  lines.push("- <World>: a new place is established, or a new group/faction or world rule is revealed or changed.");
-  lines.push("- <Plot>: a consequential event completes or opens a thread/clue, a goal succeeds or fails, a revelation lands. Pure travel, chat or mood with no consequence is not enough.");
-  lines.push("- <Life>: include ONLY when the passage crosses a real time boundary (hours pass, a scene break, sleep/waking, travel taking hours, a new time of day or day) or when weather/schedule/today/duties/money change. Minutes passing inside one continuous scene do NOT need <Life> by themselves — a skipped <Life> keeps its cursor, so those minutes stay unconsumed and accumulate until the next <Life> update.");
-  lines.push("- When in doubt, omit. A skipped section keeps its cursor, so nothing is lost: a later passage that truly touches it will still see this passage in its delta.");
-  lines.push(`Output ONLY strict JSON, no markdown, no commentary: {"updates":[{"title":"<Hero>","reason":"<short, max 12 words>"}]}. Use an empty array if nothing needs updating. Titles must exactly match candidate titles.`);
-  return lines.join("\n");
-}
-
-function parseBibleTriageJson(raw, candidates) {
-  try {
-    let text = (raw ?? "").toString().trim();
-    if(!text) return null;
-    let m = text.match(/\{[\s\S]*\}/);
-    if(!m) return null;
-    let o = JSON.parse(m[0]);
-    if(!o || typeof o !== "object" || !Array.isArray(o.updates)) return null;
-    let allowed = new Set((candidates || []).map(c => c.title));
-    let wanted = new Set();
-    for(let u of o.updates) {
-      let title = (u?.title ?? "").toString().trim();
-      if(allowed.has(title)) wanted.add(title);
-    }
-    // Keep canonical candidate order; reasons stay internal (log only).
-    return (candidates || []).filter(c => wanted.has(c.title)).map(c => {
-      let hit = o.updates.find(u => (u?.title ?? "").toString().trim() === c.title);
-      return {title: c.title, reason: sanitizeFateText(hit?.reason, 120)};
-    });
-  } catch(e) { logIgnoredError(e, "parseBibleTriageJson"); return null; }
-}
-
-async function planBibleAutoUpdates(candidates, newText) {
-  candidates = candidates || [];
-  if(!candidates.length) return [];
-  newText = (newText ?? "").toString().trim();
-  if(!newText) return [];
-  let instruction = "";
-  try { instruction = buildBibleTriageInstruction(candidates, newText); } catch(e) { console.error(e); }
-  let raw = "";
-  try {
-    let buf = "";
-    let res = await ai({ instruction: instruction, onChunk: (d) => { if(d && !d.isFromStartWith && d.textChunk) buf += d.textChunk; } });
-    raw = (buf || "").trim();
-    if(!raw) {
-      try { raw = ((res && (res.text ?? res.generatedText)) ?? String(res ?? "")).toString().trim(); } catch(e2) { logIgnoredError(e2, "planBibleAutoUpdates"); }
-    }
-  } catch(e) { console.error("bible triage call failed:", e); raw = ""; }
-  let planned = parseBibleTriageJson(raw, candidates);
-  if(!planned) {
-    // Judge unreadable/failed: keep the bible fresh the old way (update every
-    // auto-checked section) — the identical-text write gate still prevents
-    // spurious notices for sections that did not actually change.
-    if(aiDebug) console.log("bible triage: unreadable answer — falling back to all auto-checked sections");
-    return candidates.map(c => c.title);
-  }
-  if(codeDebug || aiDebug) console.log("bible triage planned:", JSON.stringify(planned));
-  return planned.map(p => p.title);
-}
-
-function revertLastAutoBibleUpdates() {
-  try {
-    let updates = window.lastAutoBibleUpdates;
-    if(!updates || typeof updates !== "object") return 0;
-    let keys = Object.keys(updates);
-    if(!keys.length) return 0;
-    let liveStoryId = window.currentStoryId ?? window.storyManager?.currentId;
-    let freshData = getNotebookDataForScope("bible");
-    let changed = false;
-    let reverted = 0;
-    for(let title of keys) {
-      let rec = updates[title];
-      if(!rec || rec.storyId !== liveStoryId) continue;
-      let tab = freshData.tabs.find(t => t.title === title);
-      if(!tab) continue;
-      let current = (tab.content || "").trim();
-      let after = (rec.after || "").trim();
-      if(current === after) {
-        tab.content = rec.before || "";
-        tab.unseenLines = [];
-        tab.unseenAt = 0;
-        tab.lastEditedTime = Date.now();
-        changed = true;
-        reverted++;
-      }
-    }
-    if(changed) {
-      setNotebookDataForScope("bible", freshData);
-      requestSaveCurrentStory({debounceMs: 400});
-    }
-    window.lastAutoBibleUpdates = {};
-    return reverted;
-  } catch(e) { console.error(e); return 0; }
-}
-
-// Shared end of a manual or automatic bible generation.
-function saveGeneratedBibleTab(data, tab, content) {
-  let applied = applyBibleTabContent(tab, content);
-  if(applied.changed) {
-    setNotebookDataForScope("bible", data);
-    requestSaveCurrentStory({debounceMs: 400});
-  }
-  return applied;
-}
-
 function finishBibleGeneration(title) {
   window.generatingBibleSection[title] = false;
   window.generatingBibleSectionName = null;
   window.newEventsForPrompt = null;
   window.existingSectionContentForPrompt = null;
-  try { updateLifeHud(); } catch(e) { logIgnoredError(e, "finishBibleGeneration"); }
-  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "finishBibleGeneration"); }
+  window.bibleOptionalPrompt = "";
+  updateLifeHud();
+  updateBibleQuickBar();
 }
 
-async function autoUpdateBibleSection(options) {
-  if (!options || !options.title) return; // Needs to have something to run this.
-  if (codeDebug) console.log("autoUpdateBibleSection");
-  if (codeDebug) console.log("autoUpdateBibleSection : window :");
-  if (codeDebug) console.log(window.appNotebookDate);
-  const capturedStoryId = window.currentStoryId ?? window.storyManager?.currentId;
-  const capturedEpoch = (window.bibleUpdateEpoch ?? 0);
-  window.generatingBibleSection[options.title] = true;
-  if (!getBibleSectionTitles().includes(options.title)) { window.generatingBibleSection[options.title] = false; return; }
-  if (codeDebug) console.log("autoUpdateBibleSection : options.title : " + options.title);
-  let data = getNotebookDataForScope("bible");
-  if (codeDebug) console.log("autoUpdateBibleSection : data");
-  if (codeDebug) console.log(data);
-  let tab = data.tabs.find(t => t.title === options.title);
-  if(!tab) { window.generatingBibleSection[options.title] = false; return; }
-  if (codeDebug) console.log("autoUpdateBibleSection : tab");
-  if (codeDebug) console.log(tab);
-
-  // Auto-update always consumes fresh story text since this section's cursor
-  // (v2.3.0; formerly since its in-text marker).
-  // Never reuse window.lastBibleGenerationData here: that cache holds the delta
-  // from the last manual generate, so reusing it would re-send stale events and
-  // miss the latest changes (and it used to be stored as an object, which threw
-  // inside capNewEventsForBible).
-  let storyText = storySoFarEl.value;
-  // Snapshot the exact text this delta was read from: on success the cursor
-  // advances to ITS end, never consuming text written after the read.
-  let consumedTextSnapshot = storyText;
-  window.newEventsForPrompt = getBibleDeltaText(options.title, storyText);
-  if (codeDebug) console.log("autoUpdateBibleSection : newEventsForPrompt : " + window.newEventsForPrompt);
-
-  window.generatingBibleSectionName = options.title;
-  let buffer = "";
-  window.existingSectionContentForPrompt = localizeBibleText(tab.content).trim();
-
-  // Refresh the regenerate cache with this fresh delta. The section's cursor
-  // advances to end-of-that-snapshot only after a successful generation
-  // (below) — on error/stop the delta stays unconsumed for the next turn.
-  window.lastBibleGenerationData[options.title] = {
-    newEvents: window.newEventsForPrompt,
-    existingContent: window.existingSectionContentForPrompt
-  };
-
-  closeNotepadPanel();
-  try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "autoUpdateBibleSection"); }
-
-  let originalText = tab.content;
-
-  window.currentAutoBibleGeneration[options.title] = ai({
-    instruction: getBibleAutoUpdatePrompt(),
-    onChunk: (data) => {
-      if (!data.isFromStartWith) {
-        buffer += data.textChunk;
-      }
-    }
-  });
-
-  let bibleData;
-  let generatedContent = null;
-  try {
-    window.generatingBibleSection[options.title] = true;
-    if (codeDebug) console.log("autoUpdateBibleSection : try : " + window.generatingBibleSection[options.title]);
-    if (codeDebug) console.log("autoUpdateBibleSection : try2 : " + window.generatingBibleSection);
-    bibleData = await window.currentAutoBibleGeneration[options.title]; 
-    
-    if (bibleData.stopReason === 'error' || bibleData.stopReason === 'user') {
-      if (codeDebug) console.log("autoUpdateBibleSection : generateBibleSection : ifstop");
-      generatedContent = null; // keep existing content on error / user stop
-    } else {
-      if (codeDebug) console.log("autoUpdateBibleSection : try : ifstop : else");
-      generatedContent = localizeBibleText((buffer || "").trim() || originalText);
-    }
-  } catch (e) {
-    console.error("AI call failed:", e);
-  } finally {    
-    if (codeDebug) console.log("autoUpdateBibleSection : finally");
-    let liveStoryId = window.currentStoryId ?? window.storyManager?.currentId;
-    let liveEpoch = (window.bibleUpdateEpoch ?? 0);
-    if (generatedContent != null && liveStoryId === capturedStoryId && liveEpoch === capturedEpoch) {
-      let freshData = getNotebookDataForScope("bible");
-      let freshTab = freshData.tabs.find(t => t.title === options.title);
-      if (freshTab) {
-        let beforeContent = (freshTab.content || "").toString();
-        let applied = saveGeneratedBibleTab(freshData, freshTab, generatedContent);
-        if(applied.changed) {
-          try {
-            if(!window.lastAutoBibleUpdates || typeof window.lastAutoBibleUpdates !== "object") window.lastAutoBibleUpdates = {};
-            window.lastAutoBibleUpdates[options.title] = {before: beforeContent, after: (generatedContent || "").toString(), storyId: capturedStoryId, at: Date.now()};
-          } catch(e) { console.error(e); }
-          if(codeDebug) console.log("autoUpdateBibleSection : updated " + options.title + " (" + applied.lines.length + " changed lines)");
-        } else if(codeDebug) console.log("autoUpdateBibleSection : " + options.title + " unchanged — no write, no notice");
-        // Successful generation consumes the delta (even when the identical-
-        // text gate dropped the write): advance this section's cursor to the
-        // end of the snapshot it was read from, and persist it.
-        try { advanceBibleCursorToEnd(options.title, consumedTextSnapshot); requestSaveCurrentStory({debounceMs: 400}); } catch(e) { console.error(e); }
-      }
-    }
-    try { updateBibleQuickBar(); } catch(e) { logIgnoredError(e, "autoUpdateBibleSection"); } // generating flag is cleared just below; the update after that refreshes the icon
-    
-    if (bibleData && bibleData.stopReason !== 'error' && bibleData.stopReason !== 'user') {
-      try { if(typeof storyBibleRegenBtn !== "undefined" && storyBibleRegenBtn) storyBibleRegenBtn.style.display = 'inline-block'; } catch(e) { logIgnoredError(e, "autoUpdateBibleSection"); }
-    }
-    
-    window.currentAutoBibleGeneration[options.title] = null;
-    finishBibleGeneration(options.title);
-  }
+// Buttons of the bible panel while the AI works on a page.
+function setBiblePanelBusy(busy) {
+  if(busy) window.userStoppedBible = false;
+  let empty = !window.notepadEditorEl.value.trim();
+  storyBibleGenerateBtn.hidden = busy || !empty;
+  storyBibleRegenBtn.hidden = busy || empty;
+  storyBibleDeleteBtn.hidden = !busy && empty;
+  storyBibleDeleteBtn.disabled = busy;
+  storyBibleStopBtn.hidden = !busy;
+  storyBibleLoader.hidden = !busy;
+  closeNotepadBtn.disabled = busy;
+  notepadTabsSelectEl.disabled = busy;
 }
-  
+
+// "Generate" button: writes an EMPTY page from the overview and the recent story.
+// A page that has content is never rewritten: see src/bible-reading.js.
+// options.extra: write the page just created again, with these details.
 async function generateBibleSection(options) {
-  if (codeDebug) console.log("generateBibleSection");  
+  let title = getActiveBibleTitle();
+  if(!getBibleSectionTitles().includes(title)) return;
+  if(window.currentlyGenerating || window.bibleReadingsPending || window.currentBibleGeneration) { alert(uiT("bible.busy")); return; }
+  let extra = options?.extra ?? prompt(uiT("misc.bibleOptionalPrompt"));
+  if(extra === null) return; // they clicked cancel
   saveNotepadEditorToActiveTab();
-  const scope = getNotebookScope();
-  const targetTabId = getNotebookDataForScope(scope).activeTabId;
-  let extraDetails = prompt(uiT("misc.bibleOptionalPrompt"));
-  if(extraDetails === null) return; // they clicked cancel
-  window.bibleOptionalPrompt = extraDetails;
-  if (options === undefined) options = {};
-  
-  let bibleSection = getActiveBibleTitle();
-  if(!bibleSection) return;
-  if (!getBibleSectionTitles().includes(bibleSection)) return;
-  if (codeDebug) console.log("generateBibleSection : bibleSection : " + bibleSection);
 
-  const { isRegeneration, previousNewEvents } = options;
-
+  let editor = window.notepadEditorEl;
+  let originalText = editor.value, originalPlaceholder = editor.placeholder;
   let storyText = storySoFarEl.value;
-  // Snapshot for the cursor advance on success (v2.3.0; formerly the in-text
-  // marker was moved to the end before the AI call).
-  let consumedTextSnapshot = storyText;
+  let storyId = window.currentStoryId;
+  window.bibleOptionalPrompt = extra;
+  window.newEventsForPrompt = capNewEventsForBible(stripBibleUpdateMarkers(storyText));
+  window.existingSectionContentForPrompt = "";
+  window.generatingBibleSectionName = title;
+  window.generatingBibleSection[title] = true;
+  setBiblePanelBusy(true);
 
-  if (isRegeneration && previousNewEvents !== undefined && previousNewEvents !== null) {
-    window.newEventsForPrompt = capNewEventsForBible(stripBibleUpdateMarkers(previousNewEvents));
-  } else {
-    window.newEventsForPrompt = getBibleDeltaText(bibleSection, storyText);
-  }
-
-  window.generatingBibleSectionName = bibleSection;
-  let targetTextarea = window.notepadEditorEl;
-  window.existingSectionContentForPrompt = localizeBibleText(window.notepadEditorEl.value).trim();
-  if (!isRegeneration) {
-    window.lastBibleGenerationData[bibleSection] = {
-      newEvents: window.newEventsForPrompt,
-      existingContent: window.existingSectionContentForPrompt
-    };
-  }
-
-  storyBibleGenerateBtn.hidden = true;
-  storyBibleRegenBtn.hidden = true;
-  storyBibleDeleteBtn.disabled = true;
-  storyBibleStopBtn.hidden = false;
-  storyBibleLoader.hidden = false;
-  closeNotepadBtn.disabled = true;
-  notepadTabsSelectEl.disabled = true;
-
-  let originalText = targetTextarea.value;
-  let originalPlaceholder = targetTextarea.placeholder;
-  targetTextarea.value = "";
-  targetTextarea.placeholder = uiT("misc.loadingSec");
-
-  window.currentBibleGeneration = ai({
-    instruction: getBibleAutoUpdatePrompt(),
-    // startWith: window.existingSectionContentForPrompt,
-    onChunk: (data) => {
-      if (!data.isFromStartWith) {
-        targetTextarea.value += data.textChunk;
-      }
-    }
-  });
-    
-  let bibleData;
+  let buffer = "", result = null;
   try {
-    
-    window.generatingBibleSection[bibleSection] = true;
-    if (codeDebug) console.log("generateBibleSection : try : " + window.generatingBibleSection[bibleSection]);
-    
-    bibleData = await window.currentBibleGeneration; 
-    
-    if (bibleData.stopReason === 'error' || bibleData.stopReason === 'user') {
-      targetTextarea.placeholder = originalPlaceholder;
-      targetTextarea.value = originalText;
-    } else {
-      let finalValue = localizeBibleText(targetTextarea.value).trim();
-      targetTextarea.value = finalValue;
-      targetTextarea.placeholder = originalPlaceholder;
-      window.notepadEditorEl.value = finalValue;
-    }
-  } catch (e) {
-    console.error("AI call failed:", e);
-    targetTextarea.value = originalText;
-    targetTextarea.placeholder = originalPlaceholder;
-  } finally {
-    targetTextarea.placeholder = originalPlaceholder;
-    if (bibleData && bibleData.stopReason !== 'error' && bibleData.stopReason !== 'user') {
-      let freshData = getNotebookDataForScope(scope);
-      let targetTab = freshData.tabs.find(t => t.id === targetTabId);
-      if (targetTab) {
-        saveGeneratedBibleTab(freshData, targetTab, window.notepadEditorEl.value.trim());
-      }
-      // Successful manual generation consumes the delta (a regeneration
-      // reuses the cached delta and must not advance anything).
-      if(!isRegeneration) {
-        try { advanceBibleCursorToEnd(bibleSection, consumedTextSnapshot); requestSaveCurrentStory({debounceMs: 400}); } catch(e) { console.error(e); }
-      }
-    }
-    storyBibleRegenBtn.hidden = (window.notepadEditorEl.value.trim() === "");
-    storyBibleRegenBtn.disabled = false;
-    storyBibleDeleteBtn.hidden = (window.notepadEditorEl.value.trim() === "");
-    storyBibleDeleteBtn.disabled = false;
-    storyBibleGenerateBtn.hidden = (window.notepadEditorEl.value.trim() !== "");
-    storyBibleGenerateBtn.disabled = false;
-    storyBibleStopBtn.hidden = true;
-    storyBibleLoader.hidden = true;
-    closeNotepadBtn.disabled = false;
-    notepadTabsSelectEl.disabled = false;
+    editor.value = "";
+    editor.placeholder = uiT("misc.loadingSec");
+    window.currentBibleGeneration = ai({
+      instruction: getBibleAutoUpdatePrompt(),
+      onChunk: d => { if(!d.isFromStartWith) { buffer += d.textChunk; editor.value = buffer; } }
+    });
+    let data = await window.currentBibleGeneration;
+    if(data.stopReason !== "error" && data.stopReason !== "user") result = localizeBibleText(buffer).trim() || null;
+  } catch(e) { console.error("AI call failed:", e); }
+  finally {
     window.currentBibleGeneration = null;
-    finishBibleGeneration(bibleSection);
+    editor.placeholder = originalPlaceholder;
+    if(window.currentStoryId === storyId) {
+      editor.value = result ?? originalText;
+      if(result !== null) {
+        let data = getNotebookDataForScope("bible");
+        let tab = data.tabs.find(t => t.title === title);
+        tab.content = result;
+        tab.lastEditedTime = Date.now();
+        noteBibleTabChanged(tab, originalText);
+        setNotebookDataForScope("bible", data);
+        advanceBibleCursorToEnd(title, storyText);
+        // This page now starts from here: an older reading no longer applies to it.
+        if(window.lastBibleReading) delete window.lastBibleReading.pages[title];
+        window.lastBiblePageCreation = {title, content: result};
+        requestSaveCurrentStory({debounceMs: 400});
+      }
+    }
+    setBiblePanelBusy(false);
+    finishBibleGeneration(title);
   }
 }
 

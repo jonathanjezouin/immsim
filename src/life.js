@@ -45,7 +45,8 @@ function parseLifeClock(content) {
 // guessed here — the AI tick rules (bibleTimeTickInstruction) refresh those from
 // the story events, using the current clock as context.
 
-function tickNeedsValue(value, elapsedH, sleeping) {
+// endMs: clock time reached. Rounding on the absolute time makes ten 6-minute steps equal one hour.
+function tickNeedsValue(value, elapsedH, sleeping, endMs) {
   try {
     let segs = (value || "").toString().split(";").map(s => s.trim()).filter(Boolean);
     let changed = false;
@@ -54,15 +55,16 @@ function tickNeedsValue(value, elapsedH, sleeping) {
       if(!m) return seg;
       let label = m[1].trim().replace(/[:\-–—]\s*$/, "").trim();
       let labelLow = label.toLowerCase();
-      let delta = null;
+      let rate = 0;
       // Label keywords accept both the English canonical names (Energy/Food/Hygiene)
       // and French equivalents (Énergie/Nourriture/Hygiène…), so a French bible
       // value ticks exactly like an English one. (v2.2.0, additive only.)
-      if(/energ|énerg|energie|rested|stamina|vitalit|sleep|repos|dormi|fatigue/.test(labelLow) && !/food|faim|nourriture|hygien|hygièn/.test(labelLow)) delta = sleeping ? elapsedH * 12 : -elapsedH * 4;
-      else if(/food|hunger|hungry|fed|satiety|nourish|meal|thirst|faim|nourriture|manger|repas|soif|affam|satiét|satiete/.test(labelLow)) delta = sleeping ? -elapsedH * 3 : -elapsedH * 6;
-      else if(/hygien|hygièn|clean|groom|comfort|washed|propreté|proprete|lavé|nettoy|sale|malpropre/.test(labelLow)) delta = sleeping ? -elapsedH * 1 : -elapsedH * 2;
+      if(/energ|énerg|energie|rested|stamina|vitalit|sleep|repos|dormi|fatigue/.test(labelLow) && !/food|faim|nourriture|hygien|hygièn/.test(labelLow)) rate = sleeping ? 12 : -4;
+      else if(/food|hunger|hungry|fed|satiety|nourish|meal|thirst|faim|nourriture|manger|repas|soif|affam|satiét|satiete/.test(labelLow)) rate = sleeping ? -3 : -6;
+      else if(/hygien|hygièn|clean|groom|comfort|washed|propreté|proprete|lavé|nettoy|sale|malpropre/.test(labelLow)) rate = sleeping ? -1 : -2;
       else return seg;
-      let next = Math.max(0, Math.min(100, Math.round(Number(m[2]) + delta)));
+      let endH = (endMs || 0) / 3600000;
+      let next = Math.max(0, Math.min(100, Number(m[2]) + Math.round(rate * endH) - Math.round(rate * (endH - elapsedH))));
       if(next === Number(m[2])) return seg;
       changed = true;
       let rest = (m[3] || "").trim();
@@ -110,7 +112,7 @@ function applyLifeClockTick(data, fromDate, toDate, sleeping) {
     let orig = content;
     let needs = lifeLineValue(content, "Needs");
     if(needs) {
-      let tickedNeeds = tickNeedsValue(needs, elapsedH, sleeping);
+      let tickedNeeds = tickNeedsValue(needs, elapsedH, sleeping, toDate.getTime());
       if(tickedNeeds.changed) {
         let beforeNeeds = content;
         content = window.BibleLang.setLineValue(content, "Needs", tickedNeeds.value);
@@ -262,7 +264,7 @@ function openLifeTab() {
 
 function advanceLifeClock(step) {
   try {
-    if(window.currentlyGenerating) return;
+    if(window.currentlyGenerating || window.bibleReadingsPending) return;
     let data = getNotebookDataForScope("bible");
     // Sync any unsaved editor edits for the open tab first, so the tick never overwrites them.
     try {
@@ -284,13 +286,12 @@ function advanceLifeClock(step) {
     } else {
       d.setMinutes(d.getMinutes() + (Number(step) || 1) * 60);
     }
-    let newContent = window.BibleLang.setLineValue(content, "Clock", window.BibleLang.formatDate(d, window.BibleLang.isFrenchLine(content, "Clock")));
-    tab.content = newContent;
+    // Clock, structured Needs/Status in <Hero>, Today rollover + duty due-dates in <Life>.
+    // (Prose needs, outfit condition, weather and money change only when the story shows it.)
+    let minutes = wallMinutesBetween(from, d);
+    let tick = moveBibleClock(data, minutes, step === "morning");
     tab.lastEditedTime = Date.now();
-    // Deterministic tick: structured Needs/Status in <Hero>, Today rollover + duty due-dates in <Life>.
-    // (Outfit Condition, prose needs, weather and money are prose — refreshed by the AI tick rules.)
-    let tick = { changedTitles: [], notes: [] };
-    try { tick = applyLifeClockTick(data, from, d, step === "morning"); } catch(e) { console.error(e); }
+    shiftLastBibleReading(minutes, step === "morning");
     // v2.1.0: the deterministic tick (clock line, Needs/Status, Today/Duties)
     // is a bible change too — record changed lines as unseen / highlighted.
     try {
@@ -458,10 +459,10 @@ function getNpcTraitsPrompt() {
 }
 
 // Bible-updater rules for identity change + groups, scoped to the section being
-// updated (injected into bibleAutoUpdatePrompt next to the time-tick rules).
-function bibleBecomingInstruction() {
+// created (bibleAutoUpdatePrompt) or read (buildBibleReadingInstruction).
+function bibleBecomingInstruction(section) {
   try {
-    let section = window.generatingBibleSectionName || "";
+    section = section || window.generatingBibleSectionName || "";
     if(section !== "<Hero>" && section !== "<Cast>" && section !== "<World>" && section !== "<Life>" && section !== "<Outfit>" && section !== "<Plot>") return "";
     let frMode = getUiLanguage() === "fr";
     let lines = [];
