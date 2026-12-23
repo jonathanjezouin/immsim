@@ -48,6 +48,9 @@ test("mind and body: each thing on its card", () => {
   assert.match(mind, /État d'esprit[^]*inquiète[^]*Volonté[^]*Traits[^]*Aspirations[^]*Compétences[^]*Projets/);
   assert.doesNotMatch(mind, /Sang|serpent|Porté|Silhouette/);
   assert.match(body, /Position[^]*Besoins[^]*Sang[^]*Silhouette[^]*serpent[^]*Porté[^]*En main[^]*Mains libres[^]*Poche · Jean[^]*Clés[^]*Sac à dos<\/h4>[^]*Livre[^]*Sur soi[^]*Rangé|Placard/);
+  assert.match(body, /<h4>Porté<\/h4><div class="simLine"><span>État général<\/span> propre/);
+  assert.doesNotMatch(body, /Argent/);
+  assert.match(app.card("<Life>"), /Argent<\/span> 50 €/);
   app.renderSimHud();
   assert.equal(app.simHudEl.innerHTML.match(/<button/g).length, 3, "mind, body, one need");
   app.setSimPosture("lying");

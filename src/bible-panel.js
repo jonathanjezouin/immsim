@@ -248,11 +248,11 @@ function localizeBibleText(text) {
 function getBibleQuickPages() {
   return [
     {page:"Hero", title:"<Hero>", faIcon:"brain"},
-    {page:"Cast", title:"<Cast>", faIcon:"users"},
     {page:"Outfit", title:"<Outfit>", faIcon:"person"},
+    {page:"Life", title:"<Life>", faIcon:"clock"},
+    {page:"Cast", title:"<Cast>", faIcon:"users"},
     {page:"World", title:"<World>", faIcon:"globe"},
     {page:"Plot", title:"<Plot>", faIcon:"scroll"},
-    {page:"Life", title:"<Life>", faIcon:"clock"},
   ];
 }
 

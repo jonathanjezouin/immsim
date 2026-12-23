@@ -44,7 +44,7 @@ function getBibleSectionTitles() {
 }
 
 function getSortedBibleTabs(data) {
-  const order = getBibleSectionTitles();
+  const order = getBibleQuickPages().map(p => p.title); // as the icons
   return (data.tabs || []).filter(t => order.includes(t.title)).sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
 }
 

@@ -343,12 +343,13 @@ function renderSimThing(item, sim) {
 }
 
 function renderSimOutfitCard(content) {
-  let sim = getLifeSim(), data = getNotebookDataForScope("bible"), l = getSimLooks(sim, data, getSimNow(data)), items = getBibleItems(data), money = getSimMoney(data), now = getSimNow(data), hero = getSimTab(data, "<Hero>")?.content || "", html = [renderSimIdentity(getSimIdentity(hero))];
+  let sim = getLifeSim(), data = getNotebookDataForScope("bible"), l = getSimLooks(sim, data, getSimNow(data)), items = getBibleItems(data), now = getSimNow(data), hero = getSimTab(data, "<Hero>")?.content || "", html = [renderSimIdentity(getSimIdentity(hero))];
   html.push(renderSimPosition(sim, data, now), renderSimNeeds(sim, getSimHeroValues(hero)), renderSimBody(sim, now, isSimHeroMinor(data)));
   let line = (label, value) => value ? `<div class="simLine"><span>${label}</span> ${escapeHtml(value)}</div>` : "";
   html.push(`<section><h4>${simT("Allure", "Looks")}</h4>${l ? line(simT("Ici", "Here"), simT(l.reg.fr, l.reg.en) + ", " + simT("personne ne regarde|quelques regards|en public", "nobody is watching|a few eyes|in public").split("|")[sim.scene.eyes]) + line(simT("Tenue", "Outfit"), getSimSuitWord(l)) + line(simT("Style", "Style"), getSimStyleWord(l.style))
       + line(simT("Met en valeur", "Flatters"), l.good.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Souligne", "Underlines"), l.bad.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Température", "Temperature"), l.cold < 0 ? simT("trop peu couvert", "not warm enough") : l.cold ? simT("trop couvert", "too warm") : "") + line(simT("Inconfort", "Discomfort"), l.painful)
-    : `<div class="simNote">${simT("Évaluée dès que le lieu et les fiches des vêtements portés sont connus.", "Judged once the place and the sheets of the clothes worn are known.")}</div>`}${money ? line(simT("Argent", "Money"), `${money.amount} ${money.unit}`) : ""}</section>`);
+    : `<div class="simNote">${simT("Évaluée dès que le lieu et les fiches des vêtements portés sont connus.", "Judged once the place and the sheets of the clothes worn are known.")}</div>`}</section>`);
+  let state = lifeLineValue(content, "Condition"), unsaid = v => !v || window.BibleLang.isNone(v) || window.BibleLang.isUnknown(v);
   for(let [place, title] of [["worn", simT("Porté", "Worn")], ["stored", simT("Rangé", "Stored")]]) {
     let list = items.filter(i => i.place === place);
     if(place === "stored" && list.length) {
@@ -360,11 +361,11 @@ function renderSimOutfitCard(content) {
       }
       continue;
     }
-    if(list.length || place === "worn") html.push(`<section><h4>${title}</h4>${list.map(i => renderSimThing(i, sim)).join("") || `<div class="simNote">${simT("Rien.", "Nothing.")}</div>`}</section>`);
+    if(list.length || place === "worn") html.push(`<section><h4>${title}</h4>${place === "worn" && !unsaid(state) ? line(simT("État général", "Overall condition"), state) : ""}${list.map(i => renderSimThing(i, sim)).join("") || `<div class="simNote">${simT("Rien.", "Nothing.")}</div>`}</section>`);
     if(place === "worn") html.push(renderSimCarried(sim, data));
   }
   if(!sim.wardrobe) html.push(`<section><h4>${simT("Garde-robe", "Wardrobe")}</h4><div class="simNote">${simT("Cette histoire a commencé sans garde-robe complète. L'IA peut en ajouter une, une seule fois : 15 à 30 pièces et quelques objets, selon ton héros.", "This story began without a full wardrobe. The AI can add one, only once: 15 to 30 pieces and a few objects, to suit your hero.")}</div><div class="simButtons"><button class="btn" onclick="completeSimWardrobe()">${simT("Compléter la garde-robe", "Complete the wardrobe")}</button></div></section>`);
-  let texts = content.split("\n"), rest = renderSimLines(texts.filter((x, i) => x.trim() && getLineTracker("<Outfit>", texts, i).tracker?.type !== "item"), []);
+  let texts = content.split("\n"), rest = renderSimLines(texts.filter((x, i) => x.trim() && getLineTracker("<Outfit>", texts, i).tracker?.type !== "item"), ["Condition"]);
   if(rest) html.push(`<section>${rest}</section>`);
   html.push(`<div class="simNote">${simT("Un objet nouveau doit avoir une origine dans l'histoire, et l'argent s'il est acheté. Pour corriger, passe par « Modifier le texte ».", "A new object needs an origin in the story, and money if bought. To correct, use \"Edit the text\".")}</div>`);
   return html.join("");

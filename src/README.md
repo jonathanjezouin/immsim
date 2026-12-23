@@ -46,6 +46,11 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.17.1
+
+- Pages in the order Mind, Body, Life, Cast, World, Plot (`getBibleQuickPages()`, and the icons in `index.html`).
+- Body card: the condition of the outfit is shown under Worn; money is only on the Life card.
+
 ## v2.17.0 — Mind and body
 
 - The Hero page is shown as **Mind** and the Outfit page as **Body**. The stored titles stay `<Hero>` and
