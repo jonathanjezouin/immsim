@@ -562,7 +562,6 @@ function undoLastBibleReading() {
 // The end of the story is about to be removed: cancel the last reading if it read that part.
 function undoBibleReadingBeyond(storyText, keptLength) {
   let last = window.lastBibleReading;
-  undoStoryDriveBeyond(storyText, keptLength);
   if(last && resolveBibleCursor(last.end, storyText) > keptLength) return undoLastBibleReading();
   dropRunningBibleReading();
   return false;
@@ -747,6 +746,7 @@ function readBibleAfterGeneration() {
     if(stale()) return null;
     let result = await followStory(titles, storyText, "", stale);
     if(!result.ok && !stale() && !window.userStoppedBible) showStoryDriveNotice(uiT("bible.unread"));
+    if(result.ok && result.read && simOn() && !stale()) await runSimWorldTurn(storyText, stale); // seldom: src/sim-world.js
     return result;
   });
 }

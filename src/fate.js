@@ -53,6 +53,7 @@ function rollFateDice() {
     fate.outcome = resolved.key;
     fate.outcomeLabel = resolved.label;
     window.lastFate = fate;
+    settleSimTalk(fate);
   }
   try { updateFateUI(r); } catch(e) { console.error(e); }
   if(codeDebug) { console.log("fate dice: natural=" + r + (fate && fate.needsRoll ? (" mod=" + fate.modifier + " total=" + fate.total + " vs DC" + fate.dc + " => " + fate.outcome) : " (manual, no active fate)")); }
@@ -214,7 +215,7 @@ function parseFateJudgeJson(raw) {
     if(needsRoll) { autoOutcome = "none"; if(!reason) { let _fr = false; try { _fr = getUiLanguage() === "fr"; } catch(e2) { logIgnoredError(e2, "parseFateJudgeJson"); } reason = _fr ? "Action risquée — les dés décident." : "Risky action — dice decides."; } }
     else { dc = 12; modifier = 0; if(autoOutcome !== "success" && autoOutcome !== "fail") autoOutcome = "none"; }
     let effects = Array.isArray(o.effects) ? o.effects.map(e => String(e).trim().toUpperCase()) : [];
-    return { needsRoll, dc, modifier, reasons, autoOutcome, reason, effects, sim: { effort: o.effort, nature: o.nature, target: o.target, ask: o.ask, size: o.size, skill: o.skill, hands: o.hands, move: o.move, force: o.force, mind: o.mind, cost: o.cost, missing: o.missing } };
+    return { needsRoll, dc, modifier, reasons, autoOutcome, reason, effects, sim: { effort: o.effort, nature: o.nature, target: o.target, ask: o.ask, size: o.size, skill: o.skill, hands: o.hands, move: o.move, force: o.force, mind: o.mind, cost: o.cost, missing: o.missing, about: o.about, gain: o.gain, line: o.line, again: o.again, fresh: o.fresh } };
   } catch(e) { logIgnoredError(e, "parseFateJudgeJson"); return null; }
 }
 
@@ -280,6 +281,7 @@ async function evaluateFateForAction(actionText) {
     try { rollFateDice(); } catch(e) { console.error(e); }
   } else {
     try { localStorage.dieRoll = ""; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
+    settleSimTalk(window.lastFate);
     try { updateFateUI(); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   }
   if(codeDebug) { console.log("fate judged:", JSON.stringify(window.lastFate)); }
@@ -332,12 +334,7 @@ function getDifficultyModifiers() {
   else if(outcomeKey === "success") guidance = frMode ? "GUIDANCE : Succès net — l'action fonctionne comme prévu. Raconte-le directement. Ne mentionne JAMAIS les dés, le DC ni les chiffres dans l'histoire." : "GUIDANCE: Clean success — the action works as intended. Narrate it directly. Do NOT mention dice, DC, or numbers in the story.";
   else if(outcomeKey === "partial") guidance = frMode ? "GUIDANCE : Succès partiel À UN COÛT — l'action fonctionne en partie MAIS avec une complication, un coût, du bruit, une blessure, un retard ou une attention indésirable. Jamais un succès net et jamais un échec complet. Ne mentionne JAMAIS les dés, le DC ni les chiffres dans l'histoire." : "GUIDANCE: Partial success AT A COST — the action partly works BUT with a complication, cost, noise, injury, delay, or unwanted attention. Never a clean success and never a full failure. Do NOT mention dice, DC, or numbers in the story.";
   else guidance = frMode ? "GUIDANCE : Échec — l'action échoue avec une conséquence crédible. N'offre pas de nouvelle tentative gratuite dans le même paragraphe. Ne mentionne JAMAIS les dés, le DC ni les chiffres dans l'histoire." : "GUIDANCE: Failure — the action fails with a believable consequence. Offer no free retry in the same paragraph. Do NOT mention dice, DC, or numbers in the story.";
+  // Someone was asked for something: what they answer is decided by the simulation.
+  if(fate.sim?.pending?.talk) guidance = frMode ? "GUIDANCE : la réponse de la personne sollicitée est celle qu'indique la SIMULATION, pas davantage ; le lancer dit seulement comment le héros s'y prend. Ne mentionne JAMAIS les dés, le DC ni les chiffres dans l'histoire." : "GUIDANCE: the answer of the person asked is the one given by the SIMULATION, no more; the roll only says how well the hero goes about it. Do NOT mention dice, DC, or numbers in the story.";
   return frMode ? `${difficultyText}\nFATE_JUDGE : Action « ${actionSafe} » — DC${fate.dc} avec modificateur ${formatFateModifier(fate.modifier)}. Pourquoi : ${reasonsSafe}.\nFATE_ROLL : d20 naturel ${rollNum} ${formatFateModifier(fate.modifier)} = total ${fate.total} contre DC${fate.dc} — résultat : ${outcomeLabel}.\n${guidance}`.trim() : `${difficultyText}\nFATE_JUDGE: Action "${actionSafe}" — DC${fate.dc} with modifier ${formatFateModifier(fate.modifier)}. Why: ${reasonsSafe}.\nFATE_ROLL: natural d20 ${rollNum} ${formatFateModifier(fate.modifier)} = total ${fate.total} vs DC${fate.dc} — outcome: ${outcomeLabel}.\n${guidance}`.trim();
 }
-
-   
-// ─── Story Drive: a hidden 10-step thread that quietly steers the story ───
-// Deliberately NOT a bible tab: bible tabs are all sent to the AI and are
-// visible. Only the CURRENT step is ever injected into a story prompt, so
-// future twists can't leak or rush the finale. Completion is judged after
-// each generation (like Fate), with manual advance/step-back as override.

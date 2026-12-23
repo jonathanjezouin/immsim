@@ -193,7 +193,7 @@ function setSimBond(needId, kind, how) {
 function addSimProject() {
   let d = window.simProjectDraft || {}, name = simText(d.name, 60), sessions = Number(d.sessions);
   if(!name || !(sessions > 0)) return showStoryDriveNotice(simT("Il manque : nom et nombre de séances.", "Missing: name and number of sessions."));
-  if(getLifeSim().projects.length >= 6) return showStoryDriveNotice(simT("Six projets au plus.", "Six projects at most."));
+  if(getLifeSim().projects.filter(p => p.done < p.sessions).length >= 6) return showStoryDriveNotice(simT("Six projets au plus.", "Six projects at most."));
   window.simProjectDraft = null;
   changeSimByHand(sim => sim.projects.push({id: "p" + Math.floor(Math.random() * 1e9).toString(36), name, sessions: Math.round(simNum(sessions, 1, 1000, 20)), done: 0, last: 0, aim: simAimInfo(d.aim) ? d.aim : ""}));
 }
@@ -385,7 +385,7 @@ function renderSimHeroCard(content) {
   html.push(renderSimSkills(sim, now));
   // Projects
   let d = window.simProjectDraft || (window.simProjectDraft = {});
-  html.push(`<section><h4>${simT("Projets longs", "Long projects")}</h4>${sim.projects.map(p => `<div class="simNeed"><span>${escapeHtml(p.name)}${p.aim ? ` <i>${escapeHtml(simAimName(p.aim))}</i>` : ""}</span><span class="simBar"><span style="width:${Math.round(p.done / p.sessions * 100)}%"></span></span><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimProject('${p.id}')">✕</button></div>`).join("")}
+  html.push(`<section><h4>${simT("Projets longs", "Long projects")}</h4>${sim.projects.filter(p => !p.place).map(p => `<div class="simNeed"><span>${escapeHtml(p.name)}${p.aim ? ` <i>${escapeHtml(simAimName(p.aim))}</i>` : ""}</span><span class="simBar"><span style="width:${Math.round(p.done / p.sessions * 100)}%"></span></span><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimProject('${p.id}')">✕</button></div>`).join("")}
     <details><summary>${simT("+ Nouveau projet", "+ New project")}</summary><div class="simForm"><div class="simNote">${simT("Un diplôme, un roman, une maison… Chaque séance coûte ; seuls les quatre paliers récompensent.", "A degree, a novel, a house… Each session costs; only the four stages reward.")}</div>
       <label class="simField"><span>${simT("Nom", "Name")}</span><span><input class="simText" type="text" maxlength="60" value="${escapeHtml(d.name || "")}" oninput="window.simProjectDraft.name=this.value"></span></label>
       <label class="simField"><span>${simT("Séances", "Sessions")}</span><span><input class="simNumber" type="number" min="1" max="1000" value="${escapeHtml(d.sessions || "")}" oninput="window.simProjectDraft.sessions=this.value"></span></label>
@@ -437,7 +437,7 @@ function renderSimCastCard(content) {
     let free = readSimTraitsLine(traits ? splitBibleLine(traits).value : "").own;
     let shown = npc ? sortSimTraits(npc.traits).filter(t => !t.frontOf || t.state !== "hidden" || window.simRevealed).map(t => { let d = describeSimTrait(t, null, npc.gender); return t.frontOf && (window.simRevealed || npc.traits.some(x => x.id === t.frontOf && x.state === "found")) ? {...d, mark: "🎭"} : d; }) : [];
     return `<section><h4>${escapeHtml(b.name)}${npc ? ` <span class="simTag">${getSimTrustWord(npc.trust)}</span>` : ""}${i === 0 ? ` <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button>` : ""} <button class="simEye" title="${simT("Retirer ce personnage", "Remove this person")}" aria-label="${escapeHtml(simT("Retirer ", "Remove ") + b.name)}" onclick="removeSimPerson(${i})">🗑</button></h4>
-      ${renderSimLines(rest, ["Traits"])}${npc && npc.trust >= 45 ? `<div class="simLine"><span>${simT("Goût vestimentaire", "Taste in clothes")}</span> ${simT(simNpcTaste(npc.name)[1], simNpcTaste(npc.name)[2])}</div>` : ""}${free.length ? renderSimChips(free.map(w => describeSimOwnTrait(w, sim)), "p" + i + "_") : ""}${renderSimChips(shown, "n" + i + "_")}</section>`;
+      ${renderSimLines(rest, ["Traits"])}${npc && npc.trust >= 45 ? `<div class="simLine"><span>${simT("Goût vestimentaire", "Taste in clothes")}</span> ${simT(simNpcTaste(npc.name)[1], simNpcTaste(npc.name)[2])}</div>` : ""}${free.length ? renderSimChips(free.map(w => describeSimOwnTrait(w, sim)), "p" + i + "_") : ""}${renderSimChips(shown, "n" + i + "_")}${npc ? renderSimWill(npc, getSimNow(getNotebookDataForScope("bible"))) : ""}</section>`;
   }).join("") + back;
 }
 
@@ -464,7 +464,7 @@ function renderSimLifeCard(content) {
 // force: also when the player is typing in the card.
 function renderSimCards(force) {
   if(typeof simCardsEl === "undefined") return;
-  let title = getActiveBibleTitle(), here = simOn() && SIM_PAGES.includes(title) && !window.currentBibleGeneration;
+  let title = getActiveBibleTitle(), here = simOn() && [...SIM_PAGES, "<World>"].includes(title) && !window.currentBibleGeneration;
   let cards = here && !window.simTextMode;
   simCardsEl.hidden = !cards;
   notepadEditorCtn.style.display = cards ? "none" : "flex";
@@ -477,7 +477,7 @@ function renderSimCards(force) {
   let content = getSimTab(getNotebookDataForScope("bible"), title)?.content || "";
   let same = window.simCardsTitle === title, top = simCardsEl.scrollTop;
   window.simCardsTitle = title;
-  simCardsEl.innerHTML = title === "<Hero>" ? renderSimHeroCard(content) : title === "<Cast>" ? renderSimCastCard(content) : title === "<Outfit>" ? renderSimOutfitCard(content) : renderSimLifeCard(content);
+  simCardsEl.innerHTML = title === "<Hero>" ? renderSimHeroCard(content) : title === "<Cast>" ? renderSimCastCard(content) : title === "<Outfit>" ? renderSimOutfitCard(content) : title === "<World>" ? renderSimPlacesCard(content) : renderSimLifeCard(content);
   simCardsEl.scrollTop = same ? top : 0;
 }
 

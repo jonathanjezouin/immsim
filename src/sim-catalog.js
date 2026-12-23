@@ -9,7 +9,14 @@ function simT(fr, en) { return getUiLanguage() === "fr" ? fr : en; }
 // What an action asks of the hero. "bent" of a trait: + costs more will, - costs less.
 const SIM_NATURES = ["none", "social", "conflict", "routine", "risk", "body", "study", "intimacy", "restraint"];
 // What an action asks of someone. "open" of a trait: trust points added (or removed) for that request.
-const SIM_ASKS = ["none", "favor", "money", "secret", "intimacy", "forgive", "follow"];
+const SIM_ASKS = ["none", "favor", "money", "secret", "intimacy", "forgive", "follow", "bribe", "convince", "threat"];
+// Same thing for buying someone, changing their mind, threatening them.
+const SIM_OPEN_MORE = {
+  greed: {bribe: 20}, opportunism: {bribe: 24, convince: 5}, brands: {bribe: 10}, power: {bribe: 6, threat: -8}, security: {bribe: 6, threat: 6}, rebellion: {bribe: 5, threat: -18}, recognition: {convince: 5}, indifference: {bribe: 6},
+  order: {bribe: -36, threat: -8}, loyalty: {bribe: -24, threat: -8}, generosity: {bribe: -8}, sober: {bribe: -12}, anxiety: {bribe: -8, threat: 14}, distrust: {bribe: -8, convince: -14}, redemption: {bribe: -20}, truth: {convince: 4, bribe: -8}, frankness: {bribe: -8},
+  trusting: {convince: 12}, curiosity: {convince: 8}, habit: {convince: -9}, control: {convince: -12, threat: -10}, pride: {convince: -8, bribe: -6, threat: -16}, dominance: {convince: -9, threat: -20}, effacement: {convince: 10, threat: 16}, empathy: {convince: 5}, patience: {convince: 3},
+  composure: {threat: -15}, audacity: {threat: -10}, prudence: {threat: 10, bribe: -8}, grudge: {threat: -8}, dependence: {convince: 6, threat: 8}, independence: {threat: -8},
+};
 
 // id | family | opposite | fr (masculine|feminine) | en | names before v2.9.1 (still read on pages) | behaviour fr | behaviour en | bent | open
 const SIM_TRAITS = [
@@ -78,7 +85,7 @@ const SIM_TRAITS = [
   let [m, f = m] = r[3].split("|");
   // Gender unknown: "Prudent(e)", "Curieux/Curieuse"
   let both = m.split(" ").map((w, i) => { let g = f.split(" ")[i]; return g === w ? w : g === w + "e" ? w + "(e)" : w + "/" + g; }).join(" ");
-  return {id: r[0], family: r[1], opposite: r[2], fr: both, frM: m, frF: f, en: r[4], names: [both, m, f, r[4], ...r[5].split("|")], defFr: r[6], defEn: r[7], bent: r[8], open: r[9]};
+  return {id: r[0], family: r[1], opposite: r[2], fr: both, frM: m, frF: f, en: r[4], names: [both, m, f, r[4], ...r[5].split("|")], defFr: r[6], defEn: r[7], bent: r[8], open: {...r[9], ...SIM_OPEN_MORE[r[0]]}};
 });
 
 const SIM_FAMILIES = {temper: ["Tempérament", "Temperament"], social: ["Rapport aux autres", "With others"], value: ["Valeurs", "Values"], drive: ["Moteur", "Drive"], flaw: ["Faille", "Flaw"]};
@@ -146,6 +153,21 @@ const SIM_EVENTS = [
   {id: "encounter", fr: "une rencontre avec une personne nouvelle, qui a ses propres soucis", en: "an encounter with someone new, who has their own worries", weight: () => 2},
   {id: "small_joy", fr: "une petite joie simple et gratuite passe à portée, à saisir ou non", en: "a small, free joy comes within reach, to take or not", weight: s => s.mood < 45 ? 5 : 1},
   {id: "help", fr: "quelqu'un remarque que le héros va mal et tend la main, maladroitement", en: "someone notices the hero is doing badly and reaches out, clumsily", weight: (s, c) => s.mood < 28 ? (c.people ? 9 : 4) : 0},
+  {id: "weather", fr: "le temps change et gêne, ou embellit, ce que le héros comptait faire", en: "the weather changes and hampers, or brightens, what the hero planned", weight: () => 2},
+  {id: "news", fr: "une nouvelle locale, un bruit ou une affiche apprend quelque chose qui change un peu les habitudes du coin", en: "a local piece of news, a rumour or a notice tells something that slightly changes habits around", weight: () => 2},
+  {id: "gathering", fr: "une fête, un marché ou une animation ordinaire a lieu tout près", en: "a party, a market or some ordinary gathering takes place nearby", weight: () => 1.5},
+  {id: "find", fr: "un objet égaré, sans grande valeur mais intrigant, se trouve sur le chemin du héros ; il appartient à quelqu'un", en: "a lost object, of little value but intriguing, lies in the hero's way; it belongs to someone", weight: () => 1.2},
+  {id: "mixup", fr: "une erreur banale : livraison, message ou rendez-vous destiné à quelqu'un d'autre", en: "an ordinary mix-up: a delivery, message or appointment meant for someone else", weight: () => 1.5},
+  {id: "animal", fr: "un animal ordinaire de ce monde s'invite ou a besoin d'aide", en: "an ordinary animal of this world turns up or needs help", weight: () => 1},
+  {id: "shortage", fr: "une chose banale manque, est fermée ou coupée pour quelques heures", en: "something ordinary is missing, closed or cut off for a few hours", weight: () => 1.5},
+  {id: "memory", fr: "une odeur, une musique ou un lieu ravive un souvenir du passé déjà établi du héros", en: "a smell, a tune or a place revives a memory from the hero's established past", weight: () => 1},
+  {id: "witness", dark: true, fr: "le héros est témoin d'une dispute, d'un petit vol ou d'un accident sans gravité", en: "the hero witnesses an argument, a petty theft or a minor accident", weight: () => 1.2},
+  // Tied to the places of the hero (src/sim-places.js).
+  {id: "worn", fr: "un lieu ou un véhicule du héros, mal entretenu, lâche : fuite, panne, casse", en: "a poorly kept place or vehicle of the hero gives way: leak, breakdown, damage", weight: (s, c) => c.worn ? 4 : 0},
+  {id: "intrusion", dark: true, fr: "en son absence, quelqu'un est entré chez le héros : trace, petit vol ou désordre", en: "in their absence, someone entered the hero's home: a trace, petty theft or mess", weight: (s, c) => (c.unsafe || 0) >= 4 ? 2 : (c.unsafe || 0) === 3 ? 0.6 : 0},
+  {id: "journey", fr: "un aléa du trajet : météo, avarie légère, rencontre en route, détour", en: "a hazard of the journey: weather, minor damage, an encounter on the way, a detour", weight: (s, c) => c.travel ? 6 : 0},
+  {id: "season", fr: "la terre ou l'animal du héros demande un soin rapide, ou donne une bonne surprise", en: "the hero's land or animal needs quick care, or brings a good surprise", weight: (s, c) => c.land ? 2.5 : 0},
+  {id: "customer", fr: "un client, un fournisseur ou un concurrent du commerce du héros crée une situation inattendue", en: "a customer, supplier or competitor of the hero's shop creates an unexpected situation", weight: (s, c) => c.shop ? 3 : 0},
 ];
 
 // Identity change: one step at a time (fr, en).

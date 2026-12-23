@@ -41,6 +41,9 @@ window.__bridgePjsGlobals();
 <script src="src/life.js"></script>
 <script src="src/sim-catalog.js"></script>
 <script src="src/sim.js"></script>
+<script src="src/sim-people.js"></script>
+<script src="src/sim-world.js"></script>
+<script src="src/sim-places.js"></script>
 <script src="src/sim-skills.js"></script>
 <script src="src/sim-body.js"></script>
 <script src="src/sim-wear.js"></script>
@@ -170,7 +173,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.15.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.16.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -391,7 +394,7 @@ if(localStorage.welcomeComplete) {
 <div id="storyDriveModalEl" class="modalOverlay" hidden>
   <div class="modalBox" style="max-width:min(95vw, 560px);">
     <div class="modalHeader">
-      <div style="font-weight:bold;">[icon("compass")] <span data-i18n="drive.title">Story Drive</span> <span style="font-size:70%; opacity:0.7; font-weight:normal;" data-i18n="drive.subtitle">hidden 10-step thread</span></div>
+      <div style="font-weight:bold;">[icon("compass")] <span data-i18n="drive.title">Living world</span> <span style="font-size:70%; opacity:0.7; font-weight:normal;" data-i18n="drive.subtitle">hidden threads and rules of the story</span></div>
       <button class="modalCloseBtn" onclick="closeStoryDriveModal()" data-i18n-title="drive.closeTitle" title="Close and re-seal">✕</button>
     </div>
     <div id="storyDriveBodyEl"></div>
@@ -510,10 +513,7 @@ if(localStorage.welcomeComplete) {
   <button class="bibleQuickBtn" data-bible-page="Plot" onclick="openBibleTab('Plot')" data-i18n-title="bible.page.plotTitle" title="Story's Bible — Plot: what's done, open threads and clues" data-i18n-aria="bible.page.plotTitle" aria-label="Open Plot page"><span class="bibleQuickIcon">[icon("scroll","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.plot">Plot</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" data-bible-page="Life" onclick="openBibleTab('Life')" data-i18n-title="bible.page.lifeTitle" title="Story's Bible — Life: clock (ticks Hero needs/status expiry, Today + overdue duties and outfit wear), weather, schedule, today, duties, money" data-i18n-aria="bible.page.lifeTitle" aria-label="Open Life page"><span class="bibleQuickIcon">[icon("clock","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.life">Life</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn hasContent" id="bibleTrackersQuickBtn" onclick="openTrackersModal()" data-i18n-title="track.quickTitle" title="Choose what the bible follows" data-i18n-aria="track.quickTitle" aria-label="Choose what the bible follows"><span class="bibleQuickIcon">[icon("list-check","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="track.quick">Track</span><span class="bibleQuickDot" hidden></span></button>
-  <button class="bibleQuickBtn" id="storyDriveQuickBtn" onclick="openStoryDriveModal()" data-i18n-title="drive.quickTitle" title="Story Drive — the hidden 10-step thread steering this story (sealed; tap to open)" data-i18n-aria="drive.quickTitle" aria-label="Open Story Drive"><span class="bibleQuickIcon">[icon("compass","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="drive.quickLabel">Drive</span><span class="bibleQuickBadge" id="storyDriveQuickBadgeEl"></span><span class="bibleQuickDot" id="storyDriveQuickDotEl" hidden></span></button>
-</div>
-<div id="storyDriveHudEl" hidden style="width:100%; text-align:center; margin:-0.35rem 0 0.55rem; box-sizing:border-box;">
-  <button class="btn-alt" id="storyDriveHudBtn" onclick="openStoryDriveModal()" data-i18n-title="drive.hudTitle" title="Story Drive — the hidden thread (tap to open)" style="font-size:0.8rem; padding:0.25rem 0.6rem; max-width:100%; white-space:normal; line-height:1.35;"><span id="storyDriveHudTextEl"></span></button>
+  <button class="bibleQuickBtn" id="storyDriveQuickBtn" onclick="openStoryDriveModal()" data-i18n-title="drive.quickTitle" title="Living world: hidden threads, pace of surprises, rules of the story" data-i18n-aria="drive.quickTitle" aria-label="Open Living world"><span class="bibleQuickIcon">[icon("compass","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="drive.quickLabel">Threads</span><span class="bibleQuickBadge" id="storyDriveQuickBadgeEl"></span><span class="bibleQuickDot" id="storyDriveQuickDotEl" hidden></span></button>
 </div>
 <div style="height:0px;position:relative;width:100%;text-align:right;"><span id="storyOverviewLengthNoticeEl" hidden data-i18n="story.overviewLongNotice" style="font-size:70%;background:#202020;color:#cb6900;padding:0.2rem;border-radius:3px;width:max-content;bottom: 0;position: absolute;right: 0;">⚠️ long overview = reduced memory</span></div>
 <textarea id="storyOverviewEl" oninput="checkOverlyLongFixedTokens(); requestSaveCurrentStory({debounceMs:700});" data-i18n-ph="story.overviewPh" placeholder="(Optional) Who are you in this adventure, and what should the adventure be about? Write some keywords, or an overview, or starter for the story - you can optionally include characters, plot, desired writing style, world lore, rules/mechanics, genre, etc."></textarea>

@@ -16,7 +16,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `bible-lang.js` | bible labels, dates and keywords in both languages |
 | `core.js` | language, error reporting, small helpers |
 | `fate.js` | Fate d20 |
-| `story-drive.js` | hidden 10-step thread |
+| `story-drive.js` | "Living world" window: hidden threads, rules of the story; small notices |
 | `storage.js` | story data format, saving, switching stories |
 | `generation.js` | continue, regenerate, stop, suggestions, ratings |
 | `summaries.js` | background summaries of long stories |
@@ -28,19 +28,50 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `life.js` | life clock and HUD, prompts derived from the bible |
 | `sim-catalog.js` | life simulation: closed lists (55 traits, aspirations, feelings, events) |
 | `sim.js` | life simulation: rules and arithmetic, no AI and no page |
+| `sim-people.js` | life simulation: what people want, remember, grant or refuse |
+| `sim-world.js` | life simulation: rules of the story, initiatives, events, hidden threads, world turn |
+| `sim-places.js` | life simulation: places and belongings of the hero, journeys, works |
 | `sim-skills.js` | life simulation: skills, from the rules to the card |
 | `sim-body.js` | life simulation: height, weight, build, endurance, marks on the body |
 | `sim-wear.js` | life simulation: sheets of clothes and objects, purchase, resale, looks |
 | `sim-wardrobe.js` | life simulation: starting wardrobe, places where things are stored |
 | `sim-free.js` | life simulation: scene, availability of body and mind, impossible actions |
 | `sim-story.js` | life simulation: bible pages, readings, prompts, verdict before an action |
-| `sim-cards.js` | life simulation: mood bar, Hero / Cast / Life cards, needs form |
+| `sim-cards.js` | life simulation: mood bar, Hero / Cast / Life / World cards, needs form |
 | `import-export.js` | loading a story, import, export, shared links |
 | `media-theme.js` | backgrounds, colours, settings window |
 
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.16.0 — A world that wants something
+
+- **People** (`src/sim-people.js`): each has a secret goal, a limit and a lever, up to 8 memories of
+  the hero, and the requests already refused. The fate judge only says what is asked, its size, what
+  the person gains (`gain`), whether it crosses a line, and whether a new argument is brought (`fresh`);
+  `simNegotiate()` decides. The same request with nothing new: refused without dice, and the person
+  takes offence. A huge request gives a part or a delay first (`step`), conditions on a partial throw.
+  New kinds: `bribe`, `convince`, `threat`; an honest person who is offered a bribe may report it.
+  Someone who is not on the Cast page gets a character too (`passer`). An "easy" request still rolls.
+  The answer is saved with the price of the action (`pending.talk`), recorded when the scene is read.
+- **Initiatives and events** (`src/sim-world.js`): after each reading the app may choose one thing to
+  happen next (`sim.move`): someone acts for a goal or a memory, a thread moves, or something small
+  happens. Turns count as well as hours. The next reading says whether it was told and taken up;
+  what is ignored becomes rarer (`taste`). Means follow the world: messages and calls, or letters.
+- **Rules of the story** (`sim.charter`): supernatural, violence, scale, contact, pace, excluded
+  themes. Deduced once, corrected by the player in the 🧭 window. `breaksSimCharter()` rejects what
+  the AI invents against them.
+- **Threads replace the ten-step Story Drive**: 1 to 3, only the next step is written, from what really
+  happened. They may move without the hero, fail or die out. Old drives are converted when loaded.
+- **World turn** (`runSimWorldTurn`): one more AI call, seldom (at the start, after a jump in time, when
+  a thread waits for its next step, else every 15 turns). No answer: nothing breaks, tried again later.
+  Its results go away with the reading they followed.
+- **Places** (`src/sim-places.js`, World card): house, ship, shop, garden, mount, with comfort, storage,
+  security, space, upkeep and equipment. They act on sleep, mood, visits, break-ins, breakdowns, dice
+  and practice. A mobile place travels with the clock. **Works** are priced by the AI, paid once, then
+  done in sessions told by the story, or by others after some days; the effect comes at the end.
+- Tests switch all of this off with `eventAt: 9e15`.
 
 ## v2.15.0 — Own traits and removed people
 
@@ -725,41 +756,3 @@ only where kept features depend on them):
   then, and later removed entirely (player, tracks, saved music fields).
 - Unused imports dropped: `prompt2-plugin`, `upload-plugin`,
   `text-to-image-plugin` (was never called).
-
-## Story Drive (v1.5.0) — hidden 10-step thread
-
-A per-story `storyDrive` object (NOT a bible tab — bible tabs are visible and
-all sent to the AI, which would leak the future):
-
-```js
-{ enabled, autoAdvance, goal, shape, seed, currentIndex,
-  steps: [{title(blurred spoiler), trigger(date/place/person/event…),
-           hint(player-safe breadcrumb), doneWhen, status, completedAt, evidence}×10],
-  createdAt, updatedAt }
-```
-
-- UI: 🧭 **Drive** button in the Bible quick bar + spoiler-safe HUD line
-  ("Step 3 of 10 — <hint>"). Modal is sealed by default on every load/close;
-  future titles+destination blurred until Reveal is tapped; completed steps
-  unblurred. Reveal mode makes every field editable.
-- Generation (`generateStoryDrive`): optional seed text + shape
-  (auto/adventure/mystery/romance/intrigue/survival/horror/slice-of-life).
-  Context = overview, genre/sub-genre, combined bible, Life clock, story
-  tail → strict-JSON output, validated by `parseStoryDriveJson` (pads to 10,
-  strips `[]{}` for pjs). Modes: `new`, `remaining` (regenerate from current
-  step, keeps completed), `realign` (rewrite remaining to fit what the
-  player actually did, keeps destination spirit).
-- Prompt injection (`buildStoryDrivePrompt`, via
-  `getExtraSharedInstructionPrefixStuff` + opening-paragraph instruction):
-  ONLY the current step (title/trigger/hint/doneWhen), completed titles,
-  pacing by phase, and the goal only from step 6 (vague) / 9 (clear). Future
-  steps are never sent — prevents finale-rushing and twist leaks. Explicitly
-  kept OUT of bible generators, fate judge, and summaries for the same reason.
-- Advancement: after each generation `onFinish` chains
-  `checkStoryDriveCompletion()` (AI judge vs `doneWhen`, strict JSON,
-  de-duped per story-text via `storyDriveJudgeKey`). Manual Advance /
-  Step back / Check-now buttons override. Advance shows a discreet toast
-  (no step title).
-- Persistence: `normalizeStoryDrive` in `normalizeStoryData`, both story
-  data collectors, `loadChatDataIntoInputAreas`. Share links without notes
-  strip `storyDrive` (author-private, like the notebook).

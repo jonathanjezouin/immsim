@@ -59,7 +59,7 @@ function loadChatDataIntoInputAreas(data) {
     if (codeDebug) console.log("storySoFarElInitialRenderTime:", window.storySoFarElInitialRenderTime);
   }
   
-  try { window.currentStoryDrive = data.storyDrive || null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
+  try { window.storyDriveRevealed = false; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
   try { window.currentBibleCursors = normalizeBibleCursors(data.bibleCursors || {}, data.storySoFar || ""); } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); window.currentBibleCursors = {}; }
   window.lastBibleReading = normalizeBibleReading(data.bibleLastReading);
   window.currentBibleTrackers = normalizeBibleTrackers(data.bibleTrackers);
@@ -257,7 +257,6 @@ function getCurrentStoryData() {
     storySubGenreInput: "",
     welcomeComplete: localStorage.welcomeComplete,
     storyArcInstruction: storyArcInstructionEl.value,
-    storyDrive: window.currentStoryDrive || null,
     bibleCursors: normalizeBibleCursors(window.currentBibleCursors, storySoFarEl.value.trim()),
     bibleLastReading: window.lastBibleReading || null,
     bibleTrackers: getBibleTrackers(),

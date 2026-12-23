@@ -76,7 +76,6 @@ function getExtraInstructionsForContinueWithoutTask() {
 function getExtraSharedInstructionPrefixStuff() {
   let lines = [];
   lines.push(!storyArcInstructionEl.hidden && storyArcInstructionEl.value.trim() !== "" ? (getUiLanguage() === "fr" ? `PROCHAIN ÉVÉNEMENT CLÉ (guide naturellement l'histoire vers ceci) : ${literal(storyArcInstructionEl.value.replace(/\n/g, " "))}` : `NEXT_KEY_EVENT (*naturally* guide the story towards this): ${literal(storyArcInstructionEl.value.replace(/\n/g, " "))}`) : null);
-  lines.push(buildStoryDrivePrompt());
   lines.push(getSimPrompt());
   lines = lines.filter(l => l); // filter out `null` lines
   let text = lines.join("\n").trim();
@@ -264,11 +263,6 @@ var generationEventHandlers = {
     
     if(!window.userClickedStop){
       readBibleAfterGeneration(); // see src/bible-reading.js
-      // Story Drive: judge whether the current hidden step happened in the new text.
-      try {
-        if(!window.storyDriveCheckChain) window.storyDriveCheckChain = Promise.resolve();
-        window.storyDriveCheckChain = window.storyDriveCheckChain.then(() => checkStoryDriveCompletion()).catch(e => console.error(e));
-      } catch(e) { console.error(e); }
     }
     
     scheduleAutoNameCheck();
@@ -546,7 +540,7 @@ async function continueStory(opts) {
     if (perspective === "first") {storyStartWith = isFrenchUi ? "Je" : "I"};
     if (perspective === "third") {storyStartWith = isFrenchUi ? "" : "They"}; // fr third person: il/elle depends on the character, so let the model choose the pronoun itself
     window.includeStartWithInOutput = true;
-    let openingInstruction = isFrenchUi ? `Écris le paragraphe d'ouverture d'un jeu de rôle d'aventure textuel d'après cette instruction ou idée du joueur : « ${storyOverviewEl.value.trim() || "Quelque chose d'inhabituel et de fun"} »\n${getCombinedStoryBibleText()}\nÉcris un seul paragraphe. C'est seulement le paragraphe d'ouverture — le *début* de l'histoire, alors ne progresse pas trop vite. Évite les formulations embarrassantes ou excessivement grandiloquentes. Commence dans une situation précise et concrète, éventuellement avec un dialogue de personnage. Ne révèle pas encore les détails clés de l'histoire.${Math.random() < 0.5 ? " Inclus quelques dialogues de personnages." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${getPerspectiveRule()}\n${buildStoryDrivePrompt()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}\nN'utilise aucun mot anglais ni aucun pseudo-mot français dérivé de l'anglais : écris en français idiomatique.` : `Write the opening paragraph of a text adventure RPG based on this instruction/idea by the player: "${storyOverviewEl.value.trim() || "Something unusual and fun"}"\n${getCombinedStoryBibleText()}\nWrite one paragraph only. This is just the opening paragraph - the *start* of the story, so don't progress too quickly. Avoid cringe/overly grandiose phrasing. Start in a specific/concrete situation, perhaps with some character dialogue. Don't reveal key story details yet.${Math.random() < 0.5 ? " Include some character dialogue." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${getPerspectiveRule()}\n${buildStoryDrivePrompt()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}`;
+    let openingInstruction = isFrenchUi ? `Écris le paragraphe d'ouverture d'un jeu de rôle d'aventure textuel d'après cette instruction ou idée du joueur : « ${storyOverviewEl.value.trim() || "Quelque chose d'inhabituel et de fun"} »\n${getCombinedStoryBibleText()}\nÉcris un seul paragraphe. C'est seulement le paragraphe d'ouverture — le *début* de l'histoire, alors ne progresse pas trop vite. Évite les formulations embarrassantes ou excessivement grandiloquentes. Commence dans une situation précise et concrète, éventuellement avec un dialogue de personnage. Ne révèle pas encore les détails clés de l'histoire.${Math.random() < 0.5 ? " Inclus quelques dialogues de personnages." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${getPerspectiveRule()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}\nN'utilise aucun mot anglais ni aucun pseudo-mot français dérivé de l'anglais : écris en français idiomatique.` : `Write the opening paragraph of a text adventure RPG based on this instruction/idea by the player: "${storyOverviewEl.value.trim() || "Something unusual and fun"}"\n${getCombinedStoryBibleText()}\nWrite one paragraph only. This is just the opening paragraph - the *start* of the story, so don't progress too quickly. Avoid cringe/overly grandiose phrasing. Start in a specific/concrete situation, perhaps with some character dialogue. Don't reveal key story details yet.${Math.random() < 0.5 ? " Include some character dialogue." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${getPerspectiveRule()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}`;
     window.lastGenerationStreamObj = ai({
       instruction: openingInstruction,
       startWith: storyStartWith,
@@ -630,7 +624,7 @@ function deleteLastParagraph() {
   if (codeDebug) console.log("deleteLastParagraph");
   if(window.currentlyGenerating || window.currentBibleGeneration) { alert(uiT("bible.busy")); return; }
   syncOpenBiblePage();
-  let state = {...saveBibleState(), drive: simClone(getStoryDrive())}, storyId = window.currentStoryId;
+  let state = saveBibleState(), storyId = window.currentStoryId;
   window.storyTextBeforeLastParagraphDelete = storySoFarEl.value;
   if(window.storyTextBeforeLastGeneration) window.storyTextBeforeLastGeneration_beforeParagraphDelete = window.storyTextBeforeLastGeneration;
   window.storyTextBeforeLastGeneration = null;
@@ -669,7 +663,7 @@ function undoDeleteLastParagraph() {
       restoreBibleState(state);
       showBiblePagesAfterChange();
     }
-    if(state?.drive) { window.currentStoryDrive = state.drive; updateStoryDriveUI(); }
+    updateStoryDriveUI();
     getLifeSim().pending = window.simPendingBeforeDelete || null;
     requestSaveCurrentStory({immediate:true});
     undoDeleteLastParagraphCtn.style.display = "none";

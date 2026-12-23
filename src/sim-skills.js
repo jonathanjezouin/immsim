@@ -69,7 +69,7 @@ function simPracticeSkill(sim, skill, minutes, days, how, t) {
   let done = days === 1 && skill.last && new Date(skill.last).toDateString() === new Date(t).toDateString() ? skill.today : 0;
   let useful = x => x <= 2 ? x : Math.min(4, 2 + (x - 2) / 2); // a whole day of practice is not worth four days
   let gain = days * Math.max(0, useful(done + h / days) - useful(done));
-  gain *= simSkillFamily(skill.family).speed * (SIM_SKILL_HOW[how] || 1) * (sim.mood < 25 ? 0.6 : sim.mood < 40 ? 0.8 : 1);
+  gain *= simSkillFamily(skill.family).speed * (SIM_SKILL_HOW[how] || 1) * (getSimGear(sim, skill.name) ? 1.25 : 1) * (sim.mood < 25 ? 0.6 : sim.mood < 40 ? 0.8 : 1);
   for(let tr of sim.hero.traits) gain *= SIM_SKILL_TRAITS[tr.id] || 1;
   // What was once known comes back three times faster.
   let back = Math.min(gain * 3, Math.max(0, skill.best - now.hours));
@@ -204,7 +204,9 @@ function getSimSkillHelp(sim, id, t) {
   let skill = simSkillsOn() && id && sim.skills.find(s => s.id === id);
   if(!skill) return null;
   let state = getSimSkillState(skill, t), bonus = simSkillBonus(state);
-  return {bonus, reason: `${skill.name}, ${describeSimSkill(state)}` + (bonus > 0 ? simT(" (plus facile)", " (easier)") : bonus < 0 ? simT(" (plus dur)", " (harder)") : "")};
+  let gear = getSimGear(sim, skill.name);
+  if(gear) bonus++;
+  return {bonus, reason: `${skill.name}, ${describeSimSkill(state)}` + (gear ? ", " + gear.name : "") + (bonus > 0 ? simT(" (plus facile)", " (easier)") : bonus < 0 ? simT(" (plus dur)", " (harder)") : "")};
 }
 
 // ── Card ──

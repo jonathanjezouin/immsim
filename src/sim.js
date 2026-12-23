@@ -10,7 +10,7 @@ const SIM_CLUE_GAP_H = 2;     // two clues count twice only if they come from di
 const SIM_MINUTES = {talk: 3, wait: 5, move: 10, cook: 20, rest: 20, study: 30, sport: 30, work: 60, other: 5}; // least time a turn takes
 const SIM_LEVELS = {soft: 0.7, normal: 1, hard: 1.3}; // how hard bad things hit
 // What goes back when a reading is cancelled. Settings (needs, level...) are not in it.
-const SIM_LIVE = ["hero", "aims", "npcs", "mood", "balance", "will", "before", "causes", "habits", "later", "event", "eventAt", "struggles", "pending", "scene", "lookKey", "denied", "started"];
+const SIM_LIVE = ["hero", "aims", "npcs", "mood", "balance", "will", "before", "causes", "habits", "later", "eventAt", "eventTurn", "turn", "born", "tour", "plans", "move", "hook", "taste", "at", "struggles", "pending", "scene", "lookKey", "denied", "started"];
 
 function simRandom() { return (window.simRng || Math.random)(); }
 function simPick(list) { return list[Math.floor(simRandom() * list.length)]; }
@@ -51,7 +51,7 @@ function normalizeLifeSim(raw, hasStory) {
   let list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object");
   let traits = v => list(v).filter(x => simTrait(x.id)).map(normalizeSimEntry);
   let needs = list(r.needs).map(normalizeSimNeed).filter(n => n.name).slice(0, 12);
-  let person = n => ({name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits)});
+  let person = n => ({name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits), ...normalizeSimWill(n)});
   let npcs = {};
   for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = person(n);
   return {
@@ -68,7 +68,9 @@ function normalizeLifeSim(raw, hasStory) {
     skills: normalizeSimSkills(list(r.skills)),
     body: normalizeSimBody(r.body), marks: normalizeSimMarks(list(r.marks)), things: normalizeSimThings(list(r.things)),
     scene: normalizeSimScene(r.scene), lookKey: simText(r.lookKey, 400), denied: (Array.isArray(r.denied) ? r.denied : []).map(x => simText(x, 60)).filter(Boolean).slice(0, 5),
-    projects: list(r.projects).map(p => ({id: simId(p.id) || "p" + Math.floor(Math.random() * 1e9).toString(36), name: simText(p.name, 60), sessions: Math.round(simNum(p.sessions, 1, 1000, 20)), done: Math.round(simNum(p.done, 0, 1000, 0)), last: Number(p.last) || 0, aim: simAimInfo(p.aim) ? p.aim : ""})).filter(p => p.name).slice(0, 6),
+    projects: list(r.projects).map(p => ({id: simId(p.id) || "p" + Math.floor(Math.random() * 1e9).toString(36), name: simText(p.name, 60), sessions: Math.round(simNum(p.sessions, 1, 1000, 20)), done: Math.round(simNum(p.done, 0, 1000, 0)), last: Number(p.last) || 0, aim: simAimInfo(p.aim) ? p.aim : "", ...normalizeSimWork(p)})).filter(p => p.name).slice(-12),
+    places: normalizeSimPlaces(list(r.places)), noPlaces: (Array.isArray(r.noPlaces) ? r.noPlaces : []).map(x => simText(x, 60)).filter(Boolean).slice(-20), at: simId(r.at),
+    ...normalizeSimWorld(r),
     hero: {gender: simOneOf(r.hero?.gender, ["f", "m", "x"], ""), traits: traits(r.hero?.traits)},
     aims: list(r.aims).filter(a => simAimInfo(a.id)).map(a => ({...normalizeSimEntry(a), real: a.real !== false, progress: simNum(a.progress, 0, 100, 0)})),
     npcs,
@@ -76,9 +78,9 @@ function normalizeLifeSim(raw, hasStory) {
     causes: list(r.causes).slice(-14).map(c => ({t: Number(c.t) || 0, d: Number(c.d) || 0, w: simText(c.w, 90)})),
     habits: r.habits && typeof r.habits === "object" ? r.habits : {},
     later: list(r.later).slice(-20).map(l => ({t: Number(l.t) || 0, d: simNum(l.d, -20, 20, 0), w: simText(l.w, 90)})),
-    event: SIM_EVENTS.some(e => e.id === r.event) ? r.event : "", eventAt: Number(r.eventAt) || 0,
+    eventAt: Number(r.eventAt) || 0,
     struggles: list(r.struggles).filter(s => simTrait(s.from) && simTrait(s.to)).map(s => ({from: s.from, to: s.to, stage: Math.round(simNum(s.stage, 0, SIM_STAGES.length - 1, 0)), points: Math.round(simNum(s.points, -3, 3, 0)), t: Number(s.t) || 0})),
-    pending: r.pending && typeof r.pending === "object" ? {price: simNum(r.pending.price, 0, 100, 0), mood: simNum(r.pending.mood, -30, 0, 0), why: simText(r.pending.why, 90)} : null,
+    pending: r.pending && typeof r.pending === "object" ? {price: simNum(r.pending.price, 0, 100, 0), mood: simNum(r.pending.mood, -30, 0, 0), why: simText(r.pending.why, 90), talk: normalizeSimTalk(r.pending.talk)} : null,
   };
 }
 
@@ -88,7 +90,9 @@ function simSnapshot(sim) {
   s.skills = simClone(sim.skills);
   s.marks = simClone(sim.marks);
   s.body = simClone(sim.body);
-  s.projects = sim.projects.map(p => ({id: p.id, done: p.done, last: p.last}));
+  s.projects = sim.projects.map(p => ({id: p.id, done: p.done, last: p.last, ...(p.place ? {applied: p.applied} : {})}));
+  s.places = simClone(sim.places);
+  s.threads = simClone(sim.threads);
   return s;
 }
 
@@ -109,7 +113,9 @@ function simRestore(sim, snap) {
   sim.skills = simRestoreList(sim.skills, snap.skills);
   sim.marks = simRestoreList(sim.marks, snap.marks);
   if(snap.body !== undefined && (sim.body?.rev || 0) === (snap.body?.rev || 0)) sim.body = simClone(snap.body);
-  for(let p of sim.projects) { let o = (snap.projects || []).find(x => x.id === p.id); if(o) { p.done = o.done; p.last = o.last; } }
+  for(let p of sim.projects) { let o = (snap.projects || []).find(x => x.id === p.id); if(o) { p.done = o.done; p.last = o.last; if(p.place) p.applied = !!o.applied; } }
+  sim.places = simRestoreList(sim.places, snap.places).filter(p => !sim.noPlaces.includes(p.name));
+  sim.threads = simRestoreList(sim.threads, snap.threads);
 }
 
 // ── Drawing people ──
@@ -153,7 +159,7 @@ function simDrawNpc(sim, name, hint, t) {
   let ids = v => (Array.isArray(v) ? v : []).filter(simTrait);
   let shown = simCompatibleTraits(ids(hint.shown).filter(id => !ids(hint.not).includes(id))).slice(0, 2);
   let not = [...ids(hint.not), ...shown.flatMap(simClashesOf)];
-  let npc = {name: simText(name, 60), gender: simOneOf(hint.gender, ["f", "m", "x"], ""), trust: [22, 38, 58, 74][Math.round(simNum(hint.close, 0, 3, 0))], traits: []};
+  let npc = {name: simText(name, 60), gender: simOneOf(hint.gender, ["f", "m", "x"], ""), trust: [22, 38, 58, 74][Math.round(simNum(hint.close, 0, 3, 0))], traits: [], ...normalizeSimWill({})};
   for(let family of ["temper", "social", "value", "drive", "flaw"]) {
     let seen = shown.find(id => simTrait(id).family === family);
     let allowed = SIM_TRAITS.map(x => x.id).filter(id => !not.includes(id));
@@ -345,6 +351,7 @@ function simAdvance(sim, startMs, awakeMin, asleepMin, values, ctx) {
     left -= h;
     if(!asleep) awake -= h;
   }
+  simAdvancePlaces(sim, startMs, awakeMin + asleepMin, asleepMin);
   sim.balance = simClamp(sim.balance, 0, 100);
   sim.mood = simClamp(sim.mood, 0, 100);
   return v;
@@ -380,11 +387,12 @@ function simAimStep(sim, id, size, quote, t) {
 // A session of a long project: nothing now, everything at its stages. At most one per half day.
 function simProjectSession(sim, id, t) {
   let p = sim.projects.find(x => x.id === id);
-  if(!p || p.done >= p.sessions || (p.last && t - p.last < 6 * 3600000)) return "";
+  if(!p || p.end || p.done >= p.sessions || (p.last && t - p.last < 6 * 3600000)) return "";
   let stage = n => Math.floor(n / p.sessions * 4 + 1e-9);
   let before = stage(p.done);
   p.done++;
   p.last = t;
+  if(p.place && p.done >= p.sessions) applySimWork(sim, p);
   let now = stage(p.done);
   if(now === before) return "";
   simFeel(sim, "achievement", now === 4 ? 3 : 2, p.name, t);
@@ -394,7 +402,7 @@ function simProjectSession(sim, id, t) {
 
 // ── Verdict on an action ──
 // judged: {effort 0-3, nature, target, ask, size 1-3, skill} from the fate judge. The app sets price and odds.
-function simVerdict(sim, judged, values, t) {
+function simVerdict(sim, judged, values, t, opts) {
   let j = judged && typeof judged === "object" ? judged : {};
   let nature = simOneOf(j.nature, SIM_NATURES, "none"), effort = Math.round(simNum(j.effort, 0, 3, 0));
   let open = 0, secret = 0;
@@ -419,22 +427,15 @@ function simVerdict(sim, judged, values, t) {
   if(help) { dice += help.bonus; reasons.unshift(help.reason); }
   let side = simClamp(-Math.round((open + secret) / 1.5), -2, 2);
   if(side) reasons.push(secret && Math.sign(secret) === -Math.sign(side) ? (side < 0 ? simT("quelque chose en toi résiste", "something in you resists") : simT("quelque chose en toi s'y prête", "something in you takes to it")) : side < 0 ? simT("contre ta nature (plus dur)", "against your nature (harder)") : simT("dans ta nature (plus facile)", "in your nature (easier)"));
-  // Someone may refuse, whatever the dice say.
-  let npc = sim.npcs[simNpcKey(j.target)], refused = "";
-  if(npc && SIM_ASKS.includes(j.ask) && j.ask !== "none") {
-    let needed = [22, 45, 68][Math.round(simNum(j.size, 1, 3, 1)) - 1];
-    let given = npc.trust + npc.traits.filter(x => !x.frontOf).reduce((n, x) => n + (simTrait(x.id).open[j.ask] || 0), 0);
-    if(needed - given > 32) refused = npc.name;
-    else {
-      let m = simClamp(Math.round((given - needed) / 12), -3, 3);
-      if(m) { dice += m; reasons.push(npc.name + (m < 0 ? simT(" est sur la réserve", " is guarded") : simT(" est bien disposé envers toi", " is well disposed toward you"))); }
-    }
-  }
+  // Someone may refuse, whatever the dice say (src/sim-people.js).
+  let asks = SIM_ASKS.includes(j.ask) && j.ask !== "none";
+  let talk = asks ? simNegotiate(sim, findSimNpc(sim, j.target) || simPasser(sim, j.target, t || 0), j, t || 0, opts) : null;
+  if(talk && !talk.refused) { dice += talk.dice; reasons.unshift(...talk.reasons); }
   price = Math.round(price);
   let tier = price < 5 ? 0 : price < 13 ? 1 : price < 24 ? 2 : 3;
   let feeling = ["", simT("Cela te demande un petit effort.", "This takes a little effort."), simT("Rien que d'y penser, tu es fatigué.", "Just thinking about it tires you."), simT("Tout en toi freine.", "Everything in you holds back.")][tier];
   if(tier && secret >= 1) feeling += simT(" Sans que tu saches bien pourquoi.", " And you are not sure why.");
-  return {price, tier, feeling, modifier: dice + side, reasons: reasons.slice(0, 3), refused, short: price > sim.will + 0.5, nature};
+  return {price, tier, feeling, modifier: dice + side, reasons: reasons.slice(0, 3), refused: talk?.refused ? talk.who : "", talk, short: price > sim.will + 0.5, nature};
 }
 
 // The price is only paid once the scene has really happened (at the next reading).
@@ -444,33 +445,20 @@ function simPayPending(sim, t) {
   if(!p) return;
   sim.will = simClamp(sim.will - p.price, 0, 100);
   if(p.mood) simFeelMood(sim, t, p.mood, p.why);
+  if(p.talk?.grant) simRecordTalk(sim, p.talk, t);
 }
 
 // ── People ──
 function simTrustChange(sim, name, change, t) {
-  let npc = sim.npcs[simNpcKey(name)];
+  let npc = findSimNpc(sim, name);
   if(!npc) return false;
   let d = Math.round(simNum(change, -3, 3, 0)) * 4;
   let has = id => npc.traits.some(x => x.id === id && !x.frontOf);
   if(d > 0) d *= has("distrust") ? 0.5 : has("trusting") ? 1.5 : 1;
   if(d < 0) d *= has("grudge") ? 1.7 : has("lenience") ? 0.6 : 1.2;
-  if(d > 0) d *= simHabit(sim, "t:" + simNpcKey(name), t);
+  if(d > 0) d *= simHabit(sim, "t:" + simNpcKey(npc.name), t);
   npc.trust = simClamp(npc.trust + d, 0, 100);
   return true;
-}
-
-// ── Unplanned events ──
-function simDrawEvent(sim, hours, t, ctx) {
-  sim.event = "";
-  let low = sim.mood < 28;
-  if(sim.eventAt && t - sim.eventAt < (low ? 8 : 16) * 3600000) return "";
-  let every = {soft: 60, normal: 42, hard: 30}[sim.level] / (low ? 2 : 1);
-  if(simRandom() >= 1 - Math.exp(-hours / every)) return "";
-  let list = SIM_EVENTS.map(e => [e.id, e.weight(sim, ctx || {})]).filter(e => e[1] > 0);
-  let r = simRandom() * list.reduce((n, e) => n + e[1], 0);
-  sim.event = (list.find(e => (r -= e[1]) < 0) || list.at(-1))[0];
-  sim.eventAt = t;
-  return sim.event;
 }
 
 // ── Accepting or fighting a trait that was discovered ──

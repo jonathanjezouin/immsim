@@ -280,7 +280,7 @@ function updateBibleQuickBar() {
     let pages = getBibleQuickPages();
     let anyUnseen = false;
     bibleQuickBarEl.querySelectorAll(".bibleQuickBtn").forEach(btn => {
-      if(!btn.dataset.biblePage) return; // e.g. the Story Drive button is not a bible page
+      if(!btn.dataset.biblePage) return; // e.g. the threads button is not a bible page
       let title = getBiblePageTitle(btn.dataset.biblePage);
       let page = pages.find(p => p.title === title);
       let tab = tabs.find(t => t.title === title);

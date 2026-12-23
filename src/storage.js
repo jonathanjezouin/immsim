@@ -112,7 +112,7 @@ function normalizeStoryData(data) {
     bibleLastReading: normalizeBibleReading(data.bibleLastReading),
     bibleTrackers: normalizeBibleTrackers(data.bibleTrackers),
     trackerSuggestions: normalizeTrackerSuggestions(data.trackerSuggestions),
-    lifeSim: normalizeLifeSim({...(data.lifeSim || {}), on: true, legacy: !!data.lifeSim?.legacy || (!data.lifeSim?.on && !!(migratedBible.text || "").trim())}, false), // always on
+    lifeSim: convertOldStoryDrive(normalizeLifeSim({...(data.lifeSim || {}), on: true, legacy: !!data.lifeSim?.legacy || (!data.lifeSim?.on && !!(migratedBible.text || "").trim())}, false), data.storyDrive), // always on
     whatHappensNext: (data.whatHappensNext ?? ""),
     paragraphLimit,
     backgroundVisual: (data.backgroundVisual ?? ""),
@@ -141,7 +141,6 @@ function normalizeStoryData(data) {
     storyGenreInput: "",
     storySubGenreInput: "",
     storyArcInstruction: (data.storyArcInstruction ?? ""),
-    storyDrive: normalizeStoryDrive(data.storyDrive),
     emDashesComfirmation: (data.emDashesComfirmation ?? ""),
     shortcutButtons: (data.shortcutButtons ?? ""),
     welcomeComplete: data.welcomeComplete,
@@ -216,7 +215,6 @@ function getCurrentStoryDataForStorage() {
     storyGenreInput: "",
     storySubGenreInput: "",
     storyArcInstruction: storyArcInstructionEl.value,
-    storyDrive: window.currentStoryDrive || null,
     bibleCursors: window.currentBibleCursors || {},
     bibleLastReading: window.lastBibleReading || null,
     bibleTrackers: getBibleTrackers(),
@@ -499,9 +497,7 @@ function resetPerStoryEphemeralState() {
   window.lastBiblePageCreation = null;
   window.bibleCursorsBeforeParagraphDelete = null;
   window.bibleStateBeforeParagraphDelete = null;
-  window.currentStoryDrive = null;
   window.storyDriveRevealed = false;
-  window.lastStoryDriveJudgedKey = "";
   window.withheldTrailingNewlines = "";
   window.gotFirstChunk = false;
   window.whatShouldHappenNextInsertionPointText = null;
