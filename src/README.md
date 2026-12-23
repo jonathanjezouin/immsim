@@ -74,6 +74,38 @@ vocabulary in `src/bible-lang.js`, add the
 `<option>`, and extend `getUiLanguage()`/`onUiLanguageSelectChange` (currently
 `fr` vs `en` only).
 
+## v2.8.1 — Error fix: src/ scripts can now see main.pjs names
+
+Reported: the app threw errors on load (`codeDebug is not defined`,
+`kv is not defined`, `storySoFarEl is not defined`, `icon is not defined`, …)
+and the story editor never appeared. Cause: external classic scripts in
+`src/` do **not** get Perchance's inline-script scope proxy, so bare
+`main.pjs` names (`codeDebug`, `kv`, `ai`, `icon`, `roll`, the `*_KEY`
+constants and the prompt lists) are undefined there — they only exist as
+`root.<name>`. The first throw (`codeDebug` inside
+`getStoryTextStyleRules()`) happened while creating the story editor, so
+`storySoFarEl` was never created and every later use failed too.
+
+- **Bridge** (first script in `index.html`, re-run at the top of
+  `src/core.js`): copies the `main.pjs` names listed above from `root`
+  onto `window`, so the existing bare calls throughout `src/` work
+  unchanged. Idempotent and quiet if `root` is not ready yet.
+- **Editor creation is now failure-proof**: a theme/rules error can no
+  longer stop it; a plain textarea is guaranteed as fallback and the
+  placeholder is always replaced.
+- The Tab-to-continue button block guards `.view.scrollDOM` /
+  `.caret.observe` (absent on the textarea fallback).
+- `src/core.js` reads `window.storySoFarEl` in the language gate and the
+  dynamic-text refresh (bare `storySoFarEl?.` still throws when the
+  variable itself does not exist).
+- Fixed the Fate dice button showing the literal text "undefined" on
+  story load (`src/import-export.js`): string concatenation bound tighter
+  than `||`, so an unset `localStorage.dieRoll` was concatenated as the
+  text "undefined" instead of falling back to just the icon.
+- Note: `src/ai.js`, `src/clock.js`, `src/game.js`, `src/prompts.js` and
+  `src/ui.js` are NOT loaded by `index.html` (leftovers from a different
+  app). They are untouched; delete them if you no longer need them.
+
 ## v2.8.0 — Proposals, clothes and objects with effects
 
 - **Proposals**: after its first text, each story is looked at once

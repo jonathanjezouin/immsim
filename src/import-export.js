@@ -70,7 +70,11 @@ function loadChatDataIntoInputAreas(data) {
   window.bibleTrackersDraft = "";
   updateTrackersBadge();
   for(let title of getBibleSectionTitles()) localStorage[getBibleAutoKey(title)] = data["storyBibleAuto_" + title.slice(1, -1)] || "";
-  diceRollBtn.innerHTML = `${icon("dice-d20")}` + localStorage.dieRoll || `${icon("dice-d20")}`;
+  // v2.8.1: was `${icon(...)}` + localStorage.dieRoll || ... — with nothing stored
+  // that evaluated to "<icon>undefined" (string concatenation wins over ||).
+  let savedDieRoll = "";
+  try { savedDieRoll = localStorage.dieRoll || ""; } catch(e) { logIgnoredError(e, "loadChatDataIntoInputAreas"); }
+  diceRollBtn.innerHTML = `${icon("dice-d20")}` + (savedDieRoll ? " " + savedDieRoll : "");
   diceRollBtn.hidden = false; // fate rolls are always on
   
   updateButtonsDisplay();

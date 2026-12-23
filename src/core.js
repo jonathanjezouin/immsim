@@ -1,6 +1,10 @@
 // Language, error reporting and small shared helpers.
 // Plain script loaded by index.html; its functions are global. Prompt texts are in main.pjs.
 
+// v2.8.1: re-run the root→window bridge from index.html (covers the case where
+// window.root was not ready when the first script in index.html ran).
+try { if(window.__bridgePjsGlobals) window.__bridgePjsGlobals(); } catch(e) { console.error(e); }
+
 // ─── UI language (English default, French optional; see src/i18n.js) ───
 // UI chrome is translated, and generated content follows the UI language via
 // dedicated prompts. The Story Bible is fully French in French mode: labels,
@@ -32,7 +36,7 @@ function getUiLanguage() {
 function isCurrentStoryEmptyForUiLanguage() {
   try {
     if((storyOverviewEl?.value || "").trim()) return false;
-    if((storySoFarEl?.value || "").trim()) return false;
+    if((window.storySoFarEl?.value || "").trim()) return false;
     if((whatHappensNextEl?.value || "").trim()) return false;
     if((storyArcInstructionEl?.value || "").trim()) return false;
     if(window.currentStoryDrive) return false;
@@ -50,12 +54,12 @@ function isCurrentStoryEmptyForUiLanguage() {
 function refreshUiLanguageDynamicTexts() {
   try {
     if(typeof generateBtn !== "undefined" && generateBtn && !window.currentlyGenerating) {
-      generateBtn.textContent = (storySoFarEl?.value || "").trim() ? uiT("gen.continueStory") : uiT("gen.newStory");
+      generateBtn.textContent = (window.storySoFarEl?.value || "").trim() ? uiT("gen.continueStory") : uiT("gen.newStory");
     }
   } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { updateOverviewToggleText(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { if(typeof storySoFarEl !== "undefined" && storySoFarEl) storySoFarEl.placeholder = uiT("story.placeholder"); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
-  try { if((storySoFarEl?.value || "").length > 1000) whatHappensNextEl.placeholder = uiT("whn.placeholderLong"); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
+  try { if((window.storySoFarEl?.value || "").length > 1000) whatHappensNextEl.placeholder = uiT("whn.placeholderLong"); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { if(storyArcInstructionEl) storyArcInstructionEl.placeholder = (window.innerWidth < 450 ? uiT("arc.placeholderShort") : uiT("arc.placeholder")); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { updateLifeHud(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }
   try { updateStoryDriveUI(); } catch(e) { logIgnoredError(e, "refreshUiLanguageDynamicTexts"); }

@@ -1,3 +1,29 @@
+<script>
+// v2.8.1: main.pjs names (plugins, prompts, constants) are only reachable as
+// root.<name> from external src/*.js scripts — bare names throw ReferenceError
+// there. Copy them onto window once, before any src script runs, so the existing
+// bare calls in src/ (kv.*, ai(...), icon(...), codeDebug, prompt lists, ...)
+// resolve. Idempotent; also re-called at the top of src/core.js.
+window.__bridgePjsGlobals = function() {
+  var r = window.root;
+  if(!r) return;
+  var names = ["codeDebug","aiDebug","ai","literal","kv","favicon","icon","roll",
+    "STORIES_META_KEY","ACTIVE_STORY_ID_KEY","FOLDERS_META_KEY","APP_CUSTOM_BACKGROUNDS_KEY","APP_NOTEBOOK_KEY",
+    "sharedInstructionPrefix","sharedInstructionPrefixFr",
+    "consequencesOfActionTaskInstruction","consequencesOfActionTaskInstructionFr",
+    "continueWithoutActionTaskInstruction","continueWithoutActionTaskInstructionFr",
+    "whatHappensNextInstruction","whatHappensNextInstructionFr",
+    "summaryPromptInstruction","summaryPromptInstructionFr",
+    "bibleAutoUpdatePrompt","bibleAutoUpdatePromptFr",
+    "styleInstructions","styleInstructionsFr"];
+  for(var i=0;i<names.length;i++) {
+    var n = names[i];
+    if(window[n] !== undefined) continue;
+    try { var v = r[n]; if(v !== undefined) window[n] = v; } catch(e) { /* list not ready yet; core.js retries */ }
+  }
+};
+window.__bridgePjsGlobals();
+</script>
 <script src="src/pftexteditor.bundle.js"></script>
 <script src="src/i18n.js"></script>
 <script src="src/bible-lang.js"></script>
@@ -136,7 +162,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.8.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.8.1</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -510,9 +536,21 @@ if(localStorage.welcomeComplete) {
       <div id="storySoFarEl_placeholder"></div> 
     </div>
     <script>
-      window.storySoFarEl = createTextEditor({
-        textStyleRules: getStoryTextStyleRules(),
-      });
+      // v2.8.1: never let a theme/rules failure stop the editor from being created.
+      let storyTextStyleRules = [];
+      try { storyTextStyleRules = getStoryTextStyleRules(); } catch(e) { console.error(e); }
+      try {
+        window.storySoFarEl = createTextEditor({
+          textStyleRules: storyTextStyleRules,
+        });
+      } catch(e) { console.error(e); }
+      if(!window.storySoFarEl) {
+        let ta = document.createElement("textarea");
+        ta.appendText = function(t) { ta.value += t; };
+        ta.setTextStyleRules = function(rules) {};
+        ta.updateTextStyleRules = ta.setTextStyleRules;
+        window.storySoFarEl = ta;
+      }
       storySoFarEl.id="storySoFarEl";
 
       // back-compat for lack of light-dark() browser support:
@@ -533,7 +571,7 @@ if(localStorage.welcomeComplete) {
       
       storySoFarEl_placeholder.replaceWith(storySoFarEl);
       storySoFarEl.style.cssText = `display:block; padding-bottom:1.5rem; padding-right: 0.5rem; width:100%; max-width:98vw; min-height:400px; max-height:80vh; height:${window.innerHeight*0.3}px; margin-top:1.75rem;`;
-      applyThemeSettings();
+      try { applyThemeSettings(); } catch(e) { console.error(e); }
       
       storySoFarEl.placeholder = (window.__uiT ? window.__uiT("story.placeholder") : "The story will appear here when you click the generate button below. You can edit it as needed.");
       
@@ -981,7 +1019,9 @@ if(typeof continueTextBtn === "undefined") { // <-- just so, while generator is 
   let isTouchScreen = window.matchMedia("(pointer: coarse)").matches;
   if(!isTouchScreen && !localStorage.haveUsedTabToContinueText) btn.querySelector("#continueTextBtnTabLabel").hidden = false;
   
-  storySoFarEl.view.scrollDOM.append(btn);
+  // v2.8.1: textarea fallback editor has no .view — append to its parent instead.
+  if(storySoFarEl.view?.scrollDOM) storySoFarEl.view.scrollDOM.append(btn);
+  else if(storySoFarEl.parentElement) storySoFarEl.parentElement.append(btn);
 }
 
 storySoFarEl.addEventListener('keydown', function(e) {
@@ -997,7 +1037,7 @@ storySoFarEl.addEventListener('keydown', function(e) {
   }
 });
 
-storySoFarEl.caret.observe(function(e) {
+if(storySoFarEl.caret?.observe) { storySoFarEl.caret.observe(function(e) {
   if(storySoFarEl.selectionEnd < storySoFarEl.value.length-100) {
     continueTextBtn.hidden = true;
     return;
@@ -1022,6 +1062,7 @@ storySoFarEl.caret.observe(function(e) {
     continueTextBtn.hidden = true;
   }
 });
+}
 storySoFarEl.addEventListener('blur', () => {
   continueTextBtn.hidden = true;
 });
