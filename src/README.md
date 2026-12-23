@@ -65,6 +65,15 @@ the French prompt had to demand it. Notes on older versions below that say
   update. The cache is gone (it only saved a string join).
 - Tests: `node --test tests/*.test.js` (runs the real `main.pjs` functions).
 
+### Cleanup after v2.5.0 (no behaviour change)
+
+Removed unused functions, globals and commented-out code. Bible pages are listed
+once (`getBibleSectionTitles()`), as are the auto-update checkbox fields
+(`getBibleAutoFields()`), tab switching (`switchNotepadTab()`) and the end of a
+manual/automatic generation (`saveGeneratedBibleTab()`, `finishBibleGeneration()`).
+Kept on purpose although nothing calls them: `runObserver`, `commentChannels`,
+`defaultCommentOptions` (holds the banned users list).
+
 ## v2.4.0 — Core Traits for NPCs (<Cast>)
 
 Requested from v2.3.0: NPCs had no equivalent of the Hero's core `Traits:`

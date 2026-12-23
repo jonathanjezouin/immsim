@@ -84,12 +84,7 @@ async clearAllCurrentStory() =>
     blank.storyWritingStyleCustomInput = storyWritingStyleCustomInputEl.value;
     blank.storyWritingLength = storyWritingLengthEl.value;
     blank.welcomeComplete = localStorage.welcomeComplete || "";
-    blank.storyBibleAuto_Hero = localStorage.storyBibleAutoCheckbox_Hero;
-    blank.storyBibleAuto_Cast = localStorage.storyBibleAutoCheckbox_Cast;
-    blank.storyBibleAuto_Outfit = localStorage.storyBibleAutoCheckbox_Outfit;
-    blank.storyBibleAuto_World = localStorage.storyBibleAutoCheckbox_World;
-    blank.storyBibleAuto_Plot = localStorage.storyBibleAutoCheckbox_Plot;
-    blank.storyBibleAuto_Life = localStorage.storyBibleAutoCheckbox_Life;
+    Object.assign(blank, getBibleAutoFields(t => localStorage[getBibleAutoKey(t)]));
   } catch(e) { console.error(e); }
   loadChatDataIntoInputAreas(blank);
   try { if(typeof storyBeginBtn !== "undefined" && storyBeginBtn) { storyBeginBtn.hidden = false; storyBeginBtn.disabled = false; storyBeginBtn.textContent = uiT("story.begin"); } } catch(e) {}
@@ -124,7 +119,6 @@ async clearAllCurrentStory() =>
 
 // Note: see `responseStyleEl` in the HTML panel for the editor's notes / writing style
 // shortWritingInstruction = [responseStyleEl.value.replace("@@@custom", storyWritingStyleResponseInputEl.value).trim()]
-startWithPrefix = [`# Direct Consequences of NEXT_ACTION ("1 paragraph"):`]
 storyPerspective = [document.getElementById('storyPerspectiveSelectEl').value || "first"]
 bibleOptionalPrompt = ""
 
@@ -269,20 +263,6 @@ rollFateDice() =>
   if(codeDebug) { console.log("fate dice: natural=" + r + (fate && fate.needsRoll ? (" mod=" + fate.modifier + " total=" + fate.total + " vs DC" + fate.dc + " => " + fate.outcome) : " (manual, no active fate)")); }
   return r;
 
-rollDice(dice) =>
-  if(dice && dice !== "1d20") {
-    let r2 = null;
-    try { r2 = roll(dice); } catch(e) { r2 = 1 + Math.floor(Math.random() * 20); }
-    try { localStorage.dieRoll = String(Number(r2)); } catch(e) {}
-    try {
-      if(typeof diceRollBtn !== "undefined" && diceRollBtn) {
-        try { diceRollBtn.innerHTML = `${icon("dice-d20")} ` + localStorage.dieRoll; } catch(e2) { diceRollBtn.textContent = "🎲 " + localStorage.dieRoll; }
-      }
-    } catch(e) {}
-    return r2;
-  }
-  return rollFateDice();
-
 updateFateUIEvaluating(actionText) =>
   try {
     if(typeof diceRollBtn !== "undefined" && diceRollBtn) diceRollBtn.disabled = true;
@@ -355,8 +335,7 @@ updateFateUI(manualRoll) =>
 getFateDifficultyShift() =>
   let v = "";
   try { v = difficultyModeEl?.value || ""; } catch(e) {}
-  let frMode = false;
-  try { frMode = getUiLanguage() === "fr"; } catch(e) {}
+  let frMode = getUiLanguage() === "fr";
   if(v === "hard") return { amount: 3, label: frMode ? "Mode difficile (+3 DC)" : "Hard mode (+3 DC)" };
   if(v === "realistic") return { amount: 1, label: frMode ? "Mode réaliste (+1 DC)" : "Realistic mode (+1 DC)" };
   if(v === "free") return { amount: -4, label: frMode ? "Mode libre (−4 DC)" : "Free-form mode (−4 DC)" };
@@ -371,8 +350,7 @@ buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal) =>
   if(!tail.trim()) tail = "(Story just started.)";
   // v2.2.0 dedicated French judge prompt (JSON keys/format identical; only the
   // instruction prose and the reasons/reason VALUES are French).
-  let frMode = false;
-  try { frMode = getUiLanguage() === "fr"; } catch(e) {}
+  let frMode = getUiLanguage() === "fr";
   if(frMode) {
     if(bible === "(No story bible set.)") bible = "(Aucune bible de l'histoire définie.)";
     if(tail === "(Story just started.)") tail = "(L'histoire vient de commencer.)";
@@ -578,11 +556,6 @@ normalizeStoryDrive(data) =>
 getStoryDrive() =>
   try { return window.currentStoryDrive || null; } catch(e) { return null; }
 
-getCurrentStoryDriveStep() =>
-  let drive = getStoryDrive();
-  if(!drive) return null;
-  return drive.steps[drive.currentIndex] || null;
-
 storyDriveShapeGuidance(shape) =>
   const shapes = {
     adventure: "an adventure/quest: journey, obstacles, discovery, earned triumph",
@@ -635,8 +608,7 @@ buildStoryDriveInstruction(opts) =>
   try { let c = getLifeTabContent(); let v = lifeLineValue(c, "Clock"); if(v) clockLine = v; } catch(e) {}
   // v2.2.0 dedicated French Drive-generation prompt (JSON keys/format identical;
   // goal/shape/step VALUES in French).
-  let frMode = false;
-  try { frMode = getUiLanguage() === "fr"; } catch(e) {}
+  let frMode = getUiLanguage() === "fr";
   if(frMode) {
     let frOverview = "";
     try { frOverview = (storyOverviewEl?.value || "").trim().slice(0, 1200); } catch(e) {}
@@ -1062,14 +1034,8 @@ getExtraInstructionsForConsequencesOfAction() =>
   let text = lines.join("\n").trim();
   return text;
   
-getDynamicNotes() =>
-  return "";
-
 getExtraInstructionsForContinueWithoutTask() =>
   let lines = [];
-  // if(responseStyleEl.value === "@@@custom" && storyWritingStyleCustomInputEl.value.trim()) {
-  //   lines.push("WRITING_STYLE: "+storyWritingStyleCustomInputEl.value);
-  // }
   lines = lines.filter(l => l);
   let text = lines.join("\n").trim();
   return text;  
@@ -1226,7 +1192,6 @@ generationEventHandlers
         topStuffEl.style.display = localStorage.welcomeComplete ? "none" : "";
         updateStoryHeaderVisibility();
         toggleOverviewVisibilityEl.hidden = false;
-        // setInterfaceMode("normal");
       }
     } else {
       if (aiDebug) console.log("generationEventHandlers : isFromStartWith ELSE");
@@ -1294,11 +1259,9 @@ generationEventHandlers
             if (aiDebug) console.log("generationEventHandlers : currentGenerationTextRaw : \n" + window.currentGenerationTextRaw);
             let trimmed = window.currentGenerationTextRaw.slice(0, stopIndex);
             if (aiDebug) console.log("generationEventHandlers : trimmed : \n" + trimmed);
-            // let trimmed = window.currentGenerationTextRaw.slice(0, stopIndex).trimEnd();
             if (aiDebug) console.log("generationEventHandlers : currentGenerationBaseText : \n" + window.currentGenerationBaseText);
             storySoFarEl.value = (window.currentGenerationBaseText || "") + "\n\n" +trimmed;
             // storySoFarEl.value += trimmed;
-            // window.currentGenerationText = trimmed;
             window.withheldTrailingNewlines = "";
             try { window.lastGenerationStreamObj.stop(); } catch(e) {}
           }
@@ -1319,7 +1282,6 @@ generationEventHandlers
         if(storySoFarEl.value !== t) storySoFarEl.value = t;
       }
       window.gotFirstChunk = true;
-      // setInterfaceMode("normal");
     }
     if(storySoFarEl.scrollTop > (storySoFarEl.scrollHeight - storySoFarEl.offsetHeight)-65) { // <-- if the text box is already scrolled near the end of the text
       storySoFarEl.scrollTop = 99999999; // scroll down to bottom of text box as story streams in
@@ -1415,8 +1377,6 @@ FOLDERS_META_KEY = stories_folder_meta_v1
 APP_CUSTOM_MUSIC_KEY = app_custom_music_v1
 APP_CUSTOM_BACKGROUNDS_KEY = app_custom_backgrounds_v1
 APP_NOTEBOOK_KEY = app_notebook_v1
-APP_SHORTCUT_BUTTONS_KEY = app_shortcut_buttons_v1
-
 ensureStoryManager() =>
   if(!window.storyManager) {
     window.storyManager = {
@@ -1532,9 +1492,6 @@ normalizeMusicRepeatMode(val) =>
   return val === "next" ? "next" : "repeat";
 
 normalizeNotebookData(data) =>
-  // if (codeDebug) console.log("normalizeNotebookData");
-  // if (codeDebug) console.log("Data");
-  // if (codeDebug) console.log(data);
   if(!data || typeof data !== "object") data = {};
   let tabs = Array.isArray(data.tabs) ? data.tabs : [];
   tabs = tabs.map((t, i) => {
@@ -1553,14 +1510,7 @@ normalizeNotebookData(data) =>
     let id = `tab_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
     tabs = [{id, title:"Page 1", content:"", lastEditedTime:Date.now(), unseenLines:[], unseenAt:0}];
   }
-  const storyBible = [
-    "<Hero>",
-    "<Cast>",
-    "<Outfit>",
-    "<World>",
-    "<Plot>",
-    "<Life>",
-  ];
+  const storyBible = getBibleSectionTitles();
   // Drop legacy bible tabs from older versions (no migration — old sections were duplicates).
   tabs = tabs.filter(t => !t.title?.startsWith("<") || storyBible.includes(t.title));
   storyBible.forEach(title => {
@@ -1582,9 +1532,6 @@ normalizeNotebookData(data) =>
   });
   let activeTabId = (data.activeTabId ?? tabs[0].id).toString();
   if(!tabs.some(t => t.id === activeTabId)) activeTabId = tabs[0].id;
-  // if (codeDebug) console.log("tabs/activeid");
-  // if (codeDebug) console.log(tabs);
-  // if (codeDebug) console.log(activeTabId);
   return {tabs, activeTabId};
 
 getGlobalParagraphLimitDefault() =>
@@ -1637,12 +1584,7 @@ normalizeStoryData(data) =>
     doNotSendStoryInputEnabled: !!data.doNotSendStoryInputEnabled,
     bibleEnabled: data.bibleEnabled === undefined ? true : !!data.bibleEnabled,
     storyDashesEnabled: false,
-    storyBibleAuto_Hero: !!data.storyBibleAuto_Hero,
-    storyBibleAuto_Cast: !!data.storyBibleAuto_Cast,
-    storyBibleAuto_Outfit: !!data.storyBibleAuto_Outfit,
-    storyBibleAuto_World: !!data.storyBibleAuto_World,
-    storyBibleAuto_Plot: !!data.storyBibleAuto_Plot,
-    storyBibleAuto_Life: !!data.storyBibleAuto_Life,
+    ...getBibleAutoFields(t => !!data["storyBibleAuto_" + t.slice(1, -1)]),
     storyDiceEnabled: true, // fate rolls always on (toggle removed in v1.9.0)
     toggleSendStoryInput: false,
     storyWritingStyleResponseInput: (data.storyWritingStyleResponseInput ?? ""),
@@ -1677,10 +1619,6 @@ setParagraphLimitSelectValue(val) =>
   if(!Number.isFinite(num)) num = 1;
   if(num !== -1) num = Math.max(1, Math.min(5, num));
   if(typeof paragraphLimitSelect !== "undefined") paragraphLimitSelect.value = String(num);
-
-getParagraphLimitForInstruction() =>
-  let limit = getParagraphLimitFromSelect();
-  return limit === -1 ? 4 : limit;
 
 getParagraphStopIndex(text, limit) =>
   if (codeDebug) console.log("getParagraphStopIndex : text");
@@ -1742,7 +1680,6 @@ getCurrentStoryDataForStorage() =>
     storySoFar: storySoFarEl?.value ?? "",
     whatHappensNext: whatHappensNextEl?.value ?? "",
     storyPerspective: storyPerspectiveSelectEl.value,
-    // responseStyle: responseStyleEl.value,
     storyWritingStyleResponseInput: storyWritingStyleResponseInputEl.value,
     storyWritingStyleCustomInput: storyWritingStyleCustomInputEl.value,
     paragraphLimit: getParagraphLimitFromSelect(),
@@ -1759,12 +1696,7 @@ getCurrentStoryDataForStorage() =>
     sharedIntroMessage: window.currentSharedIntroMessage || "",
     doNotSendStoryInputEnabled: false,
     bibleEnabled: window.bibleEnabled !== false,
-    storyBibleAuto_Hero: localStorage.storyBibleAutoCheckbox_Hero,
-    storyBibleAuto_Cast: localStorage.storyBibleAutoCheckbox_Cast,
-    storyBibleAuto_Outfit: localStorage.storyBibleAutoCheckbox_Outfit,
-    storyBibleAuto_World: localStorage.storyBibleAutoCheckbox_World,
-    storyBibleAuto_Plot: localStorage.storyBibleAutoCheckbox_Plot,
-    storyBibleAuto_Life: localStorage.storyBibleAutoCheckbox_Life,
+    ...getBibleAutoFields(t => localStorage[getBibleAutoKey(t)]),
     storyDashesEnabled: false,
     storyDiceEnabled: true,
     toggleSendStoryInput: false,
@@ -1792,35 +1724,6 @@ getSuggestedTitleFromStoryData(data) =>
   // keep it shortish
   if(t.length > 40) t = t.slice(0, 37).trim() + "...";
   return t;
-
-legacyStoryDataExistsInLocalStorage() =>
-  try {
-    return (
-      localStorage.getItem("storyOverview") !== null ||
-      localStorage.getItem("storySoFar") !== null ||
-      localStorage.getItem("whatHappensNext") !== null ||
-      localStorage.getItem("oneParagraphAtATime") !== null
-    );
-  } catch(e) { console.error(e); return false; }
-
-getLegacyStoryDataFromLocalStorage() =>
-  let d = getBlankStoryData();
-  try {
-    d.storyOverview = localStorage.getItem("storyOverview") || "";
-    d.storySoFar = localStorage.getItem("storySoFar") || "";
-    d.whatHappensNext = localStorage.getItem("whatHappensNext") || "";
-    // old version stored "1" or "" (and sometimes the key existed with empty string)
-    d.paragraphLimit = !!localStorage.getItem("oneParagraphAtATime") ? 1 : -1;
-  } catch(e) { console.error(e); }
-  return d;
-
-clearLegacyStoryDataFromLocalStorage() =>
-  try {
-    localStorage.removeItem("storyOverview");
-    localStorage.removeItem("storySoFar");
-    localStorage.removeItem("whatHappensNext");
-    localStorage.removeItem("oneParagraphAtATime");
-  } catch(e) { console.error(e); }
 
 generateNewStoryId() =>
   ensureStoryManager();
@@ -1984,7 +1887,6 @@ async saveCurrentStoryToKvNow() =>
     await kv.stories.set(id, data);
     await kv.storiesMeta.set(STORIES_META_KEY, metaSnapshot);
     await kv.storiesMeta.set(ACTIVE_STORY_ID_KEY, activeId);
-    window.storyStatsDirty = true;
   }).catch(console.error);
 
   return window.storyManager.saveChain;
@@ -2065,7 +1967,6 @@ resetPerStoryEphemeralState() =>
   window.storyTextBeforeLastGeneration_beforeParagraphDelete = null;
   window.bibleCursorsBeforeLastGeneration = null;
   window.bibleCursorsBeforeParagraphDelete = null;
-  window.deletedStorySoFar = null;
   window.currentStoryDrive = null;
   window.storyDriveRevealed = false;
   window.lastStoryDriveJudgedKey = "";
@@ -2139,8 +2040,6 @@ async createNewStory(opts) =>
   }
   
   // persist new story + meta
-  // if (codeDebug) console.log("after set nb");
-  // if (codeDebug) console.log(window.appNotebookData);
   await kv.stories.set(id, data);
   await kv.storiesMeta.set(STORIES_META_KEY, window.storyManager.meta);
   await kv.storiesMeta.set(ACTIVE_STORY_ID_KEY, id);
@@ -2326,40 +2225,6 @@ async initStoriesSystem() =>
   let appNotebook = await kv.storiesMeta.get(APP_NOTEBOOK_KEY);
   window.appNotebookData = normalizeNotebookData(appNotebook);
 
-  // Legacy localStorage -> kv upgrade
-  // if(legacyStoryDataExistsInLocalStorage()) {
-  //   if (codeDebug) console.log("Found legacy data")
-  //   let legacyData = getLegacyStoryDataFromLocalStorage();
-  //   clearLegacyStoryDataFromLocalStorage();
-
-  //   let legacyId = 0;
-  //   if(meta.some(m => m.id === legacyId)) legacyId = generateNewStoryId();
-
-  //   let now = Date.now();
-  //   let title = "Untitled story";
-  //   // if it's effectively empty, still keep but label
-  //   if((legacyData.storyOverview + legacyData.storySoFar + legacyData.whatHappensNext).trim() === "") {
-  //     title = "Untitled story";
-  //   }
-
-  //   meta.unshift({id:legacyId, title, createdTime:now, lastEditTime:now, pinned:false, folderPath:"", autoNameAttempted:false});
-  //   await kv.stories.set(legacyId, normalizeStoryData(legacyData));
-
-  //   // If old autoBackups were keyed by 0 and legacyId changed, migrate them too.
-  //   if(legacyId !== 0) {
-  //     try {
-  //       let backups = await kv.autoBackups.get(0);
-  //       if(Array.isArray(backups) && backups.length > 0) {
-  //         await kv.autoBackups.set(legacyId, backups);
-  //         await kv.autoBackups.delete(0);
-  //       }
-  //     } catch(e) { console.error(e); }
-  //   }
-
-  //   await kv.storiesMeta.set(STORIES_META_KEY, meta);
-  //   await kv.storiesMeta.set(ACTIVE_STORY_ID_KEY, legacyId);
-  // }
-
   // If no stories exist yet, create a first one
   if(meta.length === 0) {
     window.storyManager.hadNoStoriesOnLoad = true;
@@ -2403,44 +2268,6 @@ async initStoriesSystem() =>
   window.storyManager.isLoading = false;
   setTimeout(() => initStoryObserver(), 1000)
 
-getParagraphEndRegex() => return /[.。．！!？?ー":*»’”—–。]$/;
-
-getNumParagraphsToPutInStartWith() =>
-  // The <writing_instructions> are always put at the *end* of the instruction to the AI. We want to bias towards "injecting" those writing instructions at the point in the story *where the user actually wrote them*, so we move (up to) a few paragraphs into the startWith to do that.
-  let marker = window.whatShouldHappenNextInsertionPointText;
-  if(!marker || typeof marker !== "string") return 0;
-  let storyText = (storySoFarEl?.value || "");
-  if(!storyText) return 0;
-  let index = storyText.lastIndexOf(marker);
-  if(index < 0) return 0;
-  let after = storyText.slice(index + marker.length);
-  let nextDoubleNewline = after.indexOf("\n\n");
-  if(nextDoubleNewline < 0) return 0;
-  let remainder = after.slice(nextDoubleNewline + 2);
-  if(!remainder) return 0;
-  let count = remainder.split(/\n{2,}/).map(p => p.trim()).filter(Boolean).length;
-  return Math.min(3, count);
-  
-getStorySoFarForInstruction() =>
-  if (codeDebug) console.log("getStorySoFarForInstruction");
-  let paras = (window.preprocessedStorySoFarText || "").trim().split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
-  const storyEndsCleanly = getParagraphEndRegex().test((window.preprocessedStorySoFarText || "").trim());
-  // If story doesn't end cleanly, always exclude last paragraph (it goes in startWith)
-  // Otherwise, exclude based on numParagraphsToPutInStartWith setting
-  const numToExclude = storyEndsCleanly ? getNumParagraphsToPutInStartWith() : 1;
-  if(numToExclude === 0) return paras.join("\n\n").trim();
-  return paras.slice(0, Math.max(0, paras.length - numToExclude)).join("\n\n").trim();
-  
-getStartWithText() =>
-  if (codeDebug) console.log("getStartWithText");
-  let paras = (storySoFarEl.value || "").trim().split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
-  if(window.continueMode === "inline") return paras.slice(-1).join("\n\n").trim();
-  const storyEndsCleanly = getParagraphEndRegex().test(storySoFarEl.value.trim());
-  if(!storyEndsCleanly) return paras.slice(-1).join("\n\n").trim(); // If story doesn't end cleanly, always include last paragraph so AI can continue mid-sentence
-  let numToPutInStartWith = getNumParagraphsToPutInStartWith();
-  if(numToPutInStartWith === 0) return "\n\n";
-  let startWithText = paras.slice(-numToPutInStartWith).join("\n\n").trim();
-  return startWithText + "\n\n";
 
 getPreprocessedStoryText() =>
   if (codeDebug) console.log("getPreprocessedStoryText");
@@ -2503,7 +2330,6 @@ async continueStory(opts) =>
   
   window.currentlyGenerating = true;
   
-  window.lastGenWasContinueInline = !!opts.continueInline;
   if(!opts.regen) window.lastAutoBibleUpdates = {};
 
   // Check if first story run
@@ -2528,10 +2354,6 @@ async continueStory(opts) =>
   // important for summary stuff, since we need "normalized" paragraphs so that summary replacements/injections work properly:
   antiAntiLayoutJank(() => { storySoFarEl.value = storySoFarEl.value.trim().split(/\n{2,}/).map(p => p.trim()).join("\n\n"); storySoFarEl.scrollTop=storySoFarEl.scrollHeight; })
   
-  // if(!opts.continueInline && storySoFarEl.value !== "" && getParagraphEndRegex().test(storySoFarEl.value.trim())) { // if the story textbox isn't empty and it ends with a fullstop, question mark, quote, etc.
-  //   antiAntiLayoutJank(() => storySoFarEl.value = storySoFarEl.value.trim() + "\n\n"); // then we add a couple of new lines to the end, ready for the next paragraph that's about to be generated
-  // }-
-
   const bibleData = getCombinedStoryBibleText(true);
 
   if (window.bibleEnabled !== false && Array.isArray(bibleData)) {
@@ -2564,12 +2386,6 @@ async continueStory(opts) =>
     }
   }
   storySoFarEl.scrollTop = storySoFarEl.scrollHeight;
-  
-  // function replaceLast(str, pattern, replacement) {
-  //   const index = str.lastIndexOf(pattern);
-  //   if (index === -1) return str;
-  //   return str.slice(0, index) + replacement + str.slice(index + pattern.length);
-  // }
   
   let instructionStoryText = getPreprocessedStoryText();
   if (codeDebug) console.log("continueStory : instructionStoryText:\n" + instructionStoryText);
@@ -3021,6 +2837,18 @@ stripBibleUpdateMarkers(text) =>
 getBibleSectionTitles() =>
   return ["<Hero>", "<Cast>", "<Outfit>", "<World>", "<Plot>", "<Life>"];
 
+getSortedBibleTabs(data) =>
+  const order = getBibleSectionTitles();
+  return (data.tabs || []).filter(t => order.includes(t.title)).sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
+
+// "Auto-update" checkbox of each page: live state in localStorage, saved in each
+// story as storyBibleAuto_Hero, storyBibleAuto_Cast, ...
+getBibleAutoKey(title) =>
+  return "storyBibleAutoCheckbox_" + (title || "").replace(/[<>\s\/]/g, "");
+
+getBibleAutoFields(readFlag) =>
+  return Object.fromEntries(getBibleSectionTitles().map(title => ["storyBibleAuto_" + title.slice(1, -1), readFlag(title)]));
+
 resolveBibleCursor(cursor, text) =>
   text = (text ?? "").toString();
   if(!cursor || typeof cursor !== "object") return 0;
@@ -3330,13 +3158,11 @@ clearBibleViewHighlight() =>
 
 getBibleAutoUpdateCandidates() =>
   let data = getNotebookDataForScope("bible");
-  let order = ["<Hero>", "<Cast>", "<Outfit>", "<World>", "<Plot>", "<Life>"];
   let out = [];
-  for(let title of order) {
+  for(let title of getBibleSectionTitles()) {
     let tab = (data.tabs || []).find(t => t.title === title);
     if(!tab || !(tab.content || "").trim()) continue;
-    let cleanTitle = title.replace(/[<>\s\/]/g, '');
-    if(!localStorage["storyBibleAutoCheckbox_" + cleanTitle]) continue;
+    if(!localStorage[getBibleAutoKey(title)]) continue;
     if(window.generatingBibleSection && window.generatingBibleSection[title]) continue;
     out.push({title, content: (tab.content || "").toString()});
   }
@@ -3458,6 +3284,23 @@ revertLastAutoBibleUpdates() =>
     return reverted;
   } catch(e) { console.error(e); return 0; }
 
+// Shared end of a manual or automatic bible generation.
+saveGeneratedBibleTab(data, tab, content) =>
+  let applied = applyBibleTabContent(tab, content);
+  if(applied.changed) {
+    setNotebookDataForScope("bible", data);
+    requestSaveCurrentStory({debounceMs: 400});
+  }
+  return applied;
+
+finishBibleGeneration(title) =>
+  window.generatingBibleSection[title] = false;
+  window.generatingBibleSectionName = null;
+  window.newEventsForPrompt = null;
+  window.existingSectionContentForPrompt = null;
+  try { updateLifeHud(); } catch(e) {}
+  try { updateBibleQuickBar(); } catch(e) {}
+
 async autoUpdateBibleSection(options) =>
   if (!options || !options.title) return; // Needs to have something to run this.
   if (codeDebug) console.log("autoUpdateBibleSection");
@@ -3505,9 +3348,6 @@ async autoUpdateBibleSection(options) =>
   try { updateBibleQuickBar(); } catch(e) {}
 
   let originalText = tab.content;
-  // let originalPlaceholder = tab.placeholder;
-  // targetTextarea.value = "";
-  // targetTextarea.placeholder = uiT("misc.loadingSec");
 
   window.currentAutoBibleGeneration[options.title] = ai({
     instruction: getBibleAutoUpdatePrompt(),
@@ -3544,10 +3384,8 @@ async autoUpdateBibleSection(options) =>
       let freshTab = freshData.tabs.find(t => t.title === options.title);
       if (freshTab) {
         let beforeContent = (freshTab.content || "").toString();
-        let applied = applyBibleTabContent(freshTab, generatedContent);
+        let applied = saveGeneratedBibleTab(freshData, freshTab, generatedContent);
         if(applied.changed) {
-          setNotebookDataForScope("bible", freshData);
-          requestSaveCurrentStory({debounceMs: 400});
           try {
             if(!window.lastAutoBibleUpdates || typeof window.lastAutoBibleUpdates !== "object") window.lastAutoBibleUpdates = {};
             window.lastAutoBibleUpdates[options.title] = {before: beforeContent, after: (generatedContent || "").toString(), storyId: capturedStoryId, at: Date.now()};
@@ -3566,13 +3404,8 @@ async autoUpdateBibleSection(options) =>
       try { if(typeof storyBibleRegenBtn !== "undefined" && storyBibleRegenBtn) storyBibleRegenBtn.style.display = 'inline-block'; } catch(e) {}
     }
     
-    window.generatingBibleSection[options.title] = false;
     window.currentAutoBibleGeneration[options.title] = null;
-    window.generatingBibleSectionName = null;
-    window.newEventsForPrompt = null;
-    window.existingSectionContentForPrompt = null;
-    try { updateLifeHud(); } catch(e) {}
-    try { updateBibleQuickBar(); } catch(e) {}
+    finishBibleGeneration(options.title);
   }
   
 async generateBibleSection(options) =>
@@ -3663,11 +3496,7 @@ async generateBibleSection(options) =>
       let freshData = getNotebookDataForScope(scope);
       let targetTab = freshData.tabs.find(t => t.id === targetTabId);
       if (targetTab) {
-        let applied = applyBibleTabContent(targetTab, window.notepadEditorEl.value.trim());
-        if(applied.changed) {
-          setNotebookDataForScope(scope, freshData);
-          requestSaveCurrentStory({debounceMs: 400});
-        }
+        saveGeneratedBibleTab(freshData, targetTab, window.notepadEditorEl.value.trim());
       }
       // Successful manual generation consumes the delta (a regeneration
       // reuses the cached delta and must not advance anything).
@@ -3685,13 +3514,8 @@ async generateBibleSection(options) =>
     storyBibleLoader.hidden = true;
     closeNotepadBtn.disabled = false;
     notepadTabsSelectEl.disabled = false;
-    window.generatingBibleSection[bibleSection] = false;
     window.currentBibleGeneration = null;
-    window.generatingBibleSectionName = null;
-    window.newEventsForPrompt = null;
-    window.existingSectionContentForPrompt = null;
-    try { updateLifeHud(); } catch(e) {}
-    try { updateBibleQuickBar(); } catch(e) {}
+    finishBibleGeneration(bibleSection);
   }
 
 loadChatDataIntoInputAreas(data) =>  
@@ -3715,12 +3539,6 @@ loadChatDataIntoInputAreas(data) =>
   whatHappensNextEl.value = data.whatHappensNext || "";  
   storyArcInstructionEl.value = data.storyArcInstruction || "";
   // // RESPONSE STYLE:
-  // let responseStyle = [...responseStyleEl.querySelectorAll("option")][0].value;
-  // if(data.responseStyle) {
-  //   let isValid = [...responseStyleEl.querySelectorAll("option")].filter(el => el.value===data.responseStyle).length > 0;
-  //   if(isValid) responseStyle = data.responseStyle;
-  // }
-  // responseStyleEl.value = responseStyle;  
   storyWritingStyleSelectEl.value = data.storyWritingStyle || "default";
   storyCustomWritingStyleCtn.hidden = data.storyWritingStyle !== "custom";
   storyWritingStyleResponseInputEl.value = data.storyWritingStyleResponseInput || "";
@@ -3763,12 +3581,7 @@ loadChatDataIntoInputAreas(data) =>
   try { if(typeof storyBibleSendToAiCheckBox !== "undefined") storyBibleSendToAiCheckBox.checked = window.bibleEnabled !== false; } catch(e) {}
   try { window.currentStoryDrive = data.storyDrive || null; window.storyDriveRevealed = false; window.lastStoryDriveJudgedKey = ""; } catch(e) {}
   try { window.currentBibleCursors = normalizeBibleCursors(data.bibleCursors || {}, data.storySoFar || ""); } catch(e) { window.currentBibleCursors = {}; }
-  localStorage.storyBibleAutoCheckbox_Hero = data.storyBibleAuto_Hero || "";
-  localStorage.storyBibleAutoCheckbox_Cast = data.storyBibleAuto_Cast || "";
-  localStorage.storyBibleAutoCheckbox_Outfit = data.storyBibleAuto_Outfit || "";
-  localStorage.storyBibleAutoCheckbox_World = data.storyBibleAuto_World || "";
-  localStorage.storyBibleAutoCheckbox_Plot = data.storyBibleAuto_Plot || "";
-  localStorage.storyBibleAutoCheckbox_Life = data.storyBibleAuto_Life || "";
+  for(let title of getBibleSectionTitles()) localStorage[getBibleAutoKey(title)] = data["storyBibleAuto_" + title.slice(1, -1)] || "";
   diceRollBtn.innerHTML = `${icon("dice-d20")}` + localStorage.dieRoll || `${icon("dice-d20")}`;
   diceRollBtn.hidden = false; // fate rolls are always on
   
@@ -3895,8 +3708,6 @@ async loadDataFromUrlHash() =>
       text = await blob.text();
     }
     let data = JSON.parse(text);
-    // if (codeDebug) console.log("Import story from URL Hash");
-    // if (codeDebug) console.log(data);
     if(data.format === "perchance-ai-story-v1") {
       try {
         // Import as new story (safer than overwriting current story in multi-story world)
@@ -3958,19 +3769,13 @@ getCurrentStoryData() =>
     notebook: normalizeNotebookData(window.currentStoryNotebookData),
     appNotebook: normalizeNotebookData(window.appNotebookData),
     sharedIntroMessage: window.currentSharedIntroMessage || "",
-    // responseStyle: responseStyleEl.value,
     storyWritingStyleResponseInput: storyWritingStyleResponseInputEl.value,
     storyWritingStyleCustomInput: storyWritingStyleCustomInputEl.value,
     bibleEnabled: window.bibleEnabled !== false,
     gameMode: "",
     storyNamingConventionSelect: "",
     storyDashesEnabled: false,
-    storyBibleAuto_Hero: localStorage.storyBibleAutoCheckbox_Hero,
-    storyBibleAuto_Cast: localStorage.storyBibleAutoCheckbox_Cast,
-    storyBibleAuto_Outfit: localStorage.storyBibleAutoCheckbox_Outfit,
-    storyBibleAuto_World: localStorage.storyBibleAutoCheckbox_World,
-    storyBibleAuto_Plot: localStorage.storyBibleAutoCheckbox_Plot,
-    storyBibleAuto_Life: localStorage.storyBibleAutoCheckbox_Life,
+    ...getBibleAutoFields(t => localStorage[getBibleAutoKey(t)]),
     storyDiceEnabled: true,
     doNotSendStoryInputEnabled: false,
     toggleSendStoryInput: false,
@@ -3988,14 +3793,6 @@ getCurrentStoryData() =>
     bibleCursors: normalizeBibleCursors(window.currentBibleCursors, storySoFarEl.value.trim()),
     shortcutButtons: JSON.parse(localStorage.shortcutButtons || "[]"),
   };
-  
-downloadBlob(blob, filename) =>
-  let url = URL.createObjectURL(blob);
-  let a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
   
 async ensureCBOR() =>
   if(window.CBOR) return window.CBOR;
@@ -4020,9 +3817,6 @@ openImportModal() =>
 closeImportModal() =>
   if(typeof importModalEl === "undefined") return;
   importModalEl.hidden = true;
-
-async importStoriesFromUser() =>
-  openImportModal();
 
 triggerImportFilePicker() =>
   let input = document.createElement('input');
@@ -4273,8 +4067,6 @@ getNotebookDataForScope(scope) =>
   const allowedScopes = ["bible"];
   scope = (allowedScopes.includes(scope)) ? scope : "bible";
   let data = (scope === "app") ? window.appNotebookData : window.currentStoryNotebookData;
-  // if (codeDebug) console.log("notebook data:");
-  // if (codeDebug) console.log(data);
   return normalizeNotebookData(data);
 
 setNotebookDataForScope(scope, data) =>
@@ -4316,11 +4108,6 @@ saveNotepadEditorToActiveTab() =>
     active.content = window.notepadEditorEl.value || "";
     active.lastEditedTime = Date.now();
   }
-  // if (codeDebug) console.log("Scope: " + scope);
-  // if (codeDebug) console.log("data:");
-  // if (codeDebug) console.log(data);
-  // if (codeDebug) console.log("active:");
-  // if (codeDebug) console.log(active);
   setNotebookDataForScope(scope, data);
   if(typeof notepadPanel !== "undefined" && !notepadPanel.hidden) renderNotepadTabs({skipLoad:true});
   if(scope === "app") requestAppNotebookSaveDebounced({debounceMs:400});
@@ -4334,7 +4121,6 @@ loadNotepadTabContent(tabId) =>
   let data = getNotebookDataForScope(scope);
   let tab = data.tabs.find(t => t.id === tabId) || data.tabs[0];
   if(!tab) return;
-  // const isValidTab = sortedTabs.some(tab => tab.id === data.activeTabId);
   data.activeTabId = tab.id;
   // Opening a bible page acknowledges its pending update: its quick-icon
   // notice clears now; the changed lines stay highlighted for this viewing
@@ -4347,25 +4133,12 @@ loadNotepadTabContent(tabId) =>
   setNotebookDataForScope(scope, data);
   ensureNotepadEditor();
   if(window.notepadEditorEl) {
-    // if (codeDebug) console.log("Tab title: " + tab.title);
     window.notepadLoadingContent = true;
 
-    const storyBiblePlaceholders = [
-      { title: "<Hero>", placeholder: uiT("bible.phHero")},
-      { title: "<Cast>", placeholder: uiT("bible.phCast")},
-      { title: "<Outfit>", placeholder: uiT("bible.phOutfit")},
-      { title: "<World>", placeholder: uiT("bible.phWorld")},
-      { title: "<Plot>", placeholder: uiT("bible.phPlot")},
-      { title: "<Life>", placeholder: uiT("bible.phLife")},
-    ];
-    const match = storyBiblePlaceholders.find(item => item.title === tab.title);
-    // if (codeDebug) console.log("Title Match:");
-    // if (codeDebug) console.log(match);
-    if (match) { notepadEditorEl.placeholder = match.placeholder;} else {notepadEditorEl.placeholder = uiT("bible.notesPh");};
+    let page = getBibleQuickPages().find(p => p.title === tab.title);
+    notepadEditorEl.placeholder = uiT(page ? "bible.ph" + page.page : "bible.notesPh");
     window.notepadEditorEl.value = tab.content || "";
-    storyBibleCheckboxKey = 'storyBibleAutoCheckbox_' + (tab.title || "").replace(/[<>\s\/]/g,'');
-    if (codeDebug) console.log("loadNotepadTabContent : storyBibleCheckboxKey : " + storyBibleCheckboxKey);
-    storyBibleAutoUpdateCheckBox.checked = localStorage[storyBibleCheckboxKey] || "";
+    storyBibleAutoUpdateCheckBox.checked = !!localStorage[getBibleAutoKey(tab.title)];
     storyBibleRegenBtn.hidden = (window.notepadEditorEl.value.trim() === "");
     storyBibleDeleteBtn.hidden = (window.notepadEditorEl.value.trim() === "");
     storyBibleGenerateBtn.hidden = (window.notepadEditorEl.value.trim() !== "");
@@ -4385,62 +4158,28 @@ renderNotepadTabs(opts) =>
   let scope = getNotebookScope();
   let data = setNotebookDataForScope(scope, getNotebookDataForScope(scope));
 
-  const order = [
-    "<Hero>",
-    "<Cast>",
-    "<Outfit>",
-    "<World>",
-    "<Plot>",
-    "<Life>"
-  ];
-  const orderMap = Object.fromEntries(order.map((v, i) => [v, i]));
-  let sortedTabs = (data.tabs || []).filter(tab => scope === "bible" ? tab.title?.startsWith("<") : !tab.title?.startsWith("<")).slice(0).sort((a,b) =>scope === "bible" ? (orderMap[a.title] ?? Infinity) - (orderMap[b.title] ?? Infinity) : (b.lastEditedTime || 0) - (a.lastEditedTime || 0));
+  let sortedTabs = getSortedBibleTabs(data);
   let options = (scope === "bible") ? [] : [`<option value="__add__">➕ 𝗡𝗲𝘄 𝗽𝗮𝗴𝗲</option>`];
   options = options.concat(sortedTabs.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(getBiblePageLabel(t.title))}</option>`));
   notepadTabsSelectEl.innerHTML = options.join("");
   const isValidTab = sortedTabs.some(tab => tab.id === data.activeTabId);
-  // if (codeDebug) console.log("isValidTab: " + isValidTab);
   notepadTabsSelectEl.value = isValidTab ? data.activeTabId : (sortedTabs[0]?.id || "");
   if(!opts.skipLoad) loadNotepadTabContent(isValidTab ? data.activeTabId : (sortedTabs[0]?.id || ""));
 
 setActiveNotepadTab(tabId) =>
-  if (codeDebug) console.log("setActiveNotepadTab");
-  let scope = getNotebookScope();
-  let data = getNotebookDataForScope(scope);
-  // if (codeDebug) console.log(window.notepadEditorEl.value.trim());
-  if(window.notepadEditorEl && !window.notepadLoadingContent) {
-    let active = data.tabs.find(t => t.id === data.activeTabId) || data.tabs[0];
-    if(active) active.content = window.notepadEditorEl.value || "";
-  }
-  let nextTab = data.tabs.find(t => t.id === tabId);
-  if(!nextTab) return;
-  let prevTab = data.tabs.find(t => t.id === data.activeTabId);
-  if(prevTab && prevTab.id !== nextTab.id) { try { clearBibleViewHighlight(); } catch(e) {} }
-  data.activeTabId = nextTab.id;
-  setNotebookDataForScope(scope, data);
-  
-  if(typeof notepadTabsSelectEl !== "undefined") {
-    notepadTabsSelectEl.value = nextTab.id;
-  }
-  storyBibleCheckboxKey = 'storyBibleAutoCheckbox_' + (nextTab.title || "").replace(/[<>\s\/]/g,'');
-  if (codeDebug) console.log("setActiveNotepadTab : storyBibleCheckboxKey : " + storyBibleCheckboxKey);
-  storyBibleAutoUpdateCheckBox.value = localStorage[storyBibleCheckboxKey] || "";
-  loadNotepadTabContent(nextTab.id);
-  if(scope === "app") requestAppNotebookSaveDebounced({debounceMs:400});
-  else requestSaveCurrentStory({debounceMs:400});
-  try { updateBibleQuickBar(); } catch(e) {}
+  return switchNotepadTab(t => t.id === tabId);
 
 setActiveNotepadTabByName(tabName) =>
-  if (codeDebug) console.log("setActiveNotepadTabByName");
+  return switchNotepadTab(t => t.title === tabName);
+
+switchNotepadTab(isWanted) =>
   let scope = getNotebookScope();
   let data = getNotebookDataForScope(scope);
-  // if (codeDebug) console.log("Notebook Data");
-  // if (codeDebug) console.log(data);
   if(window.notepadEditorEl && !window.notepadLoadingContent) {
     let active = data.tabs.find(t => t.id === data.activeTabId) || data.tabs[0];
     if(active) active.content = window.notepadEditorEl.value || "";
   }
-  let nextTab = data.tabs.find(t => t.title === tabName);
+  let nextTab = data.tabs.find(isWanted);
   if(!nextTab) return false;
   let prevTab = data.tabs.find(t => t.id === data.activeTabId);
   if(prevTab && prevTab.id !== nextTab.id) { try { clearBibleViewHighlight(); } catch(e) {} }
@@ -4711,24 +4450,6 @@ onMusicSelectChange(userInitiated) =>
   try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
   updateMusicPlayback(!!userInitiated);
 
-onBackgroundSelectChange(userInitiated) =>
-  window.currentBackgroundVisual = backgroundVisualSelectEl.value || "";
-  requestSaveCurrentStory({debounceMs:300});
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
-  updateBackgroundVisual(!!userInitiated);
-
-toggleHideDefaultMusic(val) =>
-  window.hideDefaultMusic = !!val;
-  requestSaveCurrentStory({debounceMs:300});
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
-  renderMediaSelectOptions();
-
-toggleHideDefaultBackgrounds(val) =>
-  window.hideDefaultBackgrounds = !!val;
-  requestSaveCurrentStory({debounceMs:300});
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
-  renderMediaSelectOptions();
-
 openMediaModal(section) =>
   if(section === "music") openMusicModal();
   else if(section === "background") openBackgroundModal();
@@ -4740,24 +4461,12 @@ openMusicModal() =>
   renderMediaSelectOptions();
   renderCustomMediaLists();
 
-closeMusicModal() =>
-  if(typeof musicModalEl === "undefined") return;
-  musicModalEl.hidden = true;
-
 openBackgroundModal() =>
   if(typeof backgroundModalEl === "undefined") return;
   backgroundModalEl.style.zIndex = "9999999";
   backgroundModalEl.hidden = false;
   renderMediaSelectOptions();
   renderCustomMediaLists();
-
-closeBackgroundModal() =>
-  if(typeof backgroundModalEl === "undefined") return;
-  backgroundModalEl.hidden = true;
-
-closeMediaModal() =>
-  if(typeof musicModalEl !== "undefined") musicModalEl.hidden = true;
-  if(typeof backgroundModalEl !== "undefined") backgroundModalEl.hidden = true;
 
 renderCustomMediaLists() =>
   if(typeof customMusicListEl !== "undefined") {
@@ -4832,23 +4541,6 @@ moveCustomMediaScope(listType, fromScope, index, toScope) =>
   renderMediaSelectOptions();
   renderCustomMediaLists();
 
-addCustomMusic() =>
-  let url = (newMusicUrlEl.value || "").trim();
-  let title = (newMusicTitleEl.value || "").trim();
-  if(!url || !title) {
-    alert(uiT("media.needTitleUrl"));
-    return;
-  }
-  let emoji = "🎵";
-  window.appCustomMusic = window.appCustomMusic || [];
-  window.appCustomMusic.push({url, title, emoji});
-  newMusicUrlEl.value = "";
-  newMusicTitleEl.value = "";
-  requestAppMediaSaveDebounced({debounceMs:300});
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
-  renderMediaSelectOptions();
-  renderCustomMediaLists();
-
 removeCustomMusic(i, scope) =>
   if(!confirm(uiT("media.confirmRemoveMusic"))) return;
   if(scope === "app") {
@@ -4858,23 +4550,6 @@ removeCustomMusic(i, scope) =>
     window.currentCustomMusic.splice(i,1);
     requestSaveCurrentStory({debounceMs:300});
   }
-  try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
-  renderMediaSelectOptions();
-  renderCustomMediaLists();
-
-addCustomBackground() =>
-  let url = (newBackgroundUrlEl.value || "").trim();
-  let title = (newBackgroundTitleEl.value || "").trim();
-  if(!url || !title) {
-    alert(uiT("media.needTitleUrl"));
-    return;
-  }
-  let emoji = "🖼️";
-  window.appCustomBackgrounds = window.appCustomBackgrounds || [];
-  window.appCustomBackgrounds.push({url, title, emoji});
-  newBackgroundUrlEl.value = "";
-  newBackgroundTitleEl.value = "";
-  requestAppMediaSaveDebounced({debounceMs:300});
   try { if(typeof storyDataChangedHandler === "function") storyDataChangedHandler(); } catch(e) {}
   renderMediaSelectOptions();
   renderCustomMediaLists();
@@ -5056,15 +4731,6 @@ getActiveColorScheme() =>
     scheme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? "dark" : "light";
   }
   return normalizeColorScheme(scheme);
-
-setManualColorScheme(scheme) =>
-  scheme = normalizeColorScheme(scheme);
-  localStorage.forceColorScheme = scheme;
-  setColorScheme(scheme);
-  let systemColorScheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? "dark" : "light";
-  if(systemColorScheme === scheme) {
-    localStorage.removeItem("forceColorScheme");
-  }
 
 loadAppThemeSettingsByScheme() =>
   if (codeDebug) console.log("loadAppThemeSettingsByScheme");
@@ -5578,13 +5244,8 @@ injectSummariesAndComputeNextSummariesInBackgroundIfNeeded() =>
 getCombinedStoryBibleText(prompt) =>
   if(window.bibleEnabled === false) return "";
 
-  let scope = "bible";
-  let BibleTabs = getNotebookDataForScope(scope);
-  
   const order = getBibleSectionTitles();
-
-  const orderMap = Object.fromEntries(order.map((v, i) => [v, i]));
-  let sortedTabs = (BibleTabs.tabs || []).filter(tab => scope === "bible" ? tab.title?.startsWith("<") : !tab.title?.startsWith("<")).slice(0).sort((a,b) =>scope === "bible" ? (orderMap[a.title] ?? Infinity) - (orderMap[b.title] ?? Infinity) : (b.lastEditedTime || 0) - (a.lastEditedTime || 0));
+  let sortedTabs = getSortedBibleTabs(getNotebookDataForScope("bible"));
 
   // Map content by title (not position), so missing tabs can't mislabel other sections.
   const contentByTitle = {};
@@ -5615,8 +5276,7 @@ getCombinedStoryBibleText(prompt) =>
     }
   };
 
-  let frMode = false;
-  try { frMode = getUiLanguage() === "fr"; } catch(e) {}
+  let frMode = getUiLanguage() === "fr";
   add(frMode ? "HÉROS" : "HERO", heroInfo);
   add(frMode ? "PERSONNAGES" : "CAST", castInfo);
   add(frMode ? "TENUE" : "OUTFIT", outfitInfo);
@@ -5718,8 +5378,7 @@ tickNeedsValue(value, elapsedH, sleeping) =>
 applyLifeClockTick(data, fromDate, toDate, sleeping) =>
   let notes = [];
   // v2.2.0: notes are injected into story/bible prompts — French when UI is French.
-  let _frTick = false;
-  try { _frTick = getUiLanguage() === "fr"; } catch(e) {}
+  let _frTick = getUiLanguage() === "fr";
   let changedTitles = [];
   let elapsedH = Math.max(0, (toDate.getTime() - fromDate.getTime()) / 3600000);
   let elapsedTxt = String(Math.round(elapsedH * 10) / 10);
@@ -5795,8 +5454,7 @@ bibleTimeTickInstruction() =>
   try {
     let section = window.generatingBibleSectionName || "";
     if(section !== "<Hero>" && section !== "<Life>" && section !== "<Outfit>") return "";
-    let frMode = false;
-    try { frMode = getUiLanguage() === "fr"; } catch(e) {}
+    let frMode = getUiLanguage() === "fr";
     let lines = [];
     lines.push(frMode ? "TEMPS QUI PASSE (l'horloge de <Vie> pilote cette section — garde les pages séparées, une seule maison par fait) :" : "TIME TICK (the <Life> clock drives this section — keep the tabs separated, one home per fact):");
     let parsed = null;
@@ -6080,8 +5738,7 @@ getNpcTraitsPrompt() =>
     if(window.bibleEnabled === false) return "";
     let entries = parseCastTraits(getCastTabContent());
     if(!entries.length) return "";
-    let frMode = false;
-    try { frMode = getUiLanguage() === "fr"; } catch(e) {}
+    let frMode = getUiLanguage() === "fr";
     let lines = [];
     lines.push(frMode ? "# TRAITS DES PNJ (depuis <Personnages> — joue-les silencieusement par le comportement, les paroles et les choix ; n'annonce jamais les traits comme des étiquettes ou un diagnostic) :" : "# NPC TRAITS (from <Cast> — play them silently through behaviour, word choice and choices; never announce traits as labels or a diagnosis):");
     for(let e of entries) lines.push(`- ${e.name ? literal(e.name) + ": " : ""}${literal(e.traits)}`);
@@ -6095,8 +5752,7 @@ bibleBecomingInstruction() =>
   try {
     let section = window.generatingBibleSectionName || "";
     if(section !== "<Hero>" && section !== "<Cast>" && section !== "<World>" && section !== "<Life>" && section !== "<Outfit>" && section !== "<Plot>") return "";
-    let frMode = false;
-    try { frMode = getUiLanguage() === "fr"; } catch(e) {}
+    let frMode = getUiLanguage() === "fr";
     let lines = [];
     lines.push(frMode ? "RÈGLES DEVENIR / GROUPES / TRAITS PNJ (changement d'identité — héros uniquement ; garde les pages séparées) :" : "BECOMING / GROUPS / NPC TRAITS RULES (identity change — hero only; keep the pages separated):");
     if(section === "<Hero>") {
@@ -6299,8 +5955,7 @@ getBibleAutoUpdatePrompt() =>
 bibleSectionFormat(section) =>
   if (codeDebug) console.log("bibleSectionFormat");
   let lines = [];
-  let frMode = false;
-  try { frMode = getUiLanguage() === "fr"; } catch(e) {}
+  let frMode = getUiLanguage() === "fr";
   if(frMode) {
     const formats = {
       "<Hero>": [
