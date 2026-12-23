@@ -37,13 +37,30 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `sim-wardrobe.js` | life simulation: starting wardrobe, places where things are stored |
 | `sim-free.js` | life simulation: scene, availability of body and mind, impossible actions |
 | `sim-story.js` | life simulation: bible pages, readings, prompts, verdict before an action |
-| `sim-cards.js` | life simulation: mood bar, Hero / Cast / Life / World cards, needs form |
+| `sim-carry.js` | life simulation: what the hero has on them, in hand, pocket or bag |
+| `sim-cards.js` | life simulation: bar under the story, Mind / Cast / Life / World cards, needs form |
 | `import-export.js` | loading a story, import, export, shared links |
 | `media-theme.js` | backgrounds, colours, settings window |
 
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.17.0 — Mind and body
+
+- The Hero page is shown as **Mind** and the Outfit page as **Body**. The stored titles stay `<Hero>` and
+  `<Outfit>`. Mind: mood, availability, willpower, traits, aspirations, skills, projects. Body: position,
+  needs, build and marks, clothes, objects on the hero, stored objects. Both begin with `getSimIdentity()`:
+  name, age, place, status, also when the page was written without a "Name:" line.
+- Availability stays computed (`getSimFree`) and apart from mood; only the display joins them. The bar
+  under the story has Mind, Body and the needs.
+- **Inventory moved from the Hero page to the Outfit page.** Older stories are NOT converted: an
+  Inventory left on the Hero page is plain text there, its objects no longer count as owned.
+- **Where things are** (`src/sim-carry.js`): the place is written between brackets at the end of the line,
+  "(hand)", "(coat pocket)", "(backpack)", "(belt)". `getSimCarried()` finds a plausible one when it is missing or
+  impossible, without writing it. Pockets take bulk 0 only, bags all but bulk 3. What is in hand
+  comes from `sim.scene`. `moveSimBagContents()` moves the content with a bag put down or taken back.
+  Searching a bag in a hurry: -2 on the dice (`dig`). Garments have `pockets` (guessed from the name).
 
 ## v2.16.0 — A world that wants something
 

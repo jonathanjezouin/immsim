@@ -77,7 +77,7 @@ function applyBibleItemMove(pages, byId, move, passage) {
   if(!from.tracker.on) return "paused";
   if(!isQuoteInPassage(move.quote, passage)) return "quote";
 
-  let target = null, title = null, isStored = t => t?.base && t.name === "Stored";
+  let target = null, title = null, isStored = t => t?.base && t.name === "Stored", hasPlace = t => isStored(t) || (t?.base && t.name === "Inventory");
   if((move.to ?? "").toString().trim()) {
     target = find(move.to);
     if(!target || target.rec.deleted || target.rec === hit.rec) return "unknown destination";
@@ -85,8 +85,8 @@ function applyBibleItemMove(pages, byId, move, passage) {
     if(to.tracker?.type !== "item") return "unknown destination";
     if(!to.tracker.on) return "paused";
     if(to.tracker === from.tracker) {
-      // Stored elsewhere: only the place changes.
-      if(!isStored(to.tracker) || !from.item || !(move.place || "").trim()) return "already there";
+      // Stored elsewhere, or from a pocket to a bag: only the place changes.
+      if(!hasPlace(to.tracker) || !from.item || !(move.place || "").trim()) return "already there";
       hit.rec.text = setSimPlace(hit.rec.text, move.place);
       return "";
     }
@@ -106,9 +106,9 @@ function applyBibleItemMove(pages, byId, move, passage) {
   let block = recs.splice(start, end - start).filter(r => !r.deleted);
   if(!title) { for(let r of block) r.deleted = true; return ""; }
 
-  // "(bedroom closet)" is only true of a stored object.
+  // "(bedroom closet)" or "(coat pocket)" is no longer true once the object has moved.
   let into = findBibleTracker(target.title, splitBibleLine(title.text).label);
-  if(isStored(into) || isStored(from.tracker)) block[0].text = setSimPlace(block[0].text, isStored(into) ? move.place : "");
+  if(hasPlace(into) || hasPlace(from.tracker)) block[0].text = setSimPlace(block[0].text, hasPlace(into) ? move.place : "");
   let dest = pages[target.title];
   openBibleTitle(dest, title);
   let at = dest.indexOf(title) + 1, indent = bibleIndent(title.text) + 2;

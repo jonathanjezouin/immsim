@@ -1,10 +1,10 @@
 const test = require("node:test"), assert = require("node:assert");
 const { start, LIFE, HERO, CAST } = require("./bible-app.js");
 const OUTFIT = "Tenue portée :\n  Robe : propre\n  État : propre\n  Rangé :\n    Cape de brume : au coffre ; Discrétion +2\n    Bottes : boueuses";
-const J = JSON.stringify;
+const J = JSON.stringify, BAG = "\n  Inventaire :\n    couteau";
 
 test("objects: found with their place and effects, whatever the way they are written", () => {
-  const app = start({ tabs: { "<Outfit>": OUTFIT, "<Hero>": HERO.replace("couteau", "Dague ancienne : Combat +9 ; rouillée") }, story: "" });
+  const app = start({ tabs: { "<Outfit>": OUTFIT + "\n  Inventaire :\n    Dague ancienne : Combat +9 ; rouillée", "<Hero>": HERO }, story: "" });
   assert.equal(J(app.getBibleItems().map(i => [i.name, i.place, i.effects.map(e => e.name + e.value).join()])), J([["Robe", "worn", ""], ["Cape de brume", "stored", "Discrétion2"], ["Bottes", "stored", ""], ["Dague ancienne", "carried", "Combat5"]]));
   const old = start({ tabs: { "<Outfit>": "Tenue portée : jean noir ; veste (tachée)\n  État : froissé\n  Rangé : aucun" }, story: "" });
   assert.equal(J(old.getBibleItems().map(i => i.name)), J(["jean noir", "veste"]));
@@ -12,18 +12,17 @@ test("objects: found with their place and effects, whatever the way they are wri
 });
 
 test("put on, take off, lose, find: the object keeps what is written about it", async () => {
-  const app = start({ tabs: { "<Outfit>": OUTFIT, "<Hero>": HERO }, story: "Maya range sa robe, enfile la cape de brume, jette les bottes et trouve un anneau.", answers: [{
+  const app = start({ tabs: { "<Outfit>": OUTFIT + BAG, "<Hero>": HERO }, story: "Maya range sa robe, enfile la cape de brume, jette les bottes et trouve un anneau.", answers: [{
     time: { minutes: 0 },
     moves: [{ id: "O5", to: "O1", quote: "enfile la cape de brume" }, { id: "O2", to: "O4", quote: "range sa robe" }, { id: "O6", to: "", quote: "jette les bottes" },
-      { id: "O3", to: "O4", quote: "range sa robe" }, { id: "H4", to: "H2", quote: "range sa robe" }, { id: "H4", to: "", quote: "perd son couteau" }],
-    adds: [{ page: "Hero", after: "H3", text: "Anneau : terni ; Magie +3", quote: "trouve un anneau" }],
+      { id: "O3", to: "O4", quote: "range sa robe" }, { id: "O8", to: "O3", quote: "range sa robe" }, { id: "O8", to: "", quote: "perd son couteau" }],
+    adds: [{ page: "Outfit", after: "O7", text: "Anneau : terni ; Magie +3", quote: "trouve un anneau" }],
   }] });
   await app.turn("");
-  assert.equal(app.page("<Outfit>"), "Tenue portée :\n  Cape de brume : au coffre ; Discrétion +2\n  État : propre\n  Rangé :\n    Robe : propre");
-  assert.equal(app.page("<Hero>"), HERO.replace("  Inventaire :\n", "  Inventaire :\n    Anneau : terni\n"), "no numeric bonus unless allowed");
+  assert.equal(app.page("<Outfit>"), "Tenue portée :\n  Cape de brume : au coffre ; Discrétion +2\n  État : propre\n  Rangé :\n    Robe : propre\n  Inventaire :\n    Anneau : terni\n    couteau", "no numeric bonus unless allowed");
   assert.match(app.prompts[0], /"moves"/);
   app.undoLastBibleReading();
-  assert.equal(app.page("<Outfit>"), OUTFIT);
+  assert.equal(app.page("<Outfit>"), OUTFIT + BAG);
 });
 
 test("an older one-line outfit opens into a list", async () => {
@@ -95,5 +94,5 @@ test("a list of objects: title alone, start on the lines below, one per person",
   assert.equal(app.page("<Hero>"), HERO + "\n  Équipement :\n    Épée : Combat +1\n    Bouclier");
   assert.equal(app.page("<Cast>"), CAST + "\n  Objets :");
   assert.match(app.bibleSectionFormat("<Hero>"), /Équipement : \(.*Discrétion \+2/);
-  assert.equal(app.getBibleItems().length, 3);
+  assert.equal(app.getBibleItems().length, 2);
 });

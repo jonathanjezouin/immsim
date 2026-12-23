@@ -296,7 +296,7 @@ function renderSimBody(sim, now, minor) {
   let level = (list, v) => simOptions(list.map((b, i) => [i, simT(b[1], b[2])]), Math.max(0, simBandOf(list, v)));
   let marks = getSimMarks(sim, now);
   let zones = s && !s.plain && !minor ? `<div class="simNote">${s.zones.map(z => `${simT(z.fr, z.en)} : ${getSimZoneWord(z)}`).join(" · ")}</div>` : "";
-  return `<section><h4>${simT("Corps", "Body")}</h4>
+  return `<section><h4>${simT("Silhouette et apparence", "Build and appearance")}</h4>
     ${s ? `<div class="simLine"><b>${formatSimHeight(s.height)}, ${formatSimWeight(s.weight)}</b></div>${s.plain ? "" : `<div class="simLine"><span>${simT("Corpulence", "Build")}</span> ${getSimBuildWord(s)}</div>`}<div class="simLine"><span>${simT("Musculature", "Muscles")}</span> ${simBandWord(SIM_MUSCLE, s.muscle)}</div><div class="simLine"><span>${simT("Endurance", "Endurance")}</span> ${simBandWord(SIM_ENDURANCE, s.endurance)}</div>${zones}`
       : `<div class="simNote">${simT("Sera estimé d'après l'histoire, ou écris-le ici.", "Will be estimated from the story, or write it here.")}</div>`}
     <details><summary>${simT("Modifier", "Edit")}</summary><div class="simForm">

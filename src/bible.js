@@ -500,7 +500,6 @@ function bibleSectionBaseFormat(section) {
         "  Évolution : (uniquement si la présentation/l'histoire établit un changement, sinon omettre la ligne : direction dans les mots du héros ; étape curieux/essaie en secret/intermittent/à moitié assumé/public/intégré/en partance/abandonné ; privé ou public, connu de qui ; compétence par ex. débutant complet/s'entraîne seul/présentation en avance sur le goût ou la compétence)",
         "  Attirance / freins : (uniquement avec Évolution : attirance — curiosité, envie, fascination, ennui, envie d'être vu autrement ; freins — honte d'être vu en train d'essayer ou d'être mauvais, peur des moqueries ou du rejet, trahir l'ancien groupe/la famille/la foi/le travail, barrières du groupe, coût en temps/argent/corps ; peuvent s'accumuler jusqu'à ce que le héros hésite, évite, rechute ou abandonne)",
         "  Goûts : (uniquement si les goûts évoluent : maintenant ; s'éloigne de ; curieux de ; aime encore en privé — les anciens goûts et loyautés laissent des traces)",
-        "  Inventaire : (utiles à l'intrigue uniquement)",
         "  Lieu : (1 ligne, lieu uniquement — date, heure et météo vivent dans <Vie>)",
         "  Besoins : (besoins du corps uniquement, séparés par des points-virgules : Énergie ; Satiété ; Hygiène — en % si déjà numériques (garder les %), sinon mots simples comme fatigué, affamé ; baissent avec le temps, restaurés seulement par le sommeil, la nourriture ou la toilette montrés dans l'histoire)",
         "  Statut : (conditions temporaires uniquement, chacune avec sa fin, par ex. Ivre (jusqu'au mercredi 3 juin 2026, 20:00) ; Cheville foulée (jusqu'au samedi 6 juin 2026, 09:00) — ou aucun)",
@@ -516,7 +515,8 @@ function bibleSectionBaseFormat(section) {
       "<Outfit>": [
         "Tenue portée : (les vêtements et accessoires portés, description simple)",
         "  État : (1 ligne, en ce moment, par ex. propre / froissé / mouillé / manche déchirée — s'aggrave avec le port prolongé, le voyage et la météo ; ne s'améliore que quand un lavage, un changement ou une réparation est montré)",
-        "  Rangé : (vêtements non portés, avec l'endroit où ils sont)",
+        "  Inventaire : (ce que le héros a sur lui, hors vêtements portés, avec sa place entre parenthèses : main, poche du manteau, sac à dos…)",
+        "  Rangé : (vêtements et objets laissés ailleurs, avec l'endroit où ils sont)",
       ],
       "<World>": [
         "Lieu : (Nom — ambiance + note en 1 ligne)",
@@ -546,7 +546,6 @@ function bibleSectionBaseFormat(section) {
       ## Becoming: (only if overview/story establishes a change, else omit: direction in hero's own words; stage curious/secretly trying/intermittent/half-claimed/public/integrated/leaving/given up; private or public, known to whom; competence e.g. complete beginner/practising alone/presentation ahead of taste or skill)
       ## Pull / friction: (only with Becoming: pull — curiosity, envy, attraction, boredom, wanting to be seen differently; friction — shame at being seen trying or being bad at it, fear of mockery/rejection, betraying old group/family/faith/work, gatekeeping, cost in time/money/body; can accumulate until hero hesitates, avoids, relapses or gives up)
       ## Tastes: (only if tastes are shifting: now; drifting from; curious about; still likes privately — former tastes/loyalties remain as residue)
-      ## Inventory: (plot-relevant only)
       ## Where: (1 line, place only — date/time/weather live in <Life>)
       ## Needs: (body needs only, semicolon list: Energy / Food / Hygiene — as % if already numeric (keep %), else plain words like tired, hungry; decays as the clock passes, restored only by shown sleep, eating or washing)
       ## Status: (temporary conditions only, each with an end tied to the clock, e.g. Drunk (until Tue 3 Jun 2026, 20:00); Sprained ankle (until Fri 6 Jun 2026, 09:00) — or none)
@@ -568,7 +567,8 @@ function bibleSectionBaseFormat(section) {
     lines.push(
   `# Wearing now: (clothes and accessories worn, plain description)
   ## Condition: (1 line snapshot as of now, e.g. clean / rumpled / wet / torn sleeve — worsens with long wear, travel and weather; resets only when washing, changing or repair is shown)
-  ## Stored: (clothes not worn, with where they are)`
+  ## Inventory: (what the hero has on them, apart from clothes worn, with its place between brackets: hand, coat pocket, backpack…)
+  ## Stored: (clothes and objects left elsewhere, with where they are)`
     );
   }
   // <World> (places + factions/rules)

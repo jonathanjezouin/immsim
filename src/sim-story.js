@@ -253,7 +253,7 @@ async function ensureSimPages(storyText, isStale, extra) {
       catch(e) { logIgnoredError(e, "ensureSimPages"); return {stopped: "error"}; }
     }));
     if(isStale() || replies.some(r => r.stopped === "user")) return null;
-    writing.forEach((job, i) => { job.result = localizeBibleText(replies[i].text || "").trim(); });
+    writing.forEach((job, i) => { job.result = localizeBibleText((replies[i].text || "").replace(/\*\*/g, "")).trim(); });
   } finally { setBibleReadingBusy(writing.map(j => j.title), false); }
   let write = ({title, created, result, rows}) => {
     syncOpenBiblePage();
@@ -312,6 +312,12 @@ function addSimCreatedPage(data, title) {
     let skills = readSimSkillsLine(lifeLineValue(tab.content, "Skills")).filter(s => s.band >= 0).slice(0, 5);
     let size = readSimBodyLine(lifeLineValue(tab.content, "Body")), marks = lifeLineValue(tab.content, "Marks");
     let lines = tab.content.split("\n").filter(l => !isSimOwnedLine(title, l));
+    // The name must have its line, else nothing could fill it later.
+    if(!lines.some(l => canonicalBibleLabel(splitBibleLine(l).label) === "Name")) {
+      let i = lines.findIndex(l => l.trim()), bare = i >= 0 ? splitBibleLine(lines[i]) : {}, isName = !bare.label && bare.value && bare.value.length <= 60;
+      if(!isName && i >= 0) lines[i] = "  " + lines[i].trim();
+      lines.splice(Math.max(0, i), isName ? 1 : 0, simT("Nom : ", "Name: ") + (isName ? bare.value : simT("Inconnu", "Unknown")));
+    }
     if(size.height && size.weight) setSimBlockLine(lines, 0, lines.length, "Body", `${formatSimHeight(size.height)}, ${formatSimWeight(size.weight)}`);
     if(readSimMarksLine(marks).length) setSimBlockLine(lines, 0, lines.length, "Marks", marks);
     if(skills.length) setSimBlockLine(lines, 0, lines.length, "Skills", skills.map(s => `${s.name} (${simSkillWord(s.band)})`).join(" ; "));
@@ -487,6 +493,7 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     applySimMarks(sim, list(a.marks), t);
     if(a.scene) sim.scene = normalizeSimScene({...a.scene, near: a.scene.near ?? a.near});
     applySimSheets(sim, a.sheets, data);
+    moveSimBagContents(sim, data, time.trades?.bags);
     applySimLooks(sim, data, time.minutes - time.asleep, t);
     sim.denied = (time.trades?.names || []).slice(0, 5);
     for(let s of list(a.struggles)) { let to = sim.struggles.find(x => x.from === s.id)?.to; let step = simStruggleStep(sim, s.id, Number(s.dir) || 0, t);

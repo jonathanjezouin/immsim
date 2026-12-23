@@ -55,8 +55,9 @@ function getSimFreeFateRule(data) {
   let sim = getLifeSim(), money = getSimMoney(data), f = getSimFree(sim, data, getSimNow(data));
   let far = getSimFarItems(sim, data).slice(0, 36).map(i => sanitizeFateText(i.name, 50)).join(", ");
   let state = [getSimBodyFreeWord(f), ...f.body.why].map(x => sanitizeFateText(x, 60)).join(", ");
-  return simT(` CORPS : le héros est ${simWord(SIM_POSTURES, f.scene.posture)}, ${state}. Ajoute ce que l'action exige : "hands" mains libres nécessaires (0, 1 ou 2 ; 0 s'il se sert de ce qu'il tient déjà, ou s'il commence par poser ce qu'il tient ou par se libérer), "move" (0 sur place, 1 marcher, 2 courir, grimper, se battre), "force" (true si elle demande de la force), "mind" (true si elle demande de la concentration), "cost" (somme à payer tout de suite, sinon 0), "missing" (objet indispensable et notable que le héros ne possède pas et ne trouverait pas ici, sinon "").${far ? ` Restés ailleurs, donc à écrire dans "missing" (nom exact) si l'action s'en sert ici, sauf si elle consiste d'abord à aller les chercher : ${far}.` : ""} Ne compte rien de cela, ni l'allure, dans modifier.${money ? ` Argent : ${money.amount} ${money.unit}.` : ""}`,
-    ` BODY: the hero is ${simWord(SIM_POSTURES, f.scene.posture)}, ${state}. Add what the action requires: "hands" free hands needed (0, 1 or 2; 0 if they use what they already hold, or first put down what they hold or free themselves), "move" (0 on the spot, 1 walk, 2 run, climb, fight), "force" (true if it needs strength), "mind" (true if it needs concentration), "cost" (sum to pay at once, else 0), "missing" (indispensable, notable object the hero does not own and would not find here, else "").${far ? ` Left elsewhere, so to be written in "missing" (exact name) if the action uses them here, unless it first goes to fetch them: ${far}.` : ""} Count none of this, nor looks, in modifier.${money ? ` Money: ${money.amount} ${money.unit}.` : ""}`);
+  let deep = getSimCarried(sim, data).filter(i => i.where === "bag").slice(0, 20).map(i => sanitizeFateText(i.name, 50)).join(", ");
+  return simT(` CORPS : le héros est ${simWord(SIM_POSTURES, f.scene.posture)}, ${state}. Ajoute ce que l'action exige : "hands" mains libres nécessaires (0, 1 ou 2 ; 0 s'il se sert de ce qu'il tient déjà, ou s'il commence par poser ce qu'il tient ou par se libérer), "move" (0 sur place, 1 marcher, 2 courir, grimper, se battre), "force" (true si elle demande de la force), "mind" (true si elle demande de la concentration), "cost" (somme à payer tout de suite, sinon 0), "missing" (objet indispensable et notable que le héros ne possède pas et ne trouverait pas ici, sinon "").${far ? ` Restés ailleurs, donc à écrire dans "missing" (nom exact) si l'action s'en sert ici, sauf si elle consiste d'abord à aller les chercher : ${far}.` : ""} ${deep ? ` Au fond d'un sac : ${deep}. Ajoute "dig" : true si l'action exige d'en sortir un alors que chaque seconde compte.` : ""} Ne compte rien de cela, ni l'allure, dans modifier.${money ? ` Argent : ${money.amount} ${money.unit}.` : ""}`,
+    ` BODY: the hero is ${simWord(SIM_POSTURES, f.scene.posture)}, ${state}. Add what the action requires: "hands" free hands needed (0, 1 or 2; 0 if they use what they already hold, or first put down what they hold or free themselves), "move" (0 on the spot, 1 walk, 2 run, climb, fight), "force" (true if it needs strength), "mind" (true if it needs concentration), "cost" (sum to pay at once, else 0), "missing" (indispensable, notable object the hero does not own and would not find here, else "").${far ? ` Left elsewhere, so to be written in "missing" (exact name) if the action uses them here, unless it first goes to fetch them: ${far}.` : ""} ${deep ? ` Inside a bag: ${deep}. Add "dig": true if the action requires taking one out while every second counts.` : ""} Count none of this, nor looks, in modifier.${money ? ` Money: ${money.amount} ${money.unit}.` : ""}`);
 }
 
 // {blocked: reason or "", bonus, reasons}
@@ -80,6 +81,7 @@ function getSimFreeVerdict(sim, judged, data, t) {
     if(f.shape && !f.shape.plain && (f.shape.bmi < 16.5 || f.shape.fatness > 2.4)) add(-1, simT("corpulence", "build"));
   }
   if(yes(j.force) && f.shape) add(level(f.shape.muscle), simT("musculature", "muscles"));
+  if(yes(j.dig) && getSimCarried(sim, data).some(i => i.where === "bag")) add(-2, simT("fouiller dans ton sac", "searching your bag"));
   if(move || hands || yes(j.force)) add(-s.pain, simT("douleur", "pain"));
   if(move || hands || yes(j.mind)) add(-s.drunk, simT("ivresse", "drunkenness"));
   if(yes(j.mind)) { let v = f.mind.v; if(v < 50) add(v < 25 ? -2 : -1, simT("esprit préoccupé", "preoccupied mind")); else if(v >= 90) add(1, simT("esprit clair", "clear mind")); }
@@ -102,7 +104,18 @@ function getSimFreePrompt() {
 }
 
 // ── On screen ──
-function renderSimFree(sim, data, t) {
-  let f = getSimFree(sim, data, t), why = l => l.length ? escapeHtml(l.slice(0, 4).join(" · ")) : simT("Rien ne gêne.", "Nothing in the way.");
-  return `<section><h4>${simT("Disponibilité", "Availability")}</h4>${renderSimGauge(simT("Esprit", "Mind"), f.mind.v, getSimMindFreeWord(f), why(f.mind.why), 25, 50)}${renderSimGauge(simT("Corps", "Body"), f.body.v, getSimBodyFreeWord(f), `${escapeHtml(simWord(SIM_POSTURES, f.scene.posture))}. ${why(f.body.why)}`, 25, 50)}</section>`;
+function setSimPosture(id) {
+  let sim = getLifeSim();
+  if(!sim.scene) return;
+  sim.scene.posture = simOneOf(id, SIM_POSTURES.map(p => p[0]), "standing");
+  requestSaveCurrentStory({debounceMs: 400});
+  renderSimUi();
+}
+function getSimWhyFree(list) { return list.length ? escapeHtml(list.slice(0, 5).join(" · ")) : simT("Rien ne gêne.", "Nothing in the way."); }
+function renderSimPosition(sim, data, t) {
+  let title = `<h4>${simT("Position", "Position")}</h4>`;
+  if(!sim.scene) return `<section>${title}<div class="simNote">${simT("Connue après le prochain passage de l'histoire.", "Known after the next passage of the story.")}</div></section>`;
+  let f = getSimFree(sim, data, t), s = f.scene, bound = simWord(SIM_BONDS_NOW, s.bound);
+  return `<section>${title}<label class="simField"><span>${simT("Le corps est", "The body is")}</span><span><select onchange="setSimPosture(this.value)">${simOptions(SIM_POSTURES.map(p => [p[0], simT(p[1], p[2])]), s.posture)}</select></span></label>
+    ${bound ? `<div class="simLine isLate">${escapeHtml(bound)}</div>` : ""}${renderSimGauge(simT("Disponible", "Available"), f.body.v, getSimBodyFreeWord(f), getSimWhyFree(f.body.why), 25, 50)}</section>`;
 }

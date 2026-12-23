@@ -38,7 +38,7 @@ function normalizeSimThing(d) {
   return {
     key: normalizeForMatch(d.key || d.name).slice(0, 60), kind, zones: ids(d.zones, SIM_ZONES.map(z => z[0])), fit: simOneOf(d.fit, ["loose", "fitted", "tight"], "fitted"),
     registers: ids(d.registers, SIM_REGISTERS.map(r => r.id)), warmth: num(d.warmth, 0, 4, 1), comfort: num(d.comfort, -2, 2, 0), hinder: num(d.hinder, 0, 3, 0),
-    bulk: num(d.bulk, 0, 3, 0), quality: num(d.quality, 0, 4, 1), brand: simText(d.brand, 30), price: Math.round(simNum(d.price, 0, 1e9, 0) * 100) / 100,
+    bulk: num(d.bulk, 0, 3, 0), quality: num(d.quality, 0, 4, 1), brand: simText(d.brand, 30), pockets: typeof d.pockets === "boolean" ? d.pockets : guessSimPockets(kind, d.key || d.name), price: Math.round(simNum(d.price, 0, 1e9, 0) * 100) / 100,
   };
 }
 function normalizeSimThings(list) { let out = []; for(let d of list.map(normalizeSimThing).reverse()) if(d.key && !out.some(x => x.key === d.key)) out.push(d); return out.slice(0, 150).reverse(); }
@@ -67,12 +67,12 @@ function getSimMoney(data) {
 
 // ── Purchase, resale, other sources ──
 // Runs before the changes of a reading are applied: takes out of the answer what the hero cannot
-// have, and turns purchases and sales into money. Returns {refused: [text for the player], names}.
+// have, and turns purchases and sales into money. Returns {refused: [text for the player], names, bags: their content}.
 function prepareSimTrades(data, sent, answer, passage) {
   let sim = getLifeSim(), told = getSimNarrated(passage), refused = [], names = [];
   let trades = (Array.isArray(answer.sim?.trades) ? answer.sim.trades : []).filter(x => x && SIM_SOURCES.includes(x.how) && simText(x.what, 60) && isQuoteInPassage(x.quote, told)).slice(0, 10);
   let life = sent.find(p => p.title === "<Life>");
-  let owned = getBibleItems(data), plain = normalizeForMatch;
+  let owned = getBibleItems(data), plain = normalizeForMatch, bags = getSimBagContents(sim, data);
   let same = (a, b) => { a = plain(a); b = plain(b); if(!a || !b) return false; return a === b || ` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `) || a.split(" ").some(w => w.length > 4 && b.split(" ").includes(w)); };
   let isOwned = name => owned.some(o => plain(o.name) === plain(name));
   // Lines of the pages by id, with their list.
@@ -90,7 +90,7 @@ function prepareSimTrades(data, sent, answer, passage) {
   // Without a full answer, nobody knows where the hero went: nothing is refused.
   let near = Array.isArray(now) && Array.isArray(answer.sim?.reached) ? [...some(before), ...now, ...answer.sim.reached].map(String) : null;
   let isStored = o => o?.tracker?.type === "item" && o.tracker.base && o.tracker.name === "Stored";
-  let far = name => { let i = owned.find(x => plain(x.name) === plain(name)); return i && !isSimReachable(i, near) ? getSimPlace(i.detail) : ""; };
+  let far = name => { let i = owned.find(x => plain(x.name) === plain(name)); return i && !isSimReachable(i, near, owned) ? getSimPlace(i.detail) : ""; };
   let leftThere = name => { let place = far(name); if(!place) return false; names.push(`${name} (${place})`); refused.push(simT(`${name} : resté ailleurs (${place}).`, `${name}: left elsewhere (${place}).`)); return true; };
   let storedLine = name => {
     let page = sent.find(p => p.title === "<Outfit>"), texts = page ? page.content.split("\n") : [];
@@ -111,7 +111,7 @@ function prepareSimTrades(data, sent, answer, passage) {
     if(!leftThere(name) && !answer.moves.some(m => (m.id ?? "").toString().trim().toUpperCase() === id)) answer.moves.push({id, to: add.after, quote: add.quote});
     return false;
   });
-  if(!life) return {refused, names}; // a page read alone: no money, nothing more to check
+  if(!life) return {refused, names, bags}; // a page read alone: no money, nothing more to check
   let money = getSimMoney(data), left = money ? money.amount : Infinity, moneyId = "";
   life.content.split("\n").forEach((l, i) => { if(!moneyId && canonicalBibleLabel(splitBibleLine(l).label) === "Money") moneyId = "L" + (i + 1); });
   let paid = [], dead = [], price = x => simNum(x.price, 0, 1e9, 0), sum = n => (Math.round(n * 100) / 100).toString().replace(".", simT(",", ".")) + (money?.unit ? " " + money.unit : "");
@@ -176,17 +176,17 @@ function prepareSimTrades(data, sent, answer, passage) {
     if(money && moneyId) answer.changes.push(...paid.map(p => ({id: moneyId, name: "", ...p})));
   }
   for(let tr of trades) if(tr.how === "buy" && verdicts.get(tr)) { let thing = getSimThing(sim, tr.what); if(thing && price(tr)) thing.price = price(tr); }
-  return {refused, names};
+  return {refused, names, bags};
 }
 
 function getSimWearReadingPart(data) {
   let sim = getLifeSim(), missing = [...new Set(getBibleItems(data).map(i => i.name))].filter(n => !getSimThing(sim, n)).slice(0, 8), money = getSimMoney(data);
   return {
     text: simT(`- "trades" : OBLIGATOIRE pour tout objet qui entre dans les pages ou en sort par une vente, sinon il est refusé. "what" le nom écrit sur la page ; "how" : buy, sell, gift, found, made, stolen, borrowed, ou own (affaire banale qu'il avait forcément déjà) ; "price" la somme payée ou reçue (si elle n'est pas dite, le prix courant dans ce monde${money?.unit ? `, en ${money.unit}` : ""}) ; "value" de 0 (babiole) à 4 (luxe). Ne répète pas cette somme dans "changes".
-- "sheets" : la fiche de chaque objet nouveau${missing.length ? ` et de : ${missing.join(" ; ")}` : ""}. "name" exact ; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")} ; "zones" cachées parmi ${SIM_ZONES.map(z => z[0]).join(", ")} ; "fit" loose, fitted, tight ; "registers" où cela convient : ${SIM_REGISTERS.map(r => `${r.id} (${r.fr})`).join(", ")} ; "warmth" 0 à 4 ; "comfort" -2 à 2 ; "hinder" gêne pour bouger 0 à 3 ; "bulk" encombrement 0 à 3 ; "quality" 0 à 4 ; "brand" si l'histoire la donne ; "price" neuf. Sans "quote".`,
+- "sheets" : la fiche de chaque objet nouveau${missing.length ? ` et de : ${missing.join(" ; ")}` : ""}. "name" exact ; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")} ; "zones" cachées parmi ${SIM_ZONES.map(z => z[0]).join(", ")} ; "fit" loose, fitted, tight ; "registers" où cela convient : ${SIM_REGISTERS.map(r => `${r.id} (${r.fr})`).join(", ")} ; "warmth" 0 à 4 ; "comfort" -2 à 2 ; "hinder" gêne pour bouger 0 à 3 ; "bulk" encombrement 0 à 3 ; "quality" 0 à 4 ; "pockets" true si ce vêtement a des poches ; "brand" si l'histoire la donne ; "price" neuf. Sans "quote".`,
       `- "trades": REQUIRED for any object entering the pages, or leaving them by a sale, else it is refused. "what" the name written on the page; "how": buy, sell, gift, found, made, stolen, borrowed, or own (a trifle they surely had already); "price" the sum paid or received (if not told, the usual price in this world${money?.unit ? `, in ${money.unit}` : ""}); "value" from 0 (trinket) to 4 (luxury). Do not repeat this sum in "changes".
-- "sheets": the sheet of each new object${missing.length ? ` and of: ${missing.join("; ")}` : ""}. Exact "name"; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")}; hidden "zones" among ${SIM_ZONES.map(z => z[0]).join(", ")}; "fit" loose, fitted, tight; "registers" where it is suitable: ${SIM_REGISTERS.map(r => r.id).join(", ")}; "warmth" 0 to 4; "comfort" -2 to 2; "hinder" to movement 0 to 3; "bulk" 0 to 3; "quality" 0 to 4; "brand" if the story gives it; "price" when new. No "quote".`),
-    shape: `"trades":[{"what":"…","how":"buy","price":20,"value":1,"quote":"…"}],"sheets":[{"name":"…","kind":"clothes","zones":["chest","belly","back"],"fit":"fitted","registers":["casual"],"warmth":1,"comfort":0,"hinder":0,"bulk":0,"quality":1,"brand":"","price":20}]`,
+- "sheets": the sheet of each new object${missing.length ? ` and of: ${missing.join("; ")}` : ""}. Exact "name"; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")}; hidden "zones" among ${SIM_ZONES.map(z => z[0]).join(", ")}; "fit" loose, fitted, tight; "registers" where it is suitable: ${SIM_REGISTERS.map(r => r.id).join(", ")}; "warmth" 0 to 4; "comfort" -2 to 2; "hinder" to movement 0 to 3; "bulk" 0 to 3; "quality" 0 to 4; "pockets" true if this garment has pockets; "brand" if the story gives it; "price" when new. No "quote".`),
+    shape: `"trades":[{"what":"…","how":"buy","price":20,"value":1,"quote":"…"}],"sheets":[{"name":"…","kind":"clothes","zones":["chest","belly","back"],"fit":"fitted","registers":["casual"],"warmth":1,"comfort":0,"hinder":0,"bulk":0,"quality":1,"pockets":false,"brand":"","price":20}]`,
   };
 }
 function applySimSheets(sim, sheets, data) {
@@ -297,6 +297,8 @@ function getSimWearPrompt(people) {
   }
   out.push(simT("- Séduction et regards sur le corps : uniquement entre adultes.", "- Attraction and looks at the body: only between adults.") + (isSimHeroMinor(data) ? simT(" Le héros est mineur : aucune remarque sur son attrait ou sa peau nue.", " The hero is a minor: no remark on their attractiveness or bare skin.") : ""));
   out.push((money ? simT(`- Argent disponible : ${money.amount} ${money.unit}. `, `- Money available: ${money.amount} ${money.unit}. `) : "- ") + simT("Tout se paie : annonce les prix, le vendeur refuse s'il manque un sou, aucun crédit ni cadeau de complaisance. Le héros n'a QUE les objets de la bible ; un objet nouveau doit être acheté, reçu, trouvé, fabriqué ou volé dans la scène, de façon crédible.", "Everything is paid for: state prices, the seller refuses if a penny is missing, no credit nor convenient gift. The hero has ONLY the objects of the bible; a new object must be bought, received, found, made or stolen in the scene, credibly."));
+  let carry = getSimCarryPrompt(sim, data);
+  if(carry) out.push(carry);
   let action = normalizeForMatch((window.lastFate?.action || "") + " " + (window.storySoFarEl?.value || "").slice(-600));
   if(/\b(vend\w*|revend\w*|vente|troque\w*|gage|sell\w*|sold|pawn\w*|resell\w*)\b/.test(action)) {
     let values = getBibleItems(data).map(i => ({i, v: getSimResale(getSimThing(sim, i.name), i.detail)})).filter(x => x.v).slice(0, 12).map(x => `${literal(x.i.name)} ≈ ${x.v}`);
@@ -308,7 +310,7 @@ function getSimWearPrompt(people) {
   return out.join("\n");
 }
 
-// ── Outfit card ──
+// ── Body card (Outfit page) ──
 function completeSimWardrobe() {
   let extra = prompt(uiT("misc.bibleOptionalPrompt"));
   if(extra !== null) return makeSimWardrobe(extra.trim());
@@ -332,8 +334,8 @@ function renderSimThing(item, sim) {
   let html = `<button class="simNeed simMark" aria-expanded="${open}" onclick="openSimThing('${key}')"><span>${escapeHtml(item.name)}${item.detail && item.detail !== item.name ? ` <i>${escapeHtml(item.detail)}</i>` : ""}<span class="simNote" style="display:block">${escapeHtml(about)}</span></span><span>${open ? "▾" : "▸"}</span></button>`;
   if(!open || !key) return html;
   let clothes = !s || ["clothes", "shoes"].includes(s.kind);
-  return html + `<div class="simForm">${row(simT("Sorte", "Kind"), pick("kind", SIM_KINDS.map(k => [k[0], simT(k[1], k[2])])))}
-    ${clothes ? `<b>${simT("Couvre", "Covers")}</b>${ticks("zones", SIM_ZONES.map(z => [z[0], simT(z[1], z[2])]))}` + row(simT("Coupe", "Fit"), pick("fit", SIM_FITS.map(f => [f[0], simT(f[1], f[2])]))) + row(simT("Chaleur", "Warmth"), pick("warmth", scale(0, simT("aucune|légère|moyenne|chaude|très chaude", "none|light|medium|warm|very warm").split("|")))) : ""}
+  return html + `<div class="simForm">${item.where ? row(simT("Où", "Where"), renderSimCarryChoice(item, key, sim, getNotebookDataForScope("bible"))) : ""}${row(simT("Sorte", "Kind"), pick("kind", SIM_KINDS.map(k => [k[0], simT(k[1], k[2])])))}
+    ${clothes ? `<b>${simT("Couvre", "Covers")}</b>${ticks("zones", SIM_ZONES.map(z => [z[0], simT(z[1], z[2])]))}` + row(simT("Coupe", "Fit"), pick("fit", SIM_FITS.map(f => [f[0], simT(f[1], f[2])]))) + row(simT("Chaleur", "Warmth"), pick("warmth", scale(0, simT("aucune|légère|moyenne|chaude|très chaude", "none|light|medium|warm|very warm").split("|")))) + row(simT("Poches", "Pockets"), `<input type="checkbox"${s?.pockets ? " checked" : ""} onchange="setSimThing('${key}','pockets',this.checked)">`) : ""}
     <b>${simT("Convient pour", "Suitable for")}</b>${ticks("registers", SIM_REGISTERS.map(r => [r.id, simT(r.fr, r.en)]))}
     ${row(simT("Confort", "Comfort"), pick("comfort", scale(-2, simT("douloureux|inconfortable|neutre|confortable|très confortable", "painful|uncomfortable|neutral|comfortable|very comfortable").split("|"))))}${row(simT("Gêne pour bouger", "Hinders movement"), pick("hinder", scale(0, simT("aucune|légère|nette|forte", "none|slight|clear|strong").split("|"))))}
     ${row(simT("Encombrement", "Bulk"), pick("bulk", scale(0, simT("tient en poche|léger|encombrant|très lourd", "fits a pocket|light|bulky|very heavy").split("|"))))}${row(simT("Qualité", "Quality"), pick("quality", SIM_QUALITY.map(q => [q[0], simT(q[1], q[2])])))}
@@ -341,25 +343,27 @@ function renderSimThing(item, sim) {
 }
 
 function renderSimOutfitCard(content) {
-  let sim = getLifeSim(), data = getNotebookDataForScope("bible"), l = getSimLooks(sim, data, getSimNow(data)), items = getBibleItems(data), money = getSimMoney(data), html = [];
+  let sim = getLifeSim(), data = getNotebookDataForScope("bible"), l = getSimLooks(sim, data, getSimNow(data)), items = getBibleItems(data), money = getSimMoney(data), now = getSimNow(data), hero = getSimTab(data, "<Hero>")?.content || "", html = [renderSimIdentity(getSimIdentity(hero))];
+  html.push(renderSimPosition(sim, data, now), renderSimNeeds(sim, getSimHeroValues(hero)), renderSimBody(sim, now, isSimHeroMinor(data)));
   let line = (label, value) => value ? `<div class="simLine"><span>${label}</span> ${escapeHtml(value)}</div>` : "";
   html.push(`<section><h4>${simT("Allure", "Looks")}</h4>${l ? line(simT("Ici", "Here"), simT(l.reg.fr, l.reg.en) + ", " + simT("personne ne regarde|quelques regards|en public", "nobody is watching|a few eyes|in public").split("|")[sim.scene.eyes]) + line(simT("Tenue", "Outfit"), getSimSuitWord(l)) + line(simT("Style", "Style"), getSimStyleWord(l.style))
       + line(simT("Met en valeur", "Flatters"), l.good.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Souligne", "Underlines"), l.bad.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Température", "Temperature"), l.cold < 0 ? simT("trop peu couvert", "not warm enough") : l.cold ? simT("trop couvert", "too warm") : "") + line(simT("Inconfort", "Discomfort"), l.painful)
     : `<div class="simNote">${simT("Évaluée dès que le lieu et les fiches des vêtements portés sont connus.", "Judged once the place and the sheets of the clothes worn are known.")}</div>`}${money ? line(simT("Argent", "Money"), `${money.amount} ${money.unit}`) : ""}</section>`);
-  if(!sim.wardrobe) html.push(`<section><h4>${simT("Garde-robe", "Wardrobe")}</h4><div class="simNote">${simT("Cette histoire a commencé sans garde-robe complète. L'IA peut en ajouter une, une seule fois : 15 à 30 pièces et quelques objets, selon ton héros.", "This story began without a full wardrobe. The AI can add one, only once: 15 to 30 pieces and a few objects, to suit your hero.")}</div><div class="simButtons"><button class="btn" onclick="completeSimWardrobe()">${simT("Compléter la garde-robe", "Complete the wardrobe")}</button></div></section>`);
-  for(let [place, title] of [["worn", simT("Porté", "Worn")], ["carried", simT("Sur soi", "Carried")], ["stored", simT("Rangé", "Stored")]]) {
+  for(let [place, title] of [["worn", simT("Porté", "Worn")], ["stored", simT("Rangé", "Stored")]]) {
     let list = items.filter(i => i.place === place);
     if(place === "stored" && list.length) {
       for(let p of [...getSimPlaces(data), ""]) {
-        let here = list.filter(i => isSamePlace(getSimPlace(i.detail), p));
+        let here = list.filter(i => isSamePlace(getSimStoredPlace(i, items), p));
         if(!here.length) continue;
-        let known = p && sim.scene?.near, near = known && isSimReachable(here[0], sim.scene.near);
-        html.push(`<section><h4>${escapeHtml(p ? p[0].toUpperCase() + p.slice(1) : title)}${known ? ` <span class="simNote">${near ? simT("à portée", "at hand") : simT("ailleurs", "elsewhere")}</span>` : ""}</h4>${here.map(i => renderSimThing({...i, detail: p ? i.detail.replace(/\s*\([^()]*\)\s*$/, "") : i.detail}, sim)).join("")}</section>`);
+        let known = p && sim.scene?.near, near = known && isSimReachable(here[0], sim.scene.near, items);
+        html.push(`<section><h4>${escapeHtml(p ? p[0].toUpperCase() + p.slice(1) : title)}${known ? ` <span class="simNote">${near ? simT("à portée", "at hand") : simT("ailleurs", "elsewhere")}</span>` : ""}</h4>${here.map(i => renderSimThing({...i, detail: p && isSamePlace(getSimPlace(i.detail), p) ? i.detail.replace(/\s*\([^()]*\)\s*$/, "") : i.detail}, sim)).join("")}</section>`);
       }
       continue;
     }
     if(list.length || place === "worn") html.push(`<section><h4>${title}</h4>${list.map(i => renderSimThing(i, sim)).join("") || `<div class="simNote">${simT("Rien.", "Nothing.")}</div>`}</section>`);
+    if(place === "worn") html.push(renderSimCarried(sim, data));
   }
+  if(!sim.wardrobe) html.push(`<section><h4>${simT("Garde-robe", "Wardrobe")}</h4><div class="simNote">${simT("Cette histoire a commencé sans garde-robe complète. L'IA peut en ajouter une, une seule fois : 15 à 30 pièces et quelques objets, selon ton héros.", "This story began without a full wardrobe. The AI can add one, only once: 15 to 30 pieces and a few objects, to suit your hero.")}</div><div class="simButtons"><button class="btn" onclick="completeSimWardrobe()">${simT("Compléter la garde-robe", "Complete the wardrobe")}</button></div></section>`);
   let texts = content.split("\n"), rest = renderSimLines(texts.filter((x, i) => x.trim() && getLineTracker("<Outfit>", texts, i).tracker?.type !== "item"), []);
   if(rest) html.push(`<section>${rest}</section>`);
   html.push(`<div class="simNote">${simT("Un objet nouveau doit avoir une origine dans l'histoire, et l'argent s'il est acheté. Pour corriger, passe par « Modifier le texte ».", "A new object needs an origin in the story, and money if bought. To correct, use \"Edit the text\".")}</div>`);

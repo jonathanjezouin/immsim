@@ -10,7 +10,7 @@ const S = (name, zones, registers, more = {}) => ({ key: name, name, kind: "clot
 const TOP = ["chest", "belly", "back"], LOW = ["hips", "legs"];
 const THINGS = [S("T-shirt", TOP, ["casual", "sport"]), S("Jean", LOW, ["casual", "outdoor"], { price: 60 }), S("Manteau", [...TOP, "arms"], ["casual", "work"], { price: 100, warmth: 4 })];
 
-function startSim({ hero = "Nom : Maya\n  Âge / apparence : 28 ans, brune\n  Inventaire :\n    clés", outfit = OUTFIT, money = "50 €", answers = [], sim = {}, story = "", language = "fr" }) {
+function startSim({ hero = "Nom : Maya\n  Âge / apparence : 28 ans, brune", outfit = OUTFIT + "\n  Inventaire :\n    clés", money = "50 €", answers = [], sim = {}, story = "", language = "fr" }) {
   const app = start({ tabs: { "<Hero>": hero, "<World>": "Lieu : port", "<Plot>": "En cours : le vol", "<Cast>": "", "<Life>": `Horloge : mercredi 3 juin 2026, 14:00\nArgent : ${money}`, "<Outfit>": outfit }, story, answers, language });
   app.simRng = (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   app.currentLifeSim = app.normalizeLifeSim({ on: true, eventAt: 9e15, things: THINGS, ...sim }, false);
@@ -202,19 +202,17 @@ test("wardrobe: worn, carried and stored pieces with their sheets; a cut answer 
   const app = startSim({ outfit: "", answers: [
     a => { assert.match(a, /28 ans, brune/); assert.match(a, /15 à 30 pièces/); assert.match(a, /neuf en €/);
       return ["nom | sorte | état", row("1. Jean droit bleu", "worn", "clothes", "usé", "hips,legs"), row("Téléphone", "carried", "object", "rayé", "-"), row("Bague : Force +3", "coffret (salon)", "jewel"), ...many(5), "Haut 9 | clothes | pro"].join("\n"); },
-    a => { assert.match(a, /ne pas répéter : clés ; Jean droit bleu/); return [...many(40, 3), "FIN"].join("\n"); },
+    a => { assert.match(a, /ne pas répéter : Jean droit bleu/); return [...many(40, 3), "FIN"].join("\n"); },
     { time: { minutes: 5 }, sim: { scene: { register: "casual", eyes: 1 }, near: [], reached: [] } }] });
   await app.turn("Maya arrive au bureau.");
   const page = app.page("<Outfit>"), sim = app.getLifeSim();
-  assert.match(page, /^Tenue portée :\n {2}Jean droit bleu : usé\n {2}État : défraîchi\n {2}Rangé :\n {4}Bague Force : propre \(coffret salon\)\n {4}Haut 0 : propre \(placard de la chambre\)/);
-  assert.match(app.page("<Hero>"), /Inventaire :\n {4}Téléphone : rayé\n {4}clés/);
-  assert.equal(app.getBibleItems().length, 32, "30 pieces, the phone, the keys");
-  assert.deepEqual({ ...app.getSimThing(sim, "jean droit bleu"), registers: 0, zones: 0 }, { key: "jean droit bleu", kind: "clothes", zones: 0, fit: "fitted", registers: 0, warmth: 2, comfort: 1, hinder: 0, bulk: 0, quality: 2, brand: "", price: 45 });
+  assert.match(page, /^Tenue portée :\n {2}Jean droit bleu : usé\n {2}État : défraîchi\n {2}Inventaire :\n {4}Téléphone : rayé\n {2}Rangé :\n {4}Bague Force : propre \(coffret salon\)\n {4}Haut 0 : propre \(placard de la chambre\)/);
+  assert.equal(app.getBibleItems().length, 31, "30 pieces, the phone");
+  assert.deepEqual({ ...app.getSimThing(sim, "jean droit bleu"), registers: 0, zones: 0 }, { key: "jean droit bleu", kind: "clothes", zones: 0, fit: "fitted", registers: 0, warmth: 2, comfort: 1, hinder: 0, bulk: 0, quality: 2, brand: "", pockets: true, price: 45 });
   assert.equal(J(app.getSimPlaces(app.data())), J(["coffret salon", "placard de la chambre"]));
   assert.ok(app.getSimLooks(sim, app.data(), T), "judged from the first scene");
   app.undoLastBibleReading();
   assert.equal(app.page("<Outfit>"), "");
-  assert.doesNotMatch(app.page("<Hero>"), /Téléphone/);
 });
 
 const PLACED = "Tenue portée :\n  Jean : usé\n  État : propre\n  Rangé :\n    Manteau : neuf (placard)\n    Pull : propre (casier du travail)\n    Gants : vieux";

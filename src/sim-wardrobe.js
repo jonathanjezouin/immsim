@@ -22,24 +22,24 @@ function setSimPlace(text, place) {
   return !place ? text : text + (splitBibleLine(text).label ? " " : " : ") + `(${place})`;
 }
 function getSimPlaces(data) {
-  let out = [];
-  for(let i of getBibleItems(data)) if(i.place === "stored") { let p = getSimPlace(i.detail); if(p && !out.some(x => isSamePlace(x, p))) out.push(p); }
+  let out = [], items = getBibleItems(data);
+  for(let i of items) if(i.place === "stored") { let p = getSimStoredPlace(i, items); if(p && !out.some(x => isSamePlace(x, p))) out.push(p); }
   return out.slice(0, 15);
 }
 function isSamePlace(a, b) { return normalizeForMatch(a) === normalizeForMatch(b); }
 // near: places at hand, null = unknown
-function isSimReachable(item, near) {
-  let place = item.place === "stored" && getSimPlace(item.detail);
+function isSimReachable(item, near, items) {
+  let place = item.place === "stored" && getSimStoredPlace(item, items);
   return !place || !near || near.some(p => { let a = normalizeForMatch(p), b = normalizeForMatch(place); return !!a && (` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `)); });
 }
-function getSimFarItems(sim, data) { return getBibleItems(data).filter(i => !isSimReachable(i, sim.scene?.near)); }
+function getSimFarItems(sim, data) { let items = getBibleItems(data); return items.filter(i => !isSimReachable(i, sim.scene?.near, items)); }
 
 function getSimPlacesReadingPart(data) {
   let places = getSimPlaces(data);
   return {
     text: simT(`- "place" dans "moves" : quand un objet est rangé ou posé quelque part, le lieu en 2 à 5 mots (placard de la chambre, panier à linge, casier du travail) ; un objet rangé ailleurs garde sa ligne : "to" = le titre Rangé et "place" = le nouveau lieu. Un objet nouveau rangé s'écrit « Nom : état (lieu) ». Ne crée pas une deuxième ligne pour un objet qui existe déjà.`,
       `- "place" in "moves": when an object is stored or put down somewhere, the place in 2 to 5 words (bedroom closet, laundry basket, work locker); an object stored elsewhere: "to" = the Stored title and "place" = the new place. A new stored object is written "Name: state (place)". Do not create a second line for an object that already exists.`)
-      + (places.length ? simT(`\n- "near" : les lieux de rangement que le héros peut toucher à la FIN du passage ; "reached" : ceux qu'il a pu atteindre PENDANT le passage. Noms exacts, parmi : ${places.join(" ; ")}. [] si aucun.`, `\n- "near": the storage places the hero can touch at the END of the passage; "reached": those they could reach DURING the passage. Exact names, among: ${places.join("; ")}. [] if none.`) : ""),
+      + (places.length ? simT(`\n- "near" : les lieux de rangement que le héros peut toucher à la FIN du passage ; "reached" : ceux qu'il a pu atteindre PENDANT le passage. Noms exacts, parmi : ${places.join(" ; ")}. [] si aucun.`, `\n- "near": the storage places the hero can touch at the END of the passage; "reached": those they could reach DURING the passage. Exact names, among: ${places.join("; ")}. [] if none.`) : "") + "\n" + getSimCarryReadingText(getLifeSim(), data),
     shape: places.length ? `"near":[],"reached":[]` : "",
   };
 }
@@ -128,40 +128,59 @@ async function askSimWardrobe(data, storyText, options, isStale) {
   return rows.filter(r => r.sheet.kind === "object" ? ++objects <= SIM_WARDROBE_OBJECTS : ++pieces <= SIM_WARDROBE_MAX);
 }
 
-// Writes the rows on the pages (worn and stored: Outfit; carried: the Inventory of the hero) and their sheets.
+// Writes the rows on the pages (worn, carried and stored: Outfit) and their sheets.
 function writeSimWardrobe(data, rows, add) {
-  let sim = getLifeSim(), outfit = getSimTab(data, "<Outfit>"), hero = getSimTab(data, "<Hero>"), owned = getBibleItems(data).map(i => normalizeForMatch(i.name));
+  let sim = getLifeSim(), outfit = getSimTab(data, "<Outfit>"), kept = getSimInventoryLines(outfit.content), owned = getBibleItems(data).map(i => normalizeForMatch(i.name));
   let is = (r, re) => re.test(normalizeForMatch(r.where)), worn = r => !add && is(r, /^(worn|wearing|porte|portee|sur lui|sur elle)$/), carried = r => is(r, /^(carried|sur soi|transporte)$/);
   let line = (r, place) => `${r.name}${r.state || place ? " : " : ""}${[r.state, place && `(${place})`].filter(Boolean).join(" ")}`;
   let fresh = rows.filter(r => !owned.includes(normalizeForMatch(r.name)));
   for(let r of rows) sim.things = [...sim.things.filter(x => x.key !== r.sheet.key), r.sheet];
   sim.things = sim.things.slice(-150);
   let pocket = [], stored = [], on = [];
-  let inventory = (hero?.content || "").trim() && isBibleTracked("<Hero>", "Inventory");
+  let inventory = isBibleTracked("<Outfit>", "Inventory"), carriedLines = () => [...pocket.map(r => line(r)), ...kept];
   for(let r of fresh) (worn(r) ? on : carried(r) && inventory && !add ? pocket : stored).push(r);
   let place = r => worn(r) || carried(r) || is(r, /^(worn|wearing|porte|portee)$/) ? "" : r.where;
   if(!add) {
     let state = Math.min(0, ...on.map(r => getSimCondition(r.state)));
     outfit.content = [simT("Tenue portée :", "Wearing now:") + (on.length ? "" : simT(" aucun", " none")), ...on.map(r => "  " + line(r)), "  " + simT("État : ", "Condition: ") + (state ? simT("défraîchi", "worn") : simT("propre", "clean")),
+      ...(inventory || kept.length ? ["  " + simT("Inventaire :", "Inventory:") + (carriedLines().length ? "" : simT(" aucun", " none")), ...carriedLines().map(l => "    " + l)] : []),
       "  " + simT("Rangé :", "Stored:") + (stored.length ? "" : simT(" aucun", " none")), ...stored.map(r => "    " + line(r, place(r)))].join("\n");
   } else outfit.content = addSimItemLines(outfit.content, "<Outfit>", "Stored", stored.map(r => line(r, place(r))));
-  if(pocket.length) hero.content = addSimItemLines(hero.content, "<Hero>", "Inventory", pocket.map(r => line(r)));
   sim.wardrobe = true;
+}
+// The objects on the hero, as written. A wardrobe made again keeps them.
+function getSimInventoryLines(content) {
+  let lines = (content || "").split("\n"), at = lines.findIndex(l => canonicalBibleLabel(splitBibleLine(l).label) === "Inventory");
+  if(at < 0) return [];
+  openSimItemTitle(lines, at);
+  let end = at + 1, level = bibleIndent(lines[at]);
+  while(end < lines.length && (!lines[end].trim() || bibleIndent(lines[end]) > level)) end++;
+  return lines.slice(at + 1, end).filter(l => l.trim()).map(l => l.trim());
+}
+// "Rangé : robe ; manteau" becomes a title with one object per line. Returns their indentation.
+function openSimItemTitle(lines, at) {
+  let {head, value} = splitBibleLine(lines[at]), indent = bibleIndent(lines[at]) + 2;
+  if(value) {
+    lines[at] = head.trimEnd();
+    if(!window.BibleLang.isNone(value) && !window.BibleLang.isUnknown(value)) lines.splice(at + 1, 0, ...value.split(";").map(v => v.trim()).filter(Boolean).map(v => " ".repeat(indent) + v));
+  }
+  return indent;
 }
 // Adds objects under a title of a page, which is created or opened when needed.
 function addSimItemLines(content, page, label, items) {
   if(!items.length) return content;
   let lines = (content || "").trimEnd().split("\n"), at = lines.findIndex(l => canonicalBibleLabel(splitBibleLine(l).label) === label);
   if(at < 0) at = lines.push("  " + simT(window.BibleLang.LABELS_FR[label] + " :", label + ":")) - 1;
-  let {head, value} = splitBibleLine(lines[at]), indent = bibleIndent(lines[at]) + 2;
-  if(value) {
-    lines[at] = head.trimEnd();
-    if(!window.BibleLang.isNone(value) && !window.BibleLang.isUnknown(value)) lines.splice(at + 1, 0, ...value.split(";").map(v => v.trim()).filter(Boolean).map(v => " ".repeat(indent) + v));
-  }
+  let indent = openSimItemTitle(lines, at);
   let next = lines.slice(at + 1).find(l => l.trim());
   if(next && bibleIndent(next) > bibleIndent(lines[at])) indent = bibleIndent(next);
   lines.splice(at + 1, 0, ...items.map(i => " ".repeat(indent) + i));
   return lines.join("\n");
+}
+
+function dropSimClothes(data) {
+  let outfit = getSimTab(data, "<Outfit>"), kept = getSimInventoryLines(outfit.content);
+  outfit.content = kept.length ? addSimItemLines("", "<Outfit>", "Inventory", kept).trimStart() : "";
 }
 
 // By hand. An empty page is written; a story begun before the wardrobes gets one added, once.
@@ -178,7 +197,7 @@ async function makeSimWardrobe(extra, again) {
       setBibleReadingBusy(["<Outfit>"], true);
       try {
         let data = simClone(getNotebookDataForScope("bible"));
-        if(again) getSimTab(data, "<Outfit>").content = "";
+        if(again) dropSimClothes(data);
         return await askSimWardrobe(data, storyText, {extra, add: !empty()}, stale);
       } finally { if(window.currentStoryId === storyId) setBibleReadingBusy(["<Outfit>"], false); }
     });
@@ -186,7 +205,7 @@ async function makeSimWardrobe(extra, again) {
     if(!Array.isArray(rows) || !rows.length) { if(!window.userStoppedBible) alert(uiT("bible.readingFailed")); return; }
     syncOpenBiblePage();
     let data = getNotebookDataForScope("bible"), add = !empty(), before = Object.fromEntries(data.tabs.map(t => [t.title, t.content || ""]));
-    if(again) getSimTab(data, "<Outfit>").content = "";
+    if(again) dropSimClothes(data);
     writeSimWardrobe(data, rows, add);
     for(let tab of data.tabs) if(tab.content !== before[tab.title]) { tab.lastEditedTime = Date.now(); noteBibleTabChanged(tab, before[tab.title]); }
     let content = getSimTab(data, "<Outfit>").content;

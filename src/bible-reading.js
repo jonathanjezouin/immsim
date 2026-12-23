@@ -91,16 +91,16 @@ function buildBibleReadingInstruction(pages, next, extra) {
   let paused = getPausedTrackersText(pages.map(p => p.title));
   let sim = getSimReadingPart(pages.map(p => p.title), next.passage);
   let owns = fr ? {
-    "<Hero>": "le protagoniste : traits, évolution, inventaire, lieu, besoins, statuts temporaires, humeur",
+    "<Hero>": "le protagoniste : traits, évolution, lieu, besoins, statuts temporaires, humeur",
     "<Cast>": "les autres personnes : statut, apparence, traits, relation et envie",
-    "<Outfit>": "les vêtements portés, leur état, les vêtements rangés",
+    "<Outfit>": "les vêtements portés, leur état, ce que le héros a sur lui, ce qui est rangé",
     "<World>": "les lieux, groupes et règles du monde",
     "<Plot>": "ce qui est terminé et les fils en cours",
     "<Life>": "l'horloge, la météo, l'emploi du temps, la journée, les tâches, l'argent",
   } : {
-    "<Hero>": "the protagonist: traits, becoming, inventory, where, needs, temporary status, mood",
+    "<Hero>": "the protagonist: traits, becoming, where, needs, temporary status, mood",
     "<Cast>": "other people: status, look, traits, relation and want",
-    "<Outfit>": "clothes worn, their condition, stored clothes",
+    "<Outfit>": "clothes worn, their condition, what the hero has on them, what is stored",
     "<World>": "places, groups and world rules",
     "<Plot>": "what is done and the open threads",
     "<Life>": "clock, weather, schedule, today, duties, money",

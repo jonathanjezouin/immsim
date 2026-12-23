@@ -93,6 +93,6 @@ test("bible text sent to the story AI is never stale after an update", () => {
 });
 test("page names are translated but storage keys are not", () => {
   const app = loadApp({ tabs: { "<Hero>": "x" } });
-  assert.equal(app.getBiblePageLabel("<Hero>"), "Héros");
+  assert.equal(app.getBiblePageLabel("<Hero>"), "Esprit");
   assert.equal(app.getActiveBibleTitle(), "<Hero>");
 });

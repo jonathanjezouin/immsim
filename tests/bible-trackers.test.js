@@ -8,7 +8,7 @@ test("an older story: labels written by the player join the list, pages are unto
   const app = start({ tabs: { "<Life>": life, "<Hero>": hero, "<Cast>": CAST + "\n  Affection : 60%", "<World>": "Lieu : Bar\nAuberge : sombre" }, story: "" });
   app.currentBibleTrackers = app.normalizeBibleTrackers(undefined);
   app.syncBibleTrackersFromPages();
-  assert.equal(JSON.stringify(own(app)), JSON.stringify([["<Life>", "Courses", "list"], ["<Life>", "Loyer", "amount"], ["<Life>", "Propreté", "gauge"], ["<Hero>", "Cuisine", "level"], ["<Hero>", "Magie", "list"], ["<Cast>", "Affection", "gauge"]]));
+  assert.equal(JSON.stringify(own(app)), JSON.stringify([["<Life>", "Courses", "list"], ["<Life>", "Loyer", "amount"], ["<Life>", "Propreté", "gauge"], ["<Hero>", "Inventaire", "list"], ["<Hero>", "Cuisine", "level"], ["<Hero>", "Magie", "list"], ["<Cast>", "Affection", "gauge"]]));
   assert.equal(app.page("<Life>"), life);
   assert.equal(app.page("<Hero>"), hero);
 });
@@ -40,6 +40,7 @@ test("what is followed changes, what is paused or unknown does not", async () =>
     adds: [{ page: "Life", after: "L6", text: "Karma : 3", quote: "achète le pain" }, { page: "Hero", after: "H3", text: "pain", quote: "achète le pain" }],
   }] });
   app.findBibleTracker("<Life>", "Météo").on = false;
+  app.syncBibleTrackersFromPages();
   app.findBibleTracker("<Hero>", "Inventaire").on = false;
   app.findBibleTracker("<Hero>", "Besoins").on = false;
   await app.turn("");

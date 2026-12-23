@@ -8,9 +8,9 @@
 
 // Fields every story starts with. "Name" and "Clock" are not here: they are always kept.
 const BIBLE_BASE_TRACKERS = {
-  "<Hero>": {"Age / look": "text", "Traits": "text", "Becoming": "text", "Pull / friction": "text", "Tastes": "text", "Inventory": "item", "Where": "text", "Needs": "gauge", "Status": "text", "Now": "text"},
+  "<Hero>": {"Age / look": "text", "Traits": "text", "Becoming": "text", "Pull / friction": "text", "Tastes": "text", "Where": "text", "Needs": "gauge", "Status": "text", "Now": "text"},
   "<Cast>": {"Status": "text", "Look": "text", "Traits": "text", "Relation / want": "text"},
-  "<Outfit>": {"Wearing now": "item", "Condition": "text", "Stored": "item"},
+  "<Outfit>": {"Wearing now": "item", "Condition": "text", "Inventory": "item", "Stored": "item"},
   "<World>": {"Place": "list", "Groups / factions / rules": "list"},
   "<Plot>": {"Done": "list", "Open": "list"},
   "<Life>": {"Weather": "text", "Schedule": "text", "Today": "list", "Duties": "list", "Money": "amount"},
@@ -351,7 +351,7 @@ RÈGLES :
 - "pause" : ce qu'il ne faut plus suivre, avec le nom exact de la liste.
 - "rules" : précise un élément existant. Exemples pour Tenue portée : « réaliste : état et convenance selon le lieu » avec "bonus":false ; « vêtements enchantés possibles » avec "bonus":true. "bonus" autorise les effets chiffrés (Discrétion +2) sur des objets : true seulement si l'univers ou la demande s'y prête.
 - "name" : libellé court en français (Courses, Ménage, Mana, Compétences).
-- "page" : ${pages}. Hero = le corps, les compétences et l'esprit du héros ; Cast = une valeur pour CHAQUE personnage ; Outfit = vêtements ; World = lieux et groupes ; Plot = quêtes et intrigue ; Life = quotidien, logement, argent.
+- "page" : ${pages}. Hero = le corps, les compétences et l'esprit du héros ; Cast = une valeur pour CHAQUE personnage ; Outfit = vêtements et objets ; World = lieux et groupes ; Plot = quêtes et intrigue ; Life = quotidien, logement, argent.
 - "type" : text ; list (choses à faire, à acheter) ; item (objets avec un état ou des effets) ; gauge (0 à 100 %, monte et descend souvent) ; level (rang ou compétence, progresse lentement) ; amount (nombre avec unité).
 - Plusieurs compétences ou monnaies de même nature : un seul élément (Compétences, type level).
 - "start" : valeur de départ si la demande ou l'histoire la donne (Cuisine 2 ; Épée 1), sinon "".
@@ -373,7 +373,7 @@ RULES:
 - "pause": what should no longer be followed, with its exact name from the list.
 - "rules": details an existing item. Examples for Wearing now: "realistic: condition and suitability for the place" with "bonus":false; "enchanted clothes possible" with "bonus":true. "bonus" allows numeric effects (Stealth +2) on objects: true only if the world or the request calls for it.
 - "name": short label (Shopping, Chores, Mana, Skills).
-- "page": ${pages}. Hero = the hero's body, skills and mind; Cast = one value for EACH character; Outfit = clothes; World = places and groups; Plot = quests and plot; Life = daily life, home, money.
+- "page": ${pages}. Hero = the hero's body, skills and mind; Cast = one value for EACH character; Outfit = clothes and objects; World = places and groups; Plot = quests and plot; Life = daily life, home, money.
 - "type": text; list (things to do, buy); item (objects with a state or effects); gauge (0 to 100%, often up and down); level (rank or skill, slow progress); amount (number with a unit).
 - Several skills or currencies of the same kind: one item (Skills, type level).
 - "start": starting value if the request or the story gives it (Cooking 2; Sword 1), else "".
