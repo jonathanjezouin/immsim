@@ -13,7 +13,7 @@ const SIM_REGISTERS = [
   ["beach", "plage, piscine", "beach, pool", 5, ["sport"]], ["outdoor", "plein air", "outdoors", 2.5, ["casual", "sport"]],
   ["night", "nuit", "night", 4.5, ["home"]], ["intimate", "intimité, bain", "intimacy, bath", 99, ["home", "night", "beach"]],
 ].map(r => ({id: r[0], fr: r[1], en: r[2], bare: r[3], near: r[4]}));
-const SIM_ZONES = [["head", "tête", "head", 0], ["chest", "poitrine", "chest", 3], ["belly", "ventre", "belly", 1.5], ["back", "dos", "back", 1], ["arms", "bras", "arms", 0.5], ["hands", "mains", "hands", 0], ["hips", "bassin", "hips", 5], ["legs", "jambes", "legs", 1.5], ["feet", "pieds", "feet", 0]];
+const SIM_ZONES = [["head", "tête", "head", 0], ["face", "visage", "face", 0], ["neck", "cou", "neck", 0], ["chest", "poitrine", "chest", 3], ["belly", "ventre", "belly", 1.5], ["back", "dos", "back", 1], ["arms", "bras", "arms", 0.5], ["hands", "mains", "hands", 0], ["hips", "bassin", "hips", 5], ["legs", "jambes", "legs", 1.5], ["feet", "pieds", "feet", 0]];
 const SIM_KINDS = [["clothes", "vêtement", "clothes"], ["shoes", "chaussures", "shoes"], ["jewel", "bijou", "jewel"], ["accessory", "accessoire", "accessory"], ["bag", "sac", "bag"], ["object", "objet", "object"]];
 const SIM_FITS = [["loose", "ample", "loose"], ["fitted", "ajusté", "fitted"], ["tight", "moulant", "tight"]];
 const SIM_QUALITY = [["0", "médiocre", "poor"], ["1", "ordinaire", "ordinary"], ["2", "correcte", "decent"], ["3", "belle", "fine"], ["4", "luxe", "luxury"]];
@@ -38,6 +38,7 @@ function normalizeSimThing(d) {
   return {
     key: normalizeForMatch(d.key || d.name).slice(0, 60), kind, zones: ids(d.zones, SIM_ZONES.map(z => z[0])), fit: simOneOf(d.fit, ["loose", "fitted", "tight"], "fitted"),
     registers: ids(d.registers, SIM_REGISTERS.map(r => r.id)), warmth: num(d.warmth, 0, 4, 1), comfort: num(d.comfort, -2, 2, 0), hinder: num(d.hinder, 0, 3, 0),
+    layer: num(d.layer === "" ? null : d.layer, 0, 3, guessSimLayer(kind, d.key || d.name)), sheer: num(d.sheer === "" ? null : d.sheer, 0, 2, guessSimSheer(kind, d.key || d.name)), seen: simOneOf(d.seen, SIM_SIGHTS.map(s => s[0]), ""), // src/sim-visible.js
     bulk: num(d.bulk, 0, 3, 0), quality: num(d.quality, 0, 4, 1), brand: simText(d.brand, 30), pockets: typeof d.pockets === "boolean" ? d.pockets : guessSimPockets(kind, d.key || d.name), price: Math.round(simNum(d.price, 0, 1e9, 0) * 100) / 100,
   };
 }
@@ -183,10 +184,12 @@ function getSimWearReadingPart(data) {
   let sim = getLifeSim(), missing = [...new Set(getBibleItems(data).map(i => i.name))].filter(n => !getSimThing(sim, n)).slice(0, 8), money = getSimMoney(data);
   return {
     text: simT(`- "trades" : OBLIGATOIRE pour tout objet qui entre dans les pages ou en sort par une vente, sinon il est refusé. "what" le nom écrit sur la page ; "how" : buy, sell, gift, found, made, stolen, borrowed, ou own (affaire banale qu'il avait forcément déjà) ; "price" la somme payée ou reçue (si elle n'est pas dite, le prix courant dans ce monde${money?.unit ? `, en ${money.unit}` : ""}) ; "value" de 0 (babiole) à 4 (luxe). Ne répète pas cette somme dans "changes".
-- "sheets" : la fiche de chaque objet nouveau${missing.length ? ` et de : ${missing.join(" ; ")}` : ""}. "name" exact ; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")} ; "zones" cachées parmi ${SIM_ZONES.map(z => z[0]).join(", ")} ; "fit" loose, fitted, tight ; "registers" où cela convient : ${SIM_REGISTERS.map(r => `${r.id} (${r.fr})`).join(", ")} ; "warmth" 0 à 4 ; "comfort" -2 à 2 ; "hinder" gêne pour bouger 0 à 3 ; "bulk" encombrement 0 à 3 ; "quality" 0 à 4 ; "pockets" true si ce vêtement a des poches ; "brand" si l'histoire la donne ; "price" neuf. Sans "quote".`,
+- "sheets" : la fiche de chaque objet nouveau${missing.length ? ` et de : ${missing.join(" ; ")}` : ""}. "name" exact ; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")} ; "zones" couvertes (bijou, accessoire : où il se porte) parmi ${SIM_ZONES.map(z => z[0]).join(", ")} ; "fit" loose, fitted, tight ; "layer" 0 sur la peau (sous-vêtement, bijou), 1 tenue, 2 par-dessus (pull, veste), 3 manteau ; "sheer" 0 opaque, 1 laisse deviner, 2 transparent ; "registers" où cela convient : ${SIM_REGISTERS.map(r => `${r.id} (${r.fr})`).join(", ")} ; "warmth" 0 à 4 ; "comfort" -2 à 2 ; "hinder" gêne pour bouger 0 à 3 ; "bulk" encombrement 0 à 3 ; "quality" 0 à 4 ; "pockets" true si ce vêtement a des poches ; "brand" si l'histoire la donne ; "price" neuf. Sans "quote".
+- L'état écrit d'un vêtement porté dit aussi ce qui change ce qu'on voit, tant que cela dure : ouvert, déboutonné, manches relevées, trempé.`,
       `- "trades": REQUIRED for any object entering the pages, or leaving them by a sale, else it is refused. "what" the name written on the page; "how": buy, sell, gift, found, made, stolen, borrowed, or own (a trifle they surely had already); "price" the sum paid or received (if not told, the usual price in this world${money?.unit ? `, in ${money.unit}` : ""}); "value" from 0 (trinket) to 4 (luxury). Do not repeat this sum in "changes".
-- "sheets": the sheet of each new object${missing.length ? ` and of: ${missing.join("; ")}` : ""}. Exact "name"; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")}; hidden "zones" among ${SIM_ZONES.map(z => z[0]).join(", ")}; "fit" loose, fitted, tight; "registers" where it is suitable: ${SIM_REGISTERS.map(r => r.id).join(", ")}; "warmth" 0 to 4; "comfort" -2 to 2; "hinder" to movement 0 to 3; "bulk" 0 to 3; "quality" 0 to 4; "pockets" true if this garment has pockets; "brand" if the story gives it; "price" when new. No "quote".`),
-    shape: `"trades":[{"what":"…","how":"buy","price":20,"value":1,"quote":"…"}],"sheets":[{"name":"…","kind":"clothes","zones":["chest","belly","back"],"fit":"fitted","registers":["casual"],"warmth":1,"comfort":0,"hinder":0,"bulk":0,"quality":1,"pockets":false,"brand":"","price":20}]`,
+- "sheets": the sheet of each new object${missing.length ? ` and of: ${missing.join("; ")}` : ""}. Exact "name"; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")}; covered "zones" (jewel, accessory: where it is worn) among ${SIM_ZONES.map(z => z[0]).join(", ")}; "fit" loose, fitted, tight; "layer" 0 on the skin (underwear, jewel), 1 main, 2 over it (jumper, jacket), 3 coat; "sheer" 0 opaque, 1 lets one guess, 2 see-through; "registers" where it is suitable: ${SIM_REGISTERS.map(r => r.id).join(", ")}; "warmth" 0 to 4; "comfort" -2 to 2; "hinder" to movement 0 to 3; "bulk" 0 to 3; "quality" 0 to 4; "pockets" true if this garment has pockets; "brand" if the story gives it; "price" when new. No "quote".
+- The written state of a worn garment also says what changes what can be seen, as long as it lasts: open, unbuttoned, sleeves rolled up, soaked.`),
+    shape: `"trades":[{"what":"…","how":"buy","price":20,"value":1,"quote":"…"}],"sheets":[{"name":"…","kind":"clothes","zones":["chest","belly","back"],"fit":"fitted","layer":1,"sheer":0,"registers":["casual"],"warmth":1,"comfort":0,"hinder":0,"bulk":0,"quality":1,"pockets":false,"brand":"","price":20}]`,
   };
 }
 function applySimSheets(sim, sheets, data) {
@@ -208,25 +211,27 @@ function getSimLooks(sim, data, t) {
   let none = window.BibleLang.isNone(lifeLineValue(getSimTab(data, "<Outfit>")?.content || "", "Wearing now"));
   if((!worn.length && !none) || worn.some(w => !w.sheet)) return null;
   let minor = isSimHeroMinor(data), main = worn.filter(w => ["clothes", "shoes"].includes(w.sheet.kind)), avg = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0;
-  let hidden = new Set(main.flatMap(w => w.sheet.zones));
-  let bare = SIM_ZONES.filter(z => !hidden.has(z[0])).reduce((n, z) => n + (z[0] === "chest" && sim.hero.gender === "m" ? 0.5 : z[3]), 0);
+  // Lace or underwear alone does not dress like a plain garment.
+  let covers = w => w.sheet.sheer === 2 ? 0.3 : w.sheet.sheer === 1 ? 0.8 : w.sheet.layer === 0 ? 0.7 : 1, cover = z => Math.max(0, ...main.filter(w => w.sheet.zones.includes(z)).map(covers));
+  let hidden = new Set(main.filter(w => w.sheet.sheer < 2).flatMap(w => w.sheet.zones)), sights = getSimSights(sim, data, t), isSeen = w => { let s = sights.find(x => x.type === "item" && x.id === w.sheet.key); return !s || ["visible", "partly"].includes(s.state); };
+  let bare = SIM_ZONES.reduce((n, z) => n + (z[0] === "chest" && sim.hero.gender === "m" ? 0.5 : z[3]) * (1 - cover(z[0])), 0);
   let excess = Math.max(0, bare - reg.bare);
   let suits = avg(main.map(w => !w.sheet.registers.length || w.sheet.registers.includes(reg.id) ? 1 : w.sheet.registers.some(r => reg.near.includes(r)) ? 0.3 : -1));
   suits = simClamp(suits - excess * 0.3, -1, 1);
   let pairs = [], dressed = worn.filter(w => w.sheet.registers.length);
   dressed.forEach((a, i) => dressed.slice(i + 1).forEach(b => pairs.push(a.sheet.registers.some(r => b.sheet.registers.includes(r)) ? 1 : -1)));
-  let state = lifeLineValue(getSimTab(data, "<Outfit>")?.content || "", "Condition"), condition = Math.min(getSimCondition(state), ...main.map(w => getSimCondition(w.detail)));
+  let state = lifeLineValue(getSimTab(data, "<Outfit>")?.content || "", "Condition"), condition = Math.min(getSimCondition(state), ...main.filter(isSeen).map(w => getSimCondition(w.detail)));
   let good = [], bad = [], body = !minor && getSimBody(sim, t), tight = new Set(main.filter(w => w.sheet.fit === "tight").flatMap(w => w.sheet.zones));
   if(body && !body.plain) for(let z of body.zones) {
     if(hidden.has(z.id) && !tight.has(z.id)) continue;
     if(z.look > 0.5) good.push(z); else if(z.soft > 0.9 && tight.has(z.id)) bad.push(z);
   }
-  let extras = worn.filter(w => ["jewel", "accessory"].includes(w.sheet.kind) && w.sheet.quality >= 2).length + (getSimMarks(sim, t).some(m => m.kind === "makeup" && !m.state) ? 1 : 0);
+  let extras = worn.filter(w => ["jewel", "accessory"].includes(w.sheet.kind) && w.sheet.quality >= 2 && isSeen(w)).length + (getSimMarks(sim, t).some(m => m.kind === "makeup" && !m.state) ? 1 : 0);
   let style = main.length ? simClamp(45 + 12 * avg(pairs) + 14 * suits + 6 * (avg(main.map(w => w.sheet.quality)) - 1.5) + 9 * condition + 4 * Math.min(2, good.length) - 5 * Math.min(2, bad.length) + 3 * Math.min(2, extras), 0, 100) : 20;
   let warmth = main.length ? Math.max(...main.map(w => w.sheet.warmth)) : 0, need = 2 - (scene.temp || 0);
   return {
     reg, worn, minor, suits, excess, style, condition, good, bad, cold: warmth - need <= -2 ? -1 : warmth - need >= 2 && scene.temp > 0 ? 1 : 0,
-    comfort: worn.reduce((n, w) => n + w.sheet.comfort, 0), hinder: Math.min(4, worn.reduce((n, w) => n + w.sheet.hinder, 0)), brand: worn.find(w => w.sheet.brand && w.sheet.quality >= 3)?.sheet.brand || "",
+    comfort: worn.reduce((n, w) => n + w.sheet.comfort, 0), hinder: Math.min(4, worn.reduce((n, w) => n + w.sheet.hinder, 0)), brand: worn.find(w => w.sheet.brand && w.sheet.quality >= 3 && isSeen(w))?.sheet.brand || "",
     painful: worn.filter(w => w.sheet.comfort < 0).sort((a, b) => a.sheet.comfort - b.sheet.comfort)[0]?.name || "",
   };
 }
@@ -295,6 +300,8 @@ function getSimWearPrompt(people) {
     let views = people.map(n => { let k = simNpcTaste(n.name), v = k[3](l); return v ? `${literal(n.name)} (${simT(k[1], k[2])}) : ${v > 0 ? simT("apprécie", "likes it") : simT("n'aime pas", "dislikes it")}` : ""; }).filter(Boolean);
     if(views.length && sim.scene.eyes) out.push(simT("- Avis sur sa tenue, à laisser deviner : ", "- Opinion of the outfit, to be hinted at: ") + views.join(" ; ") + ".");
   }
+  let sights = getSimSightPrompt(sim, data, t);
+  if(sights) out.push(sights);
   out.push(simT("- Séduction et regards sur le corps : uniquement entre adultes.", "- Attraction and looks at the body: only between adults.") + (isSimHeroMinor(data) ? simT(" Le héros est mineur : aucune remarque sur son attrait ou sa peau nue.", " The hero is a minor: no remark on their attractiveness or bare skin.") : ""));
   out.push((money ? simT(`- Argent disponible : ${money.amount} ${money.unit}. `, `- Money available: ${money.amount} ${money.unit}. `) : "- ") + simT("Tout se paie : annonce les prix, le vendeur refuse s'il manque un sou, aucun crédit ni cadeau de complaisance. Le héros n'a QUE les objets de la bible ; un objet nouveau doit être acheté, reçu, trouvé, fabriqué ou volé dans la scène, de façon crédible.", "Everything is paid for: state prices, the seller refuses if a penny is missing, no credit nor convenient gift. The hero has ONLY the objects of the bible; a new object must be bought, received, found, made or stolen in the scene, credibly."));
   let carry = getSimCarryPrompt(sim, data);
@@ -319,6 +326,7 @@ function openSimThing(key) { let ui = getSimUi(); ui.thing = ui.thing === key ? 
 function setSimThing(key, field, value, on) {
   let sim = getLifeSim(), i = sim.things.findIndex(x => x.key === key), old = sim.things[i] || normalizeSimThing({key, kind: "clothes"});
   let next = {...old, [field]: Array.isArray(old[field]) ? (on ? [...old[field], value] : old[field].filter(x => x !== value)) : value};
+  if(field === "kind") { delete next.layer; delete next.sheer; } // guessed again
   if(i >= 0) sim.things[i] = normalizeSimThing(next); else sim.things.push(normalizeSimThing(next));
   requestSaveCurrentStory({debounceMs: 400});
   if(!Array.isArray(old[field])) renderSimCards(true);
@@ -331,11 +339,11 @@ function renderSimThing(item, sim) {
   let scale = (from, words) => words.map((w, i) => [from + i, w]);
   let ticks = (f, list) => `<div class="simPool">${list.map(([id, label]) => `<label><input type="checkbox"${s?.[f].includes(id) ? " checked" : ""} onchange="setSimThing('${key}','${f}','${id}',this.checked)"> ${label}</label>`).join("")}</div>`;
   let resale = getSimResale(s, item.detail), about = s ? [simWord(SIM_KINDS, s.kind), s.brand, simT("qualité ", "quality ") + simWord(SIM_QUALITY, s.quality), resale ? simT(`revente ≈ ${resale}`, `resale ≈ ${resale}`) : ""].filter(Boolean).join(" · ") : simT("fiche à la prochaine lecture", "sheet at the next reading");
-  let html = `<button class="simNeed simMark" aria-expanded="${open}" onclick="openSimThing('${key}')"><span>${escapeHtml(item.name)}${item.detail && item.detail !== item.name ? ` <i>${escapeHtml(item.detail)}</i>` : ""}<span class="simNote" style="display:block">${escapeHtml(about)}</span></span><span>${open ? "▾" : "▸"}</span></button>`;
+  let html = `<button class="simNeed simMark" aria-expanded="${open}" onclick="openSimThing('${key}')"><span>${escapeHtml(item.name)}${item.detail && item.detail !== item.name ? ` <i>${escapeHtml(item.detail)}</i>` : ""}<span class="simNote" style="display:block">${escapeHtml(about)}</span>${item.sight ? `<span class="simNote" style="display:block">👁 ${escapeHtml(describeSimSight(item.sight))}</span>` : ""}</span><span>${open ? "▾" : "▸"}</span></button>`;
   if(!open || !key) return html;
-  let clothes = !s || ["clothes", "shoes"].includes(s.kind);
+  let clothes = !s || ["clothes", "shoes"].includes(s.kind), onBody = clothes || ["jewel", "accessory"].includes(s.kind);
   return html + `<div class="simForm">${item.where ? row(simT("Où", "Where"), renderSimCarryChoice(item, key, sim, getNotebookDataForScope("bible"))) : ""}${row(simT("Sorte", "Kind"), pick("kind", SIM_KINDS.map(k => [k[0], simT(k[1], k[2])])))}
-    ${clothes ? `<b>${simT("Couvre", "Covers")}</b>${ticks("zones", SIM_ZONES.map(z => [z[0], simT(z[1], z[2])]))}` + row(simT("Coupe", "Fit"), pick("fit", SIM_FITS.map(f => [f[0], simT(f[1], f[2])]))) + row(simT("Chaleur", "Warmth"), pick("warmth", scale(0, simT("aucune|légère|moyenne|chaude|très chaude", "none|light|medium|warm|very warm").split("|")))) + row(simT("Poches", "Pockets"), `<input type="checkbox"${s?.pockets ? " checked" : ""} onchange="setSimThing('${key}','pockets',this.checked)">`) : ""}
+    ${onBody ? `<b>${clothes ? simT("Couvre", "Covers") : simT("Se porte sur", "Worn on")}</b>${ticks("zones", SIM_ZONES.map(z => [z[0], simT(z[1], z[2])]))}` + row(simT("Couche", "Layer"), pick("layer", SIM_LAYERS.map(l => [l[0], simT(l[1], l[2])]))) + row(simT("Se voit", "Can be seen"), pick("seen", [["", simT("selon ce qui le couvre", "depending on what covers it")], ...SIM_SIGHTS.map(l => [l[0], simT(l[1], l[2])])])) : ""}${clothes ? row(simT("Tissu", "Fabric"), pick("sheer", SIM_SHEERS.map(l => [l[0], simT(l[1], l[2])]))) + row(simT("Coupe", "Fit"), pick("fit", SIM_FITS.map(f => [f[0], simT(f[1], f[2])]))) + row(simT("Chaleur", "Warmth"), pick("warmth", scale(0, simT("aucune|légère|moyenne|chaude|très chaude", "none|light|medium|warm|very warm").split("|")))) + row(simT("Poches", "Pockets"), `<input type="checkbox"${s?.pockets ? " checked" : ""} onchange="setSimThing('${key}','pockets',this.checked)">`) : ""}
     <b>${simT("Convient pour", "Suitable for")}</b>${ticks("registers", SIM_REGISTERS.map(r => [r.id, simT(r.fr, r.en)]))}
     ${row(simT("Confort", "Comfort"), pick("comfort", scale(-2, simT("douloureux|inconfortable|neutre|confortable|très confortable", "painful|uncomfortable|neutral|comfortable|very comfortable").split("|"))))}${row(simT("Gêne pour bouger", "Hinders movement"), pick("hinder", scale(0, simT("aucune|légère|nette|forte", "none|slight|clear|strong").split("|"))))}
     ${row(simT("Encombrement", "Bulk"), pick("bulk", scale(0, simT("tient en poche|léger|encombrant|très lourd", "fits a pocket|light|bulky|very heavy").split("|"))))}${row(simT("Qualité", "Quality"), pick("quality", SIM_QUALITY.map(q => [q[0], simT(q[1], q[2])])))}
@@ -343,8 +351,8 @@ function renderSimThing(item, sim) {
 }
 
 function renderSimOutfitCard(content) {
-  let sim = getLifeSim(), data = getNotebookDataForScope("bible"), l = getSimLooks(sim, data, getSimNow(data)), items = getBibleItems(data), now = getSimNow(data), hero = getSimTab(data, "<Hero>")?.content || "", html = [renderSimIdentity(getSimIdentity(hero))];
-  html.push(renderSimPosition(sim, data, now), renderSimNeeds(sim, getSimHeroValues(hero)), renderSimBody(sim, now, isSimHeroMinor(data)));
+  let sim = getLifeSim(), data = getNotebookDataForScope("bible"), l = getSimLooks(sim, data, getSimNow(data)), items = getBibleItems(data), now = getSimNow(data), sights = getSimSights(sim, data, now), hero = getSimTab(data, "<Hero>")?.content || "", html = [renderSimIdentity(getSimIdentity(hero))];
+  html.push(renderSimPosition(sim, data, now), renderSimNeeds(sim, getSimHeroValues(hero)), renderSimBody(sim, now, isSimHeroMinor(data), sights));
   let line = (label, value) => value ? `<div class="simLine"><span>${label}</span> ${escapeHtml(value)}</div>` : "";
   html.push(`<section><h4>${simT("Allure", "Looks")}</h4>${l ? line(simT("Ici", "Here"), simT(l.reg.fr, l.reg.en) + ", " + simT("personne ne regarde|quelques regards|en public", "nobody is watching|a few eyes|in public").split("|")[sim.scene.eyes]) + line(simT("Tenue", "Outfit"), getSimSuitWord(l)) + line(simT("Style", "Style"), getSimStyleWord(l.style))
       + line(simT("Met en valeur", "Flatters"), l.good.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Souligne", "Underlines"), l.bad.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Température", "Temperature"), l.cold < 0 ? simT("trop peu couvert", "not warm enough") : l.cold ? simT("trop couvert", "too warm") : "") + line(simT("Inconfort", "Discomfort"), l.painful)
@@ -361,7 +369,7 @@ function renderSimOutfitCard(content) {
       }
       continue;
     }
-    if(list.length || place === "worn") html.push(`<section><h4>${title}</h4>${place === "worn" && !unsaid(state) ? line(simT("État général", "Overall condition"), state) : ""}${list.map(i => renderSimThing(i, sim)).join("") || `<div class="simNote">${simT("Rien.", "Nothing.")}</div>`}</section>`);
+    if(list.length || place === "worn") html.push(`<section><h4>${title}</h4>${place === "worn" && !unsaid(state) ? line(simT("État général", "Overall condition"), state) : ""}${list.map(i => renderSimThing({...i, sight: sights.find(s => s.type === "item" && s.id === normalizeForMatch(i.name).slice(0, 60))}, sim)).join("") || `<div class="simNote">${simT("Rien.", "Nothing.")}</div>`}</section>`);
     if(place === "worn") html.push(renderSimCarried(sim, data));
   }
   if(!sim.wardrobe) html.push(`<section><h4>${simT("Garde-robe", "Wardrobe")}</h4><div class="simNote">${simT("Cette histoire a commencé sans garde-robe complète. L'IA peut en ajouter une, une seule fois : 15 à 30 pièces et quelques objets, selon ton héros.", "This story began without a full wardrobe. The AI can add one, only once: 15 to 30 pieces and a few objects, to suit your hero.")}</div><div class="simButtons"><button class="btn" onclick="completeSimWardrobe()">${simT("Compléter la garde-robe", "Complete the wardrobe")}</button></div></section>`);

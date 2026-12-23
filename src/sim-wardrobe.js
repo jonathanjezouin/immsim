@@ -53,7 +53,7 @@ function getSimPlacesPrompt(sim, data) {
 }
 
 // ── The AI writes the wardrobe: one short line per piece, so that a cut answer is still usable ──
-const SIM_WARDROBE_COLUMNS = ["name", "kind", "state", "where", "zones", "fit", "registers", "warmth", "comfort", "hinder", "bulk", "quality", "brand", "price"];
+const SIM_WARDROBE_COLUMNS = ["name", "kind", "state", "where", "zones", "fit", "registers", "warmth", "comfort", "hinder", "bulk", "quality", "brand", "price", "layer", "sheer"], SIM_WARDROBE_NEEDED = 14; // the last two may be missing: guessed from the name
 
 // more: names already written by a first answer that was cut. add: for a story already begun.
 function getSimWardrobePrompt(data, storyText, {extra = "", more = [], add = false} = {}) {
@@ -72,10 +72,10 @@ RÈGLES
 - ${add ? "N'écris PAS ce qu'il a déjà. Tout est rangé quelque part : jamais worn ni carried." : "Respecte à la lettre ce que l'histoire dit qu'il porte ou transporte ; sinon choisis une tenue adaptée à la scène."}
 - Lieux de rangement réalistes et peu nombreux (2 à 6), toujours écrits de la même façon : placard de la chambre, panier à linge, entrée, casier du travail…
 ${owned.length ? `- Déjà écrit, à ne pas répéter : ${owned.map(n => literal(n)).join(" ; ")}\n` : ""}${extra ? `- Demande du joueur : ${literal(extra)}\n` : ""}
-FORMAT : une ligne par chose, 14 colonnes séparées par |, sans titre ni commentaire. Les mots anglais ci-dessous sont des codes à garder tels quels ; écris le reste en français. Termine par une ligne FIN.
-nom précis et court (coupe, matière, couleur) | sorte : ${ids(SIM_KINDS)} | état (neuf, propre, usé…) | où : worn, carried ou le lieu de rangement | zones cachées : ${ids(SIM_ZONES)} ou - | coupe : ${ids(SIM_FITS)} | convient pour : ${registers} ou - | chaleur 0-4 | confort -2 à 2 | gêne pour bouger 0-3 | encombrement 0-3 | qualité 0-4 | marque ou - | prix neuf${money?.unit ? ` en ${literal(money.unit)}` : ""}
+FORMAT : une ligne par chose, 16 colonnes séparées par |, sans titre ni commentaire. Les mots anglais ci-dessous sont des codes à garder tels quels ; écris le reste en français. Termine par une ligne FIN.
+nom précis et court (coupe, matière, couleur) | sorte : ${ids(SIM_KINDS)} | état (neuf, propre, usé…) | où : worn, carried ou le lieu de rangement | zones couvertes (bijou, accessoire : où il se porte) : ${ids(SIM_ZONES)} ou - | coupe : ${ids(SIM_FITS)} | convient pour : ${registers} ou - | chaleur 0-4 | confort -2 à 2 | gêne pour bouger 0-3 | encombrement 0-3 | qualité 0-4 | marque ou - | prix neuf${money?.unit ? ` en ${literal(money.unit)}` : ""} | couche : 0 sur la peau, 1 tenue, 2 par-dessus, 3 manteau | tissu : 0 opaque, 1 laisse deviner, 2 transparent
 Exemple :
-Jean droit bleu | clothes | usé | placard de la chambre | hips,legs | fitted | casual,outdoor | 2 | 1 | 0 | 0 | 2 | - | 45`,
+Jean droit bleu | clothes | usé | placard de la chambre | hips,legs | fitted | casual,outdoor | 2 | 1 | 0 | 0 | 2 | - | 45 | 1 | 0`,
   `You list what the hero of an interactive story owns${add ? ", the story having already begun" : " as it begins"}. Afterwards they will have to buy or find anything new: the list must be believable and complete.
 
 ${sources}
@@ -87,10 +87,10 @@ RULES
 - ${add ? "Do NOT write what they already have. Everything is stored somewhere: never worn nor carried." : "Respect to the letter what the story says they wear or carry; else choose clothes suited to the scene."}
 - Realistic storage places, few of them (2 to 6), always written the same way: bedroom closet, laundry basket, hallway, work locker…
 ${owned.length ? `- Already written, not to be repeated: ${owned.map(n => literal(n)).join("; ")}\n` : ""}${extra ? `- The player asks: ${literal(extra)}\n` : ""}
-FORMAT: one line per thing, 14 columns separated by |, no title, no comment. End with a line END.
-precise, short name (cut, material, colour) | kind: ${ids(SIM_KINDS)} | state (new, clean, worn…) | where: worn, carried or the storage place | hidden zones: ${ids(SIM_ZONES)} or - | fit: ${ids(SIM_FITS)} | suitable for: ${registers} or - | warmth 0-4 | comfort -2 to 2 | hinders movement 0-3 | bulk 0-3 | quality 0-4 | brand or - | price new${money?.unit ? ` in ${literal(money.unit)}` : ""}
+FORMAT: one line per thing, 16 columns separated by |, no title, no comment. End with a line END.
+precise, short name (cut, material, colour) | kind: ${ids(SIM_KINDS)} | state (new, clean, worn…) | where: worn, carried or the storage place | covered zones (jewel, accessory: where worn): ${ids(SIM_ZONES)} or - | fit: ${ids(SIM_FITS)} | suitable for: ${registers} or - | warmth 0-4 | comfort -2 to 2 | hinders movement 0-3 | bulk 0-3 | quality 0-4 | brand or - | price new${money?.unit ? ` in ${literal(money.unit)}` : ""} | layer: 0 on the skin, 1 main, 2 over it, 3 coat | fabric: 0 opaque, 1 lets one guess, 2 see-through
 Example:
-Straight blue jeans | clothes | worn | bedroom closet | hips,legs | fitted | casual,outdoor | 2 | 1 | 0 | 0 | 2 | - | 45`);
+Straight blue jeans | clothes | worn | bedroom closet | hips,legs | fitted | casual,outdoor | 2 | 1 | 0 | 0 | 2 | - | 45 | 1 | 0`);
 }
 
 // Answer -> {rows: [{name, state, where, sheet}], done}. Lines that are cut or wrong are left out.
@@ -98,14 +98,14 @@ function parseSimWardrobe(text) {
   let rows = [], clean = v => (v || "").replace(/[*`();:|]/g, " ").replace(/\s+/g, " ").trim(), num = v => Number((v || "").replace(/\s/g, "").replace(",", ".").match(/-?\d+(\.\d+)?/)?.[0] ?? NaN);
   for(let line of (text || "").split("\n")) {
     let cells = line.trim().replace(/^[|\-•*]\s*/, "").replace(/^\d+[.)]\s+/, "").split("|").map(c => c.trim());
-    if(cells.length < SIM_WARDROBE_COLUMNS.length) continue;
-    let d = Object.fromEntries(SIM_WARDROBE_COLUMNS.map((c, i) => [c, /^[-–—]$/.test(cells[i]) ? "" : cells[i]]));
+    if(cells.length < SIM_WARDROBE_NEEDED) continue;
+    let d = Object.fromEntries(SIM_WARDROBE_COLUMNS.map((c, i) => [c, /^[-–—]$/.test(cells[i] ?? "-") ? "" : cells[i]]));
     let plain = v => clean(v).replace(/\s*(^|\s)[+−-]\d+\b/g, "").trim(); // no numeric effect
     let name = plain(d.name.split(/ [—–] |,/)[0]).slice(0, 60).trim();
     if(!name || !SIM_KINDS.some(k => k[0] === d.kind)) continue;
     let list = v => v.split(/[\s,;]+/).filter(Boolean);
     let sheet = normalizeSimThing({name, kind: d.kind, zones: list(d.zones), fit: d.fit, registers: list(d.registers), brand: clean(d.brand),
-      ...Object.fromEntries(["warmth", "comfort", "hinder", "bulk", "quality"].map(k => [k, Number.isFinite(num(d[k])) ? num(d[k]) : undefined])), price: num(d.price) || 0});
+      ...Object.fromEntries(["warmth", "comfort", "hinder", "bulk", "quality", "layer", "sheer"].map(k => [k, Number.isFinite(num(d[k])) ? num(d[k]) : undefined])), price: num(d.price) || 0});
     if(sheet.key && !rows.some(r => r.sheet.key === sheet.key)) rows.push({name, state: plain(d.state).slice(0, 60).trim(), where: clean(d.where).slice(0, 50), sheet});
   }
   return {rows, done: /(^|\n)\W*(FIN|END)\W*$/i.test((text || "").trim())};

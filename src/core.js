@@ -81,7 +81,7 @@ async function clearAllCurrentStory() {
   let blank = getBlankStoryData();
   let sim = getLifeSim();
   try {
-    blank.lifeSim = normalizeLifeSim({on: sim.on, level: sim.level, pool: sim.pool, needs: sim.needs}, false);
+    blank.lifeSim = normalizeLifeSim({on: sim.on, level: sim.level, pool: sim.pool, needs: sim.needs, npcSkills: sim.npcSkills, customTraits: sim.customTraits, customFamilies: sim.customFamilies}, false);
     blank.storyPerspective = storyPerspectiveSelectEl.value;
     blank.difficultyMode = difficultyModeEl.value;
     blank.storyWritingStyle = storyWritingStyleSelectEl.value;

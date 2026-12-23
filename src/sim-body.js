@@ -289,7 +289,7 @@ function forgetSimMarks(sim, ids) {
 }
 function deleteSimMark(id) { deleteSimHeroEntry("Marks", sim => forgetSimMarks(sim, [id]), writeSimMarksLine); }
 
-function renderSimBody(sim, now, minor) {
+function renderSimBody(sim, now, minor, sights = []) {
   let s = getSimBody(sim, now), d = window.simBodyDraft || {}, m = window.simMarkDraft || (window.simMarkDraft = {});
   let row = (label, html) => `<label class="simField"><span>${label}</span><span>${html}</span></label>`;
   let num = (field, v, unit) => `<input class="simNumber" type="number" min="1" step="any" value="${v}" onchange="setSimBodyField('${field}',this.value)"> ${unit}`;
@@ -303,7 +303,7 @@ function renderSimBody(sim, now, minor) {
       ${row(simT("Taille", "Height"), num("height", s ? Math.round(s.height) : escapeHtml(d.height || ""), "cm"))}${row(simT("Poids", "Weight"), num("weight", s ? s.weight.toFixed(1) : escapeHtml(d.weight || ""), "kg"))}
       ${s ? row(simT("Musculature", "Muscles"), `<select onchange="setSimBodyField('muscle',this.value)">${level(SIM_MUSCLE, s.muscle)}</select>`) + row(simT("Endurance", "Endurance"), `<select onchange="setSimBodyField('endurance',this.value)">${level(SIM_ENDURANCE, s.endurance)}</select>`)
         + (s.plain ? "" : row(simT("Prend du poids", "Gains weight"), `<select onchange="setSimBodyField('stores',this.value)">${simOptions([["even", simT("partout", "evenly")], ["belly", simT("surtout au ventre", "mostly belly")], ["hips", simT("surtout aux hanches", "mostly hips")]], sim.body.stores)}</select>`)) : ""}</div></details>
-    ${marks.map(x => `<div class="simNeed simMark"><span>${escapeHtml(x.name)} <i>${escapeHtml([x.zone, x.state].filter(Boolean).join(", "))}</i></span><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimMark('${x.id}')">✕</button></div>`).join("")}
+    ${marks.map(x => `<div class="simNeed simMark"><span>${escapeHtml(x.name)} <i>${escapeHtml([x.zone, x.state].filter(Boolean).join(", "))}</i>${(s => s ? `<span class="simNote" style="display:block">${escapeHtml(describeSimSight(s))}</span>` : "")(sights.find(s => s.type === "mark" && s.id === x.id))}</span><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimMark('${x.id}')">✕</button></div>`).join("")}
     <details><summary>${simT("+ Tatouage, piercing, coiffure, cicatrice…", "+ Tattoo, piercing, hair, scar…")}</summary><div class="simForm">
       ${row(simT("Nom", "Name"), `<input class="simText" type="text" maxlength="50" value="${escapeHtml(m.name || "")}" oninput="window.simMarkDraft.name=this.value">`)}${row(simT("Où", "Where"), `<input class="simText" type="text" maxlength="30" value="${escapeHtml(m.zone || "")}" oninput="window.simMarkDraft.zone=this.value">`)}
       <div class="simButtons"><button class="btn" onclick="addSimMarkByHand()">${simT("Ajouter", "Add")}</button></div></div></details></section>`;

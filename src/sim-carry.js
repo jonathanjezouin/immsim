@@ -135,7 +135,7 @@ function listSimCarried(sim, data, clean) {
 function getSimCarryPrompt(sim, data) {
   let list = listSimCarried(sim, data, x => literal(x));
   if(!list) return "";
-  return simT("- Sur le héros : ", "- On the hero: ") + list + simT(". Ce qui est en main sert aussitôt, une poche prend une seconde, fouiller un sac prend un instant et une main libre. Un sac posé ou perdu emporte son contenu.", ". What is in hand is ready, a pocket takes a second, searching a bag takes a moment and a free hand. A bag put down or lost takes its content with it.");
+  return simT("- Sur le héros : ", "- On the hero: ") + list + simT(". Ce qui est en main sert aussitôt, une poche prend une seconde, fouiller un sac prend un instant et une main libre. Un sac posé ou perdu emporte son contenu. Ce qui est en poche ou dans un sac ne se voit pas.", ". What is in hand is ready, a pocket takes a second, searching a bag takes a moment and a free hand. A bag put down or lost takes its content with it. What is in a pocket or bag cannot be seen.");
 }
 function getSimCarryReadingText(sim, data) {
   let list = listSimCarried(sim, data, x => x);

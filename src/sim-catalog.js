@@ -18,6 +18,11 @@ const SIM_OPEN_MORE = {
   composure: {threat: -15}, audacity: {threat: -10}, prudence: {threat: 10, bribe: -8}, grudge: {threat: -8}, dependence: {convince: 6, threat: 8}, independence: {threat: -8},
 };
 
+function simBothGenders(m, f) {
+  let a = m.split(" "), b = f.split(" ");
+  return a.length !== b.length ? m : a.map((w, i) => { let g = b[i]; return g === w ? w : g === w + "e" ? w + "(e)" : w + "/" + g; }).join(" ");
+}
+
 // id | family | opposite | fr (masculine|feminine) | en | names before v2.9.1 (still read on pages) | behaviour fr | behaviour en | bent | open
 const SIM_TRAITS = [
   ["prudence", "temper", "audacity", "Prudent|Prudente", "Cautious", "Prudence|Caution", "pèse les risques, vérifie, renonce plutôt que parier", "weighs risks, checks, gives up rather than gamble", {risk: 2, routine: -1}, {follow: -10}],
@@ -84,7 +89,7 @@ const SIM_TRAITS = [
 ].map(r => {
   let [m, f = m] = r[3].split("|");
   // Gender unknown: "Prudent(e)", "Curieux/Curieuse"
-  let both = m.split(" ").map((w, i) => { let g = f.split(" ")[i]; return g === w ? w : g === w + "e" ? w + "(e)" : w + "/" + g; }).join(" ");
+  let both = simBothGenders(m, f);
   return {id: r[0], family: r[1], opposite: r[2], fr: both, frM: m, frF: f, en: r[4], names: [both, m, f, r[4], ...r[5].split("|")], defFr: r[6], defEn: r[7], bent: r[8], open: {...r[9], ...SIM_OPEN_MORE[r[0]]}};
 });
 
@@ -178,14 +183,16 @@ const SIM_WAY_OUT = {fear_abandonment: "independence", fear_ridicule: "audacity"
 // Other pairs whose behaviours contradict each other. Mere tensions (warm but distrustful) stay possible.
 const SIM_CLASHES = [["prudence", "impulsiveness"], ["composure", "impulsiveness"], ["anxiety", "audacity"], ["anxiety", "optimism"], ["warmth", "indifference"], ["effacement", "rebellion"], ["effacement", "power"], ["effacement", "pride"], ["effacement", "control"],
   ["casualness", "control"], ["careless_looks", "brands"], ["greed", "brands"], ["lenience", "revenge"], ["indifference", "guilt"], ["distrust", "dependence"], ["fear_abandonment", "freedom"]];
+function isSimAgainst(a, b) { let t = simTrait(a); return !!t && (t.opposite === b || !!t.against?.includes(b)); }
 function simTraitsClash(a, b) {
-  return simTrait(a)?.opposite === b || SIM_WAY_OUT[a] === b || SIM_WAY_OUT[b] === a || SIM_CLASHES.some(p => p.includes(a) && p.includes(b) && a !== b);
+  return isSimAgainst(a, b) || isSimAgainst(b, a) || SIM_WAY_OUT[a] === b || SIM_WAY_OUT[b] === a || SIM_CLASHES.some(p => p.includes(a) && p.includes(b) && a !== b);
 }
-function simClashesOf(id) { return SIM_TRAITS.map(t => t.id).filter(x => simTraitsClash(id, x)); }
+function simClashesOf(id) { return getSimTraits().map(t => t.id).filter(x => simTraitsClash(id, x)); }
 // The first ones win.
 function simCompatibleTraits(ids) { return ids.reduce((kept, id) => kept.includes(id) || kept.some(k => simTraitsClash(k, id)) ? kept : [...kept, id], []); }
 
-function simTrait(id) { return SIM_TRAITS.find(t => t.id === id) || null; }
+// Usual traits, then those created for this story (src/sim-custom.js).
+function simTrait(id) { return SIM_TRAITS.find(t => t.id === id) || getSimCustomTraits().find(t => t.id === id) || null; }
 // gender: "f", "m", or anything else when unknown
 function simTraitName(id, gender) { let t = simTrait(id); return t ? simT(gender === "f" ? t.frF : gender === "m" ? t.frM : t.fr, t.en) : ""; }
 function simTraitDef(id) { let t = simTrait(id); return t ? simT(t.defFr, t.defEn) : ""; }
@@ -195,5 +202,5 @@ function simBondInfo(id) { return SIM_BONDS.find(b => b.id === id) || null; }
 // The trait written this way on a page, in either language.
 function simTraitByName(name) {
   let wanted = normalizeForMatch(name);
-  return wanted ? SIM_TRAITS.find(t => t.names.some(n => normalizeForMatch(n) === wanted)) || null : null;
+  return wanted ? getSimTraits().find(t => t.names.some(n => normalizeForMatch(n) === wanted)) || null : null;
 }

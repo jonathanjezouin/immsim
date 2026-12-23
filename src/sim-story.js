@@ -87,7 +87,7 @@ function settleSimOwnTraits(sim, read, entries, pool, tell) {
     entries.splice(0, entries.length, ...entries.filter(e => e !== x && e.frontOf !== x.id));
     if(["known", "found"].includes(x.state)) { tell(x.id, by(x.id)); continue; }
     let allowed = pool.filter(id => id !== x.id && !not.includes(id)), have = [...entries.map(e => e.id), ...read.sure];
-    let id = simDrawTrait(have, [simTrait(x.id).family], allowed) || simDrawTrait(have, ["temper", "social", "value", "flaw"], allowed);
+    let id = simDrawTrait(have, [simTrait(x.id).family], allowed) || simDrawTrait(have, getSimHeroFamilies(), allowed);
     if(id) entries.push({id, state: "hidden", clues: []});
   }
   for(let id of read.sure.filter(id => not.includes(id) && !entries.some(x => x.id === id))) tell(id, by(id));
@@ -208,7 +208,7 @@ function syncSimPages(data, hints) {
     let npc = sim.npcs[key] || simDrawNpc(sim, b.name, {...(hints || {})[key], not: [...((hints || {})[key]?.not || []), ...getSimOwnAgainst(sim, read.own), ...read.sure.flatMap(simClashesOf)]}, now);
     if(!npc) continue;
     npc.name = b.name;
-    settle(read, npc.traits, SIM_TRAITS.map(t => t.id), b.name + simT(" : ", ": "), npc.gender);
+    settle(read, npc.traits, getSimTraits().map(t => t.id), b.name + simT(" : ", ": "), npc.gender);
     note(npc.traits, read.sure, b.name + simT(" : ", ": "), npc.gender);
     let end = b.to;
     while(end > b.from + 1 && !lines[end - 1].trim()) end--;
@@ -416,14 +416,16 @@ function getSimReadingPart(titles, passage) {
       shape.push(`"memory":[{"who":"…","what":"…","weight":1,"quote":"…"}]`);
     }
   }
+  let crew = titles.includes("<Life>") && getSimCrewReadingPart(passage);
+  if(crew) { out.push(crew.text); shape.push(crew.shape); }
   if(titles.includes("<Cast>")) {
-    out.push((fr ? `- "people" : pour chaque personne NOUVELLE ajoutée aux Personnages : "gender" f, m ou x ; "close" 0 inconnue, 1 connaissance, 2 amie, 3 intime ; "shown" : au plus 1 trait clairement montré ; "not" : traits que la scène contredit. Identifiants : ` : `- "people": for each NEW person added to Cast: "gender" f, m or x; "close" 0 stranger, 1 acquaintance, 2 friend, 3 intimate; "shown": at most 1 trait clearly shown; "not": traits the scene contradicts. Ids: `) + SIM_TRAITS.map(t => t.id).join(", ")
+    out.push((fr ? `- "people" : pour chaque personne NOUVELLE ajoutée aux Personnages : "gender" f, m ou x ; "close" 0 inconnue, 1 connaissance, 2 amie, 3 intime ; "shown" : au plus 1 trait clairement montré ; "not" : traits que la scène contredit. Identifiants : ` : `- "people": for each NEW person added to Cast: "gender" f, m or x; "close" 0 stranger, 1 acquaintance, 2 friend, 3 intimate; "shown": at most 1 trait clearly shown; "not": traits the scene contradicts. Ids: `) + getSimTraits().map(t => t.custom ? `${t.id} (${literal(t.frM)})` : t.id).join(", ")
       + (fr ? ". Ajoute une personne seulement si elle a un nom ou un rôle durable, pas un figurant." : ". Add a person only if they have a name or a lasting role, not an extra."));
     shape.push(`"people":[{"name":"…","gender":"f","close":0,"shown":[],"not":[],"quote":"…"}]`);
   }
   let words = getSimUnknownOwnTraits(sim, getNotebookDataForScope("bible"));
   if(words.length) {
-    out.push((fr ? `- "opposites" : pour chacun de ces traits de caractère écrits par le joueur (${words.map(w => literal(w)).join(" ; ")}), les identifiants qui le CONTREDISENT vraiment (0 à 6 ; une simple tension ne compte pas ; [] si aucun). Sans "quote". Identifiants : ` : `- "opposites": for each of these character traits written by the player (${words.map(w => literal(w)).join("; ")}), the ids that truly CONTRADICT it (0 to 6; mere tension does not count; [] if none). No "quote". Ids: `) + SIM_TRAITS.map(t => t.id).join(", "));
+    out.push((fr ? `- "opposites" : pour chacun de ces traits de caractère écrits par le joueur (${words.map(w => literal(w)).join(" ; ")}), les identifiants qui le CONTREDISENT vraiment (0 à 6 ; une simple tension ne compte pas ; [] si aucun). Sans "quote". Identifiants : ` : `- "opposites": for each of these character traits written by the player (${words.map(w => literal(w)).join("; ")}), the ids that truly CONTRADICT it (0 to 6; mere tension does not count; [] if none). No "quote". Ids: `) + getSimTraits().map(t => t.custom ? `${t.id} (${literal(t.frM)})` : t.id).join(", "));
     shape.push(`"opposites":[{"name":${JSON.stringify(literal(words[0]))},"against":["${SIM_TRAITS[0].id}"]}]`);
   }
   out.push(fr ? "- Les lignes Traits, Corps, Marques, Compétences et Besoins sont écrites par l'application : n'y touche pas. Dans Attirance / freins, note le symptôme (évite la salle quand il y a du monde), jamais la cause supposée." : "- The Traits, Body, Marks, Skills and Needs lines are written by the app: never touch them. In Pull / friction, note the symptom (avoids the gym when it is crowded), never the supposed cause.");
@@ -527,6 +529,10 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     simDrawMove(sim, time.minutes / 60, t, getSimContext(data), getSimPeopleIn(told));
   }
   let lost = syncSimPages(data, hints);
+  if(titles.includes("<Life>") && time.start) {
+    if(applySimProfiles(sim, a.profiles)) lost.push(...syncSimPages(data)); // a hidden trait more: a "?" more on the page
+    if(sim.needs.some(n => n.npc)) applySimStates(sim, list(a.states), getSimPeopleIn(told), time, time.start + time.minutes * 60000);
+  }
   let said = [...describeSimNews(news.filter(n => n[2])), ...lost.slice(0, 3)], moved = sim.mood - sim.before;
   if(titles.includes("<Life>") && time.start && Math.abs(moved) >= 12) {
     let why = getSimTopCauses(sim, time.start + time.minutes * 60000).find(c => Math.sign(c.d) === Math.sign(moved))?.w;
@@ -598,7 +604,7 @@ function getSimPrompt() {
     for(let n of people) {
       let front = n.traits.find(x => x.frontOf), hides = front && n.trust < 60 ? front.frontOf : "";
       let shown = n.traits.filter(x => !x.frontOf && x.id !== hides).map(x => simTraitDef(x.id)).join(" ; ");
-      out.push(`  - ${literal(n.name)} (${simT("envers le héros", "toward the hero")} : ${getSimTrustWord(n.trust).toLowerCase()}) : ${shown}` + (hides ? simT(`. FAÇADE : paraît l'inverse de sa vraie nature (${simTraitDef(hides)}) — il ou elle affiche : ${simTraitDef(front.id)} ; de rares détails sonnent faux`, `. FRONT: seems the opposite of their true nature (${simTraitDef(hides)}) — displays: ${simTraitDef(front.id)}; rare details ring false`) : "") + getSimWillPrompt(n, getSimNow(data)) + ".");
+      out.push(`  - ${literal(n.name)} (${simT("envers le héros", "toward the hero")} : ${getSimTrustWord(n.trust).toLowerCase()}) : ${shown}` + (hides ? simT(`. FAÇADE : paraît l'inverse de sa vraie nature (${simTraitDef(hides)}) — il ou elle affiche : ${simTraitDef(front.id)} ; de rares détails sonnent faux`, `. FRONT: seems the opposite of their true nature (${simTraitDef(hides)}) — displays: ${simTraitDef(front.id)}; rare details ring false`) : "") + getSimCrewPrompt(sim, n, getSimNow(data)) + getSimWillPrompt(n, getSimNow(data)) + ".");
     }
   }
   out.push(getSimWillRules());
@@ -622,7 +628,7 @@ function getSimBecomingPrompt(parts) {
 }
 function getSimBecomingRules(section, created) {
   let known = simT("Traits : seulement si l'histoire ou la présentation l'établit clairement, ", "Traits: only if the story or overview clearly establishes it, ");
-  let names = simT(" parmi exactement : ", " among exactly: ") + SIM_TRAITS.filter(t => t.family !== "drive").map(t => simTraitName(t.id, "m")).join(", ") + simT(". Sinon, omets la ligne Traits.", ". Else omit the Traits line.");
+  let names = simT(" parmi exactement : ", " among exactly: ") + getSimTraits().filter(t => t.family !== "drive").map(t => simTraitName(t.id, "m")).join(", ") + simT(". Sinon, omets la ligne Traits.", ". Else omit the Traits line.");
   if(section === "<Cast>") return created ? simT("PERSONNES : ", "PEOPLE: ") + "\n- " + known + simT("1 trait par personne au plus,", "1 trait per person at most,") + names : "";
   return simT(`ÉVOLUTION DU HÉROS :\n- Format court « direction — étape ; qui le sait ». Étapes, dans l'ordre, une seule à la fois : ${SIM_STAGES.map(s => s[0]).join(" / ")} (ou en partance / abandonné). Ajoute cette ligne seulement pour un changement répété et montré ; une intention reste « curieux ».` + (created ? "\n- " + known + "3 au plus," + names + `\n- Compétences : 5 au plus, seulement ce que la présentation ou l'histoire établit, sur une ligne : « Compétences : Piano (solide) ; Cuisine (bases) ». Niveaux : ${SIM_SKILL_BANDS.map(b => b.fr).join(", ")}. Sinon, omets la ligne.\n- Corps : « Corps : 1 m 70, 65 kg », estimation plausible selon la présentation (héros non humain compris). Marques (tatouage, piercing, cicatrice, coiffure) : « Marques : tatouage de serpent (bras gauche) », seulement si c'est établi.` : ""),
     `THE HERO'S CHANGE:\n- Short format "direction — stage; who knows". Stages, in order, one at a time: ${SIM_STAGES.map(s => s[1]).join(" / ")} (or leaving / given up). Add this line only for a repeated, shown change; an intention remains "curious".` + (created ? "\n- " + known + "3 at most," + names + `\n- Skills: 5 at most, only what the overview or story establishes, on one line: "Skills: Piano (solid); Cooking (basics)". Levels: ${SIM_SKILL_BANDS.map(b => b.en).join(", ")}. Else omit the line.\n- Body: "Body: 170 cm, 65 kg", a plausible estimate from the overview (also for a hero who is not human). Marks (tattoo, piercing, scar, hair): "Marks: snake tattoo (left arm)", only if established.` : ""));
@@ -641,7 +647,7 @@ function getSimFateRule() {
   let known = Object.values(getLifeSim().npcs).filter(n => !n.away), near = getSimPeopleIn((window.storySoFarEl?.value || "").slice(-2500));
   let fr = getUiLanguage() === "fr", people = known.map(n => sanitizeFateText(n.name, 40)).slice(0, 20).join(", ");
   return (fr ? `- SIMULATION : l'action est une INTENTION. Si le joueur écrit aussi son résultat (« et elle accepte »), ignore ce résultat et juge la tentative. Ne compte pas la faim, la fatigue, le moral ni les relations dans modifier : l'application s'en charge. Ajoute TOUJOURS au JSON : "effort" (0 agréable ou anodin, 1 petite corvée, 2 pénible, 3 très dur), "nature" (${SIM_NATURES.join(", ")} ; restraint = se retenir d'une envie), "target" (personne à qui le héros demande quelque chose, parmi : ${people || "aucune"} ; ou son rôle en 1 à 3 mots si elle n'y est pas, par exemple « garde du port » ; sinon ""), "ask" (${SIM_ASKS.join(", ")}), "size" (1 petite demande, 2 vraie faveur, 3 énorme ou risqué pour la personne).`
-    : `- SIMULATION: the action is an INTENTION. If the player also writes its result ("and she accepts"), ignore that result and judge the attempt. Do not count hunger, tiredness, mood or relations in modifier: the app does. ALWAYS add to the JSON: "effort" (0 pleasant or trivial, 1 small chore, 2 hard, 3 very hard), "nature" (${SIM_NATURES.join(", ")}; restraint = holding back an urge), "target" (person the hero asks something of, among: ${people || "none"}; or their role in 1 to 3 words if not listed, for example "harbour guard"; else ""), "ask" (${SIM_ASKS.join(", ")}), "size" (1 small request, 2 real favour, 3 huge or risky for the person).`) + getSimAskFateRule(near, getSimNow(getNotebookDataForScope("bible"))) + getSimSkillsFateRule() + getSimFreeFateRule(getNotebookDataForScope("bible"));
+    : `- SIMULATION: the action is an INTENTION. If the player also writes its result ("and she accepts"), ignore that result and judge the attempt. Do not count hunger, tiredness, mood or relations in modifier: the app does. ALWAYS add to the JSON: "effort" (0 pleasant or trivial, 1 small chore, 2 hard, 3 very hard), "nature" (${SIM_NATURES.join(", ")}; restraint = holding back an urge), "target" (person the hero asks something of, among: ${people || "none"}; or their role in 1 to 3 words if not listed, for example "harbour guard"; else ""), "ask" (${SIM_ASKS.join(", ")}), "size" (1 small request, 2 real favour, 3 huge or risky for the person).`) + getSimAskFateRule(near, getSimNow(getNotebookDataForScope("bible"))) + getSimSkillsFateRule() + getSimCrewFateRule() + getSimFreeFateRule(getNotebookDataForScope("bible"));
 }
 
 // Difficulty and age, for a request. Attraction is only between adults.

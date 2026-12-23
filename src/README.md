@@ -27,12 +27,15 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
 | `sim-catalog.js` | life simulation: closed lists (55 traits, aspirations, feelings, events) |
+| `sim-custom.js` | life simulation: traits and categories created by the AI for one story |
 | `sim.js` | life simulation: rules and arithmetic, no AI and no page |
 | `sim-people.js` | life simulation: what people want, remember, grant or refuse |
 | `sim-world.js` | life simulation: rules of the story, initiatives, events, hidden threads, world turn |
 | `sim-places.js` | life simulation: places and belongings of the hero, journeys, works |
 | `sim-skills.js` | life simulation: skills, from the rules to the card |
+| `sim-crew.js` | life simulation: skills and needs followed for other people |
 | `sim-body.js` | life simulation: height, weight, build, endurance, marks on the body |
+| `sim-visible.js` | life simulation: what can be seen of clothes, jewels and marks |
 | `sim-wear.js` | life simulation: sheets of clothes and objects, purchase, resale, looks |
 | `sim-wardrobe.js` | life simulation: starting wardrobe, places where things are stored |
 | `sim-free.js` | life simulation: scene, availability of body and mind, impossible actions |
@@ -45,6 +48,24 @@ plain scripts: functions are global, and can use the plugins and prompts of
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.18.0 — What is seen, other people's levels, own traits
+
+- **Visibility** (`src/sim-visible.js`): `getSimSights()` gives each worn piece and each mark a state:
+  visible, partly, almost (see-through), guess, outline, hidden. Computed zone by zone from the new sheet
+  fields `layer` (0 skin to 3 coat) and `sheer` (0 to 2), the fit, and the words of the page (open, soaked,
+  sleeves rolled up). Older sheets: guessed from the name. `seen` = forced by the player. Zones `face` and
+  `neck` are new. Jewels and accessories: `zones` = where they are worn. A minor hero: only visible or
+  hidden, nothing about underwear or intimate zones. Lace or underwear alone counts as bare skin in the looks.
+- **Other people** (`src/sim-crew.js`): the player ticks the skills (`sim.npcSkills`) and needs (`need.npc`)
+  to follow. A skill is a fixed level, estimated once (`profiles` in the reading, or `versusLevel` from the
+  fate judge); an opponent's level goes against the d20. A need is never asked each turn: `getSimNpcNeed()`
+  replays ordinary days from the last known level; `states` in the reading are facts that replace it.
+  Trackers of the player: "also for the cast" makes a twin on the Cast page (`setTrackerForCast`).
+- **Own traits** (`src/sim-custom.js`): several at once from one request, with categories. Use `getSimTraits()`
+  and `getSimFamilies()`, never `SIM_TRAITS` alone. While a story is loaded its own traits are in
+  `window.simCustomScope`. A category concerns everyone (`all`) or the people the reading says (`groups`).
+  Deleting a trait removes it from the pages, the sheets and a cancelled reading.
 
 ## v2.17.1
 

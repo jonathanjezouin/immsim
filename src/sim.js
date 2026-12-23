@@ -37,6 +37,7 @@ function normalizeSimNeed(n) {
     stress: simNum(n.stress, 1, 2, 1),                                 // speed when mood is low
     relief: simNum(n.relief, 0, 3, 0), cost: simNum(n.cost, 0, 3, 0),  // the act: soothes now, is paid later
     zero: simText(n.zero, 160), start: simNum(n.start, 0, 100, 100),
+    npc: !!n.npc,                                                      // also followed for other people (src/sim-crew.js)
   };
 }
 
@@ -47,11 +48,16 @@ function normalizeSimEntry(e) {
 
 // hasStory: a story already under way starts without the simulation, a new one with it.
 function normalizeLifeSim(raw, hasStory) {
-  let r = raw && typeof raw === "object" ? simClone(raw) : {};
+  let r = raw && typeof raw === "object" ? simClone(raw) : {}, before = window.simCustomScope;
+  let custom = window.simCustomScope = normalizeSimCustom(r); // its own traits are known while it is read
+  try { return {...buildLifeSim(r, !!raw, hasStory), ...custom}; }
+  finally { window.simCustomScope = before; }
+}
+function buildLifeSim(r, raw, hasStory) {
   let list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object");
   let traits = v => list(v).filter(x => simTrait(x.id)).map(normalizeSimEntry);
   let needs = list(r.needs).map(normalizeSimNeed).filter(n => n.name).slice(0, 12);
-  let person = n => ({name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits), ...normalizeSimWill(n)});
+  let person = n => ({name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits), ...normalizeSimWill(n), ...normalizeSimCrew(n)});
   let npcs = {};
   for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = person(n);
   return {
@@ -65,7 +71,7 @@ function normalizeLifeSim(raw, hasStory) {
     // People the player took off the Cast page: never added again by the AI, can be put back.
     removed: list(r.removed).map(p => ({name: simText(p.name, 60), text: (p.text ?? "").toString().slice(0, 4000), npc: p.npc && typeof p.npc === "object" ? person(p.npc) : null})).filter(p => p.name && p.text).slice(-40),
     bonds: list(r.bonds).filter(b => simBondInfo(b.kind) && needs.some(n => n.id === b.need)).map(b => ({...normalizeSimEntry(b), maybe: !!b.maybe, active: b.active !== false})),
-    skills: normalizeSimSkills(list(r.skills)),
+    skills: normalizeSimSkills(list(r.skills)), npcSkills: normalizeSimNpcSkills(list(r.npcSkills)),
     body: normalizeSimBody(r.body), marks: normalizeSimMarks(list(r.marks)), things: normalizeSimThings(list(r.things)),
     scene: normalizeSimScene(r.scene), lookKey: simText(r.lookKey, 400), denied: (Array.isArray(r.denied) ? r.denied : []).map(x => simText(x, 60)).filter(Boolean).slice(0, 5),
     projects: list(r.projects).map(p => ({id: simId(p.id) || "p" + Math.floor(Math.random() * 1e9).toString(36), name: simText(p.name, 60), sessions: Math.round(simNum(p.sessions, 1, 1000, 20)), done: Math.round(simNum(p.done, 0, 1000, 0)), last: Number(p.last) || 0, aim: simAimInfo(p.aim) ? p.aim : "", ...normalizeSimWork(p)})).filter(p => p.name).slice(-12),
@@ -99,9 +105,11 @@ function simSnapshot(sim) {
 // Puts the live part back. What the player decided since (settings, stance on a trait) stays.
 function simRestore(sim, snap) {
   if(!snap || typeof snap !== "object") return;
-  let stances = sim.hero.traits.filter(t => t.stance), struggles = sim.struggles, gender = sim.hero.gender;
+  let people = sim.npcs, stances = sim.hero.traits.filter(t => t.stance), struggles = sim.struggles, gender = sim.hero.gender;
   for(let k of SIM_LIVE) if(snap[k] !== undefined) sim[k] = simClone(snap[k]);
   if(gender) sim.hero.gender = gender;
+  dropSimUnknownTraits(sim); // deleted since by the player
+  keepSimCrewByHand(sim, people);
   for(let old of stances) {
     let t = sim.hero.traits.find(x => x.id === old.id && ["known", "found"].includes(x.state));
     if(!t) continue;
@@ -121,11 +129,11 @@ function simRestore(sim, snap) {
 // ── Drawing people ──
 // A trait that fits: accepted family, not already there, not incompatible with one already there.
 function simDrawTrait(have, families, allowed) {
-  let ok = SIM_TRAITS.filter(t => families.includes(t.family) && (!allowed || allowed.includes(t.id)) && !have.some(id => id === t.id || simTraitsClash(id, t.id)));
+  let ok = getSimTraits().filter(t => families.includes(t.family) && (!allowed || allowed.includes(t.id)) && !have.some(id => id === t.id || simTraitsClash(id, t.id)));
   return ok.length ? simPick(ok).id : "";
 }
 
-function getSimHiddenPool(sim) { return sim.pool && sim.pool.length >= SIM_MIN_POOL ? sim.pool : SIM_TRAITS.map(t => t.id); }
+function getSimHiddenPool(sim) { return sim.pool && sim.pool.length >= SIM_MIN_POOL ? sim.pool : getSimTraits().map(t => t.id); }
 
 // not: traits that contradict their own words. Traits already written by the player on the page (they are never replaced).
 function simDrawHero(sim, hasOwnWords, not = []) {
@@ -135,7 +143,7 @@ function simDrawHero(sim, hasOwnWords, not = []) {
   for(let id of sim.heroPick) if(!have().some(x => simTraitsClash(x, id))) add(id, "known");
   if(!hasOwnWords) while(have().length < 3) add(simDrawTrait(have(), ["temper", "social", "value"]), "known");
   let pool = getSimHiddenPool(sim).filter(id => !not.includes(id));
-  let all = ["temper", "social", "value", "flaw"];
+  let all = getSimHeroFamilies();
   add(simDrawTrait(have(), ["flaw"], pool) || simDrawTrait(have(), all, pool), "hidden");
   add(simDrawTrait(have(), all, pool), "hidden");
   let aims = [...sim.aimsPick];
@@ -159,13 +167,15 @@ function simDrawNpc(sim, name, hint, t) {
   let ids = v => (Array.isArray(v) ? v : []).filter(simTrait);
   let shown = simCompatibleTraits(ids(hint.shown).filter(id => !ids(hint.not).includes(id))).slice(0, 2);
   let not = [...ids(hint.not), ...shown.flatMap(simClashesOf)];
-  let npc = {name: simText(name, 60), gender: simOneOf(hint.gender, ["f", "m", "x"], ""), trust: [22, 38, 58, 74][Math.round(simNum(hint.close, 0, 3, 0))], traits: [], ...normalizeSimWill({})};
-  for(let family of ["temper", "social", "value", "drive", "flaw"]) {
+  let npc = {name: simText(name, 60), gender: simOneOf(hint.gender, ["f", "m", "x"], ""), trust: [22, 38, 58, 74][Math.round(simNum(hint.close, 0, 3, 0))], traits: [], ...normalizeSimWill({}), ...normalizeSimCrew({})};
+  for(let family of ["temper", "social", "value", "drive", "flaw", ...getSimCustomScope().customFamilies?.filter(f => f.all).map(f => f.id) || []]) {
     let seen = shown.find(id => simTrait(id).family === family);
-    let allowed = SIM_TRAITS.map(x => x.id).filter(id => !not.includes(id));
+    let allowed = getSimTraits().map(x => x.id).filter(id => !not.includes(id));
     let id = seen || simDrawTrait(npc.traits.map(x => x.id), [family], allowed);
     if(id) npc.traits.push({id, state: seen ? "suspected" : "hidden", clues: seen ? [{q: simText(hint.quote, 160), t}] : []});
   }
+  // Clearly shown, from a category that does not concern everyone.
+  for(let id of shown) if(!npc.traits.some(x => x.id === id) && (getSimCustomScope().customFamilies || []).some(f => f.id === simTrait(id).family) && !npc.traits.some(x => simTraitsClash(x.id, id))) npc.traits.push({id, state: "suspected", clues: [{q: simText(hint.quote, 160), t}]});
   // A front: the person seems the opposite of what they are, until someone gets close.
   let real = npc.traits.find(x => ["social", "value"].includes(simTrait(x.id).family) && x.state === "hidden" && simTrait(x.id).opposite);
   if(real && simRandom() < 0.3) npc.traits.push({id: simTrait(real.id).opposite, state: "hidden", clues: [], frontOf: real.id});
@@ -270,7 +280,7 @@ function simFeel(sim, kind, size, why, t) {
   let base = f.mood * force * (f.mood > 0 ? simHabit(sim, "f:" + kind, t) : 1);
   let open = 1, secret = 1;
   for(let tr of sim.hero.traits) {
-    let k = f.traits[tr.id];
+    let k = f.traits[tr.id] ?? simTrait(tr.id).feel?.[kind];
     if(!k) continue;
     if(tr.stance === "accept" && f.mood < 0 && k > 1) k = 1 + (k - 1) / 2;
     if(tr.state === "hidden" || tr.state === "suspected") secret *= k; else open *= k;
@@ -425,6 +435,8 @@ function simVerdict(sim, judged, values, t, opts) {
   dice = Math.max(-4, Math.round(dice));
   let help = getSimSkillHelp(sim, j.skill, t);
   if(help) { dice += help.bonus; reasons.unshift(help.reason); }
+  let foe = getSimFoe(sim, j, t || 0);
+  if(foe) { dice += foe.bonus; reasons.splice(help ? 1 : 0, 0, foe.reason); }
   let side = simClamp(-Math.round((open + secret) / 1.5), -2, 2);
   if(side) reasons.push(secret && Math.sign(secret) === -Math.sign(side) ? (side < 0 ? simT("quelque chose en toi résiste", "something in you resists") : simT("quelque chose en toi s'y prête", "something in you takes to it")) : side < 0 ? simT("contre ta nature (plus dur)", "against your nature (harder)") : simT("dans ta nature (plus facile)", "in your nature (easier)"));
   // Someone may refuse, whatever the dice say (src/sim-people.js).

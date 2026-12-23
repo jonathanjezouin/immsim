@@ -563,6 +563,7 @@ function renderTrackersModal(status) {
         <div class="trackerFields">
           ${t.base ? "" : `<select aria-label="${escapeHtml(uiT("track.type"))}" onchange="setTracker(${i},'type',this.value)">${types(t.type)}</select>`}
           ${!t.base && t.type === "gauge" ? `<label>${uiT("track.perDay")} <input type="number" step="1" style="width:5rem;" value="${t.perDay}" onchange="setTracker(${i},'perDay',this.value)"></label>` : ""}
+          ${canFollowForCast(t) ? `<label><input type="checkbox" onchange="setTrackerForCast(${i},this.checked)"${findBibleTracker("<Cast>", t.name)?.on ? " checked" : ""}> ${uiT("track.cast")}</label>` : ""}
           ${t.type === "item" ? `<label><input type="checkbox" onchange="setTracker(${i},'bonus',this.checked)"${t.bonus ? " checked" : ""}> ${uiT("track.bonus")}</label>` : ""}
           <input type="text" maxlength="200" style="flex:1 1 100%;" placeholder="${escapeHtml(uiT("track.rule"))}" aria-label="${escapeHtml(uiT("track.rule"))}" value="${escapeHtml(t.rule)}" onchange="setTracker(${i},'rule',this.value)">
           ${t.base ? "" : `<button onclick="deleteTrackerFromModal(${i})">${uiT("track.delete")}</button>`}
@@ -582,6 +583,19 @@ function setTracker(index, key, value) {
   if(key === "on" && value) addBibleTracker({name: t.name, page: t.page});
   requestSaveCurrentStory({debounceMs: 400});
   if(!["rule", "bonus"].includes(key)) renderTrackersModal("");
+}
+
+// The same tracker for the people of the Cast page: one line each. Unticked, it is paused and its lines stay.
+function canFollowForCast(t) { return !t.base && ["<Hero>", "<Life>", "<Outfit>"].includes(t.page) && t.type !== "item"; }
+function setTrackerForCast(index, on) {
+  let t = getBibleTrackers()[index], twin = t && findBibleTracker("<Cast>", t.name);
+  if(!t || !canFollowForCast(t)) return;
+  if(twin) twin.on = !!on;
+  else if(on) getBibleTrackers().push({...t, page: "<Cast>", on: true, auto: false});
+  window.currentBibleTrackers = normalizeBibleTrackers(getBibleTrackers());
+  if(on) changeBiblePagesByHand((title, content) => title === "<Cast>" ? placeTrackerLines(content, title, [findBibleTracker("<Cast>", t.name)]) : content);
+  requestSaveCurrentStory({debounceMs: 400});
+  renderTrackersModal("");
 }
 
 function addTrackerFromModal() {

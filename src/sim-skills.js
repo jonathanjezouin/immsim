@@ -269,6 +269,7 @@ function renderSimSkills(sim, now) {
       <div class="simNote">${simRustWord(state.form) ? simT("Cela se perd, mais revient vite en pratiquant.", "It is fading, but returns fast with practice.") : simT("En forme.", "In good form.")}${since}</div>
       ${row(simT("Niveau", "Level"), `<select onchange="setSimSkill('${s.id}','band',this.value)">${simOptions(bands, state.band)}</select>`)}
       ${row(simT("Famille", "Family"), `<select onchange="setSimSkill('${s.id}','family',this.value)">${simOptions(families, s.family, s.family ? undefined : simT("— à préciser —", "— to specify —"))}</select>`)}
+      ${row(simT("Aussi pour les personnages", "Also for the cast"), `<input type="checkbox"${findSimNpcSkill(sim, s.name) ? " checked" : ""} onchange="followSimHeroSkill('${s.id}',this.checked)">`)}
       <div class="simButtons"><button class="btn-danger" onclick="deleteSimSkill('${s.id}')">${simT("Supprimer", "Delete")}</button></div></div>`);
   }).join("");
   return `<section><h4>${simT("Compétences", "Skills")}</h4><div class="simNote">${simSkillsOn() ? simT("Elles s'ajoutent en pratiquant dans l'histoire, progressent sur des semaines et rouillent sans pratique.", "They are added by practising in the story, progress over weeks and rust without practice.") : simT("En pause dans la liste de suivi.", "Paused in the tracking list.")}</div>${list}
