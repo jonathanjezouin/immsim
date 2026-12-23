@@ -145,7 +145,7 @@ function getFateDifficultyShift() {
 function buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal, effects) {
   let a = (actionText || "").toString().trim().slice(0, 500);
   let tail = (storyTail || "").toString().slice(-1500);
-  let bible = (bibleText || "").toString().slice(0, 2500);
+  let bible = (bibleText || "").toString().slice(0, 5000);
   if(!bible.trim()) bible = "(No story bible set.)";
   if(!tail.trim()) tail = "(Story just started.)";
   // v2.2.0 dedicated French judge prompt (JSON keys/format identical; only the
@@ -167,6 +167,7 @@ function buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal, ef
     frLines.push(`- Sois malin et juste : un héros compétent, préparé, en bonne santé avec les bons outils dans une scène calme obtient DC8-10 et/ou +2..+4. Un héros blessé, épuisé, sans compétence qui tente l'absurde dans le chaos obtient DC16-18 et/ou −3..−5. Une action que la bible/l'histoire rend impossible ne doit PAS être lancée — échec automatique avec une raison en une ligne.`);
     let frEffects = getFateEffectsRule(effects || []);
     if(frEffects) frLines.push(frEffects);
+    if(getSimFateRule()) frLines.push(getSimFateRule());
     frLines.push(`- Sors UNIQUEMENT du JSON strict, sans markdown ni commentaire : {"needsRoll":true,"dc":12,"modifier":0,"reasons":["..."],"autoOutcome":"none","reason":"..."}. Quand needsRoll=true, autoOutcome doit être "none" et reason un résumé de 5 à 12 mots. Quand needsRoll=false, dc=12 modifier=0 reasons=[] autoOutcome success/fail/none + reason de moins de 20 mots. Les clés JSON restent en anglais exactement comme ci-dessus ; seules les valeurs reasons/reason sont en français.`);
     return frLines.join("\n");
   }
@@ -183,6 +184,7 @@ function buildFateJudgeInstruction(actionText, storyTail, bibleText, diffVal, ef
   lines.push(`- Be clever and fair: a skilled, prepared, healthy hero with the right tools in a calm scene gets DC8-10 and/or +2..+4. A wounded, exhausted, unskilled hero attempting the absurd in chaos gets DC16-18 and/or -3..-5. An action the bible/story makes impossible must NOT roll — auto-fail with a one-line reason.`);
   let effectsRule = getFateEffectsRule(effects || []);
   if(effectsRule) lines.push(effectsRule);
+  if(getSimFateRule()) lines.push(getSimFateRule());
   lines.push(`- Output ONLY strict JSON, no markdown, no commentary: {"needsRoll":true,"dc":12,"modifier":0,"reasons":["..."],"autoOutcome":"none","reason":"..."}. When needsRoll=true, autoOutcome must be "none" and reason a 5-12 word summary. When needsRoll=false, dc=12 modifier=0 reasons=[] autoOutcome success/fail/none + reason under 20 words.`);
   try { let judgeLangLine = uiT("fate.judgeLangLine"); if(judgeLangLine) lines.push(judgeLangLine); } catch(e) { logIgnoredError(e, "buildFateJudgeInstruction"); }
   return lines.join("\n");
@@ -212,10 +214,11 @@ function parseFateJudgeJson(raw) {
     if(needsRoll) { autoOutcome = "none"; if(!reason) { let _fr = false; try { _fr = getUiLanguage() === "fr"; } catch(e2) { logIgnoredError(e2, "parseFateJudgeJson"); } reason = _fr ? "Action risquée — les dés décident." : "Risky action — dice decides."; } }
     else { dc = 12; modifier = 0; if(autoOutcome !== "success" && autoOutcome !== "fail") autoOutcome = "none"; }
     let effects = Array.isArray(o.effects) ? o.effects.map(e => String(e).trim().toUpperCase()) : [];
-    return { needsRoll, dc, modifier, reasons, autoOutcome, reason, effects };
+    return { needsRoll, dc, modifier, reasons, autoOutcome, reason, effects, sim: { effort: o.effort, nature: o.nature, target: o.target, ask: o.ask, size: o.size } };
   } catch(e) { logIgnoredError(e, "parseFateJudgeJson"); return null; }
 }
 
+// Returns window.lastFate, or null when the player gives the action up (simulation).
 async function evaluateFateForAction(actionText) {
   actionText = (actionText || "").toString().trim().slice(0, 500);
   if(!actionText) { clearFateStatus("Empty action"); return window.lastFate; }
@@ -224,7 +227,7 @@ async function evaluateFateForAction(actionText) {
   let storyTail = "";
   try { storyTail = (storySoFarEl?.value || "").slice(-1500); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let bibleText = "";
-  try { bibleText = (getCombinedStoryBibleText() || "").slice(0, 2500); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
+  try { bibleText = (getCombinedStoryBibleText() || "").slice(0, 5000); } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let diffVal = "";
   try { diffVal = difficultyModeEl?.value || ""; } catch(e) { logIgnoredError(e, "evaluateFateForAction"); }
   let effects = [];
@@ -253,8 +256,13 @@ async function evaluateFateForAction(actionText) {
       if(shift.label) parsed.reasons = [...(parsed.reasons || []), shift.label].slice(0, 4);
     }
   } catch(e) { console.error(e); }
+  if(simOn()) {
+    parsed = await applySimToFate(parsed);
+    if(!parsed) return null; // the player gave up
+  }
   window.lastFate = {
     enabled: true,
+    sim: parsed.sim || null,
     action: sanitizeFateText(actionText, 200),
     needsRoll: !!parsed.needsRoll,
     dc: parsed.dc,

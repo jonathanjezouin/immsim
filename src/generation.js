@@ -65,6 +65,7 @@ function getExtraSharedInstructionPrefixStuff() {
   let lines = [];
   lines.push(!storyArcInstructionEl.hidden && storyArcInstructionEl.value.trim() !== "" ? (getUiLanguage() === "fr" ? `PROCHAIN ÉVÉNEMENT CLÉ (guide naturellement l'histoire vers ceci) : ${literal(storyArcInstructionEl.value.replace(/\n/g, " "))}` : `NEXT_KEY_EVENT (*naturally* guide the story towards this): ${literal(storyArcInstructionEl.value.replace(/\n/g, " "))}`) : null);
   lines.push(buildStoryDrivePrompt());
+  lines.push(getSimPrompt());
   lines = lines.filter(l => l); // filter out `null` lines
   let text = lines.join("\n").trim();
   text = "\n\n<instructions>\n"+text;
@@ -339,6 +340,7 @@ function regenerateLast() {
   let fullText = storySoFarEl.value;
   storySoFarEl.value = window.storyTextBeforeLastGeneration || fullText.trim().split('\n\n').slice(0, -1).join('\n\n');
   undoBibleReadingBeyond(fullText, storySoFarEl.value.length);
+  getLifeSim().pending = null;
   clampBibleCursorsAfterTruncation(fullText, storySoFarEl.value);
   requestSaveCurrentStory({immediate:true}); 
   return continueStory({regen:true});
@@ -432,7 +434,7 @@ async function continueStory(opts) {
   }
 
   // Transparent fate (auto): judge risk from story + bible, then roll a physical d20.
-  // Regen always re-judges: no cached DC/modifier/roll is reused.
+  // Regen re-judges, except in the simulation: the verdict on the same action stays.
   if(isFateEnabled() && continueWithAction && window.continueMode !== "inline") {
     let _fateAction = "";
     try {
@@ -441,7 +443,7 @@ async function continueStory(opts) {
     } catch(e) { logIgnoredError(e, "continueStory"); }
     try { updateFateUIEvaluating(_fateAction); } catch(e) { logIgnoredError(e, "continueStory"); }
     try {
-      await evaluateFateForAction(_fateAction);
+      if(!(opts.regen && keepSimFate(_fateAction)) && await evaluateFateForAction(_fateAction) === null) { cancelSimAction(); return; }
     } catch(e) { console.error("fate evaluation failed:", e); }
     try { if(typeof diceRollBtn !== "undefined" && diceRollBtn) diceRollBtn.disabled = true; } catch(e) { logIgnoredError(e, "continueStory"); }
   } else {
@@ -535,7 +537,7 @@ async function continueStory(opts) {
     if (perspective === "first") {storyStartWith = isFrenchUi ? "Je" : "I"};
     if (perspective === "third") {storyStartWith = isFrenchUi ? "" : "They"}; // fr third person: il/elle depends on the character, so let the model choose the pronoun itself
     window.includeStartWithInOutput = true;
-    let openingInstruction = isFrenchUi ? `Écris le paragraphe d'ouverture d'un jeu de rôle d'aventure textuel d'après cette instruction ou idée du joueur : « ${storyOverviewEl.value.trim() || "Quelque chose d'inhabituel et de fun"} »\n${getCombinedStoryBibleText()}\nÉcris un seul paragraphe. C'est seulement le paragraphe d'ouverture — le *début* de l'histoire, alors ne progresse pas trop vite. Évite les formulations embarrassantes ou excessivement grandiloquentes. Commence dans une situation précise et concrète, éventuellement avec un dialogue de personnage. Ne révèle pas encore les détails clés de l'histoire.${Math.random() < 0.5 ? " Inclus quelques dialogues de personnages." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${buildStoryDrivePrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}\nN'utilise aucun mot anglais ni aucun pseudo-mot français dérivé de l'anglais : écris en français idiomatique.` : `Write the opening paragraph of a text adventure RPG based on this instruction/idea by the player: "${storyOverviewEl.value.trim() || "Something unusual and fun"}"\n${getCombinedStoryBibleText()}\nWrite one paragraph only. This is just the opening paragraph - the *start* of the story, so don't progress too quickly. Avoid cringe/overly grandiose phrasing. Start in a specific/concrete situation, perhaps with some character dialogue. Don't reveal key story details yet.${Math.random() < 0.5 ? " Include some character dialogue." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${buildStoryDrivePrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}`;
+    let openingInstruction = isFrenchUi ? `Écris le paragraphe d'ouverture d'un jeu de rôle d'aventure textuel d'après cette instruction ou idée du joueur : « ${storyOverviewEl.value.trim() || "Quelque chose d'inhabituel et de fun"} »\n${getCombinedStoryBibleText()}\nÉcris un seul paragraphe. C'est seulement le paragraphe d'ouverture — le *début* de l'histoire, alors ne progresse pas trop vite. Évite les formulations embarrassantes ou excessivement grandiloquentes. Commence dans une situation précise et concrète, éventuellement avec un dialogue de personnage. Ne révèle pas encore les détails clés de l'histoire.${Math.random() < 0.5 ? " Inclus quelques dialogues de personnages." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${buildStoryDrivePrompt()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}\nN'utilise aucun mot anglais ni aucun pseudo-mot français dérivé de l'anglais : écris en français idiomatique.` : `Write the opening paragraph of a text adventure RPG based on this instruction/idea by the player: "${storyOverviewEl.value.trim() || "Something unusual and fun"}"\n${getCombinedStoryBibleText()}\nWrite one paragraph only. This is just the opening paragraph - the *start* of the story, so don't progress too quickly. Avoid cringe/overly grandiose phrasing. Start in a specific/concrete situation, perhaps with some character dialogue. Don't reveal key story details yet.${Math.random() < 0.5 ? " Include some character dialogue." : ""}${getSelectedWritingStyleInstruction() ? "\n" + getSelectedWritingStyleInstruction() : ""}\n${buildStoryDrivePrompt()}\n${getSimPrompt()}\n${getBecomingPrompt()}${getNpcTraitsPrompt() ? "\n" + getNpcTraitsPrompt() : ""}`;
     window.lastGenerationStreamObj = ai({
       instruction: openingInstruction,
       startWith: storyStartWith,
@@ -624,6 +626,8 @@ function deleteLastParagraph() {
   // If the bible had read this paragraph, that reading is cancelled: whatever text
   // remains (or comes back with "undo") is simply unread, and read next time.
   let undone = undoBibleReadingBeyond(textBeforeDeleteForCursorClamp, storySoFarEl.value.length);
+  window.simPendingBeforeDelete = getLifeSim().pending;
+  getLifeSim().pending = null;
   window.bibleCursorsBeforeParagraphDelete = undone ? null : cloneBibleCursors(window.currentBibleCursors);
   try { clampBibleCursorsAfterTruncation(textBeforeDeleteForCursorClamp, storySoFarEl.value); } catch(e) { console.error(e); }
   requestSaveCurrentStory({immediate:true});
@@ -642,6 +646,7 @@ function undoDeleteLastParagraph() {
     window.storyTextBeforeLastGeneration_beforeParagraphDelete = null;
     try { if(window.bibleCursorsBeforeParagraphDelete) window.currentBibleCursors = cloneBibleCursors(window.bibleCursorsBeforeParagraphDelete); } catch(e) { console.error(e); }
     window.bibleCursorsBeforeParagraphDelete = null;
+    getLifeSim().pending = window.simPendingBeforeDelete || null;
     requestSaveCurrentStory({immediate:true});
     undoDeleteLastParagraphCtn.style.display = "none";
   } else {

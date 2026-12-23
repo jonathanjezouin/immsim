@@ -26,12 +26,42 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `bible-items.js` | clothes and objects: effects, moves, story prompt and d20 bonus |
 | `bible-panel.js` | Story Bible panel, tabs, editor |
 | `life.js` | life clock and HUD, prompts derived from the bible |
+| `sim-catalog.js` | life simulation: closed lists (48 traits, aspirations, feelings, events) |
+| `sim.js` | life simulation: rules and arithmetic, no AI and no page |
+| `sim-story.js` | life simulation: bible pages, readings, prompts, verdict before an action |
+| `sim-cards.js` | life simulation: mood bar, Hero / Cast / Life cards, needs form |
 | `import-export.js` | loading a story, import, export, shared links |
 | `media-theme.js` | backgrounds, colours, settings window |
 
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.9.0 — Life simulation
+
+The app computes and decides; the AI only spots facts (with a quote) and narrates.
+On for new stories, off for older ones: Story Settings, "Life simulation". Everything is
+saved with the story as `lifeSim` (`normalizeLifeSim`), and off = the behaviour of v2.8.
+
+- **Traits** come from a closed list; the AI answers with ids. Hero: 3 known + 2 hidden,
+  2 known aspirations (one may be an illusion) + 1 hidden. People of the Cast page: drawn
+  by the app, hidden, except what the scene shows. Secrets are never on a page: `?` there.
+  Writing a trait of the list on a Traits line makes it known; erasing it forgets it.
+  Clues with quotes: hidden, suspected, found (3 different moments; a flaw needs trust).
+- **Needs** belong to the player: none by default, no template, never created by the AI.
+  Their speeds, thresholds and effects are in the form of the Hero card; their levels are
+  on the Needs line of the Hero page. Needs never act on each other, only through mood.
+- **Mood** (hours) goes back toward **balance** (weeks), lifted by **fulfilment** (months).
+  Repeated pleasures fade, bad things weigh less and less near the bottom. Each move keeps
+  its cause; a cause due to a hidden trait reads "something else weighs on you".
+- **Willpower** pays for hard actions. Too little left: give up, go half-heartedly or force
+  oneself. The price is `pending` until the scene is read. Regenerating keeps the verdict.
+- **Reading**: hero, cast and life are always followed; a turn always takes some minutes
+  (`SIM_MINUTES`). Extra `sim` field in the answer: `getSimReadingPart`, `applySimReading`.
+  `lastBibleReading.sim` holds the state before it, so a cancelled reading restores it.
+- **World**: refusals by trust, fronts, unplanned events drawn by the app, short texts.
+- **Balance check**: `node tests/sim-days.js` plays 60 days of eight ways of life; after a
+  change of the numbers in `sim.js`, no simple recipe may win and each must stay playable.
 
 ## UI language — English (default) / Français (post-v1.9.0)
 
@@ -110,11 +140,9 @@ constants and the prompt lists) are undefined there — they only exist as
 
 ## v2.8.0 — Proposals, clothes and objects with effects
 
-- **Proposals**: after its first text, each story is looked at once
-  (`suggestTrackersOnce`) and 2 to 5 changes to the list are proposed; a reading may add
-  one when something lasting appears. They wait in the Track window (badge on its
-  button) until the player accepts or refuses; a refused name is not proposed again.
-  Saved as `trackerSuggestions` `{asked, pending, refused}`.
+- **Proposals**: only made when the player presses "Propose" in the Track window (since
+  v2.9.0 nothing is proposed by itself). They wait there until accepted or refused; a
+  refused name is not proposed again. Saved as `trackerSuggestions` `{pending, refused}`.
 - **Objects** (`src/bible-items.js`, type `item`: Wearing now, Stored, Inventory and the
   player's own lists): one line per object, `Cape : usée ; Discrétion +2`. Older
   one-line outfits still work and open into a list when an object moves.

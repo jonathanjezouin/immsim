@@ -66,6 +66,7 @@ function loadChatDataIntoInputAreas(data) {
   window.lastBibleReading = normalizeBibleReading(data.bibleLastReading);
   window.currentBibleTrackers = normalizeBibleTrackers(data.bibleTrackers);
   window.currentTrackerSuggestions = normalizeTrackerSuggestions(data.trackerSuggestions);
+  setCurrentLifeSim(data.lifeSim);
   window.trackersStoryEpoch = (window.trackersStoryEpoch || 0) + 1;
   window.bibleTrackersDraft = "";
   updateTrackersBadge();
@@ -262,6 +263,7 @@ function getCurrentStoryData() {
     bibleLastReading: window.lastBibleReading || null,
     bibleTrackers: getBibleTrackers(),
     trackerSuggestions: getTrackerSuggestions(),
+    lifeSim: getLifeSim(),
     shortcutButtons: JSON.parse(localStorage.shortcutButtons || "[]"),
   };
 }

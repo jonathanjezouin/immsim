@@ -64,11 +64,13 @@ test("proposals wait for the player; a refusal is remembered", async () => {
   const app = start({ tabs: { "<Life>": LIFE, "<Outfit>": OUTFIT }, story: "", answers: [
     { time: { minutes: 0 } },
     { add: [{ name: "Mana", page: "Hero", type: "gauge" }, { name: "Ménage", page: "Life", type: "list", start: "vaisselle", why: "vie <b>" }, { name: "Argent", page: "Life", type: "amount" }], pause: [{ name: "Emploi du temps" }], rules: [{ name: "Tenue portée", rule: "réaliste", bonus: false }] },
-    { time: { minutes: 0 }, suggest: [{ name: "Dette", page: "Life", type: "amount", quote: "doit cent euros" }] },
-    { time: { minutes: 0 }, suggest: [{ name: "Mana", page: "Hero", type: "gauge", quote: "Rien ne bouge" }] }] });
+    { add: [{ name: "Mana", page: "Hero", type: "gauge" }] }] });
   app.currentTrackerSuggestions = app.normalizeTrackerSuggestions(null);
   await app.turn("Midi.");
   await new Promise(r => setTimeout(r, 20));
+  assert.equal(app.prompts.length, 1, "nothing is proposed without a click");
+  assert.doesNotMatch(app.prompts[0], /suggest/);
+  await app.requestTrackersFromModal(true);
   const box = () => J(app.getTrackerSuggestions().pending.map(p => p.kind + " " + p.name));
   assert.equal(box(), J(["pause Emploi du temps", "add Mana", "add Ménage", "rule Tenue portée"]));
   assert.equal(app.page("<Life>"), LIFE, "nothing is applied yet");
@@ -80,11 +82,8 @@ test("proposals wait for the player; a refusal is remembered", async () => {
   assert.equal(app.isBibleTracked("<Life>", "Schedule"), false);
   assert.equal(app.findBibleTracker("<Outfit>", "Wearing now").rule, "réaliste");
   assert.equal(app.findBibleTracker("<Hero>", "Mana"), null);
-  await app.turn("Elle doit cent euros.");
-  assert.equal(box(), J(["add Dette"]));
-  await app.turn("Rien ne bouge.");
-  assert.equal(box(), J(["add Dette"]), "refused once, not proposed again");
-  assert.equal(app.prompts.length, 4, "the story is looked at once");
+  await app.requestTrackersFromModal(true);
+  assert.equal(app.getTrackerSuggestions().pending.length, 0, "refused once, not proposed again");
   const saved = JSON.parse(J({ trackerSuggestions: app.getTrackerSuggestions() }));
   assert.equal(J(app.normalizeStoryData(saved).trackerSuggestions), J(app.getTrackerSuggestions()));
 });

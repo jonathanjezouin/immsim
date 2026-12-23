@@ -130,6 +130,7 @@ function loadNotepadTabContent(tabId) {
     }
     window.notepadLoadingContent = false;
   }
+  renderSimCards(true);
 }
 
 function renderNotepadTabs(opts) {

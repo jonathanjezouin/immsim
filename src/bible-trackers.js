@@ -231,6 +231,7 @@ function bibleSectionFormat(section) {
   let lines = bibleSectionBaseFormat(section).split("\n").filter(Boolean).map(line => {
     let t = findBibleTracker(section, splitBibleLine(line).label);
     if(t && !t.on) return "";
+    if(isSimOwnedLine(section, line)) return "";
     if(t?.type === "item") line += ` — ${describeItemLine(t)}`;
     return t && t.rule ? `${line} — ${fr ? "règle du joueur" : "player's rule"} : ${t.rule}` : line;
   });
@@ -424,10 +425,10 @@ function applyTrackerProposal(p) {
 }
 
 // ── Proposals waiting for the player ──
-// {asked: the story was looked at once, pending: [proposal], refused: [name]}: saved with the story.
+// Only made when the player presses the button. {pending: [proposal], refused: [name]}: saved with the story.
 function normalizeTrackerSuggestions(raw) {
   let r = raw && typeof raw === "object" ? raw : {};
-  return {asked: !!r.asked, pending: normalizeTrackerProposals(r.pending).slice(0, 12), refused: (Array.isArray(r.refused) ? r.refused : []).map(cleanTrackerName).filter(Boolean).slice(-40)};
+  return {pending: normalizeTrackerProposals(r.pending).slice(0, 12), refused: (Array.isArray(r.refused) ? r.refused : []).map(cleanTrackerName).filter(Boolean).slice(-40)};
 }
 
 function getTrackerSuggestions() {
@@ -488,19 +489,6 @@ async function askTrackerProposals(request) {
   return null;
 }
 
-// Once per story, after its first text: propose what fits. Never delays the story.
-async function suggestTrackersOnce() {
-  let box = getTrackerSuggestions();
-  if(box.asked || window.bibleTrackersBusy || window.bibleEnabled === false) return;
-  box.asked = true;
-  try {
-    let proposals = await askTrackerProposals("");
-    if(box !== getTrackerSuggestions()) return;
-    if(proposals) proposals.forEach(suggestTracker);
-    renderTrackersModal("");
-  } catch(e) { logIgnoredError(e, "suggestTrackersOnce"); } // the button of the window remains
-}
-
 // Window buttons: "Update the list" applies the sentence, "Propose" only adds proposals.
 async function requestTrackersFromModal(propose) {
   let request = propose ? "" : (window.bibleTrackersDraft || "").trim();
@@ -513,7 +501,6 @@ async function requestTrackersFromModal(propose) {
     let proposals = await askTrackerProposals(request);
     if(window.trackersStoryEpoch !== epoch) status = "";
     else if(proposals && propose) {
-      getTrackerSuggestions().asked = true;
       status = proposals.filter(suggestTracker).length ? "" : uiT("track.noProposal");
     } else if(proposals) {
       window.bibleTrackersDraft = "";

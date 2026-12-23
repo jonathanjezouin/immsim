@@ -39,6 +39,10 @@ window.__bridgePjsGlobals();
 <script src="src/bible-items.js"></script>
 <script src="src/bible-panel.js"></script>
 <script src="src/life.js"></script>
+<script src="src/sim-catalog.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/sim-story.js"></script>
+<script src="src/sim-cards.js"></script>
 <script src="src/import-export.js"></script>
 <script src="src/media-theme.js"></script>
 <script>
@@ -162,7 +166,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.8.1</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.9.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -196,6 +200,8 @@ if(localStorage.welcomeComplete) {
     <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;"><input id="storyBibleAutoUpdateCheckBox" type="checkbox" oninput="onBibleAutoCheckboxChange(this.checked)"> <span data-i18n="bible.autoUpdate">Auto-update</span></label>
     <label style="font-size:0.75rem; line-height:1.2; white-space:nowrap;" data-i18n-title="bible.sendToAiTitle" title="If off, the bible is stored but not sent to the AI"><input id="storyBibleSendToAiCheckBox" type="checkbox" checked onchange="window.bibleEnabled = this.checked; try { requestSaveCurrentStory({debounceMs:400}); } catch(e) { console.error(e); }"> <span data-i18n="bible.sendToAi">Send to AI</span></label>
   </div>
+  <button id="simTextBtn" class="btn" hidden onclick="toggleSimText()"></button>
+  <div id="simCardsEl" hidden></div>
   <div id="notepadEditorCtn"></div>
   <div id="notepadTabMenu" class="notepadTabMenu" hidden>
     <button onclick="renameActiveNotepadTab()" data-i18n="notepad.tabMenu.rename">🏷️ rename page</button>
@@ -261,6 +267,7 @@ if(localStorage.welcomeComplete) {
       <div id="uiLanguageGateHintEl" style="font-size:78%; opacity:0.75; margin-top:0.25rem;"></div>
       <div style="margin-top:0.45rem;"><button class="btn-danger" id="clearAllBtn" onclick="clearAllCurrentStory()" data-i18n="clearAll.btn">🧹 Clear All</button></div>
     </div>
+    <div class="modalSection" id="simSettingsEl"></div>
     <div class="modalRow modalSectionRow"> <!--Perspective / Difficulty-->
       <div class="modalSection modalSectionHalf">
         <div class="modalSectionTitle" data-i18n="settings.perspective">Perspective</div>
@@ -387,7 +394,7 @@ if(localStorage.welcomeComplete) {
     </div>
     <div id="storyDriveBodyEl"></div>
   </div></div>
-<div id="storyDriveNoticeEl" hidden style="position:fixed; left:50%; transform:translateX(-50%); bottom:1rem; z-index:9999; background:var(--bg-surface); border:1px solid var(--accent); border-radius:8px; padding:0.5rem 0.9rem; font-size:85%; max-width:92vw; text-align:center; box-shadow:0 4px 18px rgba(0,0,0,0.35);"></div>
+<div id="storyDriveNoticeEl" hidden style="position:fixed; left:50%; transform:translateX(-50%); bottom:1rem; z-index:9999; background:var(--bg-surface); border:1px solid var(--accent); border-radius:8px; padding:0.5rem 0.9rem; font-size:85%; max-width:92vw; text-align:center; white-space:pre-line; box-shadow:0 4px 18px rgba(0,0,0,0.35);"></div>
 
 <script>
   function setupModalOverlayDismiss(modalEl, closeFn) {
@@ -525,6 +532,7 @@ if(localStorage.welcomeComplete) {
 
 <button class="btn" id="storyBeginBtn" onclick="continueStory({storyBegin:true});" data-i18n="story.begin">Begin Story</button>
 <div id="storyBeginOptionsCtn">
+  <button class="btn-alt" id="simSetupBtn" hidden onclick="openSimSetup()"></button>
   <div style="font-size:80%; opacity:0.7; margin:0.5rem; text-align:center;" data-i18n="common.or">or</div>
   <button class="btn-alt" onclick="storyBeginBtn.hidden=true; storyGenerationAreaEl.hidden=false; storyBeginOptionsCtn.hidden=true; updateBackgroundVisual(false); updateStoryHeaderVisibility();" data-i18n="story.openFullEditor">open full editor</button>
 </div>
@@ -664,6 +672,7 @@ if(localStorage.welcomeComplete) {
       <button class="btn-icon" data-i18n-title="arc.toggleTitle" title="Guide the adventure by specifying the next major story event" onclick="storyArcInstructionCtn.hidden=!storyArcInstructionCtn.hidden; localStorage.storyArcInstructionHidden=storyArcInstructionCtn.hidden||''; update(this)" style="margin-top:0.25rem; font-size:70%; text-shadow: 0px 0px 1px #000000;">[storyArcInstructionCtn.hidden ? icon("route","color:var(--accent);") : icon("route","color:var(--danger);")]</button>
     </div>
 
+  <div id="simHudEl" hidden></div>
   <div id="lifeHudEl" hidden style="flex-wrap:wrap; gap:0.35rem; align-items:center; justify-content:center; margin-top:0.5rem; padding-left:1.8rem; box-sizing:border-box; font-size:0.85rem;">
     <button id="lifeHudMainBtn" class="btn" onclick="openLifeTab()" data-i18n-title="life.openTitle" title="Open the Life bible page (clock, weather, schedule, duties, money). Any status/needs shown come from the Hero page — advancing the clock ticks them." style="font-size:0.85rem; padding:0.2rem 0.5rem; white-space:normal; line-height:1.35; max-width:100%;"><span id="lifeHudTextEl"></span></button>
     <button class="btn" onclick="advanceLifeClock(1)" data-i18n-title="life.advance1Title" title="Advance the clock by 1 hour (ticks Hero needs/status, Today and overdue duties)" style="font-size:0.8rem; padding:0.2rem 0.45rem;">+1h</button>
@@ -1522,6 +1531,55 @@ else ai({preload:true});
   .trackerRow { border: 1px solid var(--border); border-radius: 6px; padding: 0.35rem 0.55rem; margin: 0.3rem 0; }
   .trackerRow summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
   .trackerFields { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
+
+  /* Life simulation: cards of the bible panel, bar under the story, choice before a hard action */
+  #simTextBtn { align-self: center; font-size: 0.8rem; margin: 0.25rem 0; }
+  #simCardsEl { flex: 1; min-height: 0; overflow-y: auto; padding: 0.25rem 0.6rem 2rem; text-align: left; font-size: 0.9rem; line-height: 1.45; box-sizing: border-box; }
+  #simCardsEl h3 { margin: 0.4rem 0 0; font-size: 1.15rem; }
+  #simCardsEl h4 { margin: 0 0 0.35rem; font-size: 0.95rem; display: flex; align-items: center; gap: 0.4rem; }
+  #simCardsEl section { border-top: 1px solid var(--border); margin-top: 0.7rem; padding-top: 0.6rem; }
+  #simCardsEl summary { cursor: pointer; padding: 0.35rem 0; }
+  #simCardsEl input, #simCardsEl select { max-width: 100%; box-sizing: border-box; }
+  .simNote { color: var(--text-dim); font-size: 0.85em; margin: 0.2rem 0; }
+  .simNote.isWarning { color: var(--danger); }
+  .simWords { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
+  .simCauses { margin: 0.3rem 0 0; padding: 0; list-style: none; }
+  .simChips, .simButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
+  .simChip { border: 1px solid var(--border); border-radius: 1rem; background: var(--bg-surface); color: inherit; padding: 0.3rem 0.75rem; min-width: 2.2rem; cursor: pointer; font: inherit; }
+  .simChip.isSuspected { border-style: dashed; font-style: italic; }
+  .simChip.isHiddenTrait { border-style: dotted; color: var(--text-dim); }
+  .simChip.isOpen, .simHudBtn.isOpen, .simButtons .isOn { border-color: var(--accent); }
+  .simDetail { border-left: 3px solid var(--accent); padding: 0.2rem 0.6rem; margin: 0.4rem 0; }
+  .simDetail blockquote { margin: 0.25rem 0; font-style: italic; opacity: 0.85; }
+  .simTag { font-weight: normal; font-size: 0.8em; border: 1px solid var(--border); border-radius: 1rem; padding: 0 0.5rem; }
+  .simEye { background: none; border: none; cursor: pointer; font-size: 1rem; padding: 0.2rem 0.4rem; color: inherit; opacity: 0.6; }
+  .simEye.isOn { opacity: 1; }
+  .simNeed { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 3rem; align-items: center; gap: 0.5rem; width: 100%; background: none; border: none; color: inherit; font: inherit; text-align: left; padding: 0.4rem 0; cursor: pointer; }
+  .simBar { display: inline-block; vertical-align: middle; width: 100%; height: 0.5rem; border-radius: 0.25rem; background: var(--border); overflow: hidden; }
+  .simBar > span { display: block; height: 100%; background: var(--accent); }
+  .simBar.isLow > span { background: #d97706; }
+  .simBar.isCritical > span { background: var(--danger); }
+  .simForm { border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.6rem; margin: 0.3rem 0; }
+  .simField { display: grid; grid-template-columns: minmax(7rem, 2fr) 3fr; gap: 0.5rem; align-items: center; margin: 0.35rem 0; }
+  .simField > span:last-child { display: flex; gap: 0.35rem; align-items: center; min-width: 0; }
+  .simField .simText, .simField select { flex: 1; min-width: 0; width: 100%; }
+  .simField .simNumber { width: 5rem; }
+  .simPool { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.2rem 0.6rem; margin: 0.2rem 0 0.6rem; }
+  .simLine { margin: 0.2rem 0; overflow-wrap: anywhere; }
+  .simLine > span:first-child { color: var(--text-dim); margin-right: 0.3rem; }
+  .simLine.isPast { opacity: 0.55; }
+  .simLine.isLate { color: var(--danger); }
+  #simHudEl { margin-top: 0.5rem; padding-left: 1.8rem; box-sizing: border-box; font-size: 0.85rem; text-align: center; }
+  .simHudRow { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
+  .simHudBtn { border: 1px solid var(--border); border-radius: 1rem; background: var(--bg-surface); color: inherit; font: inherit; padding: 0.25rem 0.7rem; cursor: pointer; }
+  .simHudBtn .simBar { width: 2.8rem; margin-left: 0.25rem; }
+  .simHudDetail { margin-top: 0.3rem; }
+  .simChoice { position: fixed; inset: 0; z-index: 99999998; display: grid; place-items: center; background: rgba(0,0,0,0.65); }
+  .simChoice > div { max-width: min(92vw, 420px); padding: 1rem; border-radius: 8px; background: light-dark(#fff,#222); color: light-dark(#000,#fff); text-align: left; line-height: 1.45; }
+  .simChoice p { margin: 0 0 0.8rem; }
+  .simChoiceFeeling { font-size: 1.1rem; margin-top: 0; }
+  .simChoiceButtons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+  .simChoiceButtons button { padding: 0.5rem 0.9rem; border: 1px solid light-dark(#ccc,#555); border-radius: 6px; background: light-dark(#f6f6f6,#333); color: inherit; cursor: pointer; }
   .storyDriveStepRow { border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem 0.55rem; margin: 0.35rem 0; text-align: left; font-size: 88%; }
 
   /* Overview Textarea */

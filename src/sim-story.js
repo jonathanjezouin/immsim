@@ -1,0 +1,573 @@
+// Simulation and the story: bible pages, readings, prompts, verdict before an action.
+// Plain script loaded by index.html; its functions are global. Rules: src/sim.js.
+//
+// Hidden traits never go into the bible pages: a page shows "?" and the truth stays in
+// lifeSim. They are only sent to the story AI (to play them) and to the reading (to spot clues).
+
+function getLifeSim() {
+  if(!window.currentLifeSim) window.currentLifeSim = normalizeLifeSim({on: false}, true);
+  return window.currentLifeSim;
+}
+function simOn() { return window.bibleEnabled !== false && !!getLifeSim().on; }
+
+function setCurrentLifeSim(data) {
+  window.currentLifeSim = data;
+  window.simRevealed = false;
+  window.simTextMode = false;
+  rememberSimNeeds();
+}
+
+// ── Bible pages ──
+function getSimTab(data, title) { return (data.tabs || []).find(t => t.title === title); }
+function getSimNow(data) { return parseLifeClock(getSimTab(data, "<Life>")?.content || "")?.date.getTime() || 0; }
+function getSimHeroValues(content) { return getSimNeedValues(getLifeSim(), lifeLineValue(content || "", "Needs")); }
+
+// Lines [from, to[ of a block: replaces the value of a label, adds the line, or drops it (value null).
+function setSimBlockLine(lines, from, to, label, value) {
+  let i = -1, after = from;
+  for(let k = from; k < to; k++) {
+    let known = canonicalBibleLabel(splitBibleLine(lines[k]).label);
+    if(known === label) { i = k; break; }
+    if(["Name", "Age / look", "Look", "Status"].includes(known) && label === "Traits") after = k;
+    if(label === "Needs" && lines[k].trim()) after = k;
+  }
+  if(value === null) { if(i >= 0) lines.splice(i, 1); return i >= 0 ? to - 1 : to; }
+  if(i >= 0) { lines[i] = splitBibleLine(lines[i]).head + value; return to; }
+  lines.splice(after + 1, 0, "  " + (getUiLanguage() === "fr" ? window.BibleLang.LABELS_FR[label] + " : " : label + ": ") + value);
+  return to + 1;
+}
+
+const SIM_SUSPECTED = /\s*\((?:soupçonnée?|suspected)\)\s*$/i;
+
+// What is written on a Traits line -> {own: words outside the catalogue, sure: trait ids}
+function readSimTraitsLine(value) {
+  let own = [], sure = [];
+  if(window.BibleLang.isNone(value) || window.BibleLang.isUnknown(value)) value = "";
+  for(let seg of (value || "").split(";").map(s => s.trim()).filter(Boolean)) {
+    if(/^\?+$/.test(seg) || SIM_SUSPECTED.test(seg)) continue;
+    let t = simTraitByName(seg);
+    if(t) sure.push(t.id); else own.push(seg);
+  }
+  return {own, sure};
+}
+
+// A trait written by the player is a fact: it takes the place of a hidden one.
+function adoptSimTraits(entries, ids) {
+  for(let id of ids) {
+    let e = entries.find(x => x.id === id);
+    if(e) { if(["hidden", "suspected"].includes(e.state)) e.state = "known"; continue; }
+    let {family, opposite} = simTrait(id);
+    let out = entries.find(x => x.id === opposite) || entries.find(x => x.state === "hidden" && !x.frontOf && simTrait(x.id).family === family) || entries.find(x => x.state === "hidden" && !x.frontOf);
+    if(out) entries.splice(0, entries.length, ...entries.filter(x => x !== out && x.frontOf !== out.id));
+    entries.push({id, state: "known", clues: []});
+  }
+}
+
+function writeSimTraitsLine(own, entries) {
+  let of = states => entries.filter(x => states.includes(x.state));
+  return [...own, ...of(["known", "found"]).map(x => simTraitName(x.id)), ...of(["suspected"]).map(x => simTraitName(x.id) + simT(" (soupçonné)", " (suspected)")),
+    ...of(["hidden"]).filter(x => !x.frontOf).map(() => "?")].join(" ; ");
+}
+
+// People of the Cast page: [{name, from, to}] = their lines.
+function getSimCastBlocks(lines) {
+  let starts = [];
+  lines.forEach((l, i) => {
+    if(!l.trim() || bibleIndent(l)) return;
+    let {label, value} = splitBibleLine(l);
+    let known = canonicalBibleLabel(label);
+    if(known && known !== "Name") return;
+    let name = simText(known === "Name" ? value : label || value.split(/\s+[—–-]\s+/)[0], 60);
+    if(name && !window.BibleLang.isNone(name) && !window.BibleLang.isUnknown(name)) starts.push({name, from: i});
+  });
+  return starts.map((s, k) => ({...s, to: starts[k + 1]?.from ?? lines.length}));
+}
+
+// Pages and sheets agree: draws the hero and the new people, writes the Traits and Needs lines.
+// hints: person key -> what the scene showed of them.
+function syncSimPages(data, hints) {
+  if(!simOn()) return;
+  let sim = getLifeSim(), now = getSimNow(data);
+  let hero = getSimTab(data, "<Hero>"), cast = getSimTab(data, "<Cast>");
+  let {own, sure} = readSimTraitsLine(lifeLineValue(hero?.content || "", "Traits"));
+  if(!sim.started) {
+    if(!(hero?.content || "").trim()) return; // the hero is drawn once the story says who they are
+    adoptSimTraits(sim.hero.traits, sure);
+    simDrawHero(sim, own.length > 0);
+  } else adoptSimTraits(sim.hero.traits, sure);
+  if((hero?.content || "").trim()) {
+    let lines = hero.content.split("\n");
+    let values = getSimHeroValues(hero.content);
+    let to = setSimBlockLine(lines, 0, lines.length, "Traits", writeSimTraitsLine(own, sim.hero.traits));
+    setSimBlockLine(lines, 0, to, "Needs", sim.needs.length ? writeSimNeedValues(sim, values) : null);
+    hero.content = lines.join("\n");
+  }
+  if(!(cast?.content || "").trim()) return;
+  let lines = cast.content.split("\n"), blocks = getSimCastBlocks(lines);
+  // Same number of people, one name gone and one new: someone was renamed.
+  let keys = blocks.map(b => simNpcKey(b.name)), here = Object.keys(sim.npcs).filter(k => !sim.npcs[k].away);
+  let gone = here.filter(k => !keys.includes(k)), fresh = keys.filter(k => !sim.npcs[k]);
+  if(gone.length === 1 && fresh.length === 1 && blocks.length === here.length) { sim.npcs[fresh[0]] = sim.npcs[gone[0]]; delete sim.npcs[gone[0]]; }
+  // Someone removed from the page keeps their sheet, in case they come back, but plays no part.
+  for(let k of Object.keys(sim.npcs)) sim.npcs[k].away = !keys.includes(k);
+  for(let b of blocks.reverse()) {
+    let key = simNpcKey(b.name), line = lines.slice(b.from, b.to).find(l => canonicalBibleLabel(splitBibleLine(l).label) === "Traits");
+    let read = readSimTraitsLine(line ? splitBibleLine(line).value : "");
+    let npc = sim.npcs[key] || simDrawNpc(sim, b.name, {...(hints || {})[key], not: [...((hints || {})[key]?.not || []), ...read.sure.map(id => simTrait(id).opposite)]}, now);
+    if(!npc) continue;
+    npc.name = b.name;
+    adoptSimTraits(npc.traits, read.sure);
+    let end = b.to;
+    while(end > b.from + 1 && !lines[end - 1].trim()) end--;
+    setSimBlockLine(lines, b.from, end, "Traits", writeSimTraitsLine(read.own, npc.traits));
+  }
+  cast.content = lines.join("\n");
+}
+
+// After a change made in the cards.
+function syncSimPagesByHand() {
+  syncOpenBiblePage();
+  let data = getNotebookDataForScope("bible");
+  syncSimPages(data);
+  setNotebookDataForScope("bible", data);
+  showBiblePagesAfterChange();
+  requestSaveCurrentStory({debounceMs: 400});
+}
+
+// Hero and Life must exist: without a clock nothing ever changes. Written once by the AI from the
+// overview and the first text; if it fails, a minimal page is used.
+async function ensureSimPages(storyText, isStale) {
+  if(!storyText.trim()) return true;
+  for(let title of ["<Life>", "<Hero>"]) {
+    syncOpenBiblePage();
+    let content = getSimTab(getNotebookDataForScope("bible"), title)?.content || "";
+    if(title === "<Life>" ? parseLifeClock(content) : content.trim()) continue;
+    let result = "", created = !content.trim();
+    if(created) {
+      window.newEventsForPrompt = capNewEventsForBible(stripBibleUpdateMarkers(storyText));
+      window.existingSectionContentForPrompt = "";
+      window.bibleOptionalPrompt = "";
+      window.generatingBibleSectionName = title;
+      try {
+        let reply = await askBibleReader(getBibleAutoUpdatePrompt());
+        if(isStale() || reply.stopped === "user") return false;
+        result = localizeBibleText(reply.text || "").trim();
+      } catch(e) { if(isStale()) return false; logIgnoredError(e, "ensureSimPages"); }
+      finally { window.generatingBibleSectionName = null; window.newEventsForPrompt = null; window.existingSectionContentForPrompt = null; }
+      syncOpenBiblePage();
+    } else result = content;
+    let data = getNotebookDataForScope("bible"), tab = getSimTab(data, title);
+    if(created && (tab.content || "").trim()) continue; // written by the player meanwhile
+    if(title === "<Life>" && !parseLifeClock(result)) {
+      let day = new Date();
+      day.setHours(8, 0, 0, 0);
+      result = (getUiLanguage() === "fr" ? "Horloge : " : "Clock: ") + window.BibleLang.formatDate(day, getUiLanguage() === "fr") + (result ? "\n" + result : "");
+    }
+    if(!result) result = simT("Nom : Inconnu", "Name: Unknown");
+    tab.content = placeTrackerLines(result, title, getBibleTrackers());
+    tab.lastEditedTime = Date.now();
+    if(created) { advanceBibleCursorToEnd(title, storyText); addSimCreatedPage(data, title); }
+    setNotebookDataForScope("bible", data);
+    showBiblePagesAfterChange();
+  }
+  return true;
+}
+
+// A page just written by the AI: its traits become entries of the sheets, its needs are dropped
+// (only the player defines needs). Returns the page as it must be shown.
+function addSimCreatedPage(data, title) {
+  let tab = getSimTab(data, title), sim = getLifeSim(), hints = {};
+  if(title === "<Hero>") {
+    let ids = sim.started || sim.heroPick.length ? [] : readSimTraitsLine(lifeLineValue(tab.content, "Traits")).sure.slice(0, 3);
+    let lines = tab.content.split("\n").filter(l => !isSimOwnedLine(title, l));
+    if(ids.length) setSimBlockLine(lines, 0, lines.length, "Traits", ids.map(simTraitName).join(" ; "));
+    tab.content = lines.join("\n");
+  }
+  if(title === "<Cast>") {
+    let lines = tab.content.split("\n");
+    for(let b of getSimCastBlocks(lines)) {
+      let line = lines.slice(b.from, b.to).find(l => isSimOwnedLine(title, l));
+      if(line) hints[simNpcKey(b.name)] = {shown: readSimTraitsLine(splitBibleLine(line).value).sure.slice(0, 1), quote: simT("Établi au début de l'histoire", "Established at the start of the story")};
+    }
+    tab.content = lines.filter(l => !isSimOwnedLine(title, l)).join("\n");
+  }
+  syncSimPages(data, hints);
+  return tab.content;
+}
+
+// Pages always read with the simulation, whatever the auto-update boxes say.
+const SIM_PAGES = ["<Hero>", "<Cast>", "<Life>"];
+
+// ── Reading ──
+// Time never freezes: each kind of activity takes at least a few minutes.
+function getSimElapsed(elapsed, answer) {
+  let floor = SIM_MINUTES[answer?.activity] ?? SIM_MINUTES.other;
+  if(!elapsed) return {minutes: floor, asleep: 0};
+  return elapsed.minutes >= floor ? elapsed : {minutes: floor, asleep: elapsed.asleep};
+}
+
+// The text really narrated: what the player only wanted (lines starting with ">") proves nothing.
+function getSimNarrated(passage) { return passage.split(/\n+/).filter(l => !/^\s*>/.test(l)).join("\n"); }
+
+function getSimPeopleIn(text) {
+  let words = " " + normalizeForMatch(text) + " ";
+  return Object.values(getLifeSim().npcs).filter(n => !n.away && normalizeForMatch(n.name).split(" ").some((w, i) => (i === 0 || w.length > 3) && w.length > 1 && words.includes(" " + w + " ")));
+}
+
+function getSimSignTargets(passage) {
+  let sim = getLifeSim(), out = [];
+  let open = t => t.state === "hidden" || t.state === "suspected";
+  for(let t of sim.hero.traits) if(open(t)) out.push({who: "hero", id: t.id});
+  for(let n of getSimPeopleIn(passage).slice(0, 6)) for(let t of n.traits) if(open(t)) out.push({who: n.name, id: t.id});
+  return out;
+}
+
+// Extra part of the reading prompt: {text, shape}. Empty when this passage is not for the simulation.
+function getSimReadingPart(titles, passage) {
+  if(!simOn()) return {text: "", shape: ""};
+  let sim = getLifeSim(), fr = getUiLanguage() === "fr", out = [], shape = [];
+  let c = fr ? " : " : ": ";
+  out.push(fr ? "SIMULATION (champ \"sim\" ; l'application calcule, toi tu repères des faits RACONTÉS dans le nouveau passage, chacun avec \"quote\" ; ce que le joueur veut seulement faire ne compte pas) :" : "SIMULATION (field \"sim\"; the app computes, you spot facts NARRATED in the new passage, each with a \"quote\"; what the player only wants does not count):");
+  if(titles.includes("<Life>")) {
+    out.push((fr ? `- "activity" : l'activité principale, une de ` : `- "activity": the main activity, one of `) + Object.keys(SIM_MINUTES).join(", ") + ".");
+    shape.push(`"activity":"talk"`);
+    out.push((fr ? `- "feelings" : 0 à 2 moments qui touchent vraiment LE HÉROS. "kind" parmi : ` : `- "feelings": 0 to 2 moments that really affect THE HERO. "kind" among: `) + SIM_FEELINGS.map(f => fr ? `${f.id} (${f.fr})` : f.id).join(", ") + (fr ? `. "size" 1 léger, 2 net, 3 bouleversant. "why" : la cause en 2 à 6 mots, sans jugement.` : `. "size" 1 slight, 2 clear, 3 overwhelming. "why": the cause in 2 to 6 words, no judgement.`));
+    shape.push(`"feelings":[{"kind":"joy","size":1,"why":"…","quote":"…"}]`);
+    let acts = sim.needs.filter(n => n.refill !== "sleep");
+    if(acts.length) {
+      out.push((fr ? `- "acts" : le héros a réellement comblé un besoin. ` : `- "acts": the hero really filled a need. `) + acts.map(n => `${n.id} = ${n.name}${n.act ? ` (${n.act})` : ""}`).join(" ; ") + (fr ? `. "dose" small, normal ou big ; "minutes" si l'activité dure. Un acte peut remplir ou vider ("dose":"drain") plusieurs besoins (un effort intense vide le sommeil).` : `. "dose" small, normal or big; "minutes" if it lasts. One act may fill or drain ("dose":"drain") several needs (hard exercise drains sleep).`));
+      shape.push(`"acts":[{"id":"${acts[0].id}","dose":"normal","minutes":0,"quote":"…"}]`);
+    }
+    if(sim.aims.length) {
+      out.push((fr ? `- "aims" : un pas CONCRET du héros vers l'une de ces aspirations (rarement ; "size" 1 petit, 2 net, 3 majeur) : ` : `- "aims": a CONCRETE step of the hero toward one of these (rarely; "size" 1 small, 2 clear, 3 major): `) + sim.aims.map(a => `${a.id} = ${simT(simAimInfo(a.id).defFr, simAimInfo(a.id).defEn)}`).join(" ; "));
+      shape.push(`"aims":[{"id":"${sim.aims[0].id}","size":1,"quote":"…"}]`);
+    }
+    let projects = sim.projects.filter(p => p.done < p.sessions);
+    if(projects.length) {
+      out.push((fr ? `- "projects" : une vraie séance de travail a eu lieu sur : ` : `- "projects": a real work session took place on: `) + projects.map(p => `${p.id} = ${p.name}`).join(" ; "));
+      shape.push(`"projects":[{"id":"${projects[0].id}","quote":"…"}]`);
+    }
+    if(sim.struggles.length) {
+      out.push((fr ? `- "struggles" : le héros agit contre son penchant ("dir":1) ou y cède ("dir":-1) : ` : `- "struggles": the hero acts against the tendency ("dir":1) or gives in to it ("dir":-1): `) + sim.struggles.map(s => `${s.from} = ${simTraitName(s.from)} (${simTraitDef(s.from)}) → ${simTraitName(s.to)}`).join(" ; "));
+      shape.push(`"struggles":[{"id":"${sim.struggles[0].from}","dir":1,"quote":"…"}]`);
+    }
+    let signs = getSimSignTargets(passage), bonds = sim.bonds.filter(b => b.active && (b.state === "hidden" || b.state === "suspected"));
+    if(signs.length || bonds.length) {
+      out.push((fr ? `- "signs" : un comportement VISIBLE qui trahit l'un de ces traits SECRETS ("strong":true seulement s'il le révèle sans doute possible). N'écris jamais ces noms ailleurs dans ta réponse. ` : `- "signs": a VISIBLE behaviour that betrays one of these SECRET traits ("strong":true only if it reveals it beyond doubt). Never write these names anywhere else in your answer. `)
+        + [...signs.map(s => `${s.who}/${s.id} = ${simTraitDef(s.id)}`), ...bonds.map(b => `hero/bond_${b.need}_${b.kind} = ${sim.needs.find(n => n.id === b.need).name}${c}${simT(simBondInfo(b.kind).defFr, simBondInfo(b.kind).defEn)}`)].join(" ; "));
+      shape.push(`"signs":[{"who":"hero","trait":"${signs[0]?.id || "id"}","strong":false,"quote":"…"}]`);
+    }
+    if(Object.keys(sim.npcs).length) {
+      out.push(fr ? `- "trust" : la confiance d'une personne envers le héros change ("change" de -3 à 3 ; une politesse ne change rien).` : `- "trust": someone's trust in the hero changes ("change" from -3 to 3; mere politeness changes nothing).`);
+      shape.push(`"trust":[{"who":"…","change":1,"quote":"…"}]`);
+    }
+  }
+  if(titles.includes("<Cast>")) {
+    out.push((fr ? `- "people" : pour chaque personne NOUVELLE ajoutée aux Personnages : "close" 0 inconnue, 1 connaissance, 2 amie, 3 intime ; "shown" : au plus 1 trait clairement montré ; "not" : traits que la scène contredit. Identifiants : ` : `- "people": for each NEW person added to Cast: "close" 0 stranger, 1 acquaintance, 2 friend, 3 intimate; "shown": at most 1 trait clearly shown; "not": traits the scene contradicts. Ids: `) + SIM_TRAITS.map(t => t.id).join(", ")
+      + (fr ? ". Ajoute une personne seulement si elle a un nom ou un rôle durable, pas un figurant." : ". Add a person only if they have a name or a lasting role, not an extra."));
+    shape.push(`"people":[{"name":"…","close":0,"shown":[],"not":[],"quote":"…"}]`);
+  }
+  out.push(fr ? "- Les lignes Traits et Besoins sont écrites par l'application : n'y touche pas. Dans Attirance / freins, note le symptôme (évite la salle quand il y a du monde), jamais la cause supposée." : "- The Traits and Needs lines are written by the app: never touch them. In Pull / friction, note the symptom (avoids the gym when it is crowded), never the supposed cause.");
+  return {text: out.join("\n"), shape: `"sim":{${shape.join(",")}}`};
+}
+
+// The app owns these lines in simulation mode.
+function isSimOwnedLine(title, text) { return simOn() && ["<Hero>", "<Cast>"].includes(title) && ["Traits", "Needs"].includes(canonicalBibleLabel(splitBibleLine(text).label)); }
+
+// Identity change: one stage at a time. Returns true when the edit jumps further.
+function isSimStageJump(before, after) {
+  let stage = v => { let n = " " + normalizeForMatch(v) + " "; return SIM_STAGES.findIndex(s => s.some(w => n.includes(" " + normalizeForMatch(w) + " "))); };
+  let a = stage(before), b = stage(after);
+  return b >= 0 && (a >= 0 ? Math.abs(b - a) > 1 : b > 1);
+}
+
+// What the bible says of daily life: late duties, debts, homes kept or neglected.
+function getSimContext(data) {
+  let life = getSimTab(data, "<Life>")?.content || "", ctx = {overdue: 0, debt: false, kept: 0, neglected: 0, people: Object.values(getLifeSim().npcs).some(n => !n.away)};
+  let on = label => isBibleTracked("<Life>", label);
+  if(on("Duties")) ctx.overdue = (lifeLineValue(life, "Duties").match(/\((?:en retard|overdue)\)/gi) || []).length;
+  if(on("Money")) ctx.debt = (getNumberPieces("amount", lifeLineValue(life, "Money"))[0]?.num ?? 0) < 0;
+  for(let t of getBibleTrackers()) {
+    if(!t.on || t.base || t.page !== "<Life>" || t.type !== "gauge" || t.perDay >= 0) continue;
+    let line = life.split("\n").find(l => findBibleTracker("<Life>", splitBibleLine(l).label) === t);
+    let p = line && getNumberPieces("gauge", splitBibleLine(line).value)[0];
+    if(p) { if(p.num < 25) ctx.neglected++; else if(p.num > 60) ctx.kept++; }
+  }
+  return ctx;
+}
+
+// data: pages after applyBibleReading. heroBefore: Hero page before it. time: {minutes, asleep, start}
+function applySimReading(data, heroBefore, answer, time, passage, titles) {
+  let sim = getLifeSim(), a = answer && typeof answer === "object" ? answer : {}, news = [];
+  let told = getSimNarrated(passage);
+  let list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object" && isQuoteInPassage(x.quote, told)).slice(0, 8);
+  let hints = {};
+  if(titles.includes("<Cast>")) for(let p of list(a.people)) hints[simNpcKey(p.name)] = p;
+  if(titles.includes("<Life>") && time.start) {
+    let t = time.start + time.minutes * 60000;
+    sim.before = sim.mood;
+    sim.event = "";
+    simPayPending(sim, time.start);
+    simAdvance(sim, time.start, time.minutes - time.asleep, time.asleep, getSimHeroValues(heroBefore), getSimContext(data));
+    let hero = getSimTab(data, "<Hero>"), values = getSimHeroValues(hero?.content);
+    for(let act of list(a.acts)) {
+      let need = sim.needs.find(n => n.id === act.id);
+      if(!need || values[need.id] === undefined) continue;
+      if(act.dose === "drain") values[need.id] = simClamp(values[need.id] - 15, 0, 100);
+      else values[need.id] = simFillNeed(sim, need, act.dose, Number(act.minutes) || time.minutes, values[need.id], t);
+    }
+    if(sim.needs.length && (hero?.content || "").trim()) hero.content = window.BibleLang.setLineValue(hero.content, "Needs", writeSimNeedValues(sim, values));
+    for(let f of list(a.feelings).slice(0, 2)) simFeel(sim, f.kind, f.size, f.why, t);
+    for(let s of list(a.aims).slice(0, 2)) news.push(["aim", s.id, simAimStep(sim, s.id, s.size, s.quote, t)]);
+    for(let p of list(a.projects)) news.push(["project", p.id, simProjectSession(sim, p.id, t)]);
+    for(let s of list(a.struggles)) { let to = sim.struggles.find(x => x.from === s.id)?.to; news.push(["struggle", to, simStruggleStep(sim, s.id, Number(s.dir) || 0, t)]); }
+    for(let c of list(a.trust)) simTrustChange(sim, c.who, c.change, t);
+    for(let s of list(a.signs)) {
+      let isHero = normalizeForMatch(s.who) === "hero" || normalizeForMatch(s.who) === "heros";
+      if(isHero && (s.trait ?? "").toString().startsWith("bond_")) {
+        let b = sim.bonds.find(b => b.active && `bond_${b.need}_${b.kind}` === s.trait);
+        if(b) news.push(["bond", b, simAddClue(b, s.quote, t, s.strong === true, false)]);
+        continue;
+      }
+      let npc = isHero ? null : sim.npcs[simNpcKey(s.who)] || getSimPeopleIn(s.who)[0];
+      let entry = (isHero ? sim.hero.traits : npc?.traits || []).find(x => x.id === s.trait);
+      if(entry) news.push([isHero ? "hero" : "npc", entry.id, simAddClue(entry, s.quote, t, s.strong === true, !isHero && simIsDeep(npc, entry.id)), npc?.name]);
+    }
+    simDrawEvent(sim, time.minutes / 60, t, getSimContext(data));
+  }
+  syncSimPages(data, hints);
+  let said = describeSimNews(news.filter(n => n[2])), moved = sim.mood - sim.before;
+  if(titles.includes("<Life>") && time.start && Math.abs(moved) >= 12) {
+    let why = getSimTopCauses(sim, time.start + time.minutes * 60000).find(c => Math.sign(c.d) === Math.sign(moved))?.w;
+    said.push((moved < 0 ? simT("Ton moral chute", "Your mood drops") : simT("Ton moral remonte", "Your mood lifts")) + (why ? simT(" : ", ": ") + why : "") + ".");
+  }
+  if(said.length) showStoryDriveNotice(said.join("\n"));
+}
+
+function describeSimNews(news) {
+  let say = ([kind, what, state, who]) => {
+    let sure = state === "found";
+    if(kind === "hero") return sure ? simT(`Tu le sais maintenant : ${simTraitName(what)}. L'assumer ou lutter ? Vois ta carte.`, `Now you know: ${simTraitName(what)}. Accept it or fight it? See your card.`) : simT(`Tu te découvres peut-être : ${simTraitName(what)} ?`, `You may be discovering in yourself: ${simTraitName(what)}?`);
+    if(kind === "npc") return sure ? simT(`${who} : tu en es sûr, ${simTraitName(what)}.`, `${who}: you are sure, ${simTraitName(what)}.`) : simT(`${who} : ${simTraitName(what)} ?`, `${who}: ${simTraitName(what)}?`);
+    if(kind === "bond") return simT(`Un rapport particulier avec ${getLifeSim().needs.find(n => n.id === what.need)?.name} ${sure ? "est clair" : "se dessine"}.`, `A special relation with ${getLifeSim().needs.find(n => n.id === what.need)?.name} ${sure ? "is clear" : "is showing"}.`);
+    if(kind === "project") return simT(`Projet : ${state === "done" ? "accompli !" : "un palier est franchi."}`, `Project: ${state === "done" ? "accomplished!" : "a stage is reached."}`);
+    if(kind === "struggle") return state === "done" ? simT(`Tu as changé : ${simTraitName(what)}.`, `You have changed: ${simTraitName(what)}.`) : simT("Ton combat contre toi-même avance ou recule d'un cran.", "Your struggle with yourself moves one step.");
+    if(state === "doubt") return simT(`${simAimName(what)} : tu espérais ressentir davantage.`, `${simAimName(what)}: you hoped to feel more.`);
+    if(state === "illusion") return simT(`${simAimName(what)} : ce n'est pas ce qui te rend heureux.`, `${simAimName(what)}: this is not what makes you happy.`);
+    return sure ? simT(`Voilà ce qui te rend heureux : ${simAimName(what)}.`, `This is what makes you happy: ${simAimName(what)}.`) : simT(`Et si ${simAimName(what)} comptait plus que tu ne crois ?`, `What if ${simAimName(what)} mattered more than you think?`);
+  };
+  return news.slice(0, 3).map(say);
+}
+
+// Clock buttons: the time that passes counts too.
+function advanceSimByHand(heroBefore, startMs, minutes, sleeping) {
+  if(!simOn()) return;
+  let sim = getLifeSim();
+  sim.before = sim.mood;
+  simAdvance(sim, startMs, sleeping ? 0 : minutes, sleeping ? minutes : 0, getSimHeroValues(heroBefore), getSimContext(getNotebookDataForScope("bible")));
+}
+
+// ── Prompts ──
+function getSimBand(n, cuts, words) { return words[cuts.filter(c => n >= c).length]; }
+
+function getSimPrompt() {
+  if(!simOn()) return "";
+  let sim = getLifeSim(), fr = getUiLanguage() === "fr", out = [], fate = window.lastFate?.sim || null;
+  let data = getNotebookDataForScope("bible"), values = getSimHeroValues(getSimTab(data, "<Hero>")?.content);
+  let join = l => l.map(x => literal(x)).join(" ; ");
+  out.push(fr ? "# SIMULATION — ces règles priment sur les conseils précédents. Tout ce qui suit est SECRET : montre-le par des actes et des sensations, ne le nomme jamais, ne cite aucun chiffre." : "# SIMULATION — these rules override the advice above. All of this is SECRET: show it through acts and sensations, never name it, never quote a number.");
+  out.push(fr ? "- Le monde ne cherche pas à plaire au joueur. Ce qu'il écrit est une INTENTION : si son action contient aussi le résultat ou la réaction de quelqu'un, ignore cette partie et raconte ce qui arrive vraiment. Rien ne s'obtient sans effort, délai ou contrepartie ; aucun sauvetage, compliment ou hasard heureux gratuit. Reste juste : la dureté vient du quotidien crédible, pas d'une avalanche de malheurs."
+    : "- The world does not try to please the player. What they write is an INTENTION: if the action also contains its result or someone's reaction, ignore that part and tell what really happens. Nothing comes without effort, delay or trade-off; no free rescue, praise or lucky chance. Stay fair: hardship comes from credible daily life, not from an avalanche of misfortunes.");
+  let length = typeof storyWritingLengthEl !== "undefined" ? storyWritingLengthEl.value : "";
+  out.push((!length || length === "1" ? (fr ? "- Écris court : 60 à 120 mots. " : "- Write short: 60 to 120 words. ") : "- ") + (fr ? "Arrête-toi sur une situation qui appelle un choix, sans suggérer la réponse ni résumer. N'écris jamais une décision, une parole ou une pensée volontaire du héros que le joueur n'a pas écrite." : "Stop on a situation that calls for a choice, without hinting at the answer or summing up. Never write a decision, a line or a deliberate thought of the hero that the player did not write."));
+  let mood = getSimBand(sim.mood, [15, 35, 50, 68], fr ? ["au plus bas : tout paraît lourd et inutile", "bas : irritable, peu d'élan, voit surtout ce qui manque", "fragile : un rien le touche", "stable", "bon : énergie, humour, curiosité"] : ["rock bottom: everything feels heavy and pointless", "low: irritable, little drive, mostly sees what is missing", "fragile: easily hurt", "steady", "good: energy, humour, curiosity"]);
+  out.push((fr ? "- Le héros : moral " : "- The hero: mood ") + mood + (sim.will < 30 ? (fr ? " ; volonté presque épuisée" : "; willpower nearly spent") : "") + ".");
+  let why = getSimTopCauses(sim, getSimNow(data)).filter(c => c.w !== simSomethingElse(-1) && c.w !== simSomethingElse(1));
+  if(why.length) out.push((fr ? "- En ce moment, cela pèse ou porte : " : "- Right now, this weighs or lifts: ") + join(why.map(c => c.w + (c.d < 0 ? " (−)" : " (+)"))) + ".");
+  let low = sim.needs.filter(n => values[n.id] < n.low && values[n.id] > 0);
+  if(low.length) out.push((fr ? "- Besoins qui se font sentir : " : "- Needs making themselves felt: ") + join(low.map(n => n.name + (values[n.id] <= n.crit ? simT(" (grave)", " (severe)") : ""))) + (fr ? ". Le corps le montre dans la scène." : ". The body shows it in the scene."));
+  for(let n of sim.needs.filter(n => values[n.id] <= 0)) out.push((fr ? "- LE CORPS DÉCIDE maintenant, même contre la volonté du joueur — " : "- THE BODY DECIDES now, even against the player's will — ") + literal(n.name) + (fr ? " à zéro : " : " at zero: ") + literal(n.zero || simT("le héros ne peut plus rien faire d'autre que subir ou combler ce besoin", "the hero can do nothing but suffer or fill this need")) + ".");
+  let secret = sim.hero.traits.filter(t => t.state === "hidden" || t.state === "suspected"), open = sim.hero.traits.filter(t => t.state === "known" || t.state === "found");
+  if(open.length) out.push((fr ? "- Caractère connu du héros : " : "- Known character of the hero: ") + open.map(t => `${simTraitName(t.id)} (${simTraitDef(t.id)})${t.stance === "accept" ? simT(", assumé", ", accepted") : t.stance === "fight" ? simT(", qu'il combat", ", which they fight") : ""}`).join(" ; ") + ".");
+  if(secret.length) out.push((fr ? "- Ce que le héros IGNORE de lui-même : " : "- What the hero does NOT know about themselves: ") + secret.map(t => simTraitDef(t.id)).join(" ; ") + (fr ? ". Quand la scène s'y prête, laisse-le affleurer une fois : une gêne, un élan, une facilité inattendue, la remarque d'un proche. N'explique jamais, et n'agis jamais à la place du joueur." : ". When the scene lends itself to it, let it surface once: unease, an impulse, unexpected ease, a remark from someone close. Never explain, and never act in the player's place."));
+  for(let b of sim.bonds.filter(b => b.active)) out.push((fr ? "- Rapport particulier du héros avec " : "- The hero's special relation with ") + literal(sim.needs.find(n => n.id === b.need)?.name || "") + (fr ? " : " : ": ") + simT(simBondInfo(b.kind).defFr, simBondInfo(b.kind).defEn) + (fr ? ". Montre le vécu et ce que cela coûte ; sans le glorifier, sans méthode ni chiffres." : ". Show the lived experience and what it costs; without glorifying it, no method or figures."));
+  for(let s of sim.struggles) out.push((fr ? "- Le héros essaie de changer : de " : "- The hero is trying to change: from ") + `${simTraitName(s.from)} → ${simTraitName(s.to)} (${simT(...SIM_STAGES[s.stage])})` + (fr ? ". Rechutes et maladresses sont normales, surtout sous stress." : ". Relapses and clumsiness are normal, above all under stress."));
+  let tail = (window.storySoFarEl?.value || "").slice(-2500);
+  let people = getSimPeopleIn(tail).slice(0, 5);
+  if(people.length) {
+    out.push(fr ? "- PERSONNES PRÉSENTES : elles ont leur vie et leur intérêt propre, peuvent refuser, mentir, partir, se tromper. Joue leur caractère par leurs choix ; ne l'explique jamais." : "- PEOPLE PRESENT: they have their own life and interests, may refuse, lie, leave, be wrong. Play their character through their choices; never explain it.");
+    for(let n of people) {
+      let front = n.traits.find(x => x.frontOf), hides = front && n.trust < 60 ? front.frontOf : "";
+      let shown = n.traits.filter(x => !x.frontOf && x.id !== hides).map(x => simTraitDef(x.id)).join(" ; ");
+      out.push(`  - ${literal(n.name)} (${simT("envers le héros", "toward the hero")} : ${getSimTrustWord(n.trust).toLowerCase()}) : ${shown}` + (hides ? simT(`. FAÇADE : paraît l'inverse de sa vraie nature (${simTraitDef(hides)}) — il ou elle affiche : ${simTraitDef(front.id)} ; de rares détails sonnent faux`, `. FRONT: seems the opposite of their true nature (${simTraitDef(hides)}) — displays: ${simTraitDef(front.id)}; rare details ring false`) : "") + ".");
+    }
+  }
+  let event = SIM_EVENTS.find(e => e.id === sim.event);
+  if(event) out.push((fr ? "- IMPRÉVU décidé par l'application, à faire survenir maintenant, adapté à cet univers et à ce moment, sans le résoudre : " : "- UNPLANNED EVENT decided by the app, to happen now, adapted to this world and moment, without resolving it: ") + simT(event.fr, event.en) + ".");
+  if(fate) {
+    if(fate.choice === "force") out.push(fr ? "- Le héros se FORCE à agir alors qu'il n'en a plus la force : montre ce que cela lui coûte." : "- The hero FORCES themselves though they have no strength left: show what it costs.");
+    else if(fate.choice === "half") out.push(fr ? "- Le héros agit sans conviction, à moitié : gestes bâclés, attention qui fuit." : "- The hero acts half-heartedly: sloppy gestures, wandering attention.");
+    else if(fate.tier >= 2) out.push(fr ? "- Cette action coûte vraiment au héros : montre-le brièvement." : "- This action really costs the hero: show it briefly.");
+    if(fate.refused) out.push((fr ? "- REFUS certain : " : "- Certain REFUSAL: ") + literal(fate.refused) + (fr ? " n'accorde pas ce qui est demandé, à sa manière et pour ses raisons. Pas de revirement dans ce passage." : " does not grant what is asked, in their own way and for their own reasons. No change of heart in this passage."));
+  }
+  out.push(fr ? "- Respecte strictement le verdict des dés et les coûts ci-dessus : ne les adoucis pas." : "- Strictly respect the dice verdict and the costs above: do not soften them.");
+  return out.join("\n");
+}
+
+// Shorter version of the identity-change rules (life.js) for the simulation.
+function getSimBecomingPrompt(parts) {
+  return simT(`# ÉVOLUTION DU HÉROS (montre-la, ne l'annonce jamais) :\n- En cours : ${parts}\n- Vouloir, savoir faire, se montrer et être accepté avancent séparément. Un débutant est maladroit ; dire ou acheter ne suffit pas. Les autres ne réagissent qu'à ce qu'ils voient. Les vieilles habitudes reviennent sous stress ; renoncer est une fin possible.`,
+    `# THE HERO'S CHANGE (show it, never announce it):\n- Under way: ${parts}\n- Wanting, being able, showing and being accepted move separately. A beginner is clumsy; saying or buying is not enough. Others only react to what they see. Old habits return under stress; giving up is a possible end.`);
+}
+function getSimBecomingRules(section, created) {
+  let known = simT("Traits : seulement si l'histoire ou la présentation l'établit clairement, ", "Traits: only if the story or overview clearly establishes it, ");
+  let names = simT(" parmi exactement : ", " among exactly: ") + SIM_TRAITS.filter(t => t.family !== "drive").map(t => simT(t.fr, t.en)).join(", ") + simT(". Sinon, omets la ligne Traits.", ". Else omit the Traits line.");
+  if(section === "<Cast>") return created ? simT("PERSONNES : ", "PEOPLE: ") + "\n- " + known + simT("1 trait par personne au plus,", "1 trait per person at most,") + names : "";
+  return simT(`ÉVOLUTION DU HÉROS :\n- Format court « direction — étape ; qui le sait ». Étapes, dans l'ordre, une seule à la fois : ${SIM_STAGES.map(s => s[0]).join(" / ")} (ou en partance / abandonné). Ajoute cette ligne seulement pour un changement répété et montré ; une intention reste « curieux ».` + (created ? "\n- " + known + "3 au plus," + names : ""),
+    `THE HERO'S CHANGE:\n- Short format "direction — stage; who knows". Stages, in order, one at a time: ${SIM_STAGES.map(s => s[1]).join(" / ")} (or leaving / given up). Add this line only for a repeated, shown change; an intention remains "curious".` + (created ? "\n- " + known + "3 at most," + names : ""));
+}
+
+// "?" and guesses are the player's view: the other prompts do not need them.
+function hideSimGuesses(text) {
+  if(!simOn()) return text;
+  return text.split("\n").map(l => canonicalBibleLabel(splitBibleLine(l).label) !== "Traits" ? l
+    : splitBibleLine(l).head + splitBibleLine(l).value.split(";").map(s => s.trim()).filter(s => s && !/^\?+$/.test(s) && !SIM_SUSPECTED.test(s)).join(" ; ")).filter(l => !/^\s*Traits\s*:\s*$/.test(l)).join("\n");
+}
+
+// ── Before an action ──
+function getSimFateRule() {
+  if(!simOn()) return "";
+  let fr = getUiLanguage() === "fr", people = Object.values(getLifeSim().npcs).filter(n => !n.away).map(n => sanitizeFateText(n.name, 40)).slice(0, 20).join(", ");
+  return (fr ? `- SIMULATION : l'action est une INTENTION. Si le joueur écrit aussi son résultat (« et elle accepte »), ignore ce résultat et juge la tentative. Ne compte pas la faim, la fatigue, le moral ni les relations dans modifier : l'application s'en charge. Ajoute TOUJOURS au JSON : "effort" (0 agréable ou anodin, 1 petite corvée, 2 pénible, 3 très dur), "nature" (${SIM_NATURES.join(", ")} ; restraint = se retenir d'une envie), "target" (personne à qui le héros demande quelque chose, parmi : ${people || "aucune"} ; sinon ""), "ask" (${SIM_ASKS.join(", ")}), "size" (1 petite demande, 2 vraie faveur, 3 énorme).`
+    : `- SIMULATION: the action is an INTENTION. If the player also writes its result ("and she accepts"), ignore that result and judge the attempt. Do not count hunger, tiredness, mood or relations in modifier: the app does. ALWAYS add to the JSON: "effort" (0 pleasant or trivial, 1 small chore, 2 hard, 3 very hard), "nature" (${SIM_NATURES.join(", ")}; restraint = holding back an urge), "target" (person the hero asks something of, among: ${people || "none"}; else ""), "ask" (${SIM_ASKS.join(", ")}), "size" (1 small request, 2 real favour, 3 huge).`);
+}
+
+// Changes the judged action by what the hero is and feels. May ask the player. Returns null if they give up.
+async function applySimToFate(parsed) {
+  let sim = getLifeSim(), data = getNotebookDataForScope("bible"), now = getSimNow(data);
+  simPayPending(sim, now); // an earlier action whose scene was never read
+  let v = simVerdict(sim, parsed.sim, getSimHeroValues(getSimTab(data, "<Hero>")?.content));
+  let choice = "", mood = 0;
+  if(parsed.autoOutcome !== "fail" && !v.refused && (v.short || v.tier === 3)) {
+    choice = await askSimChoice(v);
+    if(choice === "drop") return null;
+    if(v.short && choice === "force") mood = -4 - Math.min(6, Math.round((v.price - sim.will) / 4));
+    if(!v.short) choice = "";
+  }
+  let out = {...parsed, reasons: [...(parsed.reasons || [])]};
+  if(v.refused) Object.assign(out, {needsRoll: false, autoOutcome: "fail", modifier: 0, reasons: [], reason: simT(`${v.refused} n'est pas prêt à te l'accorder`, `${v.refused} is not ready to grant you that`)});
+  else if(choice === "half" && !out.needsRoll && out.autoOutcome !== "fail") Object.assign(out, {needsRoll: true, dc: 10, modifier: 0, reasons: [], autoOutcome: "none", reason: simT("sans conviction", "half-hearted")});
+  if(out.needsRoll) {
+    out.modifier += v.modifier + (choice === "half" ? -3 : 0);
+    out.reasons = [...v.reasons, ...(choice === "half" ? [simT("à moitié (plus dur)", "half-hearted (harder)")] : []), ...out.reasons].slice(0, 4);
+  }
+  sim.pending = {price: Math.min(v.price, sim.will), mood, why: simT("tu t'es forcé", "you forced yourself")};
+  out.sim = {feeling: v.feeling, tier: v.tier, choice, refused: v.refused, pending: sim.pending};
+  return out;
+}
+
+// Regenerating a scene writes it again: the same action keeps its verdict, its dice and its cost.
+function keepSimFate(action) {
+  let fate = window.lastFate;
+  if(!simOn() || !fate?.sim || fate.action !== sanitizeFateText(action, 200)) return false;
+  getLifeSim().pending = simClone(fate.sim.pending);
+  updateFateUI();
+  return true;
+}
+
+// "force" | "half" | "drop". With enough willpower the question is only: go or give up.
+function askSimChoice(v) {
+  return new Promise(resolve => {
+    let box = Object.assign(document.createElement("div"), {tabIndex: 0, className: "simChoice"});
+    let options = v.short ? [["drop", simT("Renoncer", "Give up")], ["half", simT("Y aller sans conviction", "Go half-heartedly")], ["force", simT("Me forcer", "Force myself")]] : [["drop", simT("Renoncer", "Give up")], ["force", simT("Y aller", "Go")]];
+    let note = v.short ? simT("Il te reste trop peu de volonté. Te forcer pèsera sur ton moral ; y aller sans conviction, c'est risquer de bâcler.", "You have too little willpower left. Forcing yourself will weigh on your mood; going half-heartedly may spoil it.") : "";
+    box.innerHTML = `<div role="dialog" aria-modal="true"><p class="simChoiceFeeling">${escapeHtml(v.feeling || simT("Tu n'as plus la force.", "You have no strength left."))}</p>${note ? `<p>${escapeHtml(note)}</p>` : ""}<div class="simChoiceButtons">${options.map(o => `<button data-choice="${o[0]}">${escapeHtml(o[1])}</button>`).join("")}</div></div>`;
+    let finish = c => { box.remove(); resolve(c); };
+    box.addEventListener("click", e => { let c = e.target?.dataset?.choice; if(c) finish(c); });
+    box.addEventListener("keydown", e => { if(e.key === "Escape") finish("drop"); });
+    document.body.append(box);
+    box.querySelector("button:last-child").focus({preventScroll: true});
+  });
+}
+
+// The player gives up: their sentence goes back to the input, as if it had not been sent.
+function cancelSimAction() {
+  let paragraphs = storySoFarEl.value.trim().split("\n\n");
+  let action = paragraphs.pop().replace(/^>\s*/, "");
+  window.currentlyGenerating = false;
+  window.lastFate = null;
+  storySoFarEl.value = paragraphs.join("\n\n");
+  whatHappensNextEl.value = action;
+  deleteWhatHappensNextBtn.hidden = !action;
+  generateBtn.disabled = false;
+  diceRollBtn.disabled = false;
+  continueTextBtn.disabled = false;
+  continueTextBtn.hidden = false;
+  continueTextBtn.style.visibility = "visible";
+  storySoFarEl.spellcheck = true;
+  fateStatusEl.hidden = true;
+  updateButtonsDisplay();
+  requestSaveCurrentStory({immediate: true});
+}
+
+// ── Switching the mode ──
+// "Énergie 80% ; fatigué" on an older page -> needs with the speeds they had.
+function convertOldSimNeeds(sim, content) {
+  if(sim.needs.length) return;
+  let line = lifeLineValue(content || "", "Needs");
+  if(!line || window.BibleLang.isNone(line)) return;
+  let words = simT("Énergie,Satiété,Hygiène", "Energy,Food,Hygiene").split(","), fr = getUiLanguage() === "fr";
+  let base = [
+    {name: words[0], hours: 25, refill: "sleep", full: 8.5, low: 35, crit: 12, mood: 2, will: 2, dice: 2},
+    {name: words[1], hours: 17, act: fr ? "Manger" : "Eating", dose: 40, low: 35, crit: 15, mood: 2, will: 1, dice: 1},
+    {name: words[2], hours: 50, act: fr ? "Se laver" : "Washing", dose: 70, low: 30, crit: 10, mood: 1, will: 0, dice: 0},
+  ];
+  let kind = s => /energ|sleep|sommeil|repos|fatig|tired|epuis|exhaust|rested|vitalit/.test(s) ? 0 : /satiet|food|faim|hung|nourri|repas|affam|soif|thirst/.test(s) ? 1 : /hygien|clean|propre|sale|dirty|lave/.test(s) ? 2 : -1;
+  let values = {};
+  for(let seg of line.split(";").map(s => s.trim()).filter(Boolean)) {
+    let m = seg.match(/^([^%]*?)[\s:]*(\d{1,3})\s*%/), k = kind(normalizeForMatch(seg));
+    if(k < 0 && !m) continue;
+    let need = normalizeSimNeed(k < 0 ? {name: m[1]} : {...base[k], name: m ? m[1] : words[k]});
+    if(!need.name || findSimNeed(sim, need.name)) continue;
+    sim.needs.push(need);
+    values[need.id] = m ? Number(m[2]) : 45; // written in words: a middling start
+  }
+  return values;
+}
+
+function setSimEnabled(on) {
+  let sim = getLifeSim();
+  if(!!on === sim.on) return;
+  sim.on = !!on;
+  if(on) {
+    window.bibleEnabled = true;
+    if(typeof storyBibleSendToAiCheckBox !== "undefined") storyBibleSendToAiCheckBox.checked = true;
+    syncOpenBiblePage();
+    let data = getNotebookDataForScope("bible"), hero = getSimTab(data, "<Hero>");
+    let values = convertOldSimNeeds(sim, hero?.content);
+    if(values && sim.needs.length) hero.content = window.BibleLang.setLineValue(hero.content, "Needs", writeSimNeedValues(sim, values));
+    // Older stories without automatic reading: start from here, do not read everything again.
+    for(let title of SIM_PAGES) if(!getBibleCursor(title) && (getSimTab(data, title)?.content || "").trim()) advanceBibleCursorToEnd(title, storySoFarEl.value);
+    setNotebookDataForScope("bible", data);
+    if((storySoFarEl.value || "").trim()) syncSimPagesByHand();
+  }
+  rememberSimNeeds();
+  requestSaveCurrentStory({debounceMs: 400});
+  updateLifeHud();
+}
+
+// The player's own needs, story by story, so that another story can copy them.
+function getSimNeedsLibrary() {
+  try { let l = JSON.parse(localStorage.getItem("simNeedsLibrary") || "{}"); return l && typeof l === "object" && !Array.isArray(l) ? l : {}; }
+  catch(e) { logIgnoredError(e, "getSimNeedsLibrary"); return {}; }
+}
+function rememberSimNeeds() {
+  let sim = getLifeSim(), id = window.currentStoryId ?? window.storyManager?.currentId;
+  if(!sim.needs.length || !id) return;
+  try {
+    let lib = getSimNeedsLibrary();
+    delete lib[id]; // the latest goes last
+    lib[id] = {title: getMetaEntryById(id)?.title || "", needs: sim.needs};
+    localStorage.setItem("simNeedsLibrary", JSON.stringify(Object.fromEntries(Object.entries(lib).slice(-15))));
+  } catch(e) { logIgnoredError(e, "rememberSimNeeds"); }
+}

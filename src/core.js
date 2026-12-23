@@ -79,7 +79,9 @@ async function clearAllCurrentStory() {
   if(!ok) return;
   // Preserve the current story settings; only the story content is erased.
   let blank = getBlankStoryData();
+  let sim = getLifeSim();
   try {
+    blank.lifeSim = normalizeLifeSim({on: sim.on, level: sim.level, pool: sim.pool, needs: sim.needs}, false);
     blank.storyPerspective = storyPerspectiveSelectEl.value;
     blank.difficultyMode = difficultyModeEl.value;
     blank.storyWritingStyle = storyWritingStyleSelectEl.value;

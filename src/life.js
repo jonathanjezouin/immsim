@@ -48,6 +48,10 @@ function parseLifeClock(content) {
 // endMs: clock time reached. Rounding on the absolute time makes ten 6-minute steps equal one hour.
 function tickNeedsValue(value, elapsedH, sleeping, endMs) {
   try {
+    if(simOn()) {
+      let next = tickSimNeedsLine(getLifeSim(), value, elapsedH, sleeping, endMs);
+      return {value: next, changed: next !== value};
+    }
     let segs = (value || "").toString().split(";").map(s => s.trim()).filter(Boolean);
     let changed = false;
     let out = segs.map(seg => {
@@ -110,13 +114,13 @@ function applyLifeClockTick(data, fromDate, toDate, sleeping) {
   if(heroTab) {
     let content = (heroTab.content || "").toString();
     let orig = content;
-    let needs = isBibleTracked("<Hero>", "Needs") && lifeLineValue(content, "Needs");
+    let needs = (simOn() || isBibleTracked("<Hero>", "Needs")) && lifeLineValue(content, "Needs");
     if(needs) {
       let tickedNeeds = tickNeedsValue(needs, elapsedH, sleeping, toDate.getTime());
       if(tickedNeeds.changed) {
         let beforeNeeds = content;
         content = window.BibleLang.setLineValue(content, "Needs", tickedNeeds.value);
-        if(content !== beforeNeeds) notes.push(_frTick ? (sleeping ? ("Besoins ajustés pour " + elapsedTxt + "h de sommeil (Énergie restaurée, Satiété/Hygiène en baisse)") : ("Besoins en décroissance pour " + elapsedTxt + "h éveillé (Énergie/Satiété/Hygiène en baisse)")) : (sleeping ? ("Needs ticked for " + elapsedTxt + "h of sleep (Energy restored, Food/Hygiene eased down)") : ("Needs decayed for " + elapsedTxt + "h awake (Energy/Food/Hygiene down)")));
+        if(content !== beforeNeeds && !simOn()) notes.push(_frTick ? (sleeping ? ("Besoins ajustés pour " + elapsedTxt + "h de sommeil (Énergie restaurée, Satiété/Hygiène en baisse)") : ("Besoins en décroissance pour " + elapsedTxt + "h éveillé (Énergie/Satiété/Hygiène en baisse)")) : (sleeping ? ("Needs ticked for " + elapsedTxt + "h of sleep (Energy restored, Food/Hygiene eased down)") : ("Needs decayed for " + elapsedTxt + "h awake (Energy/Food/Hygiene down)")));
       }
     }
     let status = isBibleTracked("<Hero>", "Status") && lifeLineValue(content, "Status");
@@ -216,6 +220,7 @@ function getNextLifeTodayItem(content, parsed) {
 
 function updateLifeHud() {
   try {
+    renderSimUi();
     if(typeof lifeHudEl === "undefined" || !lifeHudEl) return;
     if(window.bibleEnabled === false) { lifeHudEl.hidden = true; return; }
     let content = getLifeTabContent();
@@ -248,7 +253,7 @@ function updateLifeHud() {
         if(firstStatus) parts.push(uiT("life.statusPrefix", {text: truncateLifeText(firstStatus, 30)}));
       }
       let lowNeed = getLowestLifeNeed(lifeLineValue(heroContent, "Needs"));
-      if(lowNeed) parts.push(uiT("life.needsPrefix", {text: lowNeed}));
+      if(lowNeed && !simOn()) parts.push(uiT("life.needsPrefix", {text: lowNeed}));
     } catch(e) { logIgnoredError(e, "updateLifeHud"); }
     if(typeof lifeHudTextEl !== "undefined" && lifeHudTextEl) lifeHudTextEl.textContent = parts.filter(Boolean).join(" · ");
     lifeHudEl.hidden = false;
@@ -293,6 +298,7 @@ function advanceLifeClock(step) {
     let tick = moveBibleClock(data, minutes, step === "morning");
     tab.lastEditedTime = Date.now();
     shiftLastBibleReading(minutes, step === "morning");
+    advanceSimByHand(tickBeforeContents["<Hero>"], from.getTime(), minutes, step === "morning");
     // v2.1.0: the deterministic tick (clock line, Needs/Status, Today/Duties)
     // is a bible change too — record changed lines as unseen / highlighted.
     try {
@@ -385,6 +391,7 @@ function getBecomingPrompt() {
     if(!isEmptyBecomingLine(pull)) parts.push((frMode ? "Attirance/freins : " : "Pull/friction: ") + literal(pull.trim()));
     if(!isEmptyBecomingLine(tastes)) parts.push((frMode ? "Goûts : " : "Tastes: ") + literal(tastes.trim()));
     if(!parts.length) return "";
+    if(simOn()) return getSimBecomingPrompt(parts.join("; "));
     let lines = [];
     lines.push(frMode ? "# DEVENIR — CHANGEMENT D'IDENTITÉ (depuis <Héros> — obéis silencieusement ; montre par le comportement, les sentiments et les petits choix, n'annonce jamais les étapes, les pistes ni les pourcentages) :" : "# BECOMING — IDENTITY CHANGE (from <Hero> — obey silently; show through behaviour, feelings and small choices, never announce stages, tracks or percentages):");
     lines.push(frMode ? `- Changement actuel : ${parts.join("; ")}` : `- Current change: ${parts.join("; ")}`);
@@ -447,7 +454,7 @@ function parseCastTraits(content) {
 
 function getNpcTraitsPrompt() {
   try {
-    if(window.bibleEnabled === false) return "";
+    if(window.bibleEnabled === false || simOn()) return ""; // the simulation has its own sheet: getSimPrompt()
     let entries = parseCastTraits(getCastTabContent());
     if(!entries.length) return "";
     let frMode = getUiLanguage() === "fr";
@@ -463,8 +470,10 @@ function getNpcTraitsPrompt() {
 // created (bibleAutoUpdatePrompt) or read (buildBibleReadingInstruction).
 function bibleBecomingInstruction(section) {
   try {
+    let created = !section;
     section = section || window.generatingBibleSectionName || "";
     if(section !== "<Hero>" && section !== "<Cast>" && section !== "<World>" && section !== "<Life>" && section !== "<Outfit>" && section !== "<Plot>") return "";
+    if(simOn() && ["<Hero>", "<Cast>"].includes(section)) return getSimBecomingRules(section, created);
     let frMode = getUiLanguage() === "fr";
     let lines = [];
     lines.push(frMode ? "RÈGLES DEVENIR / GROUPES / TRAITS PNJ (changement d'identité — héros uniquement ; garde les pages séparées) :" : "BECOMING / GROUPS / NPC TRAITS RULES (identity change — hero only; keep the pages separated):");

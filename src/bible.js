@@ -389,8 +389,9 @@ async function generateBibleSection(options) {
         let data = getNotebookDataForScope("bible");
         let tab = data.tabs.find(t => t.title === title);
         result = placeTrackerLines(result, title, getBibleTrackers());
-        editor.value = result;
         tab.content = result;
+        if(simOn()) result = addSimCreatedPage(data, title);
+        editor.value = result;
         tab.lastEditedTime = Date.now();
         noteBibleTabChanged(tab, originalText);
         setNotebookDataForScope("bible", data);
@@ -415,7 +416,7 @@ function getCombinedStoryBibleText(prompt) {
 
   // Map content by title (not position), so missing tabs can't mislabel other sections.
   const contentByTitle = {};
-  for (let t of (sortedTabs || [])) contentByTitle[t.title] = localizeBibleText(t.content).trim();
+  for (let t of (sortedTabs || [])) contentByTitle[t.title] = hideSimGuesses(localizeBibleText(t.content)).trim();
   const sectionContents = order.map(title => contentByTitle[title] || "");
 
    // If prompt=true, return array of objects with boolean + data (v2.3.0: the
