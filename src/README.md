@@ -31,6 +31,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `sim-skills.js` | life simulation: skills, from the rules to the card |
 | `sim-body.js` | life simulation: height, weight, build, endurance, marks on the body |
 | `sim-wear.js` | life simulation: sheets of clothes and objects, purchase, resale, looks |
+| `sim-wardrobe.js` | life simulation: starting wardrobe, places where things are stored |
 | `sim-free.js` | life simulation: scene, availability of body and mind, impossible actions |
 | `sim-story.js` | life simulation: bible pages, readings, prompts, verdict before an action |
 | `sim-cards.js` | life simulation: mood bar, Hero / Cast / Life cards, needs form |
@@ -40,6 +41,18 @@ plain scripts: functions are global, and can use the plugins and prompts of
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.14.0 — Wardrobe and places
+
+- **Wardrobe** (`src/sim-wardrobe.js`): written once, after the Hero, Life and World pages: 15 to
+  30 pieces with their sheets and up to 6 important objects, worn, carried (Inventory of the Hero
+  page) or stored. One line per piece, so a cut answer is usable; the rest is asked once.
+  A story begun before gets a button "Complete the wardrobe", once (`sim.wardrobe`).
+- **Places**: a stored object ends with its place between brackets. The reading reports the
+  places at hand at the end (`scene.near`) and during the passage (`reached`). Anything stored
+  elsewhere cannot be put on, taken or used (reading, story prompt and fate judge).
+  Without a place, or before the first scene is known, nothing is blocked.
+- An object that is already owned and "added" again is moved instead of written twice.
 
 ## v2.13.0 — The story waits for the bible, and a cancelled text is cancelled everywhere
 

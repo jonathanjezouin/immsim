@@ -54,7 +54,7 @@ function normalizeLifeSim(raw, hasStory) {
   let npcs = {};
   for(let [key, n] of Object.entries(r.npcs && typeof r.npcs === "object" ? r.npcs : {})) if(n && typeof n === "object") npcs[key] = {name: simText(n.name, 60), gender: simOneOf(n.gender, ["f", "m", "x"], ""), trust: simNum(n.trust, 0, 100, 35), away: !!n.away, traits: traits(n.traits)};
   return {
-    v: 1, on: raw ? !!r.on : !hasStory, legacy: !!r.legacy, started: !!r.started, level: simOneOf(r.level, Object.keys(SIM_LEVELS), "normal"),
+    v: 1, on: raw ? !!r.on : !hasStory, legacy: !!r.legacy, wardrobe: !!r.wardrobe, started: !!r.started, level: simOneOf(r.level, Object.keys(SIM_LEVELS), "normal"),
     heroPick: (Array.isArray(r.heroPick) ? r.heroPick : []).filter(simTrait).slice(0, 3),
     aimsPick: (Array.isArray(r.aimsPick) ? r.aimsPick : []).filter(simAimInfo).slice(0, 1),
     pool: Array.isArray(r.pool) ? [...new Set(r.pool)].filter(id => simTrait(id) && simTrait(id).family !== "drive") : null,

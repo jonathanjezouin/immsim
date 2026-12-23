@@ -194,3 +194,64 @@ test("cards and saved data: escaped, no hole, both languages", () => {
     JSON.parse("{" + app.getSimReadingPart(["<Life>", "<Cast>"], "x").shape + "}");
   }
 });
+
+const row = (name, where, kind = "clothes", state = "propre", zones = "chest") => `${name} | ${kind} | ${state} | ${where} | ${zones} | fitted | casual,work | 2 | 1 | 0 | 0 | 2 | - | 45 €`;
+const many = (n, from = 0) => Array.from({ length: n }, (_, i) => row("Haut " + (from + i), "placard de la chambre"));
+
+test("wardrobe: worn, carried and stored pieces with their sheets; a cut answer is completed once", async () => {
+  const app = startSim({ outfit: "", answers: [
+    a => { assert.match(a, /28 ans, brune/); assert.match(a, /15 à 30 pièces/); assert.match(a, /neuf en €/);
+      return ["nom | sorte | état", row("1. Jean droit bleu", "worn", "clothes", "usé", "hips,legs"), row("Téléphone", "carried", "object", "rayé", "-"), row("Bague : Force +3", "coffret (salon)", "jewel"), ...many(5), "Haut 9 | clothes | pro"].join("\n"); },
+    a => { assert.match(a, /ne pas répéter : clés ; Jean droit bleu/); return [...many(40, 3), "FIN"].join("\n"); },
+    { time: { minutes: 5 }, sim: { scene: { register: "casual", eyes: 1 }, near: [], reached: [] } }] });
+  await app.turn("Maya arrive au bureau.");
+  const page = app.page("<Outfit>"), sim = app.getLifeSim();
+  assert.match(page, /^Tenue portée :\n {2}Jean droit bleu : usé\n {2}État : défraîchi\n {2}Rangé :\n {4}Bague Force : propre \(coffret salon\)\n {4}Haut 0 : propre \(placard de la chambre\)/);
+  assert.match(app.page("<Hero>"), /Inventaire :\n {4}Téléphone : rayé\n {4}clés/);
+  assert.equal(app.getBibleItems().length, 32, "30 pieces, the phone, the keys");
+  assert.deepEqual({ ...app.getSimThing(sim, "jean droit bleu"), registers: 0, zones: 0 }, { key: "jean droit bleu", kind: "clothes", zones: 0, fit: "fitted", registers: 0, warmth: 2, comfort: 1, hinder: 0, bulk: 0, quality: 2, brand: "", price: 45 });
+  assert.equal(J(app.getSimPlaces(app.data())), J(["coffret salon", "placard de la chambre"]));
+  assert.ok(app.getSimLooks(sim, app.data(), T), "judged from the first scene");
+  app.undoLastBibleReading();
+  assert.equal(app.page("<Outfit>"), "");
+  assert.doesNotMatch(app.page("<Hero>"), /Téléphone/);
+});
+
+const PLACED = "Tenue portée :\n  Jean : usé\n  État : propre\n  Rangé :\n    Manteau : neuf (placard)\n    Pull : propre (casier du travail)\n    Gants : vieux";
+test("places: what is stored elsewhere cannot be put on, taken or used", async () => {
+  const at = near => ({ time: { minutes: 20 }, sim: { scene: { register: "work", eyes: 1 }, near, reached: near } });
+  const app = startSim({ outfit: PLACED, answers: [
+    a => { assert.match(a, /"near" : .*placard ; casier du travail/); return { ...at(["casier du travail"]), moves: [{ id: "O5", to: "O1", quote: "Maya enfile son manteau" }, { id: "O6", to: "O1", quote: "son pull" }, { id: "O7", to: "O1", quote: "ses gants" }] }; },
+    { ...at(["placard"]), adds: [{ after: "O1", text: "Manteau : neuf", quote: "Maya met son manteau" }], moves: [{ id: "O3", to: "O6", place: "panier à linge", quote: "ôte son pull" }] }] });
+  await app.turn("Au bureau, Maya enfile son manteau, son pull et ses gants.");
+  const [worn, stored] = app.page("<Outfit>").split("  Rangé :\n");
+  assert.ok(worn.includes("  Pull : propre\n") && worn.includes("  Gants : vieux\n"));
+  assert.equal(stored, "    Manteau : neuf (placard)");
+  assert.match(app.notices.join(), /Manteau : resté ailleurs \(placard\)/);
+  assert.match(app.getSimPrompt(), /Rangements à portée ici : casier du travail/);
+  assert.match(app.getSimFateRule(), /Restés ailleurs.*Manteau/);
+  const sim = app.getLifeSim(), no = m => app.getSimFreeVerdict(sim, { missing: m }, app.data(), T).blocked;
+  assert.equal(no("manteau"), "Pas ici : Manteau est resté ailleurs (placard).");
+  assert.equal(no("Pull"), "");
+  assert.match(app.renderSimOutfitCard(app.page("<Outfit>")), /Placard.*ailleurs/);
+  const texts = app.page("<Outfit>").split("\n");
+  await app.turn("Rentrée chez elle, Maya met son manteau et ôte son pull.");
+  assert.equal(app.getBibleItems().filter(i => i.name === "Manteau").length, 1, texts.join("|"));
+  assert.match(app.page("<Outfit>"), /\n {2}Manteau : neuf\n[^]*Rangé :/);
+  assert.equal(app.getSimPlace("(tachée)") + app.getSimPlace("propre (neuf)"), "");
+  assert.equal(app.getSimPlace("clean (beach house)"), "beach house");
+});
+
+test("wardrobe of a story already begun: added once, nothing worn is changed", async () => {
+  const app = startSim({ outfit: PLACED, story: "Maya attend.", answers: [a => { assert.match(a, /déjà commencée/); return [...many(15), row("Jean", "placard"), row("Vélo", "carried", "object"), "FIN"].join("\n"); }] });
+  app.prompt = () => "";
+  assert.match(app.renderSimOutfitCard(PLACED), /completeSimWardrobe/);
+  await app.completeSimWardrobe();
+  const page = app.page("<Outfit>");
+  assert.ok(page.startsWith("Tenue portée :\n  Jean : usé\n  État : propre\n  Rangé :\n    Haut 0 : propre (placard de la chambre)"), page);
+  assert.match(page, /Vélo : propre\n[^]*Manteau : neuf \(placard\)/);
+  assert.equal(app.getBibleItems().filter(i => i.name === "Jean").length, 1);
+  await app.completeSimWardrobe();
+  assert.equal(app.prompts.length, 1);
+  assert.doesNotMatch(app.renderSimOutfitCard(page), /completeSimWardrobe/);
+});

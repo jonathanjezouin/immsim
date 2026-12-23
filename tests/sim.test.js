@@ -210,8 +210,9 @@ test("a long project pays at its stages, an illusion does not make happy", () =>
 });
 
 test("missing pages are created, a failed creation still gives a clock", async () => {
-  const app = startSim({ tabs: { "<Hero>": "", "<Cast>": "", "<Life>": "", "<Outfit>": "" }, answers: ["Météo : pluie", "Nom : Maya\n  Traits : Franchise ; gentille ; Prudence\n  Besoins : Énergie 80%\n  Lieu : gare", "Tenue portée :\n  manteau : usé", { time: { minutes: 5 }, sim: {} }] });
+  const app = startSim({ tabs: { "<Hero>": "", "<Cast>": "", "<Life>": "", "<Outfit>": "" }, answers: ["Météo : pluie", "Nom : Maya\n  Traits : Franchise ; gentille ; Prudence\n  Besoins : Énergie 80%\n  Lieu : gare", "rien", "rien", { time: { minutes: 5 }, sim: {} }] });
   await app.turn("Maya descend du train.");
+  assert.match(app.page("<Outfit>"), /^Tenue portée : Inconnu/);
   assert.match(app.page("<Life>"), /^Horloge : .*08:00\nMétéo : pluie$/);
   assert.match(app.page("<Hero>"), /Traits : Franc\/Franche ; Prudent\(e\) ; [^?]+ ; \? ; \?/);
   assert.match(app.page("<Hero>"), /Besoins : Sang 100%/, "the AI never creates a need");
@@ -220,7 +221,7 @@ test("missing pages are created, a failed creation still gives a clock", async (
 
 test("pages written with a passage go away with it, except one the player has edited", async () => {
   const empty = Object.fromEntries(["Hero", "Cast", "Life", "Outfit", "World", "Plot"].map(t => [`<${t}>`, ""]));
-  const pages = n => ["Météo : pluie", "Nom : Maya " + n, "Tenue portée :\n  manteau : usé", "Lieu : gare " + n, ""];
+  const pages = n => ["Météo : pluie", "Nom : Maya " + n, "Lieu : gare " + n, "", "Manteau | clothes | usé | worn | chest | loose | casual | 3 | 0 | 0 | 0 | 1 | - | 40\nFIN"];
   const app = startSim({ tabs: empty, answers: [...pages(1), { time: { minutes: 5 }, adds: [{ after: "", page: "Cast", text: "Nom : Léa", quote: "Léa attend" }], sim: {} }, ...pages(2), { time: { minutes: 5 } }] });
   const undone = () => app.undoBibleReadingBeyond(app.storySoFarEl.value, 0);
   await app.turn("Maya descend du train. Léa attend.");

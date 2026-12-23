@@ -48,7 +48,7 @@ function getSimThing(sim, name) { let k = normalizeForMatch(name).slice(0, 60); 
 function getSimCondition(text) {
   let s = normalizeForMatch(text), has = re => re.test(s);
   if(has(/dechir|troue|en lambeaux|ruine|casse|\btorn\b|ripped|ruined|broken/)) return -2;
-  if(has(/\bsales?\b|tache|boue|trempe|mouille|use|froiss|sueur|dirty|stain|mud|soaked|\bwet\b|worn out|worn|rumpled|sweat/)) return -1;
+  if(has(/\bsales?\b|tache|boue|trempe|mouille|\busee?s?\b|\bused\b|froiss|sueur|dirty|stain|mud|soaked|\bwet\b|worn out|worn|rumpled|sweat/)) return -1;
   return has(/neuf|neuve|impeccable|repasse|\bnew\b|spotless|pristine/) ? 1 : 0;
 }
 // What a buyer would really give.
@@ -72,7 +72,6 @@ function prepareSimTrades(data, sent, answer, passage) {
   let sim = getLifeSim(), told = getSimNarrated(passage), refused = [], names = [];
   let trades = (Array.isArray(answer.sim?.trades) ? answer.sim.trades : []).filter(x => x && SIM_SOURCES.includes(x.how) && simText(x.what, 60) && isQuoteInPassage(x.quote, told)).slice(0, 10);
   let life = sent.find(p => p.title === "<Life>");
-  if(!life) return {refused, names}; // a page read alone: no money, nothing to check
   let owned = getBibleItems(data), plain = normalizeForMatch;
   let same = (a, b) => { a = plain(a); b = plain(b); if(!a || !b) return false; return a === b || ` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `) || a.split(" ").some(w => w.length > 4 && b.split(" ").includes(w)); };
   let isOwned = name => owned.some(o => plain(o.name) === plain(name));
@@ -85,6 +84,34 @@ function prepareSimTrades(data, sent, answer, passage) {
   };
   let nameOf = l => { let {label, value} = splitBibleLine(l); return label || value.split(/ [—–] |[;(,]/)[0].trim(); };
   let namesIn = v => window.BibleLang.isNone(v) || window.BibleLang.isUnknown(v) ? [] : v.split(";").map(s => s.split(/ [—–] |[(,]/)[0].trim()).filter(Boolean);
+
+  // What is stored out of reach stays there.
+  let before = getLifeSim().scene?.near, now = answer.sim?.scene?.near ?? answer.sim?.near, some = v => Array.isArray(v) ? v : [];
+  // Without a full answer, nobody knows where the hero went: nothing is refused.
+  let near = Array.isArray(now) && Array.isArray(answer.sim?.reached) ? [...some(before), ...now, ...answer.sim.reached].map(String) : null;
+  let isStored = o => o?.tracker?.type === "item" && o.tracker.base && o.tracker.name === "Stored";
+  let far = name => { let i = owned.find(x => plain(x.name) === plain(name)); return i && !isSimReachable(i, near) ? getSimPlace(i.detail) : ""; };
+  let leftThere = name => { let place = far(name); if(!place) return false; names.push(`${name} (${place})`); refused.push(simT(`${name} : resté ailleurs (${place}).`, `${name}: left elsewhere (${place}).`)); return true; };
+  let storedLine = name => {
+    let page = sent.find(p => p.title === "<Outfit>"), texts = page ? page.content.split("\n") : [];
+    let i = texts.findIndex((l, k) => { if(!l.trim() || plain(nameOf(l)) !== plain(name)) return false; let o = getLineTracker("<Outfit>", texts, k); return o.item && isStored(o); });
+    return i < 0 ? "" : "O" + (i + 1);
+  };
+  answer.moves = answer.moves.filter(m => {
+    let from = owner(m.id), to = (m.to ?? "").toString().trim() && owner(m.to);
+    if(!to || !isStored(from)) return true;
+    return !leftThere(nameOf(from.text));
+  });
+  // An object that is already owned is not a new one: "adds" becomes a move.
+  answer.adds = answer.adds.filter(add => {
+    let o = owner(add.after), lines = (add.text ?? "").toString().split("\n").filter(l => l.trim());
+    if(o?.tracker?.type !== "item" || isStored(o) || lines.length !== 1) return true;
+    let name = nameOf(lines[0]), id = storedLine(name);
+    if(!id) return true;
+    if(!leftThere(name) && !answer.moves.some(m => (m.id ?? "").toString().trim().toUpperCase() === id)) answer.moves.push({id, to: add.after, quote: add.quote});
+    return false;
+  });
+  if(!life) return {refused, names}; // a page read alone: no money, nothing more to check
   let money = getSimMoney(data), left = money ? money.amount : Infinity, moneyId = "";
   life.content.split("\n").forEach((l, i) => { if(!moneyId && canonicalBibleLabel(splitBibleLine(l).label) === "Money") moneyId = "L" + (i + 1); });
   let paid = [], dead = [], price = x => simNum(x.price, 0, 1e9, 0), sum = n => (Math.round(n * 100) / 100).toString().replace(".", simT(",", ".")) + (money?.unit ? " " + money.unit : "");
@@ -133,6 +160,9 @@ function prepareSimTrades(data, sent, answer, passage) {
     let o = owner(e.id);
     if(o?.tracker?.type !== "item" || o.item) return true;
     let value = splitBibleLine(o.text).value, had = namesIn(value).map(plain);
+    let line = splitBibleLine(o.text), taken = isStored(o) ? [] : namesIn(e.new || "").filter(n => !had.includes(plain(n)) && storedLine(n));
+    if(line.label && taken.some(leftThere)) return false;
+    for(let n of taken) if(!answer.moves.some(m => (m.id ?? "").toString().trim().toUpperCase() === storedLine(n))) answer.moves.push({id: storedLine(n), to: "", quote: e.quote});
     let next = e.old ? value.replace(e.old.toString(), (e.new ?? "").toString()) : value + "; " + (e.new ?? "");
     return namesIn(next).filter(n => !had.some(h => h === plain(n) || h.includes(plain(n)) || plain(n).includes(h))).map(allowed).every(Boolean);
   });
@@ -272,11 +302,17 @@ function getSimWearPrompt(people) {
     let values = getBibleItems(data).map(i => ({i, v: getSimResale(getSimThing(sim, i.name), i.detail)})).filter(x => x.v).slice(0, 12).map(x => `${literal(x.i.name)} ≈ ${x.v}`);
     if(values.length) out.push(simT("- Ce qu'un acheteur donnerait vraiment (il commence plus bas) : ", "- What a buyer would really give (they start lower): ") + values.join(" ; ") + ".");
   }
-  if(sim.denied.length) out.push(simT("- À CORRIGER avec naturel : finalement, le héros n'a PAS ", "- TO CORRECT naturally: in the end, the hero does NOT have ") + sim.denied.map(n => literal(n)).join(", ") + simT(" (trop cher, ou sans origine crédible).", " (too expensive, or no credible origin)."));
+  let places = getSimPlacesPrompt(sim, data);
+  if(places) out.push(places);
+  if(sim.denied.length) out.push(simT("- À CORRIGER avec naturel : finalement, le héros n'a PAS ", "- TO CORRECT naturally: in the end, the hero does NOT have ") + sim.denied.map(n => literal(n)).join(", ") + simT(" (trop cher, sans origine crédible ou resté ailleurs).", " (too expensive, no credible origin, or left elsewhere)."));
   return out.join("\n");
 }
 
 // ── Outfit card ──
+function completeSimWardrobe() {
+  let extra = prompt(uiT("misc.bibleOptionalPrompt"));
+  if(extra !== null) return makeSimWardrobe(extra.trim());
+}
 function openSimThing(key) { let ui = getSimUi(); ui.thing = ui.thing === key ? "" : key; renderSimCards(true); }
 function setSimThing(key, field, value, on) {
   let sim = getLifeSim(), i = sim.things.findIndex(x => x.key === key), old = sim.things[i] || normalizeSimThing({key, kind: "clothes"});
@@ -310,8 +346,18 @@ function renderSimOutfitCard(content) {
   html.push(`<section><h4>${simT("Allure", "Looks")}</h4>${l ? line(simT("Ici", "Here"), simT(l.reg.fr, l.reg.en) + ", " + simT("personne ne regarde|quelques regards|en public", "nobody is watching|a few eyes|in public").split("|")[sim.scene.eyes]) + line(simT("Tenue", "Outfit"), getSimSuitWord(l)) + line(simT("Style", "Style"), getSimStyleWord(l.style))
       + line(simT("Met en valeur", "Flatters"), l.good.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Souligne", "Underlines"), l.bad.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Température", "Temperature"), l.cold < 0 ? simT("trop peu couvert", "not warm enough") : l.cold ? simT("trop couvert", "too warm") : "") + line(simT("Inconfort", "Discomfort"), l.painful)
     : `<div class="simNote">${simT("Évaluée dès que le lieu et les fiches des vêtements portés sont connus.", "Judged once the place and the sheets of the clothes worn are known.")}</div>`}${money ? line(simT("Argent", "Money"), `${money.amount} ${money.unit}`) : ""}</section>`);
+  if(!sim.wardrobe) html.push(`<section><h4>${simT("Garde-robe", "Wardrobe")}</h4><div class="simNote">${simT("Cette histoire a commencé sans garde-robe complète. L'IA peut en ajouter une, une seule fois : 15 à 30 pièces et quelques objets, selon ton héros.", "This story began without a full wardrobe. The AI can add one, only once: 15 to 30 pieces and a few objects, to suit your hero.")}</div><div class="simButtons"><button class="btn" onclick="completeSimWardrobe()">${simT("Compléter la garde-robe", "Complete the wardrobe")}</button></div></section>`);
   for(let [place, title] of [["worn", simT("Porté", "Worn")], ["carried", simT("Sur soi", "Carried")], ["stored", simT("Rangé", "Stored")]]) {
     let list = items.filter(i => i.place === place);
+    if(place === "stored" && list.length) {
+      for(let p of [...getSimPlaces(data), ""]) {
+        let here = list.filter(i => isSamePlace(getSimPlace(i.detail), p));
+        if(!here.length) continue;
+        let known = p && sim.scene?.near, near = known && isSimReachable(here[0], sim.scene.near);
+        html.push(`<section><h4>${escapeHtml(p ? p[0].toUpperCase() + p.slice(1) : title)}${known ? ` <span class="simNote">${near ? simT("à portée", "at hand") : simT("ailleurs", "elsewhere")}</span>` : ""}</h4>${here.map(i => renderSimThing({...i, detail: p ? i.detail.replace(/\s*\([^()]*\)\s*$/, "") : i.detail}, sim)).join("")}</section>`);
+      }
+      continue;
+    }
     if(list.length || place === "worn") html.push(`<section><h4>${title}</h4>${list.map(i => renderSimThing(i, sim)).join("") || `<div class="simNote">${simT("Rien.", "Nothing.")}</div>`}</section>`);
   }
   let texts = content.split("\n"), rest = renderSimLines(texts.filter((x, i) => x.trim() && getLineTracker("<Outfit>", texts, i).tracker?.type !== "item"), []);

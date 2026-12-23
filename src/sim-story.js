@@ -145,8 +145,8 @@ function syncSimPagesByHand() {
   requestSaveCurrentStory({debounceMs: 400});
 }
 
-// Missing pages are written by the AI from the overview and the recent story, all at the same time.
-// Hero and Life must exist (without a clock nothing ever changes): if the AI fails, a minimal page
+// Missing pages are written by the AI from the overview and the recent story, all at the same time,
+// then the wardrobe (src/sim-wardrobe.js). Hero and Life must exist (without a clock nothing ever changes): if the AI fails, a minimal page
 // is used. The Cast page is filled by the reading. Returns null if the work was dropped, else what
 // was written, in the shape of a reading: cancelling that reading also takes these pages back.
 async function ensureSimPages(storyText, isStale, extra) {
@@ -156,7 +156,7 @@ async function ensureSimPages(storyText, isStale, extra) {
   if(!getBibleCursor("<Outfit>") && getBibleCursor("<Life>")) window.currentBibleCursors["<Outfit>"] = simClone(getBibleCursor("<Life>"));
   syncOpenBiblePage();
   let jobs = [];
-  for(let title of ["<Life>", "<Hero>", "<Outfit>", "<World>", "<Plot>"]) {
+  for(let title of ["<Life>", "<Hero>", "<World>", "<Plot>"]) {
     let tab = getSimTab(getNotebookDataForScope("bible"), title), content = tab?.content || "";
     if(!tab || (title === "<Life>" ? parseLifeClock(content) : content.trim())) continue;
     jobs.push({title, created: !content.trim(), result: content});
@@ -171,27 +171,40 @@ async function ensureSimPages(storyText, isStale, extra) {
     if(isStale() || replies.some(r => r.stopped === "user")) return null;
     writing.forEach((job, i) => { job.result = localizeBibleText(replies[i].text || "").trim(); });
   } finally { setBibleReadingBusy(writing.map(j => j.title), false); }
-  for(let {title, created, result} of jobs) {
+  let write = ({title, created, result, rows}) => {
     syncOpenBiblePage();
     let data = getNotebookDataForScope("bible"), tab = getSimTab(data, title);
-    if(created && (tab.content || "").trim()) continue; // written by the player meanwhile
+    if(created && (tab.content || "").trim()) return; // written by the player meanwhile
     if(title === "<Life>" && !parseLifeClock(result)) {
       let day = new Date();
       day.setHours(8, 0, 0, 0);
       result = (getUiLanguage() === "fr" ? "Horloge : " : "Clock: ") + window.BibleLang.formatDate(day, getUiLanguage() === "fr") + (result ? "\n" + result : "");
     }
-    if(!result && ["<World>", "<Plot>"].includes(title)) continue; // tried again after the next passage
+    if(!result && ["<World>", "<Plot>"].includes(title)) return; // tried again after the next passage
     if(!result) result = title === "<Outfit>" ? simT("Tenue portée : Inconnu\n  Rangé : aucun", "Wearing now: Unknown\n  Stored: none") : simT("Nom : Inconnu", "Name: Unknown");
     let before = Object.fromEntries(data.tabs.map(t => [t.title, t.content || ""])), cursor = getBibleCursor(title);
     if(!made.sim) made.sim = simSnapshot(getLifeSim());
-    tab.content = placeTrackerLines(result, title, getBibleTrackers());
+    tab.content = result;
+    if(rows?.length) writeSimWardrobe(data, rows);
+    tab.content = placeTrackerLines(tab.content, title, getBibleTrackers());
     tab.lastEditedTime = Date.now();
     if(created) { made.end = advanceBibleCursorToEnd(title, storyText); addSimCreatedPage(data, title); }
     for(let t of data.tabs) if((t.content || "") !== before[t.title]) made.pages = mergeBibleReadings(made.pages, {[t.title]: {before: before[t.title], after: t.content, cursor: t === tab ? cursor : getBibleCursor(t.title), created: created && t === tab}});
     setNotebookDataForScope("bible", data);
     showBiblePagesAfterChange();
+    if(made.end) window.lastBibleReading = {...made};
+  };
+  jobs.forEach(write);
+  // The clothes come last: they depend on the hero, their money and their world.
+  let data = getNotebookDataForScope("bible"), outfit = getSimTab(data, "<Outfit>");
+  if(outfit && !(outfit.content || "").trim()) {
+    setBibleReadingBusy(["<Outfit>"], true);
+    try {
+      let rows = await askSimWardrobe(data, storyText, {extra}, isStale);
+      if(!rows) return null;
+      write({title: "<Outfit>", created: true, result: "", rows});
+    } finally { setBibleReadingBusy(["<Outfit>"], false); }
   }
-  if(made.end) window.lastBibleReading = {...made};
   return made;
 }
 
@@ -285,7 +298,7 @@ function getSimReadingPart(titles, passage) {
       shape.push(`"projects":[{"id":"${projects[0].id}","quote":"…"}]`);
     }
     let skills = getSimSkillsReadingPart();
-    for(let part of [skills, getSimBodyReadingPart(), getSimWearReadingPart(getNotebookDataForScope("bible")), getSimSceneReadingPart()]) if(part) { out.push(part.text); shape.push(part.shape); }
+    for(let part of [skills, getSimBodyReadingPart(), getSimWearReadingPart(getNotebookDataForScope("bible")), getSimPlacesReadingPart(getNotebookDataForScope("bible")), getSimSceneReadingPart()]) if(part) { out.push(part.text); if(part.shape) shape.push(part.shape); }
     if(sim.struggles.length) {
       out.push((fr ? `- "struggles" : le héros agit contre son penchant ("dir":1) ou y cède ("dir":-1) : ` : `- "struggles": the hero acts against the tendency ("dir":1) or gives in to it ("dir":-1): `) + sim.struggles.map(s => `${s.from} = ${simTraitName(s.from)} (${simTraitDef(s.from)}) → ${simTraitName(s.to)}`).join(" ; "));
       shape.push(`"struggles":[{"id":"${sim.struggles[0].from}","dir":1,"quote":"…"}]`);
@@ -373,7 +386,7 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     news.push(...applySimPractice(sim, list(a.practice), time, t));
     news.push(...applySimBody(sim, a, list, time, t, isSimHeroMinor(data)));
     applySimMarks(sim, list(a.marks), t);
-    if(a.scene) sim.scene = normalizeSimScene(a.scene);
+    if(a.scene) sim.scene = normalizeSimScene({...a.scene, near: a.scene.near ?? a.near});
     applySimSheets(sim, a.sheets, data);
     applySimLooks(sim, data, time.minutes - time.asleep, t);
     sim.denied = (time.trades?.names || []).slice(0, 5);

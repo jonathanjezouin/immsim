@@ -77,14 +77,19 @@ function applyBibleItemMove(pages, byId, move, passage) {
   if(!from.tracker.on) return "paused";
   if(!isQuoteInPassage(move.quote, passage)) return "quote";
 
-  let target = null, title = null;
+  let target = null, title = null, isStored = t => t?.base && t.name === "Stored";
   if((move.to ?? "").toString().trim()) {
     target = find(move.to);
     if(!target || target.rec.deleted || target.rec === hit.rec) return "unknown destination";
     let to = ownerOf(target.title, target.rec);
     if(to.tracker?.type !== "item") return "unknown destination";
     if(!to.tracker.on) return "paused";
-    if(to.tracker === from.tracker) return "already there";
+    if(to.tracker === from.tracker) {
+      // Stored elsewhere: only the place changes.
+      if(!isStored(to.tracker) || !from.item || !(move.place || "").trim()) return "already there";
+      hit.rec.text = setSimPlace(hit.rec.text, move.place);
+      return "";
+    }
     title = pages[target.title].find(r => !r.deleted && findBibleTracker(target.title, splitBibleLine(r.text).label) === to.tracker);
     if(!title) return "unknown destination";
   }
@@ -101,6 +106,9 @@ function applyBibleItemMove(pages, byId, move, passage) {
   let block = recs.splice(start, end - start).filter(r => !r.deleted);
   if(!title) { for(let r of block) r.deleted = true; return ""; }
 
+  // "(bedroom closet)" is only true of a stored object.
+  let into = findBibleTracker(target.title, splitBibleLine(title.text).label);
+  if(isStored(into) || isStored(from.tracker)) block[0].text = setSimPlace(block[0].text, isStored(into) ? move.place : "");
   let dest = pages[target.title];
   openBibleTitle(dest, title);
   let at = dest.indexOf(title) + 1, indent = bibleIndent(title.text) + 2;

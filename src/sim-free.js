@@ -14,6 +14,7 @@ function normalizeSimScene(s) {
   return {
     register: simOneOf(s.register, SIM_REGISTERS.map(r => r.id), "casual"), eyes: n(s.eyes, 0, 2), temp: n(s.temp, -2, 2), posture: simOneOf(s.posture, SIM_POSTURES.map(p => p[0]), "standing"),
     hands: n(s.hands, 0, 2), holding: simText(s.holding, 60), load: n(s.load, 0, 3), bound: simOneOf(s.bound, SIM_BONDS_NOW.map(b => b[0]), "none"), drunk: n(s.drunk, 0, 3), pain: n(s.pain, 0, 3), busy: simText(s.busy, 60),
+    near: Array.isArray(s.near) ? s.near.map(p => simText(p, 60)).filter(Boolean).slice(0, 15) : null,
   };
 }
 
@@ -52,9 +53,10 @@ function getSimMindFreeWord(f) { return getSimBand(f.mind.v, [25, 50, 78], simT(
 // ── Before an action ──
 function getSimFreeFateRule(data) {
   let sim = getLifeSim(), money = getSimMoney(data), f = getSimFree(sim, data, getSimNow(data));
+  let far = getSimFarItems(sim, data).slice(0, 36).map(i => sanitizeFateText(i.name, 50)).join(", ");
   let state = [getSimBodyFreeWord(f), ...f.body.why].map(x => sanitizeFateText(x, 60)).join(", ");
-  return simT(` CORPS : le héros est ${simWord(SIM_POSTURES, f.scene.posture)}, ${state}. Ajoute ce que l'action exige : "hands" mains libres nécessaires (0, 1 ou 2 ; 0 s'il se sert de ce qu'il tient déjà, ou s'il commence par poser ce qu'il tient ou par se libérer), "move" (0 sur place, 1 marcher, 2 courir, grimper, se battre), "force" (true si elle demande de la force), "mind" (true si elle demande de la concentration), "cost" (somme à payer tout de suite, sinon 0), "missing" (objet indispensable et notable que le héros ne possède pas et ne trouverait pas ici, sinon ""). Ne compte rien de cela, ni l'allure, dans modifier.${money ? ` Argent : ${money.amount} ${money.unit}.` : ""}`,
-    ` BODY: the hero is ${simWord(SIM_POSTURES, f.scene.posture)}, ${state}. Add what the action requires: "hands" free hands needed (0, 1 or 2; 0 if they use what they already hold, or first put down what they hold or free themselves), "move" (0 on the spot, 1 walk, 2 run, climb, fight), "force" (true if it needs strength), "mind" (true if it needs concentration), "cost" (sum to pay at once, else 0), "missing" (indispensable, notable object the hero does not own and would not find here, else ""). Count none of this, nor looks, in modifier.${money ? ` Money: ${money.amount} ${money.unit}.` : ""}`);
+  return simT(` CORPS : le héros est ${simWord(SIM_POSTURES, f.scene.posture)}, ${state}. Ajoute ce que l'action exige : "hands" mains libres nécessaires (0, 1 ou 2 ; 0 s'il se sert de ce qu'il tient déjà, ou s'il commence par poser ce qu'il tient ou par se libérer), "move" (0 sur place, 1 marcher, 2 courir, grimper, se battre), "force" (true si elle demande de la force), "mind" (true si elle demande de la concentration), "cost" (somme à payer tout de suite, sinon 0), "missing" (objet indispensable et notable que le héros ne possède pas et ne trouverait pas ici, sinon "").${far ? ` Restés ailleurs, donc à écrire dans "missing" (nom exact) si l'action s'en sert ici, sauf si elle consiste d'abord à aller les chercher : ${far}.` : ""} Ne compte rien de cela, ni l'allure, dans modifier.${money ? ` Argent : ${money.amount} ${money.unit}.` : ""}`,
+    ` BODY: the hero is ${simWord(SIM_POSTURES, f.scene.posture)}, ${state}. Add what the action requires: "hands" free hands needed (0, 1 or 2; 0 if they use what they already hold, or first put down what they hold or free themselves), "move" (0 on the spot, 1 walk, 2 run, climb, fight), "force" (true if it needs strength), "mind" (true if it needs concentration), "cost" (sum to pay at once, else 0), "missing" (indispensable, notable object the hero does not own and would not find here, else "").${far ? ` Left elsewhere, so to be written in "missing" (exact name) if the action uses them here, unless it first goes to fetch them: ${far}.` : ""} Count none of this, nor looks, in modifier.${money ? ` Money: ${money.amount} ${money.unit}.` : ""}`);
 }
 
 // {blocked: reason or "", bonus, reasons}
@@ -66,6 +68,8 @@ function getSimFreeVerdict(sim, judged, data, t) {
   if(s.bound === "hands" && hands) return no(simT("Impossible : tes mains sont attachées.", "Impossible: your hands are tied."));
   if(hands > 2 - s.hands) return no(simT("Tes mains sont prises", "Your hands are busy") + (s.holding ? ` (${s.holding})` : "") + simT(" : pose d'abord ce que tu tiens.", ": first put down what you hold."));
   if(money && cost > money.amount) return no(simT(`Pas assez d'argent : ${cost} demandés, ${money.amount} ${money.unit} en poche.`, `Not enough money: ${cost} asked, ${money.amount} ${money.unit} left.`));
+  let far = missing && getSimFarItems(sim, data).find(i => normalizeForMatch(i.name) === normalizeForMatch(missing));
+  if(far) return no(simT(`Pas ici : ${far.name} est resté ailleurs (${getSimPlace(far.detail)}).`, `Not here: ${far.name} was left elsewhere (${getSimPlace(far.detail)}).`));
   if(missing && !getBibleItems(data).some(i => normalizeForMatch(i.name) === normalizeForMatch(missing))) return no(simT(`Tu n'as pas : ${missing}.`, `You do not have: ${missing}.`));
   let bonus = 0, reasons = [], add = (n, why) => { n = Math.round(n); if(n) { bonus += n; reasons.push(why + (n < 0 ? simT(" (plus dur)", " (harder)") : simT(" (plus facile)", " (easier)"))); } };
   let level = v => v < 20 ? -1 : v < 45 ? 0 : v < 70 ? 1 : 2;

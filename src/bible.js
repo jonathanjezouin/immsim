@@ -361,6 +361,7 @@ async function generateBibleSection(options) {
   if(window.currentlyGenerating || isBibleBusy()) { alert(uiT("bible.busy")); return; }
   let extra = options?.extra ?? prompt(uiT("misc.bibleOptionalPrompt"));
   if(extra === null) return; // they clicked cancel
+  if(title === "<Outfit>" && simOn()) return makeSimWardrobe(extra.trim(), !!options);
   saveNotepadEditorToActiveTab();
 
   let editor = window.notepadEditorEl;
