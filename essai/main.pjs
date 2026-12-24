@@ -1,0 +1,5 @@
+$meta
+  title = Essai du relevé
+  description = Mesure si l'IA relève correctement ce qui a changé dans une scène.
+
+ai = {import:ai-text-plugin}

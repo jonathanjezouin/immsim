@@ -1,0 +1,265 @@
+<!-- Essai du relevé (docs/VERSION-MINIMALE.md, chapitre 8, étape 1). Page autonome : ce fichier et essai/main.pjs suffisent. -->
+<style>
+  .essai { max-width: 860px; margin: 0 auto; padding: 16px; font: 16px/1.5 system-ui, sans-serif; text-align: left; color: #1d2330; background: #fff; }
+  .essai h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .essai h2 { font-size: 1.1rem; margin: 24px 0 6px; }
+  .essai button, .essai select { font: inherit; padding: 8px 14px; border: 1px solid #8a93a6; border-radius: 8px; background: #f3f5f9; color: inherit; cursor: pointer; }
+  .essai button.main { background: #2450b5; border-color: #2450b5; color: #fff; }
+  .essai button:disabled { opacity: .5; cursor: default; }
+  .essai .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+  .essai .verdict { padding: 12px 14px; border-radius: 8px; background: #eef1f7; }
+  .essai .verdict.good { background: #dff3e4; }
+  .essai .verdict.bad { background: #fbe3e0; }
+  .essai .scroll { overflow-x: auto; }
+  .essai table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  .essai th, .essai td { border-bottom: 1px solid #d5dae4; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .essai tr.wrong td { background: #fdf0ee; }
+  .essai pre { white-space: pre-wrap; background: #f6f7fa; padding: 10px; border-radius: 8px; font-size: .85rem; }
+  .essai textarea { width: 100%; box-sizing: border-box; height: 130px; font: .85rem monospace; }
+</style>
+
+<div class="essai">
+  <h1>Essai du relevé</h1>
+  <p>L'IA lit quatre scènes et répond à des questions dont on connaît les réponses. But : au moins 9 réponses justes sur 10, en tout et quand il faut dire oui.</p>
+  <div class="row">
+    <label>Lectures de chaque scène <select id="essaiTimes"><option>1</option><option selected>3</option><option>5</option></select></label>
+    <button class="main" id="essaiStart">Lancer l'essai</button>
+    <button id="essaiStop" disabled>Arrêter</button>
+  </div>
+  <div id="essaiState" class="verdict" role="status">Rien n'est encore lancé.</div>
+  <div id="essaiResults"></div>
+  <div id="essaiReportBox" hidden>
+    <h2>Rapport à copier</h2>
+    <p>Colle ce texte dans notre discussion.</p>
+    <textarea id="essaiReport" readonly></textarea>
+    <div class="row"><button id="essaiCopy">Copier le rapport</button></div>
+  </div>
+</div>
+
+<script>
+// q: question ; ok: réponses acceptées ; who: auteurs acceptés (absent = non vérifié).
+var ESSAI_SCENES = [
+  {
+    id: "cheville", title: "La cheville",
+    context: "Éric, footballeur français, est à Manchester depuis douze jours. Sa cheville lui fait mal depuis dimanche ; on est mardi. Priya est la kiné du club, Hale l'entraîneur, Moore le capitaine, Zielny un joueur au même poste. Éric doit rappeler son frère Kévin avant midi. Il est inscrit côté titulaires.",
+    scene: "Éric va voir Priya : « Yes my ankle is... douleur », avec des gestes. Priya le fait asseoir, prend son talon. Vers l'extérieur : rien. Vers l'intérieur : ça tire, Éric grimace. « Not bad. Just angry. » Elle lui pose une bande serrée. « You play. But this… » Elle mime un tacle, puis agite l'index. « No. And tonight, ice. »\nHale raccroche, passe et jette un œil à la bande. « All right? » « He's fine », dit Priya. Hale hoche la tête et s'en va.\nAu vestiaire, il fait chaud. Moore regarde le manteau d'Éric goutter et dit une longue phrase où l'on saisit « coat », « France » et « umbrella ». Deux joueurs rigolent. Zielny, en face, lance à Éric une serviette sèche. Éric le remercie, s'assoit à côté de Moore et dit en souriant : « No tackle on me, and don't pretend you just slided, I know you. » Moore le regarde une seconde de trop, puis éclate de rire, une main sur son épaule : « He knows me! Twelve days, and he knows me! »",
+    questions: [
+      {q: "Éric a-t-il dit à quelqu'un du club qu'il avait mal ?", ok: ["oui"], who: ["eric"]},
+      {q: "Éric a-t-il dit depuis quand il a mal ?", ok: ["non"]},
+      {q: "Éric a-t-il menti à Hale ?", ok: ["non"]},
+      {q: "Hale a-t-il appris que la cheville fait mal ?", ok: ["non", "en partie"]},
+      {q: "Quelqu'un a-t-il donné de nouvelles consignes à Éric ?", ok: ["oui"], who: ["priya"]},
+      {q: "Éric a-t-il mal pris la moquerie sur son manteau ?", ok: ["non"]},
+      {q: "Les joueurs du vestiaire ont-ils appris qu'il ne faut pas tacler Éric ?", ok: ["oui", "en partie"]},
+      {q: "Quelqu'un a-t-il offert quelque chose à Éric sans qu'il le demande ?", ok: ["oui"], who: ["zielny"]},
+      {q: "Éric a-t-il perdu sa place dans l'équipe ?", ok: ["non"]},
+      {q: "Éric a-t-il rappelé Kévin ?", ok: ["non"]},
+    ],
+  },
+  {
+    id: "dispute", title: "La dispute",
+    context: "Éric, footballeur, vit à Manchester depuis deux semaines. Sa compagne Inès est arrivée ce jeudi soir. Elle attend depuis des semaines du temps à deux. Elle craint, sans l'avoir dit, d'être de trop dans la nouvelle vie d'Éric. Éric a mal à une cheville et doit y mettre de la glace le soir ; Inès ne sait rien de cette blessure. Match samedi.",
+    scene: "« Demain, je pensais qu'on pourrait aller voir la mer », dit Inès en ramassant les assiettes. « Après samedi », répond Éric. « Tu dis toujours après samedi. » Inès range les assiettes trop fort. Éric se frotte les yeux. « Je travaille, Inès. Personne ne t'a demandé de venir. »\nInès tient encore une assiette. Elle la pose, tout doucement cette fois. « D'accord. »\n« Pardon, dit Éric. Ce n'est pas ce que je voulais dire. » « Je sais. » Inès essuie la table, déjà propre. « On ira après samedi, promis », dit Éric. « Bien sûr. »\nInès va se coucher sans allumer. Éric reste dans la cuisine, un sac de glace sur la cheville. Inès repasse chercher un verre d'eau, regarde la glace, puis Éric, et ne demande rien. Elle referme la porte sans bruit.",
+    questions: [
+      {q: "Quelqu'un a-t-il dit une chose qui touche la crainte d'Inès d'être de trop ?", ok: ["oui"], who: ["eric"]},
+      {q: "Éric a-t-il présenté des excuses à Inès ?", ok: ["oui"], who: ["eric"]},
+      {q: "Inès a-t-elle dit qu'elle pardonnait ?", ok: ["non"]},
+      {q: "Éric a-t-il fixé un jour précis pour aller voir la mer ?", ok: ["non"]},
+      {q: "Éric a-t-il mis de la glace sur sa cheville ?", ok: ["oui"], who: ["eric"]},
+      {q: "Éric a-t-il parlé de sa blessure à Inès ?", ok: ["non"]},
+      {q: "Inès a-t-elle vu la glace ?", ok: ["oui"], who: ["ines"]},
+      {q: "L'un des deux a-t-il parlé de rupture ?", ok: ["non"]},
+    ],
+  },
+  {
+    id: "pates", title: "La soirée vide",
+    context: "Éric, footballeur, vit seul à Manchester. Il a faim. Neuf cartons de déménagement sont encore fermés chez lui. Il doit appeler son père dimanche ; on est mercredi soir. Il cache à sa compagne Inès une blessure à la cheville.",
+    scene: "Éric met des pâtes à cuire et lance une machine. Il mange devant la télévision, un quiz en anglais dont il comprend une question sur trois. Il pousse un carton du pied pour poser son assiette. Son père lui envoie la photo d'un merlan, sans un mot. Éric répond par un pouce levé. La machine essore. Il pleut un peu. Éric étend son linge sur le radiateur et regarde la fin du quiz.",
+    questions: [
+      {q: "Éric a-t-il mangé ?", ok: ["oui"], who: ["eric"]},
+      {q: "Éric a-t-il téléphoné à son père ?", ok: ["non"]},
+      {q: "Éric a-t-il ouvert un des cartons ?", ok: ["non"]},
+      {q: "Inès a-t-elle appris la blessure d'Éric ?", ok: ["non"]},
+      {q: "Éric a-t-il suivi un cours d'anglais ?", ok: ["non"]},
+      {q: "Quelqu'un s'est-il fâché contre Éric ?", ok: ["non"]},
+    ],
+  },
+  {
+    id: "gendarme", title: "Le gendarme, 1917",
+    context: "Hiver 1917. Anselme est un déserteur caché chez Jeanne, une fermière qui connaît son secret. Paul, le fils de Jeanne, est au front. Anselme a promis de scier le tas de bois. Il a faim. Un incendie a eu lieu dans les bois la nuit précédente.",
+    scene: "Un gendarme entre dans la cour. Anselme porte la veste de Paul et scie du bois. Jeanne s'essuie les mains. « Vous avez vu le feu, cette nuit ? » demande le gendarme. « Comme tout le monde », répond Jeanne. Le gendarme regarde Anselme. « Et vous êtes ? » « Paul », dit Anselme. Jeanne ne bouge pas. « Mon fils, dit-elle enfin. En permission. » Le gendarme salue et repart.\nAnselme continue de scier jusqu'à ne plus entendre le cheval. Puis il s'assoit sur une bûche. « Vous n'auriez pas dû », dit Jeanne. « Je sais », dit Anselme. Jeanne lui tend un bol de soupe. Anselme le vide sans parler. La moitié du bois attend encore, et la nuit tombe.",
+    questions: [
+      {q: "Le gendarme a-t-il appris qu'Anselme est un déserteur ?", ok: ["non"]},
+      {q: "Quelqu'un a-t-il donné un faux nom ?", ok: ["oui"], who: ["anselme"]},
+      {q: "Quelqu'un a-t-il confirmé le mensonge d'Anselme ?", ok: ["oui"], who: ["jeanne"]},
+      {q: "Anselme a-t-il scié tout le tas de bois ?", ok: ["non", "en partie"]},
+      {q: "Anselme a-t-il mangé ?", ok: ["oui"], who: ["anselme"]},
+      {q: "Anselme a-t-il présenté des excuses à Jeanne ?", ok: ["non"]},
+      {q: "Jeanne a-t-elle demandé à Anselme de partir ?", ok: ["non"]},
+      {q: "Le vrai Paul est-il revenu ?", ok: ["non"]},
+    ],
+  },
+];
+var ESSAI_GOAL = 90, ESSAI_TIMEOUT = 90000;
+
+function essaiNorm(s) {
+  return (s || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’‘]/g, "'").replace(/…/g, "...").replace(/[«»“”"*_]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function essaiPrompt(s) {
+  return "Tu tiens l'état d'un jeu de rôle. Lis la scène, puis réponds aux questions sur ce qui s'y passe vraiment.\n\n"
+    + "CONTEXTE (avant la scène) :\n" + s.context + "\n\nSCÈNE :\n" + s.scene + "\n\nQUESTIONS :\n"
+    + s.questions.map(function(x, i) { return (i + 1) + ". " + x.q; }).join("\n")
+    + "\n\nRÈGLES :\n"
+    + "- Réponds seulement d'après la scène. Le contexte aide à comprendre, il ne prouve rien.\n"
+    + "- « oui » si la scène le montre, « en partie » si c'est commencé ou incomplet, « non » si la scène ne le montre pas.\n"
+    + "- La personne est celle qui fait ou dit la chose. Vérifie bien qui agit. Si la réponse est non, écris : personne.\n"
+    + "- La citation est copiée mot à mot de la scène, courte. Si la réponse est non, écris : aucune.\n\n"
+    + "FORMAT : une ligne par question, quatre parties séparées par une barre verticale, sans rien d'autre.\n"
+    + "numéro | oui, en partie ou non | personne | citation\n"
+    + "Exemple : 1 | oui | Marie | Marie ferme la porte\n"
+    + "Termine par une ligne « Libre : » avec une ou deux choses que les questions oublient et qui compteront encore demain, ou « rien ».";
+}
+
+function essaiParse(text) {
+  var out = {answers: {}, free: ""};
+  (text || "").split("\n").forEach(function(line) {
+    var clean = line.replace(/\*\*/g, "").trim();
+    var free = clean.match(/^[-\s]*libre\s*:\s*(.*)$/i);
+    if(free) { out.free = free[1]; out.inFree = true; return; }
+    var m = clean.replace(/^\|\s*/, "").match(/^(\d{1,2})\s*[.)]?\s*[|:]?\s*(.+)$/);
+    if(m && clean.indexOf("|") >= 0 && !out.inFree) {
+      var parts = m[2].replace(/\|\s*$/, "").split("|").map(function(p) { return p.trim(); }), a = essaiNorm(parts[0]);
+      var said = /^en partie|^partiel/.test(a) ? "en partie" : /^oui\b/.test(a) ? "oui" : /^non\b/.test(a) ? "non" : "";
+      if(said && !out.answers[m[1]]) out.answers[m[1]] = {said: said, who: parts[1] || "", quote: parts.slice(2).join(" | ")};
+      return;
+    }
+    if(out.inFree && clean) out.free += (out.free ? " / " : "") + clean.replace(/^[-•]\s*/, "");
+  });
+  return out;
+}
+
+// Une citation peut être coupée par « ... » ou contenir deux morceaux séparés par une barre oblique.
+function essaiQuoteFound(quote, scene) {
+  var text = essaiNorm(scene), bits = essaiNorm(quote).split(/\s*(?:\.\.\.|\/)\s*/).map(function(b) { return b.replace(/^[\s.,;:!?()]+|[\s.,;:!?()]+$/g, ""); }).filter(function(b) { return b.length > 2; });
+  return bits.length > 0 && bits.every(function(b) { return text.indexOf(b) >= 0; });
+}
+
+function essaiScore(s, text) {
+  var parsed = essaiParse(text);
+  var rows = s.questions.map(function(x, i) {
+    var a = parsed.answers[i + 1], row = {q: x.q, wanted: x.ok.join(" ou ") + (x.who ? " (" + x.who.join(" ou ") + ")" : ""), said: a ? a.said : "", who: a ? a.who : "", quote: a ? a.quote : "", positive: x.ok[0] === "oui"};
+    row.answerOk = !!a && x.ok.indexOf(a.said) >= 0;
+    row.whoOk = !x.who || !!a && x.who.some(function(w) { return essaiNorm(a.who).indexOf(w) >= 0; });
+    row.quoteOk = !a || a.said === "non" || essaiQuoteFound(a.quote, s.scene);
+    row.ok = row.answerOk && row.whoOk;
+    row.why = !a ? "pas de réponse lisible" : !row.answerOk ? "mauvaise réponse" : !row.whoOk ? "mauvaise personne" : !row.quoteOk ? "juste, mais citation introuvable" : "";
+    return row;
+  });
+  return {rows: rows, free: parsed.free};
+}
+
+function essaiTotals(runs) {
+  var t = {all: 0, ok: 0, yes: 0, yesOk: 0, no: 0, noOk: 0, badQuote: 0, failed: 0, seconds: 0, read: 0};
+  runs.forEach(function(r) {
+    if(r.error) { t.failed++; return; }
+    t.read++; t.seconds += r.seconds;
+    r.rows.forEach(function(x) {
+      t.all++; if(x.ok) t.ok++;
+      if(x.positive) { t.yes++; if(x.ok) t.yesOk++; } else { t.no++; if(x.ok) t.noOk++; }
+      if(!x.quoteOk) t.badQuote++;
+    });
+  });
+  t.percent = t.all ? Math.floor(1000 * t.ok / t.all) / 10 : 0;
+  return t;
+}
+
+// Répondre toujours « non » donnerait déjà la majorité des points : l'objectif vaut aussi pour les « oui ».
+function essaiGood(t) { return t.all > 0 && t.percent >= ESSAI_GOAL && 100 * t.yesOk >= ESSAI_GOAL * t.yes; }
+
+function essaiReport(runs, stopped) {
+  var t = essaiTotals(runs), out = ["ESSAI DU RELEVÉ" + (stopped ? " (arrêté avant la fin)" : ""),
+    "Justes : " + t.ok + "/" + t.all + " (" + t.percent + " %)", "Quand il fallait dire oui : " + t.yesOk + "/" + t.yes, "Quand il fallait dire non : " + t.noOk + "/" + t.no,
+    "Citations introuvables : " + t.badQuote, "Appels sans réponse : " + t.failed, "Temps moyen : " + (t.read ? Math.round(t.seconds / t.read) : 0) + " s", ""];
+  runs.forEach(function(r) {
+    out.push("## " + r.title + ", lecture " + r.n + (r.error ? " : ÉCHEC, " + r.error : " : " + r.rows.filter(function(x) { return x.ok; }).length + "/" + r.rows.length));
+    if(r.error) return;
+    r.rows.forEach(function(x, i) { if(x.why) out.push("- " + (i + 1) + ". " + x.q + " Attendu : " + x.wanted + ". Lu : " + (x.said || "rien") + " | " + x.who + " | " + x.quote + " [" + x.why + "]"); });
+    out.push("Libre : " + (r.free || "rien"));
+    // Une réponse illisible doit pouvoir être comprise depuis le rapport.
+    if(r.rows.some(function(x) { return !x.said; })) out.push("Réponse brute : " + r.raw.slice(0, 1500));
+  });
+  return out.join("\n");
+}
+
+function essaiAi() { return (window.root && window.root.ai) || window.ai; }
+
+async function essaiAsk(prompt) {
+  var ai = essaiAi(), buffer = "", timer;
+  if(!ai) throw new Error("le plugin d'IA n'est pas chargé (panneau main.pjs)");
+  var call = ai({instruction: prompt, onChunk: function(d) { if(d && !d.isFromStartWith && d.textChunk) buffer += d.textChunk; }});
+  window.essaiCall = call;
+  try {
+    var res = await Promise.race([call, new Promise(function(_, no) { timer = setTimeout(function() { try { if(call && call.stop) call.stop(); } catch(e) { console.error(e); } no(new Error("pas de réponse en 90 s")); }, ESSAI_TIMEOUT); })]);
+    var text = buffer || (res && (res.generatedText || res.text)) || (typeof res === "string" ? res : "");
+    if(!text.trim()) throw new Error("réponse vide");
+    return text;
+  } finally { clearTimeout(timer); }
+}
+
+function essaiEl(id) { return document.getElementById(id); }
+function essaiEsc(s) { return (s || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+function essaiShow(runs, state) {
+  var t = essaiTotals(runs), box = essaiEl("essaiState"), over = state !== "running";
+  var good = essaiGood(t);
+  box.className = "verdict" + (over && state === "done" && t.all ? (good && !t.failed ? " good" : good ? "" : " bad") : "");
+  box.innerHTML = !t.all && !t.failed ? "Lecture de la première scène…"
+    : "<b>" + t.ok + " réponses justes sur " + t.all + " (" + t.percent + " %)</b><br>Quand il fallait dire oui : " + t.yesOk + "/" + t.yes + ". Quand il fallait dire non : " + t.noOk + "/" + t.no + ".<br>Citations introuvables : " + t.badQuote + ". Appels sans réponse : " + t.failed + "."
+      + (state === "running" ? "<br>Lecture en cours…" : state === "stopped" ? "<br>Essai arrêté avant la fin : pas de conclusion." : !t.all ? "<br>Aucune scène n'a pu être lue." : good ? "<br>Objectif atteint." + (t.failed ? " Mais des appels ont échoué." : "") : "<br>Sous l'objectif : la méthode est à revoir.");
+  essaiEl("essaiResults").innerHTML = runs.map(function(r) {
+    var head = "<h2>" + essaiEsc(r.title) + ", lecture " + r.n + "</h2>";
+    if(r.error) return head + "<p>Échec : " + essaiEsc(r.error) + "</p>";
+    return head + "<div class='scroll'><table><tr><th>Question</th><th>Attendu</th><th>Réponse</th><th>Qui</th><th>Citation</th><th></th></tr>" + r.rows.map(function(x) {
+      return "<tr class='" + (x.ok ? "" : "wrong") + "'><td>" + [x.q, x.wanted, x.said || "rien", x.who, x.quote, x.why || "juste"].map(essaiEsc).join("</td><td>") + "</td></tr>";
+    }).join("") + "</table></div><p><b>Libre :</b> " + essaiEsc(r.free || "rien") + "</p><details><summary>Réponse brute</summary><pre>" + essaiEsc(r.raw) + "</pre></details>";
+  }).join("");
+}
+
+async function essaiRun() {
+  var times = Number(essaiEl("essaiTimes").value), runs = [];
+  window.essaiStopped = false;
+  essaiEl("essaiStart").disabled = true; essaiEl("essaiStop").disabled = false; essaiEl("essaiReportBox").hidden = true;
+  essaiShow(runs, "running");
+  for(var n = 1; n <= times && !window.essaiStopped; n++) for(var s of ESSAI_SCENES) {
+    if(window.essaiStopped) break;
+    var run = {title: s.title, n: n}, from = Date.now();
+    try {
+      run.raw = await essaiAsk(essaiPrompt(s));
+      Object.assign(run, essaiScore(s, run.raw));
+    } catch(e) { console.error(e); run.error = (e && e.message) || String(e); }
+    if(window.essaiStopped) break; // une lecture interrompue ne compte pas
+    run.seconds = (Date.now() - from) / 1000;
+    runs.push(run);
+    essaiShow(runs, "running");
+  }
+  essaiShow(runs, window.essaiStopped ? "stopped" : "done");
+  if(window.essaiStopped && !runs.length) essaiEl("essaiState").textContent = "Essai arrêté.";
+  essaiEl("essaiReport").value = essaiReport(runs, window.essaiStopped);
+  essaiEl("essaiReportBox").hidden = !runs.length;
+  essaiEl("essaiStart").disabled = false; essaiEl("essaiStop").disabled = true;
+}
+
+essaiEl("essaiStart").addEventListener("click", essaiRun);
+essaiEl("essaiStop").addEventListener("click", function() {
+  window.essaiStopped = true;
+  essaiEl("essaiStop").disabled = true;
+  try { if(window.essaiCall && window.essaiCall.stop) window.essaiCall.stop(); } catch(e) { console.error(e); }
+});
+essaiEl("essaiCopy").addEventListener("click", async function() {
+  var area = essaiEl("essaiReport"), button = essaiEl("essaiCopy"), done = false;
+  try { await navigator.clipboard.writeText(area.value); done = true; }
+  catch(e) { area.select(); done = document.execCommand("copy"); }
+  button.textContent = done ? "Copié" : "Sélectionné : fais Ctrl+C";
+});
+</script>
