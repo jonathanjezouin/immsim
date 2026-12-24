@@ -165,3 +165,28 @@ test("a third life, a woman without ailment, event or appointment, plays by the 
   assert.match(text, /Nadia a-t-elle mangé/); assert.match(text, /de Nadia/); assert.doesNotMatch(text, /undefined|NaN|@|~|Nadia a-t-il/); assert.match(P.report(g, true), /Nadia Roche/); P.LIVES.pop();
 });
 test("the lists panel loads the AI plugin", () => { for (const f of ["partie/main.pjs", "essai/main.pjs"]) assert.match(read(f), /^ai = \{import:ai-text-plugin\}$/m, f); });
+
+// From Anselme's first real game (24 December): dates before 1970 are negative numbers, and 0 stood for "no hour".
+test("an action lasts what it says, in any century", () => {
+  for (const l of P.LIVES) { const g = P.newGame(l.id); g.events = l.events.map(e => e.id); const free = g.duties.find(d => !d.at && !d.body); g.duties = [free];
+    const p = P.decide(g, plan(g, { min: 90, duty: free.id })); assert.equal(p.to - g.t, 90 * M, l.id); }
+});
+test("small events of the air happen in any century", () => {
+  for (const l of P.LIVES) { let n = 0; for (let i = 0; i < 300; i++) { const g = P.newGame(l.id); g.events = l.events.map(e => e.id); g.duties = []; if (P.decide(g, plan(g, { min: 40 })).air !== "calm") n++; } assert.ok(n > 100 && n < 220, l.id + " " + n); }
+});
+test("no raw mark is left in what the player reads", () => {
+  for (const l of P.LIVES) { const g = P.newGame(l.id); for (let i = 0; i < 25; i++) { const p = P.decide(g, plan(g, { min: 300 })); g.n++; const changes = P.apply(g, "x", p, yes("exam", ["hurt", "Tom"], "hit")); assert.doesNotMatch(changes.join(" ") + g.lines.map(x => x.what).join(" ") + g.duties.map(d => d.what).join(" "), /[@~]/); } }
+});
+test("the hero's own words never prove what someone else did", () => {
+  const g = start("fier", 1, "anselme"), said = "Merci pour la soupe.", scene = "> " + said + "\n\n« Merci pour la soupe. » Jeanne hoche la tête.", qs = P.questionsFor(g, quiet(P.decide(g, plan(g, {}))));
+  const i = qs.findIndex(q => q.key === "kind"), r = P.judge(g, qs, P.parseReading((i + 1) + " | oui | Jeanne | Merci pour la soupe"), scene, "", said); assert.equal(r[i].why, "paroles du héros");
+  const j = qs.findIndex(q => q.key === "line:secret"), t = P.judge(g, qs, P.parseReading((j + 1) + " | oui | Jeanne | j'ai déserté"), "> J'ai déserté.\n\nTu dis : j'ai déserté.", "", "J'ai déserté."); assert.equal(t[j].ok, "oui");
+});
+test("the same person seeing the hero again counts once", () => {
+  const g = start("fier", 1, "anselme"); for (const who of ["Lucie", "Lucie", "Marchal"]) step(g, { min: 1 }, yes(["mark:seen", who])); assert.equal(g.marks.seen, 2);
+});
+test("two minutes in the snow are not hours in the snow, a sprint is a sprint", () => {
+  let g = start("fier", 1, "anselme"); assert.equal(P.decide(g, plan(g, { min: 2, effort: 2 })).effort, 0); assert.equal(P.decide(g, plan(g, { min: 90, effort: 2 })).effort, 2);
+  g = start(); assert.equal(P.decide(g, plan(g, { min: 2, effort: 3 })).effort, 3);
+});
+test("other stray English words", () => { assert.equal(P.cleanStory("Lucie te regarde un instant, lease expression indéchiffrable."), "Lucie te regarde un instant, expression indéchiffrable."); });

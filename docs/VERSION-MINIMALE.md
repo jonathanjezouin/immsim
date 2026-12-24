@@ -133,6 +133,10 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
    de « Ce que j'ai » ne changent pas encore quand on les donne, les perd ou les dépense.
    **Le corps et l'humeur peuvent réagir d'eux-mêmes** (un léger soulagement) : le joueur est la conscience, pas le corps. Restent
    interdits : décider, parler ou penser en mots à sa place.
+   **Première partie d'Anselme (7 tours)** : un saut d'un jour en sciant du bois et aucun petit évènement, car les dates d'avant 1970
+   sont des nombres négatifs ; un relevé coupé après deux réponses sur dix ; aucun dé, tout jugé « facile ». D'où : les questions
+   sans réponse sont reposées une fois ; mentir, convaincre ou plaire à qui se méfie se joue au dé ; les paroles du héros ne prouvent
+   rien sur les autres ; une même personne qui le voit ne compte qu'une fois ; deux minutes dans la neige n'abîment pas le pied.
 3. **La vie tirée d'une phrase.**
 
 Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).
