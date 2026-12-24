@@ -1,0 +1,5 @@
+$meta
+  title = Éric, version minimale
+  description = Un récit dont tu es la conscience.
+
+ai = {import:ai-text-plugin}

@@ -1,7 +1,7 @@
 # Version minimale
 
 La plus petite version jouable de `docs/NOYAU.md`. Elle sert à répondre à une question : **a-t-on envie de continuer après une heure ?**
-Rien n'est encore codé. Tous les chiffres sont des points de départ.
+Tous les chiffres sont des points de départ.
 
 ## 1. Ce qui est dedans, ce qui attend
 
@@ -118,7 +118,9 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
 ## 8. Construire, puis juger
 
 1. **Le relevé seul**, avec l'IA de Perchance, sur les scènes déjà corrigées. *On s'arrête là si moins de 9 réponses sur 10 sont justes.* **Fait : 126 sur 128.**
-2. **Le tour complet** avec Éric, écrit à la main.
+2. **Le tour complet** avec Éric, écrit à la main. **Construit : `partie/`**, à essayer sur Perchance. Écarts avec cette page : la partie se
+   sauvegarde dans le navigateur ; *perfectionniste* étant connu, « besoin de finir » n'est pas tiré ; un moment sur trois environ amène une petite
+   gêne, un petit plaisir ou une occasion de toucher un trait (le trait caché ou un autre, pour ne pas le trahir) ; un acte est gêné ou aidé de 2, objet ou trait.
 3. **La vie tirée d'une phrase.**
 
 Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).
