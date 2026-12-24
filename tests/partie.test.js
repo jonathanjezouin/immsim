@@ -164,3 +164,4 @@ test("a third life, a woman without ailment, event or appointment, plays by the 
   for (let i = 0; i < 40; i++) { const p = P.decide(g, plan(g, { min: 200, effort: 3, exam: i === 1, hard: "dur" })); text += P.understandPrompt(g, "y") + P.tellPrompt(g, "y", p) + P.questionsFor(g, p).map(q => q.q).join(" "); g.n++; P.apply(g, "y", p, yes("hit", ["hurt", "Tom"], "line:hurt:Tom")); }
   assert.match(text, /Nadia a-t-elle mangé/); assert.match(text, /de Nadia/); assert.doesNotMatch(text, /undefined|NaN|@|~|Nadia a-t-il/); assert.match(P.report(g, true), /Nadia Roche/); P.LIVES.pop();
 });
+test("the lists panel loads the AI plugin", () => { for (const f of ["partie/main.pjs", "essai/main.pjs"]) assert.match(read(f), /^ai = \{import:ai-text-plugin\}$/m, f); });
