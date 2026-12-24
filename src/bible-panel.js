@@ -277,12 +277,11 @@ function updateBibleQuickBar() {
     let tabs = data?.tabs || [];
     let panelOpen = document.body.classList.contains("notepadOpen") && getNotebookScope() === "bible";
     let activeTab = panelOpen ? tabs.find(t => t.id === data.activeTabId) : null;
-    let pages = getBibleQuickPages();
-    let anyUnseen = false;
+    // One spinner for the whole update, on the Bible button. The pages really changed get their badge at the end, together.
+    let anyUnseen = false, busy = isBibleBusy();
     bibleQuickBarEl.querySelectorAll(".bibleQuickBtn").forEach(btn => {
       if(!btn.dataset.biblePage) return; // e.g. the threads button is not a bible page
       let title = getBiblePageTitle(btn.dataset.biblePage);
-      let page = pages.find(p => p.title === title);
       let tab = tabs.find(t => t.title === title);
       let hasContent = !!((tab?.content || "").toString().trim());
       btn.classList.toggle("hasContent", hasContent);
@@ -290,6 +289,7 @@ function updateBibleQuickBar() {
       // Unseen update notice (v2.1.0): pulsing count badge on the icon,
       // cleared when this page is opened (see loadNotepadTabContent).
       let unseenCount = Array.isArray(tab?.unseenLines) ? tab.unseenLines.filter(l => (l || "").toString().trim()).length : 0;
+      if(busy) unseenCount = Math.min(unseenCount, Number(btn.dataset.unseenCount) || 0);
       if(unseenCount > 0) anyUnseen = true;
       btn.classList.toggle("hasUnseenUpdate", unseenCount > 0);
       if(unseenCount > 0) btn.dataset.unseenCount = String(unseenCount); else delete btn.dataset.unseenCount;
@@ -301,21 +301,19 @@ function updateBibleQuickBar() {
       } catch(e) { logIgnoredError(e, "updateBibleQuickBar"); }
       let dot = btn.querySelector(".bibleQuickDot");
       if(dot) { dot.hidden = !hasContent && !unseenCount; dot.textContent = unseenCount > 0 ? (unseenCount > 9 ? "9+" : String(unseenCount)) : ""; }
-      let generating = !!(window.generatingBibleSection && window.generatingBibleSection[title]);
-      btn.classList.toggle("isGenerating", generating);
-      btn.disabled = generating;
-      let iconEl = btn.querySelector(".bibleQuickIcon");
-      if(iconEl) {
-        let state = generating ? "generating" : "idle";
-        if(btn.dataset.iconState !== state) {
-          btn.dataset.iconState = state;
-          try { iconEl.innerHTML = generating ? icon("spinner spin-pulse", "font-size:1.05rem") : icon(page?.faIcon || "book", "font-size:1.05rem"); } catch(e) { logIgnoredError(e, "updateBibleQuickBar"); }
-        }
-      }
+      btn.disabled = !!window.currentBibleGeneration && !!window.generatingBibleSection?.[title]; // being written by hand: the text is on its way
     });
     try {
       let labelBtn = bibleQuickBarEl.querySelector(".bibleQuickLabelBtn");
-      if(labelBtn) labelBtn.classList.toggle("hasUnseenUpdate", anyUnseen);
+      if(labelBtn) {
+        labelBtn.classList.toggle("hasUnseenUpdate", anyUnseen);
+        labelBtn.classList.toggle("isGenerating", busy);
+        let state = busy ? "generating" : "idle", iconEl = labelBtn.querySelector(".bibleQuickIcon");
+        if(iconEl && labelBtn.dataset.iconState !== state) {
+          labelBtn.dataset.iconState = state;
+          iconEl.innerHTML = icon(busy ? "spinner spin-pulse" : "book", "font-size:1.05rem");
+        }
+      }
     } catch(e) { logIgnoredError(e, "updateBibleQuickBar"); }
   } catch(e) { console.error(e); }
 }

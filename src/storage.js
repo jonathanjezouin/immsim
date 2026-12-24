@@ -525,7 +525,7 @@ async function createNewStory(opts) {
     try { window.userClickedStop = true; window.lastGenerationStreamObj.stop(); } catch(e) { /* expected: nothing is being generated */ }
   }
 
-  if (Object.values(window.generatingBibleSection).some(v => v === true)) {
+  if (isBibleBusy()) {
     let ok = await confirmAsync(uiT("misc.generatingStopCreate"), {});
     if(!ok) return null;
     
@@ -676,7 +676,7 @@ async function switchToStory(id, opts) {
     try { window.userClickedStop = true; window.lastGenerationStreamObj.stop(); } catch(e) { /* expected: nothing is being generated */ }
   }
 
-  if (Object.values(window.generatingBibleSection).some(v => v === true)) {
+  if (isBibleBusy()) {
     let ok = await confirmAsync(uiT("misc.generatingStopCreate"), {});
     if(!ok) return null;
     

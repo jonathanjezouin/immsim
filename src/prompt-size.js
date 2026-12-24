@@ -101,15 +101,23 @@ function getMissingBibleFormat(title, content) {
   let format = bibleSectionFormat(title);
   if(title === "<Cast>" || !(content || "").trim()) return format;
   let key = l => { let {label} = splitBibleLine(l); return canonicalBibleLabel(label) || normalizeForMatch(label); }, known = new Set(content.split("\n").map(key).filter(Boolean));
-  let identity = ["Becoming", "Pull / friction", "Tastes"];
-  return format.split("\n").filter(l => {
-    let t = findBibleTracker(title, splitBibleLine(l).label);
-    return !known.has(key(l)) || !!t && (!t.base || !!t.rule);
-  }).map(l => simOn() && identity.includes(key(l)) && !findBibleTracker(title, splitBibleLine(l).label)?.rule ? splitBibleLine(l).head + {
+  // The usual labels need few words here; a page being created has the long version.
+  let brief = simOn() ? {
+    "Age / look": simT("(sans les vêtements)", "(no clothes)"),
     "Becoming": simT("(seulement si un changement d'identité est montré)", "(only if a change of identity is shown)"),
     "Pull / friction": simT("(seulement avec Évolution : ce qui attire ; ce qui retient)", "(only with Becoming: what attracts; what holds back)"),
     "Tastes": simT("(seulement si les goûts changent)", "(only if tastes change)"),
-  }[key(l)] : l).join("\n");
+    "Status": simT("(états temporaires, chacun avec sa fin)", "(temporary conditions, each with its end)"),
+    "Now": simT("(sentiments du moment)", "(feelings of the moment)"),
+    "Groups / factions / rules": simT("(Nom — ce que le groupe admire, exige, rejette ; ou une règle du monde)", "(Name — what the group admires, demands, rejects; or a rule of the world)"),
+    "Done": simT("(ce qui s'est passé, avec son résultat)", "(what happened, with its outcome)"),
+    "Schedule": simT("(rythme hebdomadaire établi, par ex. lundi-vendredi 09:00-17:00 travail ; pas un premier essai)", "(established weekly pattern, e.g. Mon-Fri 09:00-17:00 work; not a first try)"),
+    "Today": simT("(rendez-vous du jour, avec HH:MM)", "(today's appointments, with HH:MM)"),
+  } : {};
+  return format.split("\n").filter(l => {
+    let t = findBibleTracker(title, splitBibleLine(l).label);
+    return !known.has(key(l)) || !!t && (!t.base || !!t.rule);
+  }).map(l => brief[key(l)] && !findBibleTracker(title, splitBibleLine(l).label)?.rule ? splitBibleLine(l).head + brief[key(l)] : l).join("\n");
 }
 
 // Could the passage bring someone who is not on the pages? A capitalised word nobody knows yet.

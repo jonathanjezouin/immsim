@@ -210,8 +210,9 @@ test("a long project pays at its stages and serves its aspiration", () => {
 });
 
 test("missing pages are created, a failed creation still gives a clock", async () => {
-  const app = startSim({ tabs: { "<Hero>": "", "<Cast>": "", "<Life>": "", "<Outfit>": "" }, answers: ["Météo : pluie", "Nom : Maya\n  Traits : Franchise ; gentille ; Prudence\n  Besoins : Énergie 80%\n  Lieu : gare", "rien", "rien", { time: { minutes: 5 }, sim: {} }] });
+  const app = startSim({ tabs: { "<Hero>": "", "<Cast>": "", "<Life>": "", "<Outfit>": "" }, answers: ["=== VIE ===\nMétéo : pluie\n\n=== HÉROS ===\nNom : Maya\n  Traits : Franchise ; gentille ; Prudence\n  Besoins : Énergie 80%\n  Lieu : gare\n\n=== MONDE ===\naucun\n=== INTRIGUE ===\naucun\n=== PERSONNAGES ===\naucun\n=== FIN ===", "rien", "rien", { time: { minutes: 5 } }] });
   await app.turn("Maya descend du train.");
+  assert.equal(app.prompts.length, 4, "one call for the pages, the wardrobe asked twice, one reading for the pages the player had written");
   assert.match(app.page("<Outfit>"), /^Tenue portée : Inconnu/);
   assert.match(app.page("<Life>"), /^Horloge : .*08:00\nMétéo : pluie$/);
   assert.match(app.page("<Hero>"), /Traits : Franc\/Franche ; Prudent\(e\) ; [^?]+ ; \? ; \?/);
@@ -221,13 +222,15 @@ test("missing pages are created, a failed creation still gives a clock", async (
 
 test("pages written with a passage go away with it, except one the player has edited", async () => {
   const empty = Object.fromEntries(["Hero", "Cast", "Life", "Outfit", "World", "Plot"].map(t => [`<${t}>`, ""]));
-  const pages = n => ["Météo : pluie", "Nom : Maya " + n, "Lieu : gare " + n, "", "Manteau | clothes | usé | worn | chest | loose | casual | 3 | 0 | 0 | 0 | 1 | - | 40\nFIN"];
-  const app = startSim({ tabs: empty, answers: [...pages(1), { time: { minutes: 5 }, adds: [{ after: "", page: "Cast", text: "Nom : Léa", quote: "Léa attend" }], sim: {} }, ...pages(2), { time: { minutes: 5 } }] });
+  const pages = n => [`=== VIE ===\nMétéo : pluie\n=== HÉROS ===\nNom : Maya ${n}\n=== MONDE ===\nLieu : gare ${n}\n=== INTRIGUE ===\naucun\n=== PERSONNAGES ===\nNom : Léa\n  Fiche : f ; 2\n=== FIN ===`, "Manteau | clothes | usé | worn | chest | loose | casual | 3 | 0 | 0 | 0 | 1 | - | 40\nFIN"];
+  const app = startSim({ tabs: empty, answers: [...pages(1), ...pages(2)] });
   const undone = () => app.undoBibleReadingBeyond(app.storySoFarEl.value, 0);
   await app.turn("Maya descend du train. Léa attend.");
-  assert.equal(app.prompts.length, 6);
+  assert.equal(app.prompts.length, 2);
+  assert.match(app.page("<Cast>"), /^Nom : Léa\n  Traits : \?/);
+  assert.equal(J([app.sim().npcs.lea.gender, app.sim().npcs.lea.trust]), J(["f", 58]));
   assert.match(app.page("<World>"), /gare 1/);
-  assert.equal(app.page("<Plot>"), "", "no answer: tried again later");
+  assert.equal(app.page("<Plot>"), "", "nothing to write yet");
   assert.ok(app.sim().started && app.sim().hero.traits.length);
   app.lastBibleReading = app.normalizeBibleReading(JSON.parse(J(app.lastBibleReading)));
   undone();

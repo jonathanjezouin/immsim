@@ -37,9 +37,9 @@ function getSimFarItems(sim, data) { let items = getBibleItems(data); return ite
 function getSimPlacesReadingPart(data) {
   let places = getSimPlaces(data);
   return {
-    text: simT(`- "place" dans "moves" : quand un objet est rangé ou posé quelque part, le lieu en 2 à 5 mots (placard de la chambre, panier à linge, casier du travail) ; un objet rangé ailleurs garde sa ligne : "to" = le titre Rangé et "place" = le nouveau lieu. Un objet nouveau rangé s'écrit « Nom : état (lieu) ». Ne crée pas une deuxième ligne pour un objet qui existe déjà.`,
-      `- "place" in "moves": when an object is stored or put down somewhere, the place in 2 to 5 words (bedroom closet, laundry basket, work locker); an object stored elsewhere: "to" = the Stored title and "place" = the new place. A new stored object is written "Name: state (place)". Do not create a second line for an object that already exists.`)
-      + (places.length ? simT(`\n- "near" : les lieux de rangement que le héros peut toucher à la FIN du passage ; "reached" : ceux qu'il a pu atteindre PENDANT le passage. Noms exacts, parmi : ${places.join(" ; ")}. [] si aucun.`, `\n- "near": the storage places the hero can touch at the END of the passage; "reached": those they could reach DURING the passage. Exact names, among: ${places.join("; ")}. [] if none.`) : "") + "\n" + getSimCarryReadingText(getLifeSim(), data),
+    text: simT(`- "place" dans "moves" : le lieu où l'objet est rangé ou posé, en 2 à 5 mots (placard de la chambre, panier à linge) ; rangé ailleurs, il garde sa ligne : "to" = le titre Rangé et "place" = le nouveau lieu. Un objet nouveau rangé s'écrit « Nom : état (lieu) ». Ne crée pas une deuxième ligne pour un objet qui existe déjà.`,
+      `- "place" in "moves": where the object is stored or put down, in 2 to 5 words (bedroom closet, laundry basket); an object stored elsewhere: "to" = the Stored title and "place" = the new place. A new stored object is written "Name: state (place)". Do not create a second line for an object that already exists.`)
+      + (places.length ? simT(`\n- "near" : TOUJOURS, les lieux de rangement que le héros peut toucher à la FIN du passage ; "reached" : TOUJOURS, ceux qu'il a pu atteindre PENDANT le passage. Noms exacts, parmi : ${places.join(" ; ")}. [] si aucun.`, `\n- "near": ALWAYS, the storage places the hero can touch at the END of the passage; "reached": ALWAYS, those they could reach DURING the passage. Exact names, among: ${places.join("; ")}. [] if none.`) : "") + "\n" + getSimCarryReadingText(getLifeSim(), data),
     shape: places.length ? `"near":[],"reached":[]` : "",
   };
 }
@@ -193,12 +193,9 @@ async function makeSimWardrobe(extra, again) {
   setBiblePanelBusy(true);
   try {
     let rows = await queueBibleReading(async () => {
-      setBibleReadingBusy(["<Outfit>"], true);
-      try {
-        let data = simClone(getNotebookDataForScope("bible"));
-        if(again) dropSimClothes(data);
-        return await askSimWardrobe(data, storyText, {extra, add: !empty()}, stale);
-      } finally { if(window.currentStoryId === storyId) setBibleReadingBusy(["<Outfit>"], false); }
+      let data = simClone(getNotebookDataForScope("bible"));
+      if(again) dropSimClothes(data);
+      return askSimWardrobe(data, storyText, {extra, add: !empty()}, stale);
     });
     if(stale() || rows === null) return;
     if(!Array.isArray(rows) || !rows.length) { if(!window.userStoppedBible) alert(uiT("bible.readingFailed")); return; }

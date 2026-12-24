@@ -36,7 +36,7 @@ test("identity: shown on both cards however the page is written", () => {
 });
 
 test("a page created without a name gets its line", async () => {
-  const run = async text => { const app = startSim({ hero: "", outfit: PAGE, answers: [text, { time: { minutes: 5 } }] }); await app.turn("Maya attend."); return app.page("<Hero>"); };
+  const run = async text => { const app = startSim({ hero: "", outfit: PAGE, answers: ["=== HÉROS ===\n" + text, { time: { minutes: 5 } }] }); await app.turn("Maya attend."); return app.page("<Hero>"); };
   assert.match(await run("**Maya**\n  Lieu : gare"), /^Nom : Maya\n/);
   assert.match(await run("  Âge / apparence : 28 ans"), /^Nom : Inconnu\n {2}Âge/);
 });

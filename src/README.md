@@ -44,6 +44,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `sim-wardrobe.js` | life simulation: starting wardrobe, places where things are stored |
 | `sim-free.js` | life simulation: scene, availability of body and mind, impossible actions |
 | `sim-story.js` | life simulation: bible pages, readings, prompts, verdict before an action |
+| `sim-pages.js` | life simulation: the first pages of a story, written together in one AI call |
 | `sim-carry.js` | life simulation: what the hero has on them, in hand, pocket or bag |
 | `sim-cards.js` | life simulation: bar under the story, Mind / Cast / Life / World cards, needs form |
 | `import-export.js` | loading a story, import, export, shared links |
@@ -52,6 +53,20 @@ plain scripts: functions are global, and can use the plugins and prompts of
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.25.0 — Fewer AI calls for the bible
+
+- **First text**: `ensureSimPages()` (`src/sim-pages.js`) asks Life, Hero, World, Plot and Cast in one call
+  (`=== PAGE ===` titles, `parseSimFirstPages`), then the wardrobe. Only Hero and Life are asked a second time.
+  The `Sheet` line of a person (gender, closeness) feeds the draw of their traits and is not kept on the page.
+- **Empty World, Plot, Cast**: filled by the usual reading (`isBiblePageFollowed`), never written again each turn.
+- **Late pages**: `getNextBiblePassage()` needs two calls at most (long backlogs apart). Life never reads a passage twice.
+  A page further on than the others is listed in `ahead`: only a quote from what it has not read is accepted.
+- **One spinner**, on the Bible button, as long as `isBibleBusy()`. Badges wait for the end of the update.
+- **Shorter prompts**: about 15 to 20 % less for a reading. The rules of an identity change are only sent once the hero is
+  changing. Fields of `sim` without a fact are left out of the answer, except those marked ALWAYS.
+- **Body page**: the bags are looked for once per list (`getSimBags`), not once per stored object.
+- Calls and spinner are checked in `tests/bible-calls.test.js`.
 
 ## v2.24.0 — Budget and commitments
 

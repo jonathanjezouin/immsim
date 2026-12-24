@@ -21,7 +21,7 @@ const jump = (minutes, quote, sim = {}) => ({ time: { minutes, quote }, sim });
 
 test("two sums: card first, cash when told, withdrawal, theft; one movement each", async () => {
   const app = open({ answers: [
-    a => { assert.match(a, /"money" : OBLIGATOIRE/); assert.match(a, /Argent : passe par "money"/); return { time: { minutes: 30 }, sim: { money: [{ what: "déjeuner", change: -18, by: "", quote: "Elle déjeune" }] }, changes: [{ id: "L3", change: -18, quote: "Elle déjeune" }] }; },
+    a => { assert.match(a, /"money" : OBLIGATOIRE/); assert.match(a, /Argent : par "money"/); return { time: { minutes: 30 }, sim: { money: [{ what: "déjeuner", change: -18, by: "", quote: "Elle déjeune" }] }, changes: [{ id: "L3", change: -18, quote: "Elle déjeune" }] }; },
     { time: { minutes: 10 }, sim: { money: [{ what: "retrait", change: 100, by: "withdraw", quote: "retire cent euros" }, { what: "courses", change: -24.5, by: "cash", quote: "paie ses courses" }] } },
     { time: { minutes: 10 }, sim: { money: [{ what: "vol", change: -500, by: "stolen", quote: "lui vole" }, { what: "rêve", change: -900, quote: "absent du texte" }] } }] });
   await app.turn("Elle déjeune à la brasserie.");

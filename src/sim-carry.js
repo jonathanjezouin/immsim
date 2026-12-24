@@ -78,10 +78,17 @@ function getSimCarryWord(i) {
 }
 
 // Where a stored object really is: the content of a bag is where the bag is.
+// The same list is searched for every object stored: its bags are kept with it.
+const simBagsCache = new WeakMap();
+function getSimBags(sim, items) {
+  let known = simBagsCache.get(items);
+  if(!known || known.things !== sim.things || known.n !== sim.things.length) simBagsCache.set(items, known = {things: sim.things, n: sim.things.length, bags: items.filter(i => isSimBag(sim, i))});
+  return known.bags;
+}
 function getSimStoredPlace(item, items, depth = 0) {
   let place = getSimPlace(item.detail), sim = getLifeSim();
   if(!place || depth > 3) return place;
-  let bag = findSimHolder(place, items.filter(i => i.name !== item.name && isSimBag(sim, i)), SIM_BAG_WORD);
+  let bag = findSimHolder(place, getSimBags(sim, items).filter(i => i.name !== item.name), SIM_BAG_WORD);
   return !bag ? place : bag.place === "stored" ? getSimStoredPlace(bag, items, depth + 1) : "";
 }
 
@@ -148,8 +155,8 @@ function getSimCarryPrompt(sim, data) {
 }
 function getSimCarryReadingText(sim, data) {
   let list = listSimCarried(sim, data, x => x);
-  return simT(`- INVENTAIRE = ce que le héros a sur lui, hors vêtements portés. Chaque objet est quelque part, écrit entre parenthèses à la fin de sa ligne et dans "place" de "moves" : (main), (poche du manteau) pour un petit objet, (nom du sac) pour un sac porté ou tenu, (ceinture)… Changer un objet de place sur lui : "moves" avec "to" = le titre Inventaire et "place" = le nouvel endroit. Un sac porté est un vêtement porté. Un sac posé ou rangé garde son contenu : signale seulement le sac. Un sac perdu, volé ou donné : signale aussi chaque objet parti avec lui.`,
-    `- INVENTORY = what the hero has on them, apart from clothes worn. Each object is somewhere, written between brackets at the end of its line and in "place" of "moves": (hand), (coat pocket) for a small object, (name of the bag) for a bag worn or held, (belt)… To change the place of an object on them: "moves" with "to" = the Inventory title and "place" = the new spot. A bag on the back or shoulder is worn. A bag put down or stored keeps its content: report only the bag. A bag lost, stolen or given: also report each object gone with it.`)
+  return simT(`- INVENTAIRE = ce que le héros a sur lui, hors vêtements portés. La place de chaque objet s'écrit entre parenthèses à la fin de sa ligne, et dans "place" de "moves" : (main), (poche du manteau), (nom du sac), (ceinture)… Le changer de place sur lui : "moves" vers le titre Inventaire avec la nouvelle "place". Un sac porté est un vêtement porté. Sac posé ou rangé : signale seulement le sac. Sac perdu, volé ou donné : signale aussi chaque objet parti avec lui.`,
+    `- INVENTORY = what the hero has on them, apart from clothes worn. The place of each object is written between brackets at the end of its line, and in "place" of "moves": (hand), (coat pocket), (name of the bag), (belt)… To change its place on them: "moves" to the Inventory title with the new "place". A bag on the back or shoulder is worn. Bag put down or stored: report only the bag. Bag lost, stolen or given: also report each object gone with it.`)
     + (list ? simT(` En ce moment : ${list}.`, ` At the moment: ${list}.`) : "");
 }
 

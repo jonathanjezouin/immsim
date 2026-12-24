@@ -242,81 +242,9 @@ function syncSimPagesByHand() {
   requestSaveCurrentStory({debounceMs: 400});
 }
 
-// Missing pages are written by the AI from the overview and the recent story, all at the same time,
-// then the wardrobe (src/sim-wardrobe.js). Hero and Life must exist (without a clock nothing ever changes): if the AI fails, a minimal page
-// is used. The Cast page is filled by the reading. Returns null if the work was dropped, else what
-// was written, in the shape of a reading: cancelling that reading also takes these pages back.
-async function ensureSimPages(storyText, isStale, extra) {
-  let made = {end: null, pages: {}, sim: null};
-  if(!storyText.trim()) return made;
-  // Older stories: the clothes are read from the same point as the rest, not from further back.
-  if(!getBibleCursor("<Outfit>") && getBibleCursor("<Life>")) window.currentBibleCursors["<Outfit>"] = simClone(getBibleCursor("<Life>"));
-  syncOpenBiblePage();
-  let jobs = [];
-  for(let title of ["<Life>", "<Hero>", "<World>", "<Plot>"]) {
-    let tab = getSimTab(getNotebookDataForScope("bible"), title), content = tab?.content || "";
-    if(!tab || (title === "<Life>" ? parseLifeClock(content) : content.trim())) continue;
-    jobs.push({title, created: !content.trim(), result: content});
-  }
-  let writing = jobs.filter(j => j.created);
-  setBibleReadingBusy(writing.map(j => j.title), true);
-  try {
-    let replies = await Promise.all(writing.map(async job => {
-      try { return await askBibleReader(getBibleCreationPrompt(job.title, storyText, extra), "create" + job.title); }
-      catch(e) { logIgnoredError(e, "ensureSimPages"); return {stopped: "error"}; }
-    }));
-    if(isStale() || replies.some(r => r.stopped === "user")) return null;
-    writing.forEach((job, i) => { job.result = localizeBibleText((replies[i].text || "").replace(/\*\*/g, "")).trim(); });
-  } finally { setBibleReadingBusy(writing.map(j => j.title), false); }
-  let write = ({title, created, result, rows}) => {
-    syncOpenBiblePage();
-    let data = getNotebookDataForScope("bible"), tab = getSimTab(data, title);
-    if(created && (tab.content || "").trim()) return; // written by the player meanwhile
-    if(title === "<Life>" && !parseLifeClock(result)) {
-      let day = new Date();
-      day.setHours(8, 0, 0, 0);
-      result = (getUiLanguage() === "fr" ? "Horloge : " : "Clock: ") + window.BibleLang.formatDate(day, getUiLanguage() === "fr") + (result ? "\n" + result : "");
-    }
-    if(!result && ["<World>", "<Plot>"].includes(title)) return; // tried again after the next passage
-    if(!result) result = title === "<Outfit>" ? simT("Tenue portée : Inconnu\n  Rangé : aucun", "Wearing now: Unknown\n  Stored: none") : simT("Nom : Inconnu", "Name: Unknown");
-    let before = Object.fromEntries(data.tabs.map(t => [t.title, t.content || ""])), cursor = getBibleCursor(title);
-    if(!made.sim) made.sim = simSnapshot(getLifeSim());
-    tab.content = result;
-    if(rows?.length) writeSimWardrobe(data, rows);
-    tab.content = placeTrackerLines(tab.content, title, getBibleTrackers());
-    tab.lastEditedTime = Date.now();
-    if(created) { made.end = advanceBibleCursorToEnd(title, storyText); addSimCreatedPage(data, title); }
-    for(let t of data.tabs) if((t.content || "") !== before[t.title]) made.pages = mergeBibleReadings(made.pages, {[t.title]: {before: before[t.title], after: t.content, cursor: t === tab ? cursor : getBibleCursor(t.title), created: created && t === tab}});
-    setNotebookDataForScope("bible", data);
-    showBiblePagesAfterChange();
-    if(made.end) window.lastBibleReading = {...made};
-  };
-  jobs.forEach(write);
-  // The clothes come last: they depend on the hero, their money and their world.
-  let data = getNotebookDataForScope("bible"), outfit = getSimTab(data, "<Outfit>");
-  if(outfit && !(outfit.content || "").trim()) {
-    setBibleReadingBusy(["<Outfit>"], true);
-    try {
-      let rows = await askSimWardrobe(data, storyText, {extra}, isStale);
-      if(!rows) return null;
-      write({title: "<Outfit>", created: true, result: "", rows});
-    } finally { setBibleReadingBusy(["<Outfit>"], false); }
-  }
-  return made;
-}
-
-// The prompt writing an empty page. It reads these globals (main.pjs), at once.
-function getBibleCreationPrompt(title, storyText, extra) {
-  window.newEventsForPrompt = capNewEventsForBible(stripBibleUpdateMarkers(storyText));
-  window.existingSectionContentForPrompt = "";
-  window.bibleOptionalPrompt = extra || "";
-  window.generatingBibleSectionName = title;
-  try { return getBibleAutoUpdatePrompt(); }
-  finally { window.generatingBibleSectionName = null; window.newEventsForPrompt = null; window.existingSectionContentForPrompt = null; window.bibleOptionalPrompt = ""; }
-}
-
 // A page just written by the AI: its traits become entries of the sheets, its needs are dropped
 // (only the player defines needs). Returns the page as it must be shown.
+const SIM_CAST_SHEET = /^\s*(?:Fiche|Sheet)\s*:\s*([fmx])?\b\D*([0-3])?/i; // "Fiche : f ; 2": gender, closeness (src/sim-pages.js)
 function addSimCreatedPage(data, title) {
   let tab = getSimTab(data, title), sim = getLifeSim(), hints = {};
   if(title === "<Hero>") {
@@ -341,10 +269,10 @@ function addSimCreatedPage(data, title) {
     let lines = tab.content.split("\n");
     for(let b of getSimCastBlocks(lines).reverse()) if(isSimRemovedPerson(b.name)) lines.splice(b.from, b.to - b.from);
     for(let b of getSimCastBlocks(lines)) {
-      let line = lines.slice(b.from, b.to).find(l => isSimOwnedLine(title, l));
-      if(line) hints[simNpcKey(b.name)] = {shown: readSimTraitsLine(splitBibleLine(line).value).sure.slice(0, 1), quote: simT("Établi au début de l'histoire", "Established at the start of the story")};
+      let own = lines.slice(b.from, b.to), line = own.find(l => isSimOwnedLine(title, l)), sheet = own.find(l => SIM_CAST_SHEET.test(l))?.match(SIM_CAST_SHEET);
+      hints[simNpcKey(b.name)] = {gender: sheet?.[1]?.toLowerCase(), close: Number(sheet?.[2]) || 0, shown: line ? readSimTraitsLine(splitBibleLine(line).value).sure.slice(0, 1) : [], quote: simT("Établi au début de l'histoire", "Established at the start of the story")};
     }
-    tab.content = lines.filter(l => !isSimOwnedLine(title, l)).join("\n");
+    tab.content = lines.filter(l => !isSimOwnedLine(title, l) && !/^\s*(Fiche|Sheet)\s*:/i.test(l)).join("\n");
   }
   syncSimPages(data, hints);
   return tab.content;
@@ -384,7 +312,7 @@ function getSimReadingPart(titles, passage) {
   if(!simOn()) return {text: "", shape: ""};
   let sim = getLifeSim(), fr = getUiLanguage() === "fr", out = [], shape = [];
   let c = fr ? " : " : ": ";
-  out.push(fr ? "SIMULATION (champ \"sim\" ; l'application calcule, toi tu repères des faits RACONTÉS dans le nouveau passage, chacun avec \"quote\" ; ce que le joueur veut seulement faire ne compte pas) :" : "SIMULATION (field \"sim\"; the app computes, you spot facts NARRATED in the new passage, each with a \"quote\"; what the player only wants does not count):");
+  out.push(fr ? "SIMULATION (champ \"sim\" ; tu repères des faits RACONTÉS dans le nouveau passage, chacun avec \"quote\", l'application calcule ; ce que le joueur veut seulement faire ne compte pas ; n'écris pas les champs sans fait, sauf ceux marqués TOUJOURS) :" : "SIMULATION (field \"sim\"; you spot facts NARRATED in the new passage, each with a \"quote\", the app computes; what the player only wants does not count; leave out the fields without a fact, except those marked ALWAYS):");
   if(titles.includes("<Life>")) {
     out.push((fr ? `- "activity" : l'activité principale, une de ` : `- "activity": the main activity, one of `) + Object.keys(SIM_MINUTES).join(", ") + ".");
     shape.push(`"activity":"talk"`);
