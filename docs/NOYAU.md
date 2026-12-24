@@ -34,7 +34,7 @@ la solution du précédent : ce qu'on quitte rendait aussi un service.
 
 ## 2. Le monde : des êtres
 
-Une personne, un chat, un village, une armée, une île déserte : **la même chose, à des tailles différentes.**
+Une personne, un village, une armée, une île déserte : **la même chose, à des tailles différentes.**
 
 | Où | Notion | Question | Exemples |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Une personne, un chat, un village, une armée, une île déserte : **la même ch
 | | **pentes** | qu'est-ce qui avance tout seul ? | un dos qui s'use, une traque, une plaie qui guérit |
 | | **cap** | vers quoi je vais ? | la Suisse, la sainteté |
 | **Entre deux êtres** | **exigences** | qu'attend-on de moi ? | dormir, la marée, la prière, une promesse |
-| | **regards** | que sait ou croit-on de moi ? | la fermière le croit en permission |
+| | **regards** | que suis-je pour l'autre, et lui pour moi ? ce qu'on sait, croit et **éprouve** | la fermière le croit en permission ; il aime Inès |
 | **Autour** | **lieux** | qu'est-ce qui est à portée ? | le paquet resté à la maison |
 | | **lois** | qu'est-ce qui est possible ou puni ici ? | un sort coûte un souvenir |
 
@@ -54,6 +54,9 @@ Une personne, un chat, un village, une armée, une île déserte : **la même ch
 - **Aucun besoin n'est générique** : il vient du corps qu'on a, de la place qu'on tient ou de ce qu'on est devenu.
 - **Les exigences vont dans les deux sens.** Une relation, c'est ce que chacun attend de l'autre et le regard que chacun porte.
 - **Un acte crée des pentes** : un incendie, une lettre, un faux nom continuent d'avancer seuls.
+- **La présence de quelqu'un change le prix des choses**, jusqu'à en retourner le signe : une averse à deux, un dimanche vide à deux.
+- **Un cap se ferme de trois façons** : atteint, perdu, ou abandonné. Renoncer a un prix et peut soulager.
+- **Une administration peut se tromper sur moi** comme une personne ; elle ne cède qu'à une preuve.
 - **Les êtres s'emboîtent** (monde, région, village, ferme) et les lois descendent, avec des exceptions locales.
 
 Le reste s'en déduit. *Condition* : l'ensemble tel qu'il tient aujourd'hui. *Nécessité* : une exigence dont on ne sort
@@ -114,9 +117,31 @@ Pour la gravité, chiffres de départ, à régler : rien
 | elle dramatise | la gravité lui est donnée ; « il ne se passe rien » est une réponse valable |
 | elle cède au joueur | elle ne décide ni des réussites ni des faits établis |
 | elle fait du cliché | on lui demande plusieurs idées et on en tire une |
-| elle relance toujours | un tour peut finir sans menace ni question |
+| elle relance toujours | un tour peut finir sans menace ni question ; un calme décidé est protégé |
+| elle pardonne trop vite | l'application lui dit ce que la personne éprouve et ce qu'elle n'accordera pas ce soir |
 
 L'application se souvient, tire et choisit ; l'IA propose et raconte.
+
+### Le rythme : le joueur choisit l'échelle
+
+« Je déborde », « je joue l'opposition en essayant de me montrer », « je m'entraîne tout l'hiver » : une intention dit un **but**,
+une **manière** et une **portée** (un geste, une séquence, une période). Le récit répond à la même échelle.
+
+- **Le temps du récit compte, pas le nombre de tours.** Fatigue, pentes, événements et tirages de gravité suivent l'horloge.
+- **Un enjeu, un dé.** L'enjeu (« Hale me remarque ») est posé une fois et tranché une fois. Joué en détail, chaque geste a son
+  propre résultat et fait pencher l'enjeu ; un geste réussi aide d'autant moins qu'il était facile. Détailler ou résumer
+  donne ainsi les mêmes chances, avec plus de relief en détail.
+- **Si la manière manque et qu'elle compte**, le récit s'arrête au seuil. Sinon il avance.
+- **Une longue intention n'est coupée que par ce qui la remet en cause**, et rarement : qui résume veut avancer.
+
+| Le joueur écrit | Le jeu |
+|---|---|
+| plusieurs actes enchaînés | les exécute jusqu'au premier résultat incertain |
+| un résultat (« et je marque ») | n'en garde que la tentative |
+| un saut (« trois mois plus tard ») | avance jusqu'à la première échéance qui demande une décision |
+| une question (« combien me reste-t-il ? ») | répond selon ce que le héros sait ; le temps ne passe pas |
+| l'impossible dans ce monde | le récit bloque, avec les suites d'un essai réel |
+| un texte sans sens | demande de reformuler ; rien ne se passe |
 
 ## 5. L'état et ses changements
 
@@ -139,12 +164,19 @@ des douches au vestiaire) ou reste inconnu n'est pas écrit. Pour un tour, on ne
 - **« Rien » est la réponse normale.** Un trait n'est touché que si le héros aurait pu faire autrement et que cela lui coûtait.
 - **Les lois jugent** : leur verdict retombe chez les autres si l'acte est vu, et en soi si l'on y croit.
 - **Un dilemme** : le même acte satisfait une part de soi et en trahit une autre.
-- **Le nombre de notions touchées** mesure l'importance d'une scène.
+- **L'importance d'une scène** se mesure à la profondeur de ce qu'elle touche, pas au nombre de notions.
 - **On s'arrête au premier cercle.** Ce qui est plus loin devient une pente, réglée à son heure. Un être hors de portée
   est mis à jour quand on le recroise.
 
 **Une ligne d'état** : qui · quelle notion · quoi · intensité (un peu, nettement, beaucoup) · jusqu'à quand · quelle phrase
 du récit l'a établi · ce qu'on en croit, si c'est différent du vrai.
+
+**Une ligne a sa façon de vivre** : elle s'efface (une colère), monte (la faim), tient jusqu'à un acte ou une date (une dette), ou
+dort et se réveille (un mot de trop). « Ligne » est une forme commune pour ranger et afficher ; les huit notions disent de quoi on parle.
+
+**Ce que quelqu'un éprouve est fait de lignes, pas d'un chiffre.** On peut aimer et en vouloir. S'excuser n'efface pas.
+
+**Ce qui ne se tranche pas reste non tranché** (un dieu a-t-il entendu ?), sauf si les lois de l'univers le disent. L'IA ne le confirme pas.
 
 **L'ordre** : l'application tire avant le récit ; l'IA raconte dans ce cadre ; l'IA relève les changements ; l'application
 vérifie, applique et fait passer le temps. Si le récit contredit un fait établi, le fait gagne.
@@ -153,7 +185,8 @@ vérifie, applique et fait passer le temps. Si le récit contredit un fait étab
 trait se dépose là où des décisions se sont répétées. Une promesse, une blessure ou un secret ne s'efface pas.
 
 **Le moral est ce que la conscience ressent, additionné.** Une jauge, faite de lignes : mal au dos, faim, envie de fumer,
-fierté. Tout ce qui pèse ou porte y arrive. On lit surtout les lignes : le total seul cacherait une trahison derrière un bon repas.
+fierté. Tout ce qui pèse ou porte y arrive. Plus on est bas, plus chaque ennui coûte, et les ennuis tombés ensemble se
+montrent en une ligne (« cette soirée »). Le calme, ce sont des lignes qui se taisent. On lit surtout les lignes : le total seul cacherait une trahison derrière un bon repas.
 
 **Un trait ignoré y laisse une ligne sans nom.** Des phrases ne suffiraient pas : le joueur doit voir que quelque chose agit.
 1. « Quelque chose te pèse : −10, depuis 9 h 30. »
@@ -176,6 +209,7 @@ raison. Elle ne peut pas trahir ce qu'elle ignore.
 - **On coupe le temps** jusqu'au prochain moment où une décision du joueur changerait la suite. Un résumé exécute une
   intention déclarée, il n'en fournit jamais : si l'on ignore *comment* il joue le match, on s'arrête au coup de sifflet.
 - **Le hasard peut mettre le héros dans l'ennui, jamais l'en sortir.** Une porte s'ouvre par quelqu'un qui veut quelque chose.
+- **Trois visages par scène** au plus ; au-delà, les autres forment un groupe, qui est un être.
 - **Trois ou quatre fils ouverts** ; on rappelle un fil ancien avant d'en ouvrir un.
 
 ## 7. L'incarnation
@@ -191,6 +225,8 @@ déchausser et d'avouer. Ils se contaminent, et ils mentent parfois : à chaud, 
 
 **Trois couches** : ce qui me vient (ce spectacle me plaît), ce que j'en fais (je boude), ce que les autres en voient
 (j'ai souri). Le jeu est dans leur écart : la honte, la mauvaise foi et le désir en naissent, et les traits cachés s'y montrent.
+**Un mot de trop** peut venir sur la langue du héros ; le dire ou le ravaler appartient au joueur, et ravaler coûte. Le jeu ne
+parle pas à sa place, sauf conscience absente (fièvre, ivresse), et il l'apprend alors après coup.
 Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf nécessité extrême.
 
 ## 8. Les vies d'épreuve
@@ -207,13 +243,12 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 | **Marc**, 128 kg, veut courir avec sa fille | une condition que le corps et l'esprit ramènent |
 | **Irène**, vampire | une nécessité extrême et un secret |
 | **Sœur Agnès**, veut devenir sainte | un défaut caché qui donne la force de tenir |
-| **Un chat** | des exigences qui ne sont pas humaines |
 
 ## 9. Ce qui est sûr, ce qui ne l'est pas
 
 | Éprouvé en jouant (quelques tours) | Seulement pensé | Encore ouvert |
 |---|---|---|
-| l'essai et les dés | la tenue qui pèse sur les choix | relever les changements par une IA qui n'a pas été prévenue |
+| l'essai et les dés | la tenue qui pèse sur les choix | relever les changements par une IA qui n'a pas été prévenue ; annuler un tour, ou non |
 | le tirage de la gravité | le changement de voisinage | la mort et la fin d'une histoire |
 | la frontière entre joueur et monde | le trait caché qui se montre | ce que voit le joueur à l'écran |
 | le calme entre deux tensions | les trois couches | |
@@ -221,3 +256,7 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 | | le trait qui naît de décisions répétées, le cap qui se nomme | |
 | | la durée, sur des semaines | |
 | | la ligne sans nom dans le moral | |
+| | l'échelle choisie par le joueur (chances égales vérifiées par calcul) | |
+
+Dix situations ordinaires ou lointaines ont été rangées sans notion nouvelle, mais par celui qui a proposé les notions : c'est un
+indice, pas une preuve.
