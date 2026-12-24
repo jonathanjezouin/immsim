@@ -260,7 +260,7 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 | le tirage de la gravité | le changement de voisinage | la mort et la fin d'une histoire |
 | la frontière entre joueur et monde | le trait caché qui se montre | ce que voit le joueur à l'écran |
 | le calme entre deux tensions | les trois couches | |
-| le relevé par questions fermées (deux scènes, petit modèle, pas celui de Perchance) | une scène à fort enjeu ; la nuit qui range | |
+| le relevé par questions fermées (quatre scènes écrites à la main, sur Perchance) | une scène à fort enjeu ; la nuit qui range | |
 | | le trait qui naît de décisions répétées, le cap qui se nomme | |
 | | la durée, sur des semaines | |
 | | la ligne sans nom dans le moral | |
@@ -274,3 +274,9 @@ indice, pas une preuve.
   intérieurs ; un geste attribué à la mauvaise personne ;
 - *questions fermées*, même scène et une dispute, deux lecteurs chacune : 33 réponses justes sur 36. Une vraie erreur (le même
   geste mal attribué) ; deux venaient d'une question double. Les questions avaient été écrites en connaissant la scène.
+- *sur Perchance*, avec `essai/`, quatre scènes lues quatre fois : 126 réponses justes sur 128, aucune citation inventée, 4 à 5
+  secondes par lecture. Une vraie erreur (« He's fine » lu comme si l'entraîneur apprenait la douleur), une question discutable.
+  Les lignes libres sont faibles : souvent ce qu'on sait déjà, ou une lessive.
+
+À ce rythme, avec dix questions par tour, environ un tour sur sept contiendrait une erreur. Les scènes étaient courtes, nettes et non
+écrites par l'IA du jeu : le vrai taux sera sans doute moins bon.

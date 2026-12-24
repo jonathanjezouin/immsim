@@ -71,6 +71,11 @@ Tout ce qui est en cours est une ligne :
 
 Trois appels à l'IA par tour. Si l'un d'eux échoue, le tour reste jouable : le relevé manqué est refait avec le suivant.
 
+**Une erreur de relevé doit rester sans gravité** :
+- avant de fermer une ligne « beaucoup » ou un secret, une seconde lecture ne pose que cette question ; en cas de désaccord, rien ne change ;
+- une ligne libre ne touche ni au moral ni aux attentes : c'est un souvenir, que la nuit efface s'il ne resert pas ;
+- le joueur peut signaler une ligne visible qui se trompe.
+
 **Refaire le texte** est permis : même dé, mêmes conséquences, autres mots. **Annuler un tour** ne l'est pas.
 
 ## 5. Le moral et la nuit
@@ -112,7 +117,7 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
 
 ## 8. Construire, puis juger
 
-1. **Le relevé seul**, avec l'IA de Perchance, sur les scènes déjà corrigées. *On s'arrête là si moins de 9 réponses sur 10 sont justes.*
+1. **Le relevé seul**, avec l'IA de Perchance, sur les scènes déjà corrigées. *On s'arrête là si moins de 9 réponses sur 10 sont justes.* **Fait : 126 sur 128.**
 2. **Le tour complet** avec Éric, écrit à la main.
 3. **La vie tirée d'une phrase.**
 
