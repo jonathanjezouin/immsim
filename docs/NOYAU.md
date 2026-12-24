@@ -181,6 +181,14 @@ dort et se réveille (un mot de trop). « Ligne » est une forme commune pour ra
 **L'ordre** : l'application tire avant le récit ; l'IA raconte dans ce cadre ; l'IA relève les changements ; l'application
 vérifie, applique et fait passer le temps. Si le récit contredit un fait établi, le fait gagne.
 
+**L'IA relève le dehors, l'application en déduit le dedans.** Une émotion ne se lit pas dans le récit : la ligne « malaise » dit dès
+sa naissance ce qui la fait cesser, et l'application vérifie ce fait.
+- **Chaque ligne en cours porte sa question**, fermée et simple : « a-t-il dit depuis quand il a mal ? » oui, en partie ou non,
+  par qui, avec une citation. Une question ne demande qu'une chose.
+- **Deux lignes libres au plus** : ce que les questions n'ont pas prévu et qui comptera encore demain.
+- **Une citation exacte ne prouve pas qui agit.** Le récit nomme l'auteur d'un geste dès que plusieurs personnes sont là.
+- **Celle qui raconte ignore les causes cachées ; celle qui relève peut les connaître**, car le joueur ne la lit pas.
+
 **Le sommeil range** : chaque nuit, ce qui est périmé s'efface, les petits faits répétés se fondent en un seul, et un peu de
 trait se dépose là où des décisions se sont répétées. Une promesse, une blessure ou un secret ne s'efface pas.
 
@@ -248,11 +256,11 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 
 | Éprouvé en jouant (quelques tours) | Seulement pensé | Encore ouvert |
 |---|---|---|
-| l'essai et les dés | la tenue qui pèse sur les choix | relever les changements par une IA qui n'a pas été prévenue ; annuler un tour, ou non |
+| l'essai et les dés | la tenue qui pèse sur les choix | écrire la bonne question à la naissance d'une ligne ; annuler un tour, ou non |
 | le tirage de la gravité | le changement de voisinage | la mort et la fin d'une histoire |
 | la frontière entre joueur et monde | le trait caché qui se montre | ce que voit le joueur à l'écran |
 | le calme entre deux tensions | les trois couches | |
-| les huit questions, sur trois moments calmes | une scène à fort enjeu ; la nuit qui range | |
+| le relevé par questions fermées (deux scènes, petit modèle, pas celui de Perchance) | une scène à fort enjeu ; la nuit qui range | |
 | | le trait qui naît de décisions répétées, le cap qui se nomme | |
 | | la durée, sur des semaines | |
 | | la ligne sans nom dans le moral | |
@@ -260,3 +268,9 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 
 Dix situations ordinaires ou lointaines ont été rangées sans notion nouvelle, mais par celui qui a proposé les notions : c'est un
 indice, pas une preuve.
+
+**Essai du relevé.** Un petit modèle, sans connaître nos échanges, avec un corrigé écrit d'avance :
+- *questions ouvertes*, scène de la cheville, deux lecteurs : 4 changements sur 10 trouvés, 3 à moitié, 3 ratés, tous
+  intérieurs ; un geste attribué à la mauvaise personne ;
+- *questions fermées*, même scène et une dispute, deux lecteurs chacune : 33 réponses justes sur 36. Une vraie erreur (le même
+  geste mal attribué) ; deux venaient d'une question double. Les questions avaient été écrites en connaissant la scène.
