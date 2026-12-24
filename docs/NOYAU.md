@@ -7,9 +7,25 @@ Le chapitre 8 distingue ce qui a été éprouvé en jouant de ce qui est seuleme
 
 ## 1. Ce que le jeu fait vivre
 
-Le joueur entre dans un personnage, dans l'univers qu'il veut, et partage ses joies, ses peines et ses choix.
+**On n'est que la conscience de quelqu'un, et vouloir ne suffit pas.**
 
-**Vouloir ne suffit pas.** Un homme obèse ne devient pas sportif parce qu'il l'a décidé ; un serf ne part pas faire
+Le joueur est la conscience de son personnage, dans l'univers qu'il veut. Il sait ce que le personnage sait de lui-même et
+ignore ce qu'il en ignore. Le corps et l'esprit du héros, eux, font partie du monde.
+
+> **État du monde** (corps et esprit du héros compris) → **ce que la conscience en perçoit** → **elle décide** →
+> **le corps et l'esprit exécutent, plus ou moins** → **le monde répond** → nouvel état.
+
+- **Elle n'a que deux contacts** avec le reste, imparfaits tous les deux : ce qu'elle perçoit et ce qu'elle veut. Les dés
+  mesurent l'écart entre vouloir et obtenir ; les sensations sont la voix du corps.
+- **Le vrai et le su** : l'application tient le vrai, les menus montrent ce que la conscience en croit, parfois faux ou périmé.
+- **Elle ne peut pas tout vouloir** : se lever, parler, se taire, oui ; s'endormir, oublier, ne plus aimer, seulement par un détour.
+- **Un trait est une ancienne décision devenue automatique.** À force de décider, la conscience façonne le héros. S'en
+  défaire, c'est reprendre la main à chaque occasion.
+- **Un cap inconnu** est une direction où l'esprit tire déjà ; un jour, la conscience la nomme.
+- **Chaque personnage a la sienne**, jouée par l'IA, qui ne sait alors que ce que ce personnage sait.
+- **Le joueur n'a ni faim, ni honte, ni peur.** Les sensations et le prix des actes comblent cet écart.
+
+Un homme obèse ne devient pas sportif parce qu'il l'a décidé ; un serf ne part pas faire
 fortune parce que son seigneur l'agace. Le corps et l'esprit sont pris dans des nécessités dont on s'affranchit difficilement.
 
 Après deux heures, le joueur se dit : *« j'ai surmonté ça, mais entre-temps un nouveau problème est arrivé ; je dois le
@@ -143,8 +159,9 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 
 | Éprouvé en jouant (quelques tours) | Seulement pensé | Encore ouvert |
 |---|---|---|
-| l'essai et les dés | la tenue qui pèse sur les choix | comment un trait naît ou meurt |
-| le tirage de la gravité | le changement de voisinage | comment un cap se dévoile |
-| la frontière entre joueur et monde | le trait caché qui se montre | la mort et la fin d'une histoire |
-| le calme entre deux tensions | les trois couches | ce que voit le joueur à l'écran |
+| l'essai et les dés | la tenue qui pèse sur les choix | comment tenir l'état du monde, avant et après un tour |
+| le tirage de la gravité | le changement de voisinage | la mort et la fin d'une histoire |
+| la frontière entre joueur et monde | le trait caché qui se montre | ce que voit le joueur à l'écran |
+| le calme entre deux tensions | les trois couches | |
+| | le trait qui naît de décisions répétées, le cap qui se nomme | |
 | | la durée, sur des semaines | |
