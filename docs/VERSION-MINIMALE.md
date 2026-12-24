@@ -127,6 +127,12 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
    manière est déjà dite ; une seule action par tour, la suivante revient dans le champ ; un appel commencé n'est pas un appel
    passé ; l'app dit au conteur ce que personne ne sait, les mots usés et les gens trop vus ; les petits détails viennent d'une
    liste ; plus de ligne libre au relevé ; un geste absurde mais faisable se joue.
+   **Règles et vies séparées** : une vie est une fiche de données (`LIVES`), les règles ne nomment plus personne, un test le vérifie.
+   Deux vies : Éric et Anselme. Le corps qui glisse, les secrets, les rendez-vous et les gestes du monde (équipe affichée, gendarmes)
+   suivent les mêmes règles. La fiche est la forme que l'étape 3 devra produire à partir d'une phrase. Limite connue : les objets
+   de « Ce que j'ai » ne changent pas encore quand on les donne, les perd ou les dépense.
+   **Le corps et l'humeur peuvent réagir d'eux-mêmes** (un léger soulagement) : le joueur est la conscience, pas le corps. Restent
+   interdits : décider, parler ou penser en mots à sa place.
 3. **La vie tirée d'une phrase.**
 
 Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).

@@ -9,23 +9,24 @@ function load() {
   return box;
 }
 const box = load(), P = box.Partie;
-const start = (trait = "loyal", g = 1) => { const x = P.newGame(); x.trait.id = trait; x.ankle.g = g; return x; };
+const at = (d, h, m = 0) => Date.UTC(2025, 0, d, h, m);
+const start = (trait = "loyal", level = 1, life = "eric") => { const x = P.newGame(life); x.trait.id = trait; if (x.body) x.body.g = level; return x; };
 const plan = (g, more) => ({ type: "action", stake: "agir", hard: "facile", min: 10, effort: 0, help: 0, duty: "", place: "", manner: "à fond", next: "", exam: false, ...more });
 const quiet = p => Object.assign(p, { air: "calm", worse: false });
 const yes = (...keys) => keys.map(k => Array.isArray(k) ? { key: k[0], ok: "oui", who: k[1], quote: k[2] || "x" } : { key: k, ok: "oui", who: "Éric", quote: "x" });
 const step = (g, more, answers) => { const p = quiet(P.decide(g, plan(g, more))); g.n++; P.apply(g, "x", p, answers || []); return p; };
 
 test("understanding: read, bounded, and usable when the AI answers badly", () => {
-  const g = start(), p = P.parseUnderstanding(g, "TYPE : action\nENJEU : déborder le latéral\n**DIFFICULTÉ** : très dur\nDURÉE : 90 minutes\nMANIÈRE : rien\nSUITE : rien\nEFFORT : 3\nEXAMEN : non\nAIDE : gêne\nATTENTE : 1\nLIEU : terrain.");
+  const g = start(), p = P.parseUnderstanding(g, "TYPE : action\nENJEU : déborder le latéral\n**DIFFICULTÉ** : très dur\nDURÉE : 90 minutes\nMANIÈRE : rien\nSUITE : rien\nÉPREUVE : 3\nEXAMEN : non\nAIDE : gêne\nATTENTE : 1\nLIEU : terrain.");
   assert.deepEqual([p.hard, p.min, p.manner, p.next, p.effort, p.help, p.duty, p.place], ["très dur", 90, "", "", 3, -1, "opp", "terrain"]);
   const bad = P.parseUnderstanding(g, "je ne sais pas"); assert.deepEqual([bad.type, bad.hard, bad.read], ["action", "facile", false]);
 });
 test("the narrator never gets the hidden trait, the reader does", () => {
-  for (const t of P.TRAITS) {
-    const g = start(t.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose te pèse", w: -7, life: "fade" });
+  for (const life of P.LIVES) for (const t of P.TRAITS) {
+    const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose te pèse", w: -7, life: "fade" });
     const p = quiet(P.decide(g, plan(g, {}))), told = P.tellPrompt(g, "x", p), plain = P.understandPrompt(g, "x");
-    for (const s of [told, plain]) assert.ok(!s.includes(t.cause) && !s.includes(t.hit.q) && !s.includes("Quelque chose te pèse") && !s.includes("Traits : perfectionniste, susceptible, superstitieux, " + t.name));
-    assert.ok(P.questionsFor(g, p).some(q => q.q === t.hit.q));
+    for (const s of [told, plain]) assert.ok(!s.includes(t.cause) && !s.includes(P.fill(life, t.hit.q)) && !s.includes("Quelque chose te pèse") && !s.includes("Traits : perfectionniste, susceptible, superstitieux, " + P.fill(life, t.name)));
+    assert.ok(P.questionsFor(g, p).some(q => q.q === P.fill(life, t.hit.q)));
   }
 });
 test("the gravity of the ankle reaches the narrator only for an examination", () => {
@@ -33,26 +34,26 @@ test("the gravity of the ankle reaches the narrator only for an examination", ()
   assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /ligament/); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, { exam: true })))), /ligament/);
 });
 test("time stops before an appointment the action does not answer, and only then", () => {
-  let g = start(); assert.equal(P.decide(g, plan(g, { min: 300 })).to, P.at(14, 9, 20));
-  g = start(); g.t = P.at(14, 9, 25); assert.equal(P.decide(g, plan(g, { min: 90, duty: "opp" })).to, P.at(14, 11, 0));
-  g = start(); g.t = P.at(14, 9, 25); assert.equal(P.decide(g, plan(g, { min: 60 })).to, P.at(14, 10, 25)); // skipped on purpose
-  g = start(); g.t = P.at(14, 23, 0); g.duties = g.duties.filter(d => !["opp", "ang1"].includes(d.id)); assert.equal(P.decide(g, plan(g, { min: 900, duty: "sleep" })).to, P.at(15, 7, 30));
+  let g = start(); assert.equal(P.decide(g, plan(g, { min: 300 })).to, at(14, 9, 20));
+  g = start(); g.t = at(14, 9, 25); assert.equal(P.decide(g, plan(g, { min: 90, duty: "opp" })).to, at(14, 11, 0));
+  g = start(); g.t = at(14, 9, 25); assert.equal(P.decide(g, plan(g, { min: 60 })).to, at(14, 10, 25)); // skipped on purpose
+  g = start(); g.t = at(14, 23, 0); g.duties = g.duties.filter(d => !["opp", "ang1"].includes(d.id)); assert.equal(P.decide(g, plan(g, { min: 900, duty: "sleep" })).to, at(15, 7, 30));
 });
 test("a missed appointment weighs, an honoured one does not", () => {
-  let g = start(); g.t = P.at(14, 9, 25); step(g, { min: 60 }); assert.ok(P.getLine(g, "miss:opp"));
-  g = start(); g.t = P.at(14, 9, 25); step(g, { min: 90, duty: "opp" }, yes("duty:opp")); assert.ok(!P.getLine(g, "miss:opp")); assert.equal(g.sessions, 1);
+  let g = start(); g.t = at(14, 9, 25); step(g, { min: 60 }); assert.ok(P.getLine(g, "miss:opp"));
+  g = start(); g.t = at(14, 9, 25); step(g, { min: 90, duty: "opp" }, yes("duty:opp")); assert.ok(!P.getLine(g, "miss:opp")); assert.equal(g.marks.effort, 1);
 });
 test("hunger comes back and grows, a meal removes it", () => {
-  const g = start(); g.duties = g.duties.filter(d => d.body); g.t = P.at(14, 12, 50); step(g, { min: 20 }); assert.equal(P.getLine(g, "eat").w, -3);
+  const g = start(); g.duties = g.duties.filter(d => d.body); g.t = at(14, 12, 50); step(g, { min: 20 }); assert.equal(P.getLine(g, "eat").w, -3);
   step(g, { min: 200 }); assert.equal(P.getLine(g, "eat").w, -7); step(g, {}, yes("duty:eat")); assert.ok(!P.getLine(g, "eat"));
 });
 test("a night removes tiredness and sets the next one", () => {
-  const g = start("loyal", 0); g.duties = g.duties.filter(d => d.body); g.t = P.at(15, 0, 30); step(g, { min: 5 }); assert.ok(P.getLine(g, "sleep"));
-  step(g, { min: 480, duty: "sleep" }, yes("duty:sleep")); assert.ok(!P.getLine(g, "sleep")); assert.ok(!P.getLine(g, "ankle")); assert.equal(g.duties.find(d => d.id === "sleep").due, P.at(15, 23, 30));
+  const g = start("loyal", 0); g.duties = g.duties.filter(d => d.body); g.t = at(15, 0, 30); step(g, { min: 5 }); assert.ok(P.getLine(g, "sleep"));
+  step(g, { min: 480, duty: "sleep" }, yes("duty:sleep")); assert.ok(!P.getLine(g, "sleep")); assert.ok(!P.getLine(g, "body")); assert.equal(g.duties.find(d => d.id === "sleep").due, at(15, 23, 30));
 });
 test("quotes and authors are checked", () => {
-  const scene = "> Je dis à Priya que j'ai mal.\n\nPriya hoche la tête. Tu poses ton sac.", qs = [{ key: "a", q: "?", mine: true }, { key: "b", q: "?", mine: true }, { key: "c", q: "?" }, { key: "d", q: "?" }];
-  const r = P.judge(qs, P.parseReading("1 | oui | tu | j'ai mal\n2 | oui | Priya | Priya hoche la tête\n3 | oui | Moore | Moore rit\nLibre :\n4 | oui | x | y"), scene);
+  const g = start(), scene = "> Je dis à Priya que j'ai mal.\n\nPriya hoche la tête. Tu poses ton sac.", qs = [{ key: "a", q: "?", mine: true }, { key: "b", q: "?", mine: true }, { key: "c", q: "?" }, { key: "d", q: "?" }];
+  const r = P.judge(g, qs, P.parseReading("1 | oui | tu | j'ai mal\n2 | oui | Priya | Priya hoche la tête\n3 | oui | Moore | Moore rit\nLibre :\n4 | oui | x | y"), scene);
   assert.deepEqual(r.map(x => x.ok), ["oui", "", "", ""]); assert.deepEqual(r.map(x => x.why), ["", "autre personne", "citation introuvable", "illisible"]);
 });
 test("the hidden trait: unnamed line, circumstance the second time, wrong then right name", () => {
@@ -66,44 +67,44 @@ test("the hidden trait: unnamed line, circumstance the second time, wrong then r
 });
 test("the report keeps the hidden trait secret unless asked", () => {
   const g = start("jaloux"); g.turns.push({ n: 1, at: g.t, text: "x", plan: { ...plan(g), to: g.t, result: "facile", air: "calm" }, told: "y", answers: [{ q: P.TRAITS.find(t => t.id === "jaloux").hit.q, secret: true, said: "oui", who: "Moore", quote: "z", why: "" }], changes: ["trait touché"], mood: 50, seconds: [1, 2, 3] });
-  assert.doesNotMatch(P.report(g, false), /jaloux|éloge|trait touché/); assert.match(P.report(g, true), /jaloux[\s\S]*éloge/);
+  assert.doesNotMatch(P.report(g, false), /jalou|éloge|trait touché/); assert.match(P.report(g, true), /jalousie[\s\S]*éloge/);
 });
 test("apologies soothe without erasing, a partial answer only reduces", () => {
   const g = start(); g.duties = []; step(g, {}, yes(["hurt", "Inès"])); assert.equal(P.getLine(g, "hurt:Inès").w, -7);
   step(g, {}, yes("line:hurt:Inès")); assert.equal(P.getLine(g, "hurt:Inès").w, -3); assert.equal(P.getLine(g, "hurt:Inès").life, "fade");
 });
 test("a serious examination cancels training during the rest", () => {
-  const g = start("loyal", 2); step(g, { exam: true }, yes(["exam", "Priya"])); assert.ok(P.getLine(g, "rest")); assert.ok(!g.duties.some(d => d.sport && d.at < g.t + 4 * 24 * H));
+  const g = start("loyal", 2); step(g, { exam: true }, yes(["exam", "Priya"])); assert.ok(P.getLine(g, "rest")); assert.ok(!g.duties.some(d => d.big && d.at < g.t + 4 * 24 * H));
 });
 test("a failed reading changes nothing but time", () => {
-  const g = start(); const p = quiet(P.decide(g, plan(g, {}))); P.apply(g, "x", p, null); assert.equal(g.t, P.at(14, 8, 20)); assert.ok(P.getLine(g, "secret"));
+  const g = start(); const p = quiet(P.decide(g, plan(g, {}))); P.apply(g, "x", p, null); assert.equal(g.t, at(14, 8, 20)); assert.ok(P.getLine(g, "secret"));
 });
-test("balance: mood stays playable over 400 random weeks", () => {
+for (const life of ["eric", "anselme"]) test("balance: mood stays playable over 400 random weeks, " + life, () => {
   const ends = [];
   for (let i = 0; i < 400; i++) {
-    const g = P.newGame();
-    for (let k = 0; k < 120 && g.t < P.at(19, 12); k++) {
+    const g = P.newGame(life), first = g.t;
+    for (let k = 0; k < 120 && g.t < first + 124 * H; k++) {
       const d = g.duties.filter(x => x.at && x.at - g.t < 40 * M && x.at >= g.t - 5 * M)[0], h = new Date(g.t).getUTCHours(), sleep = h >= 22 || h < 5, r = Math.random();
       const a = []; if (d) a.push("duty:" + d.id); if (sleep) a.push("duty:sleep"); if (P.getLine(g, "eat") || r < 0.1) a.push("duty:eat"); if (r < 0.08) a.push(["hit", "Moore"]); if (r > 0.95) a.push("ease"); if (r > 0.7) a.push(["kind", "Moore"]); if (r > 0.97) a.push(["hurt", "Inès"]);
-      const p = P.decide(g, plan(g, { min: d ? 80 : sleep ? 480 : 40, duty: d ? d.id : sleep ? "sleep" : "", hard: r < 0.3 ? "limite" : r < 0.4 ? "dur" : "facile", effort: d && d.sport ? 2 : 0 }));
+      const p = P.decide(g, plan(g, { min: d ? 80 : sleep ? 480 : 40, duty: d ? d.id : sleep ? "sleep" : "", hard: r < 0.3 ? "limite" : r < 0.4 ? "dur" : "facile", effort: d && d.big ? 2 : 0 }));
       assert.ok(p.to > g.t); g.n++; P.apply(g, "x", p, yes(...a)); const m = P.mood(g); assert.ok(m >= 0 && m <= 100);
     }
     ends.push(P.mood(g));
   }
-  ends.sort((a, b) => a - b); console.log("mood after five days: 10% " + ends[40] + ", median " + ends[200] + ", 90% " + ends[360]);
+  ends.sort((a, b) => a - b); console.log(life + ": mood after five days: 10% " + ends[40] + ", median " + ends[200] + ", 90% " + ends[360]);
   assert.ok(ends[200] > 35 && ends[200] < 85);
 });
 
 // From the first real game (24 December): five turns, and the match never began.
 test("the player who says how they play is never stopped at the threshold, and the match runs", () => {
-  const g = start(); g.t = P.at(14, 8, 17); const text = "Je joue l'opposition à fond en essayant de me démarquer.\nEnsuite j'appelle Kevin";
-  const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : se démarquer\nDIFFICULTÉ : dur\nDURÉE : 90\nMANIÈRE : rien\nSUITE : appeler Kévin\nEFFORT : 3\nEXAMEN : non\nAIDE : rien\nATTENTE : 0\nLIEU : terrain", text);
-  assert.equal(p.manner, "Je joue l'opposition à fond en essayant de me démarquer.");
-  assert.equal(p.duty, "opp"); quiet(P.decide(g, p)); assert.equal(p.wait, false); assert.ok(p.roll >= 1); assert.equal(p.start, P.at(14, 9, 30)); assert.equal(p.to, P.at(14, 11, 0));
+  const g = start(); g.t = at(14, 8, 17); const text = "Je joue l'opposition à fond en essayant de me démarquer.\nEnsuite j'appelle Kevin";
+  const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : se démarquer\nDIFFICULTÉ : dur\nDURÉE : 90\nMANIÈRE : à fond\nSUITE : appeler Kévin\nÉPREUVE : 3\nEXAMEN : non\nAIDE : rien\nATTENTE : 0\nLIEU : terrain", text);
+  assert.equal(p.manner, "à fond");
+  assert.equal(p.duty, "opp"); quiet(P.decide(g, p)); assert.equal(p.wait, false); assert.ok(p.roll >= 1); assert.equal(p.start, at(14, 9, 30)); assert.equal(p.to, at(14, 11, 0));
   assert.match(P.tellPrompt(g, text, p), /Pas encore, n'en raconte rien : appeler Kévin/);
 });
 test("without a manner the story stops once, at kick-off, then never again", () => {
-  const g = start(); const p = step(g, { duty: "opp", manner: "", min: 90, effort: 2, hard: "dur" }); assert.ok(p.wait); assert.equal(g.t, P.at(14, 9, 30)); assert.ok(g.duties.some(d => d.id === "opp"));
+  const g = start(); const p = step(g, { duty: "opp", manner: "", min: 90, effort: 2, hard: "dur" }); assert.ok(p.wait); assert.equal(g.t, at(14, 9, 30)); assert.ok(g.duties.some(d => d.id === "opp"));
   assert.ok(!P.questionsFor(g, p).some(q => q.key === "duty:opp")); assert.equal(P.decide(g, plan(g, { duty: "opp", manner: "", min: 90 })).wait, false);
 });
 test("a manner given while warming up is kept for the match", () => {
@@ -111,11 +112,11 @@ test("a manner given while warming up is kept for the match", () => {
 });
 test("a call begun is not a call made, an announcement proves nothing", () => {
   const g = start(); step(g, {}, [{ key: "duty:kev", ok: "en partie" }]); assert.ok(g.duties.some(d => d.id === "kev"));
-  const scene = "> Je joue. Ensuite j'appelle Kevin\n\nTu joues."; assert.equal(P.judge([{ key: "a", q: "?" }], P.parseReading("1 | oui | Éric | j'appelle Kevin"), scene, "Ensuite j'appelle Kevin")[0].why, "seulement annoncé");
+  const scene = "> Je joue. Ensuite j'appelle Kevin\n\nTu joues."; assert.equal(P.judge(g, [{ key: "a", q: "?" }], P.parseReading("1 | oui | Éric | j'appelle Kevin"), scene, "Ensuite j'appelle Kevin")[0].why, "seulement annoncé");
 });
 test("nobody guesses since when it hurts, until it is said", () => {
-  const g = start(); g.t += M; step(g, {}, yes("line:secret")); assert.ok(P.getLine(g, "since")); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /PERSONNE NE LE SAIT[^\n]*depuis dimanche/);
-  step(g, {}, yes("line:since")); assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /PERSONNE NE LE SAIT/);
+  const g = start(); g.t += M; step(g, {}, yes("line:secret")); assert.ok(P.getLine(g, "since")); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /LES AUTRES IGNORENT[^\n]*depuis dimanche/);
+  step(g, {}, yes("line:since")); assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /LES AUTRES IGNORENT/);
 });
 test("stray English word removed, except in English speech", () => {
   assert.equal(P.cleanStory("Elle own examine la zone. Hale observe own le groupe. « On your own », dit Priya."), "Elle examine la zone. Hale observe le groupe. « On your own », dit Priya.");
@@ -124,4 +125,42 @@ test("worn words and people are named to the narrator", () => {
   const g = start(); g.story.push({ text: "Hale observe. Une chaleur sourde." }, { me: true, text: "x" }, { text: "Hale observe encore, la chaleur monte." });
   const w = P.worn(g); assert.ok(w.words.includes("chaleur") && w.words.includes("observe")); assert.deepEqual([...w.people], ["Hale"]);
   assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /Mots usés, à éviter : [^\n]*chaleur/);
+});
+
+// The rules must hold for any life: they name nobody, and a life is plain data.
+test("the rules name no hero, person, body part or trade of any life", () => {
+  const code = read("partie/index.html"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
+  for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
+  for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
+});
+test("a life is plain data, and its dates and lines are sound", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(P.LIVES)), JSON.parse(JSON.stringify(P.LIVES.map(l => ({ ...l })))));
+  for (const l of P.LIVES) {
+    JSON.stringify(l, (k, v) => { assert.notEqual(typeof v, "function", k); if (v && v.key && "w" in v) assert.ok([3, 7, 12].includes(Math.abs(v.w)) && ["fade", "hold", "grow"].includes(v.life), v.key); return v; });
+    const g = P.newGame(l.id); for (const d of g.duties) assert.ok(d.due > g.t && (!d.at || d.at >= g.t), l.id + " " + d.id);
+    if (l.body) { assert.equal(l.body.levels.reduce((s, x) => s + x.p, 0), 100); assert.equal(l.body.risk.length, l.body.levels.length); }
+  }
+});
+test("Éric's life never leaks into Anselme's prompts", () => {
+  const g = start("fier", 1, "anselme"), p = quiet(P.decide(g, plan(g, { exam: true })));
+  const all = P.understandPrompt(g, "x") + P.tellPrompt(g, "x", p) + P.questionsFor(g, p).map(q => q.q).join(" ");
+  assert.doesNotMatch(all, /Éric|Manchester|cheville|football|entraînement|joueurs|Priya|@|~|undefined/); assert.match(all, /1917|152e/); assert.match(all, /qu'Anselme|d'Anselme/);
+});
+test("only the teller knows what the hero does not", () => {
+  const g = start("fier", 1, "anselme"), truth = P.LIVES[1].people.find(p => p.truth).truth;
+  assert.ok(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))).includes(truth)); assert.ok(!P.understandPrompt(g, "x").includes(truth) && !P.sheet(g).includes(truth));
+});
+test("Anselme: the world comes at its hour, and being seen makes it worse", () => {
+  const near = seen => { let n = 0; for (let i = 0; i < 600; i++) { const g = start("fier", 1, "anselme"); g.events = ["lucie"]; g.duties = []; g.t = Date.UTC(1917, 0, 17, 14, 50); g.marks.seen = seen; const p = P.decide(g, plan(g, { min: 60 })); assert.equal(p.to, Date.UTC(1917, 0, 17, 15, 0)); if (p.event.out === "no") n++; P.apply(g, "x", p, []); assert.ok(g.events.includes("patrol")); } return n / 600; };
+  const calm = near(0), known = near(2); assert.ok(calm > 0.3 && calm < 0.5 && known > 0.6 && known < 0.8, calm + " " + known);
+});
+test("Anselme: telling Jeanne changes the line and the secret, not for the others", () => {
+  const g = start("fier", 1, "anselme"); step(g, {}, yes(["line:secret", "Jeanne"])); assert.ok(!P.getLine(g, "secret") && P.getLine(g, "told")); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /seule Jeanne sait qu'Anselme a déserté/);
+});
+test("a third life, a woman without ailment, event or appointment, plays by the same rules", () => {
+  P.LIVES.push({ id: "x", name: "Nadia", full: "Nadia Roche", who: "aide-soignante", year: 2023, month: 4, start: "3 6:00", place: "cuisine", about: "38 ans.", aim: "dormir", odd: "", talk: "", traits: ["franche"], never: [], things: ["un sac"], laws: [], people: [{ name: "Tom", about: "son fils" }], lengths: "", nuisances: ["a"], pleasures: ["b"], lines: [], hidden: {}, duties: [], eat: "3 12:00", sleep: "3 21:00", marks: [], body: null, events: [], opening: "Tu te lèves.", she: true });
+  const g = P.newGame("x"); let text = "";
+  for (let i = 0; i < 40; i++) { const p = P.decide(g, plan(g, { min: 200, effort: 3, exam: i === 1, hard: "dur" })); text += P.understandPrompt(g, "y") + P.tellPrompt(g, "y", p) + P.questionsFor(g, p).map(q => q.q).join(" "); g.n++; P.apply(g, "y", p, yes("hit", ["hurt", "Tom"], "line:hurt:Tom")); }
+  assert.match(text, /Nadia a-t-elle mangé/); assert.match(text, /de Nadia/); assert.doesNotMatch(text, /undefined|NaN|@|~|Nadia a-t-il/); assert.match(P.report(g, true), /Nadia Roche/); P.LIVES.pop();
 });
