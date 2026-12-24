@@ -121,6 +121,12 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
 2. **Le tour complet** avec Éric, écrit à la main. **Construit : `partie/`**, à essayer sur Perchance. Écarts avec cette page : la partie se
    sauvegarde dans le navigateur ; *perfectionniste* étant connu, « besoin de finir » n'est pas tiré ; un moment sur trois environ amène une petite
    gêne, un petit plaisir ou une occasion de toucher un trait (le trait caché ou un autre, pour ne pas le trahir) ; un acte est gêné ou aidé de 2, objet ou trait.
+   **Première partie réelle (5 tours, 24 décembre)** : le match n'a jamais commencé, arrêté deux fois au seuil alors que
+   la manière était donnée ; aucun dé lancé ; un appel jamais passé compté comme fait ; Priya « savait » ce qu'Éric n'avait pas dit ; les mêmes
+   personnes et sensations à chaque scène. D'où ces règles : un seul arrêt au seuil par rendez-vous, au coup d'envoi, et jamais si la
+   manière est déjà dite ; une seule action par tour, la suivante revient dans le champ ; un appel commencé n'est pas un appel
+   passé ; l'app dit au conteur ce que personne ne sait, les mots usés et les gens trop vus ; les petits détails viennent d'une
+   liste ; plus de ligne libre au relevé ; un geste absurde mais faisable se joue.
 3. **La vie tirée d'une phrase.**
 
 Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).

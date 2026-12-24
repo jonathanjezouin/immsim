@@ -66,7 +66,7 @@
 <script>
 (function() {
 "use strict";
-var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partieEric1", WAIT = 90000;
+var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partieEric2", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 function at(day, h, m) { return Date.UTC(2025, 0, day, h, m || 0); } // le 14 janvier est un mardi
 
@@ -112,6 +112,10 @@ var ANKLE = [
   {p: 5, exam: "C'est sérieux. Il ne doit plus poser le pied, plusieurs semaines d'arrêt."},
 ];
 var RISK = [[0, 2, 5], [5, 15, 35], [15, 35, 60], [40, 70, 90]]; // % d'aggravation : gravité, puis effort 1 à 3
+// Choisis ici, pas par l'IA : elle inventait des cailloux dans la chaussure.
+var NUISANCES = ["un vêtement encore humide colle à la peau", "le téléphone fêlé accroche le doigt", "une phrase en anglais part trop vite et il n'en attrape que la fin", "quelqu'un prononce mal son prénom", "le distributeur garde sa pièce", "une porte s'ouvre dans l'autre sens que d'habitude", "la semelle recollée fait un petit bruit", "le col du manteau gratte la nuque", "la pluie reprend"];
+var PLEASURES = ["un rayon de soleil traverse la pièce", "une odeur de pain grillé", "une chanson qu'il connaît passe à la radio", "un mot d'anglais compris du premier coup", "une boisson chaude entre les mains", "un vêtement sec sur la peau", "un silence qui ne gêne personne", "le bruit de la pluie, de l'autre côté de la vitre"];
+var MANNER = /\ba fond\b|prudent|menag|tranquill|douce|\bforc|me montr|demarqu|serieu|assidu|applique|\bsimple|agressi|\bcalme|econom|sans (?:trop )?forcer|risque/;
 var OPENING = "Pluie fine, presque froide exprès. Tu te gares de travers : le volant à droite, encore. En descendant, ta cheville gauche met une seconde de trop à répondre. Elle tire depuis dimanche, et tu n'en as parlé à personne. Le manteau est déjà trempé aux épaules.\n\nDans le couloir du centre d'entraînement, le tableau du jour : opposition, onze contre onze, 9 h 30. Ton prénom est écrit à gauche, côté titulaires. Celui de Zielny est en face.\n\nPriya, la kiné, sort de la salle de soins avec un café. Elle regarde ton visage, puis tes pieds.\n\n« Morning, Éric. »\n\nAu fond de ta poche, ton téléphone affiche un message de Kévin : « Rappelle avant midi. »";
 
 // ───── Outils ─────
@@ -126,12 +130,12 @@ function pick(list) { return list[Math.floor(rnd() * list.length)]; }
 function drawAnkle() { var r = rnd() * 100; for(var i = 0; i < ANKLE.length; i++) if((r -= ANKLE[i].p) < 0) return i; return 0; }
 
 // ───── L'état ─────
-var game = null, busy = false, openGuess = false;
+var game = null, busy = false, reading = false, queued = false, openGuess = false;
 
 function training(day) { return {id: "e" + day, what: "l'entraînement", at: at(day, 9, 30), due: at(day, 9, 50), lead: 120, sport: true, q: "Éric a-t-il participé à l'entraînement ?", miss: ["Tu as manqué l'entraînement", -12]}; }
 function newGame() {
   var t = at(14, 8, 10);
-  var g = {v: 1, t: t, place: "centre d'entraînement", story: [{text: OPENING}], n: 0, turns: [], notes: [], past: [], unread: "", waited: false, airAt: 0, sessions: 0,
+  var g = {v: 2, t: t, place: "centre d'entraînement", story: [{text: OPENING}], n: 0, turns: [], past: [], unread: "", asked: {}, intent: null, airAt: 0, sessions: 0,
     ankle: {g: drawAnkle(), known: false, ice: false}, trait: {id: pick(TRAITS).id, known: false, hits: [], sum: 0, locked: false, choices: null, act: ""},
     lines: [], last: null,
     duties: [
@@ -152,6 +156,7 @@ function newGame() {
   addLine(g, {key: "coat", what: "Ton manteau est trempé", w: -3, life: "fade", q: "Éric a-t-il enlevé son manteau ?"});
   addLine(g, {key: "ankle", what: "Ta cheville tire", w: -3, life: "hold"});
   addLine(g, {key: "secret", what: "Tu caches ta cheville au club", w: -3, life: "hold", sure: true, mine: true, q: "Éric a-t-il dit à quelqu'un du club qu'il avait mal à la cheville ?"});
+  g.hidden = ["Éric a mal à la cheville depuis dimanche"];
   return g;
 }
 
@@ -194,40 +199,48 @@ function understandPrompt(g, text) {
   var list = soon(g).concat(g.duties.filter(function(d) { return d.body; }));
   return "Tu prépares un tour de jeu de rôle, sans rien raconter. Le joueur est la conscience d'Éric : il écrit ce qu'Éric veut faire ou dire.\n\n" + sheet(g)
     + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + ".\nATTENTES :\n" + list.map(function(d, i) { return (i + 1) + ". " + d.what + (d.at ? ", " + when(d.at) : ""); }).join("\n")
-    + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 1800) + "\n\nLE JOUEUR ÉCRIT :\n" + text
-    + "\n\nRéponds par ces dix lignes, sans rien d'autre :\n"
-    + "TYPE : action, question (le joueur demande un renseignement au jeu, pas à un personnage) ou incompréhensible (texte sans aucun sens)\n"
+    + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 1800) + (g.intent ? "\n\nDÉJÀ ANNONCÉ PAR LE JOUEUR : " + g.intent.text : "") + "\n\nLE JOUEUR ÉCRIT :\n" + text
+    + "\n\nRéponds par ces onze lignes, sans rien d'autre :\n"
+    + "TYPE : action, question (le joueur demande un renseignement au jeu, pas à un personnage) ou incompréhensible (seulement si rien dans le texte ne peut être tenté). Un geste absurde mais faisable est une action : retiens ce qui est faisable, ignore les objets qu'Éric n'a pas\n"
     + "ENJEU : ce qu'Éric tente, en 3 à 10 mots, à l'infinitif, sans le résultat. Un résultat écrit par le joueur n'est qu'un espoir\n"
     + "DIFFICULTÉ : facile (geste courant, parler, avouer, se déplacer, manger, attendre), limite (le résultat dépend de quelqu'un ou d'une adresse), dur, très dur, ou impossible (le corps, le lieu ou le monde l'interdit)\n"
     + "DURÉE : minutes que cela prend dans l'histoire. Une phrase : 2. Une conversation : 15. Un entraînement : 90. Un cours : 60. Une nuit : 480. Si le joueur donne une durée, la suivre\n"
-    + "MANIÈRE : claire, ou manque. « manque » seulement si Éric se lance dans un effort long (entraînement, match) sans dire comment il s'y prend\n"
+    + "MANIÈRE : les mots du joueur qui disent comment Éric s'y prend (à fond, prudemment, pour se montrer…), sinon rien\n"
+    + "SUITE : ce que le joueur veut faire ensuite, une fois cette action finie, dans ses mots, sinon rien. Les autres lignes ne parlent que de la première action\n"
     + "EFFORT : 0 rien pour les jambes, 1 marche rapide ou exercice léger, 2 jeu normal, 3 jeu à fond\n"
     + "EXAMEN : oui si quelqu'un va sans doute regarder ou soigner sa cheville, sinon non\n"
     + "AIDE : aide, gêne ou rien, selon qu'un trait ou un objet d'Éric sert ou dessert cette action\n"
-    + "ATTENTE : numéro de l'attente à laquelle l'action répond, sinon 0\n"
+    + "ATTENTE : numéro de l'attente à laquelle Éric prend vraiment part dans cette action, même si elle commence plus tard. S'y préparer ou s'échauffer ne compte pas : 0\n"
     + "LIEU : où est Éric à la fin, en 1 à 5 mots";
 }
-function parseUnderstanding(g, raw) {
+function parseUnderstanding(g, raw, text) {
   var v = {}, list = soon(g).concat(g.duties.filter(function(d) { return d.body; }));
   (raw || "").split("\n").forEach(function(line) {
     var m = line.replace(/\*/g, "").match(/^[-\s]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/);
     if(m && !v[norm(m[1])]) v[norm(m[1])] = m[2].trim();
   });
   var type = norm(v.type), hard = norm(v.difficulte), num = function(s, min, max, or) { var m = (s || "").match(/\d+/); return m ? Math.max(min, Math.min(max, Number(m[0]))) : or; };
-  var duty = list[num(v.attente, 0, 99, 0) - 1];
+  var duty = list[num(v.attente, 0, 99, 0) - 1], none = function(s) { return !s || /^(rien|aucun|non|0)\b/.test(norm(s)); }, said = norm(text), effort = num(v.effort, 0, 3, 0);
+  // L'IA oublie parfois l'attente : un vrai effort au moment d'une séance ou d'un match, c'est y prendre part.
+  if(!duty && effort >= 2) duty = g.duties.find(function(d) { return d.sport && d.at - g.t < 3 * H && /opposition|match|entrainement|coup d'envoi|siffle/.test(said); });
   return {
+    manner: !none(v.maniere) ? short(v.maniere, 80) : MANNER.test(said) ? short(text.split(/\b(?:ensuite|puis)\b/i)[0], 80) : "", next: none(v.suite) ? "" : short(v.suite, 160),
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
-    min: num(v.duree, 1, 4320, 10), wait: /^manque/.test(norm(v.maniere)), effort: num(v.effort, 0, 3, 0), exam: /^oui/.test(norm(v.examen)),
+    min: num(v.duree, 1, 4320, 10), effort: effort, exam: /^oui/.test(norm(v.examen)),
     help: /^aide/.test(norm(v.aide)) ? 1 : /^gene/.test(norm(v.aide)) ? -1 : 0, duty: duty ? duty.id : "", place: short((v.lieu || "").replace(/\.$/, ""), 50),
   };
 }
 
 // ───── 2. Trancher : tout le hasard du tour est tiré ici, « Refaire le texte » le garde ─────
 function decide(g, p) {
-  if(p.wait && !g.waited) { p.hard = "facile"; p.min = Math.min(p.min, 3); p.effort = 0; } else p.wait = false;
+  var duty = g.duties.find(function(d) { return d.id === p.duty; }), start = duty && duty.at > g.t ? duty.at : g.t;
+  // On ne s'arrête au seuil qu'une fois par rendez-vous, et seulement si le joueur n'a jamais dit comment il s'y prend.
+  if(!p.manner && g.intent && g.intent.duty === p.duty) p.manner = g.intent.text;
+  p.wait = !!(duty && duty.sport && !p.manner && !g.asked[duty.id]);
+  if(p.wait) { p.hard = "facile"; p.min = 1; p.effort = 0; p.next = ""; }
   var m = mood(g), base = {limite: 8, dur: 12, "très dur": 16}[p.hard];
-  p.from = g.t; p.to = g.t + p.min * M; p.result = p.hard === "impossible" ? "impossible" : "facile"; p.event = null; p.cut = "";
+  p.from = g.t; p.start = start; p.to = p.wait ? Math.max(start, g.t + M) : start + p.min * M; p.result = p.hard === "impossible" ? "impossible" : "facile"; p.event = null; p.cut = "";
   if(base) {
     p.goal = base + (m < 30 ? 2 : m > 70 ? -2 : 0) - 2 * p.help;
     if(p.effort > 0 && g.lines.some(function(l) { return /^(ankle|eat|sleep|rest)$/.test(l.key) && lineValue(l, g.t) <= -7; })) p.goal += 2;
@@ -250,71 +263,92 @@ function decide(g, p) {
   }
   if(p.effort > 0 && p.result !== "impossible") p.worse = rnd() * 100 < RISK[g.ankle.g][p.effort - 1];
   // L'air du temps : le plus souvent rien. L'occasion ne vise le trait caché qu'une fois sur deux, l'IA ne sait jamais laquelle.
-  var r = rnd() * 100, free = !p.wait && !p.event && p.to - g.airAt >= 40 * M;
+  var r = rnd() * 100, free = !p.wait && !p.event && p.to - g.airAt >= 30 * M;
+  p.small = pick(r < 57 ? NUISANCES : PLEASURES);
   p.air = !free || r < 45 ? "calm" : r < 57 ? "nuisance" : r < 70 ? "pleasant" : "occasion";
   if(p.air === "occasion") p.occasion = (rnd() < 0.5 ? traitOf(g) : pick(TRAITS)).occasion;
   return p;
 }
 
 // ───── 3. Raconter : l'IA ne reçoit ni le trait caché ni sa cause ─────
+// Ce que l'IA ressert d'une scène à l'autre : mots et personnages des derniers récits.
+function worn(g) {
+  var told = g.story.slice(1).filter(function(x) { return !x.me && x.text; }).slice(-3).map(function(x) { return x.text; }), count = {}, names = PEOPLE.map(function(x) { return norm(x.name); });
+  told.forEach(function(t) { new Set(norm(t).match(/[a-z]{6,}/g) || []).forEach(function(w) { count[w] = (count[w] || 0) + 1; }); });
+  var plain = {}; told.join(" ").split(/[^A-Za-zÀ-ÿœ]+/).forEach(function(w) { plain[norm(w)] = w.toLowerCase(); });
+  var last = told.slice(-2);
+  return {words: Object.keys(count).filter(function(w) { return count[w] > 1 && names.indexOf(w) < 0 && !/^(tandis|pendant|encore|jusqu|lorsque|quelqu|cheville|manchester|anglais)/.test(w); }).map(function(w) { return plain[w] || w; }).slice(0, 25),
+    people: last.length < 2 ? [] : PEOPLE.filter(function(x) { return last.every(function(t) { return t.indexOf(x.name) >= 0; }); }).map(function(x) { return x.name; })};
+}
 function tellPrompt(g, text, p) {
   var how = {facile: "Éric fait ce qu'il voulait, sans difficulté. La réaction des autres reste libre.", "réussi": "Éric réussit.", "réussi de justesse": "Éric réussit de justesse, ou avec un petit prix.",
     "raté": "Éric échoue, malgré un effort réel. L'échec change la situation. Il n'a pas renoncé.", "désastre": "Éric échoue nettement, avec une conséquence fâcheuse mais crédible. Il n'a pas renoncé.", impossible: "C'est impossible. Éric essaie peut-être, mais le corps ou le monde l'en empêche, avec une suite crédible."}[p.result];
   var facts = [];
-  if(p.wait) facts.push("Raconte seulement l'instant juste avant, avec ce que son corps sent. Arrête-toi au seuil : l'effort lui-même n'a pas commencé.");
+  var old = worn(g), tired = old.people.filter(function(n) { return norm(text).indexOf(norm(n)) < 0; }), span = (p.to - p.start) / M;
+  if(p.wait) facts.push("Arrête-toi au coup d'envoi : l'effort lui-même n'a pas commencé.");
+  else if(p.manner) facts.push("Comment Éric s'y prend : " + p.manner + ".");
+  if(p.start > p.from) facts.push("Passe vite sur l'attente : l'action commence à " + hour(p.start) + ".");
+  if(p.duty && !p.wait && !p.cut && span >= 30) facts.push("Raconte l'action jusqu'au bout, avec un ou deux moments précis et ce qu'elle a donné.");
+  if(p.next) facts.push("Pas encore, n'en raconte rien : " + p.next + ".");
   if(p.exam) facts.push("Si quelqu'un examine sa cheville, voici ce qu'il constate : " + ANKLE[g.ankle.g].exam);
   else if(!g.ankle.known) facts.push("Personne ne connaît la gravité de sa cheville : ne la révèle pas.");
   if(p.worse) facts.push("Pendant l'effort, sa cheville le trahit : une douleur vive l'oblige à ralentir. Montre-le.");
   else if(p.effort >= 2) facts.push("À chaud, sa cheville se fait oublier.");
   if(p.event) facts.push(p.event.text);
   if(p.cut) facts.push("Arrête le récit à " + hour(p.to) + " : " + p.cut + ".");
-  facts.push(p.air === "nuisance" ? "Glisse une petite gêne du quotidien, sans suite." : p.air === "pleasant" ? "Glisse une petite chose agréable, sans suite." : p.air === "occasion" ? "Au cours de la scène, si c'est crédible : " + p.occasion + "." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucun appel. Laisse le moment tranquille.");
+  facts.push(p.air === "nuisance" ? "Un détail, en une demi-phrase, sans suite, s'il convient au lieu : " + p.small + "." : p.air === "pleasant" ? "Un détail, en une demi-phrase, sans suite, s'il convient au lieu : " + p.small + "." : p.air === "occasion" ? "Au cours de la scène, si c'est crédible : " + p.occasion + "." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucun appel. Laisse le moment tranquille.");
   if(g.trait.act) facts.push("Détail à montrer en passant, sans jamais l'expliquer : " + g.trait.act + ".");
   return "Tu racontes un récit dont le joueur est la conscience du héros, Éric. Écris en français, au présent, à la deuxième personne : « tu » est toujours Éric.\n\n" + sheet(g)
     + "\n\nAVANT CETTE SCÈNE : " + when(g.t) + ". Lieu : " + g.place + ". Humeur : " + moodWord(mood(g)) + ".\nCE QUI PÈSE OU PORTE : " + openLines(g).join(" ; ") + "."
-    + (g.past.length ? "\nDÉJÀ ARRIVÉ : " + g.past.slice(-20).join(" ; ") + "." : "") + (g.notes.length ? "\nÀ NE PAS OUBLIER : " + g.notes.slice(-8).join(" ; ") + "." : "")
+    + (g.past.length ? "\nDÉJÀ ARRIVÉ : " + g.past.slice(-20).join(" ; ") + "." : "") + (g.hidden.length ? "\nPERSONNE NE LE SAIT, sauf si Éric le dit lui-même dans cette scène : " + g.hidden.join(" ; ") + "." : "")
     + "\n\nRÉCIT JUSQU'ICI :\n" + storyTail(g, 7000)
     + "\n\nCE QU'ÉRIC TENTE MAINTENANT :\n" + text
     + "\n\nCE QUI EST DÉCIDÉ (à respecter, sans parler de dé ni de jeu) :\n- " + how + "\n- La scène va de " + hour(p.from) + " à " + hour(p.to) + (p.to - p.from > 12 * H ? ", " + when(p.to) : "") + ".\n" + facts.map(function(f) { return "- " + f; }).join("\n")
     + "\n\nRÈGLES :\n"
     + "- Montre d'abord Éric qui fait ou dit ce que le joueur a écrit, puis ce qui en découle.\n"
     + "- N'ajoute à Éric aucune décision, aucune parole importante, aucune pensée ni aucun sentiment expliqué. Son corps, lui, peut sentir et réagir.\n"
-    + "- Une ou deux sensations qui changent : chaud, froid, poids, souffle, bruit. Pas de liste de plaintes.\n"
+    + "- Une seule sensation, précise et nouvelle, liée à ce qui change dans cette scène. Pas de décor d'ambiance.\n"
+    + "- Une ou deux personnes agissent, pas plus. Ne passe pas le groupe en revue : ceux qui n'ont rien à faire ne sont pas cités.\n"
+    + (tired.length ? "- Déjà vus dans les deux dernières scènes, laisse-les de côté sauf s'ils sont indispensables : " + tired.join(", ") + ".\n" : "")
+    + (old.words.length ? "- Mots usés, à éviter : " + old.words.join(", ") + ".\n" : "")
+    + "- Il se passe quelque chose de concret : un geste, une phrase, un résultat. Ne répète pas ce qui a déjà été montré.\n"
     + "- Nomme toujours qui agit ou parle quand il y a plusieurs personnes.\n"
-    + "- Les gens ont leurs raisons. Ils ne savent que ce qu'ils ont vu ou entendu. Ils ne pardonnent pas vite. À Manchester, ils parlent anglais simplement ; Inès, Kévin et la famille parlent français.\n"
+    + "- Les gens ont leurs raisons. Ils ne savent que ce qu'ils ont vu ou entendu, et ne devinent pas le reste. Ils ne pardonnent pas vite. À Manchester, ils parlent anglais simplement ; Inès, Kévin et la famille parlent français.\n"
     + "- N'invente aucun drame. Une scène calme est une bonne scène.\n"
-    + "- Longueur : 80 à 180 mots, plus court pour un geste bref. Une longue durée se résume.\n"
+    + "- Longueur : " + (p.wait || span <= 5 ? "40 à 80" : span <= 30 ? "60 à 120" : "100 à 180") + " mots.\n"
     + "- Finis simplement, sans question au joueur, sans choix proposé, sans morale. Écris seulement le récit.";
 }
+// Le modèle glisse parfois un « own » anglais dans une phrase française ; entre guillemets, il est légitime.
+function dropOwn(s) { return s.split(/(«[^»]*»?|"[^"]*"?|“[^”]*”?)/).map(function(x, i) { return i % 2 ? x : x.replace(/ ?\bown(?:ed|é)?(?![A-Za-zÀ-ÿ])/g, ""); }).join(""); }
 function cleanStory(s) {
-  return (s || "").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/\n{3,}/g, "\n\n").trim();
+  return dropOwn(s || "").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 // ───── 4. Relever ─────
 function questionsFor(g, p) {
   var tr = traitOf(g), out = [
     {key: "hurt", q: "Quelqu'un s'est-il montré blessé ou vexé par Éric ?"},
-    {key: "kind", q: "Quelqu'un a-t-il montré à Éric de l'amitié ou de la tendresse ?"},
+    {key: "kind", q: "Quelqu'un a-t-il eu pour Éric un geste personnel d'amitié ou de tendresse (un rire, un salut ou un encouragement ne compte pas) ?"},
     {key: "promise", q: "Éric a-t-il fait une promesse précise à quelqu'un ?", mine: true},
     {key: "hit", q: tr.hit.q, mine: tr.hit.mine, secret: true}, {key: "ease", q: tr.ease.q, mine: tr.ease.mine, secret: true}];
   if(p.exam && !g.ankle.known) out.push({key: "exam", q: "Quelqu'un a-t-il examiné la cheville d'Éric ?"});
   g.lines.forEach(function(l) { if(l.q) out.push({key: "line:" + l.key, q: l.q, mine: l.mine, sure: l.sure}); });
   g.duties.slice().sort(function(a, b) { return (b.id === p.duty) - (a.id === p.duty) || (a.at || a.due) - (b.at || b.due); }).forEach(function(d) {
     if(d.id === "sleep" && p.to - p.from < 2 * H) return;
-    if(d.at && d.at > p.to + 30 * M) return;
+    if(d.at && d.at > p.to || p.wait && d.id === p.duty) return;
     out.push({key: "duty:" + d.id, q: d.q, mine: true});
   });
   return out.slice(0, 12);
 }
-function readPrompt(scene, qs) {
+function readPrompt(scene, qs, next) {
   return "Tu tiens l'état d'un jeu de rôle. Lis la scène, puis réponds aux questions sur ce qui s'y passe vraiment.\n\n"
-    + "CONTEXTE : dans la scène, « tu » désigne toujours Éric, footballeur français à Manchester. Une ligne qui commence par > est ce qu'Éric tente ou dit ; ce qui suit montre ce qui arrive vraiment.\n\nSCÈNE :\n" + scene + "\n\nQUESTIONS :\n"
+    + "CONTEXTE : dans la scène, « tu » désigne toujours Éric, footballeur français à Manchester. Une ligne qui commence par > est ce qu'Éric tente ou dit ; ce qui suit montre ce qui arrive vraiment." + (next ? " Pas encore arrivé, seulement annoncé : " + next + "." : "") + "\n\nSCÈNE :\n" + scene + "\n\nQUESTIONS :\n"
     + qs.map(function(x, i) { return (i + 1) + ". " + x.q; }).join("\n")
     + "\n\nRÈGLES :\n- Réponds seulement d'après la scène.\n- « oui » si la scène le montre, « en partie » si c'est commencé ou incomplet, « non » si la scène ne le montre pas.\n"
     + "- La personne est celle qui fait ou dit la chose. Vérifie bien qui agit. Si la réponse est non, écris : personne.\n"
     + "- La citation est copiée mot à mot de la scène, courte. Si la réponse est non, écris : aucune.\n\n"
     + "FORMAT : une ligne par question, quatre parties séparées par une barre verticale, sans rien d'autre.\nnuméro | oui, en partie ou non | personne | citation\nExemple : 1 | oui | Marie | Marie ferme la porte\n"
-    + "Termine par une ligne « Libre : » avec une seule chose que les questions oublient et qui comptera encore demain, ou « rien ».";
+    + "Une intention, un projet ou un geste qui s'arrête avant la fin ne vaut pas oui.";
 }
 function parseReading(text) {
   var out = {answers: {}, free: ""}, inFree = false;
@@ -335,12 +369,13 @@ function quoteFound(quote, scene) {
   return bits.length > 0 && bits.every(function(b) { return text.indexOf(b) >= 0; });
 }
 // Une réponse ne compte que si sa citation existe et si la bonne personne agit.
-function judge(qs, parsed, scene) {
+function judge(qs, parsed, scene, next) {
   return qs.map(function(x, i) {
     var a = parsed.answers[i + 1], r = {key: x.key, q: x.q, secret: x.secret, sure: x.sure, said: a ? a.said : "", who: a ? a.who : "", quote: a ? a.quote : "", why: "", ok: ""};
     if(!a) { r.why = "illisible"; return r; }
     if(a.said === "non") { r.ok = "non"; return r; }
     if(!quoteFound(a.quote, scene)) r.why = "citation introuvable";
+    else if(next && quoteFound(a.quote, next)) r.why = "seulement annoncé";
     else if(x.mine && !/eric|vasseur|\btu\b|\btoi\b|heros|joueur/.test(norm(a.who))) r.why = "autre personne";
     else r.ok = a.said;
     return r;
@@ -352,11 +387,11 @@ function personName(who) {
   var n = norm(who), p = PEOPLE.find(function(x) { return n.indexOf(norm(x.name)) >= 0; });
   return p ? p.name : /^(personne|aucun|eric|tu|toi)?$/.test(n) ? "" : short(who, 30);
 }
-function apply(g, text, p, answers, free) {
+function apply(g, text, p, answers) {
   var changes = [], say = function(s) { changes.push(s); }, got = {}, tr = g.trait, def = traitOf(g), startLines = g.lines.map(function(l) { return l.key; });
   (answers || []).forEach(function(a) { got[a.key] = a; });
   var yes = function(k) { return !!got[k] && got[k].ok === "oui"; }, some = function(k) { return !!got[k] && (got[k].ok === "oui" || got[k].ok === "en partie"); };
-  g.t = p.to; if(p.place) g.place = p.place; g.waited = p.wait; if(p.air !== "calm") g.airAt = g.t;
+  g.t = p.to; if(p.place) g.place = p.place; if(p.wait) g.asked[p.duty] = true; if(p.air !== "calm") g.airAt = g.t;
 
   // Le résultat de l'acte
   if(p.roll) { var good = /^réussi/.test(p.result), big = p.hard !== "limite"; addLine(g, {key: "act" + g.n, what: (good ? "Réussi : " : "Raté : ") + p.stake, w: good ? (big ? 7 : 3) : (p.result === "désastre" ? -7 : -3), life: "fade"}); }
@@ -378,7 +413,8 @@ function apply(g, text, p, answers, free) {
 
   // Les attentes
   g.duties = g.duties.filter(function(d) {
-    if(!some("duty:" + d.id)) return true;
+    // Une séance commencée compte ; un appel commencé n'est pas un appel passé.
+    if(d.at ? !some("duty:" + d.id) : !yes("duty:" + d.id)) return true;
     if(d.id === "eat") { var h = new Date(g.t).getUTCHours(); d.due = h >= 18 || h < 4 ? nextAt(g.t, 9) : g.t + 6 * H; dropLine(g, "eat"); say("a mangé"); return true; }
     if(d.id === "sleep") { if(p.to - p.from >= 3 * H) { night(g); d.due = nextAt(g.t, 23, 30); say("a dormi"); } return true; }
     if(d.id === "ice") g.ankle.ice = true;
@@ -394,6 +430,8 @@ function apply(g, text, p, answers, free) {
     if(a.ok === "en partie") { if(Math.abs(l.w) > 3) l.w = notch(l.w, -1); say("un peu moins : " + l.what); return; }
     if(l.hurt) { l.w = notch(l.w, -1); l.life = "fade"; l.t = g.t; l.what = "Tu as blessé " + l.hurt + ", tu t'es excusé"; delete l.q; say("excuses à " + l.hurt); return; } // s'excuser n'efface pas
     dropLine(g, key); say("fini : " + l.what);
+    if(key === "since") g.hidden = [];
+    if(key === "secret") addLine(g, {key: "since", what: "Personne ne sait que tu as attendu deux jours", w: -3, life: "hold", sure: true, mine: true, q: "Éric a-t-il dit depuis quand il a mal à la cheville ?"});
     if(key === "secret") addLine(g, {key: "told", what: "Tu l'as dit, pour ta cheville", w: 3, life: "fade"});
   });
 
@@ -429,8 +467,9 @@ function apply(g, text, p, answers, free) {
   });
   if(p.stake) g.past.push(hour(p.from) + " " + p.stake + (p.roll ? " (" + p.result + ")" : p.result === "impossible" ? " (impossible)" : ""));
   g.past = g.past.slice(-30);
-  free = short(free, 140);
-  if(free && !/^(rien|aucun)/.test(norm(free))) { g.notes.push(free); g.notes = g.notes.slice(-12); }
+  // Une manière annoncée vaut jusqu'à ce que le rendez-vous soit passé.
+  if(p.manner && !p.wait) g.intent = {text: p.manner, duty: p.duty || (soon(g).find(function(d) { return d.sport; }) || {}).id};
+  if(g.intent && !g.duties.some(function(d) { return d.id === g.intent.duty; })) g.intent = null;
   return changes;
 }
 function nextAt(t, h, m) { var d = new Date(t), x = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m || 0); return x > t + H ? x : x + DAY; }
@@ -442,11 +481,10 @@ function night(g) {
   if(rnd() < (g.ankle.ice ? 0.6 : 0.3) || g.ankle.g === 0) {
     if(g.ankle.g > 0) g.ankle.g--;
     var l = getLine(g, "ankle");
-    if(l && g.ankle.g === 0) { dropLine(g, "ankle"); dropLine(g, "secret"); addLine(g, {key: "healed", what: "Ta cheville ne tire plus", w: 7, life: "fade"}); }
+    if(l && g.ankle.g === 0) { dropLine(g, "ankle"); dropLine(g, "secret"); dropLine(g, "since"); g.hidden = []; addLine(g, {key: "healed", what: "Ta cheville ne tire plus", w: 7, life: "fade"}); }
     else if(l) { l.w = -3; l.what = "Ta cheville tire"; }
   }
   g.ankle.ice = false;
-  g.notes = g.notes.slice(-8);
   addLine(g, {key: "night", what: "Une nuit de sommeil", w: 3, life: "fade"});
 }
 
@@ -495,14 +533,14 @@ async function ask(prompt, onText) {
 // ───── Le tour ─────
 function snapshot(g) { return JSON.stringify(Object.assign({}, g, {last: null})); }
 async function readScene(g, scene, p) {
-  var qs = questionsFor(g, p), raw = await ask(readPrompt(scene, qs)), parsed = parseReading(raw), answers = judge(qs, parsed, scene);
+  var qs = questionsFor(g, p), raw = await ask(readPrompt(scene, qs, p.next)), parsed = parseReading(raw), answers = judge(qs, parsed, scene, p.next);
   if(!Object.keys(parsed.answers).length) throw new Error("relevé illisible");
   // Un secret ne tombe que si deux lectures le disent.
   for(var a of answers) if(a.sure && a.ok === "oui") {
-    try { var again = judge([qs.find(function(x) { return x.key === a.key; })], parseReading(await ask(readPrompt(scene, [{q: a.q}]))), scene)[0]; if(again.ok !== "oui") { a.ok = ""; a.why = "deux lectures en désaccord"; } }
+    try { var again = judge([qs.find(function(x) { return x.key === a.key; })], parseReading(await ask(readPrompt(scene, [{q: a.q}], p.next))), scene, p.next)[0]; if(again.ok !== "oui") { a.ok = ""; a.why = "deux lectures en désaccord"; } }
     catch(e) { console.error(e); a.ok = ""; a.why = "seconde lecture impossible"; }
   }
-  return {answers: answers, free: parsed.free};
+  return {answers: answers};
 }
 async function finish(text, p, snap) {
   var g = game, from = Date.now();
@@ -515,11 +553,11 @@ async function finish(text, p, snap) {
   if(!told) throw new Error("le récit est vide");
   here.text = told; renderStory(true);
   var toldIn = Date.now() - from, scene = (g.unread ? g.unread + "\n\n" : "") + "> " + text + "\n\n" + told, read = null, error = "";
-  note("Le monde prend note…");
+  reading = true; render(); if(!queued) note("Le monde prend note… Tu peux déjà écrire la suite.");
   try { read = await readScene(g, scene, p); g.unread = ""; } catch(e) { console.error(e); error = e.message || String(e); g.unread = scene.slice(-6000); }
   g.n++;
-  var changes = apply(g, text, p, read && read.answers, read && read.free);
-  g.turns.push({n: g.n, at: p.from, text: text, plan: p, told: told, answers: read ? read.answers : null, free: read ? read.free : "", changes: changes, error: error, mood: mood(g), seconds: [p.seconds || 0, Math.round(toldIn / 1000), Math.round((Date.now() - from - toldIn) / 1000)]});
+  var changes = apply(g, text, p, read && read.answers);
+  g.turns.push({n: g.n, at: p.from, text: text, plan: p, told: told, answers: read ? read.answers : null, changes: changes, error: error, mood: mood(g), seconds: [p.seconds || 0, Math.round(toldIn / 1000), Math.round((Date.now() - from - toldIn) / 1000)]});
   g.last = {snap: snap, text: text, plan: p};
   save();
 }
@@ -528,15 +566,17 @@ async function run(work, onFail) {
   busy = true; openGuess = false; render();
   try { await work(); }
   catch(e) { console.error(e); onFail(); note("Le tour n'a pas eu lieu : " + (e.message || e) + ". Rien n'a changé, tu peux réessayer.", true); }
-  busy = false; render();
+  busy = reading = false; render();
+  if(queued) { queued = false; play(); }
 }
 function play() {
   var input = el("pInput"), text = input.value.trim();
-  if(!text || busy) return;
+  if(!text) return;
+  if(busy) { if(reading) { queued = true; note("Ton action partira dès que le monde aura pris note…"); } return; }
   var snap = snapshot(game), last = game.last;
   return run(async function() {
     note("Ton corps se met en mouvement…");
-    var from = Date.now(), p = parseUnderstanding(game, await ask(understandPrompt(game, text)));
+    var from = Date.now(), p = parseUnderstanding(game, await ask(understandPrompt(game, text)), text);
     p.seconds = Math.round((Date.now() - from) / 1000);
     if(p.type === "unclear") { note("Je n'ai pas compris. Dis-le autrement : rien ne s'est passé."); return; }
     if(p.type === "question") {
@@ -547,7 +587,9 @@ function play() {
     decide(game, p);
     input.value = "";
     await finish(text, p, snap);
-    note("");
+    if(p.wait) note("À toi : comment Éric s'y prend-il ?");
+    else if(p.next && !input.value.trim() && !queued) { input.value = p.next; note("Tu voulais ensuite faire ceci. Envoie, ou change d'avis."); }
+    else note("");
   }, function() { game = JSON.parse(snap); game.last = last; input.value = text; });
 }
 // Autres mots, même dé, mêmes conséquences.
@@ -564,7 +606,7 @@ function redo() {
 
 // ───── Sauvegarde et rapport ─────
 function save() { try { localStorage.setItem(SAVE, JSON.stringify(game)); } catch(e) { console.error(e); } }
-function load() { try { var g = JSON.parse(localStorage.getItem(SAVE)); return g && g.v === 1 && g.trait && Array.isArray(g.lines) ? g : null; } catch(e) { console.error(e); return null; } }
+function load() { try { var g = JSON.parse(localStorage.getItem(SAVE)); return g && g.v === 2 && g.trait && Array.isArray(g.lines) ? g : null; } catch(e) { console.error(e); return null; } }
 function report(g, all) {
   var out = ["PARTIE D'ÉRIC, " + g.turns.length + " tours, jusqu'au " + when(g.t) + ". Moral " + mood(g) + ".",
     "Trait caché : " + (g.trait.known ? "trouvé, " + traitOf(g).name : all ? traitOf(g).name : "pas encore trouvé") + ". Fois touché : " + g.trait.hits.length + ". Essais : " + ((g.guesses || []).join(", ") || "aucun") + "."];
@@ -572,8 +614,9 @@ function report(g, all) {
   if((g.flags || []).length) out.push("Lignes signalées fausses : " + g.flags.join(" ; "));
   g.turns.forEach(function(x) {
     var p = x.plan;
+    if(p.air === "nuisance" || p.air === "pleasant") p.shown = p.small;
     out.push("", "## " + x.n + ". " + when(x.at) + (x.redone ? " (refait)" : ""), "> " + x.text,
-      "Compris : " + p.stake + " | " + p.hard + " | " + p.min + " min, arrivée " + hour(p.to) + " | effort " + p.effort + (p.wait ? " | arrêt au seuil" : "") + (p.read ? "" : " | LECTURE RATÉE") + (p.roll ? " | dé " + p.roll + " contre " + p.goal : "") + " | " + p.result + " | air : " + p.air,
+      "Compris : " + p.stake + " | " + p.hard + " | " + p.min + " min, arrivée " + hour(p.to) + " | effort " + p.effort + (p.manner ? " | manière : " + p.manner : "") + (p.next ? " | ensuite : " + p.next : "") + (p.wait ? " | arrêt au seuil" : "") + (p.read ? "" : " | LECTURE RATÉE") + (p.roll ? " | dé " + p.roll + " contre " + p.goal : "") + " | " + p.result + " | air : " + (p.shown || p.air),
       x.told);
     if(x.error) out.push("Relevé manqué : " + x.error);
     (x.answers || []).forEach(function(a) {
@@ -581,7 +624,7 @@ function report(g, all) {
       if(a.said !== "non" || a.why) out.push("- " + (hide ? "question secrète" : a.q) + " " + (a.said || "?") + (hide ? "" : " | " + a.who + " | " + a.quote) + (a.why ? " [" + a.why + "]" : ""));
     });
     var shown = x.changes.filter(function(c) { return all || g.trait.known || !/^trait/.test(c); });
-    out.push("Libre : " + (x.free || "rien"), "Changé : " + (shown.join(" ; ") || "rien") + ". Moral " + x.mood + ". Secondes : " + x.seconds.join(" + ") + ".");
+    out.push("Changé : " + (shown.join(" ; ") || "rien") + ". Moral " + x.mood + ". Secondes : " + x.seconds.join(" + ") + ".");
   });
   return out.join("\n");
 }
@@ -615,12 +658,12 @@ function render() {
     + "<h3>Ce qu'on attend de moi</h3>" + ul(g.duties.filter(function(d) { return !d.body; }).sort(function(a, b) { return (a.at || a.due) - (b.at || b.due); }).map(dutyText)) + "<h3>Ce que j'ai</h3>" + ul(HERO.things)
     + "<h3>Les gens</h3>" + ul(PEOPLE.map(function(x) { return x.name + " : " + x.about; })) + "<h3>Les règles ici</h3>" + ul(HERO.laws);
   renderStory(true);
-  el("pGo").disabled = busy; el("pRedo").disabled = busy || !g.last; el("pNew").disabled = busy;
+  el("pGo").disabled = busy && !reading; el("pRedo").disabled = busy || !g.last; el("pNew").disabled = busy;
   el("pReport").hidden = !el("pDebug").checked;
   if(el("pDebug").checked) el("pReport").textContent = "LIGNES\n" + JSON.stringify(g.lines, null, 1) + "\n\nTRAIT\n" + JSON.stringify(g.trait, null, 1) + "\n\n" + report(g, true);
 }
 
-window.Partie = {TRAITS: TRAITS, newGame: newGame, mood: mood, lineValue: lineValue, getLine: getLine, addLine: addLine, parseUnderstanding: parseUnderstanding, understandPrompt: understandPrompt, decide: decide, tellPrompt: tellPrompt, cleanStory: cleanStory, questionsFor: questionsFor, parseReading: parseReading, judge: judge, apply: apply, guess: guess, guessChoices: guessChoices, traitHint: traitHint, report: report, at: at, game: function() { return game; }};
+window.Partie = {TRAITS: TRAITS, newGame: newGame, mood: mood, lineValue: lineValue, getLine: getLine, addLine: addLine, parseUnderstanding: parseUnderstanding, understandPrompt: understandPrompt, decide: decide, tellPrompt: tellPrompt, cleanStory: cleanStory, questionsFor: questionsFor, worn: worn, parseReading: parseReading, judge: judge, apply: apply, guess: guess, guessChoices: guessChoices, traitHint: traitHint, report: report, at: at, game: function() { return game; }};
 if(!document.getElementById("pGo")) return; // tests sans page
 
 el("pGo").addEventListener("click", play);
