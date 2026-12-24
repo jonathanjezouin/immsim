@@ -98,6 +98,7 @@ function buildBibleReadingInstruction(pages, next, extra) {
   let life = pages.find(p => p.title === "<Life>");
   let clock = life && parseLifeClock(life.content);
   let hero = pages.find(p => p.title === "<Hero>");
+  let noWeather = !!clock && isBibleTracked("<Life>", "Weather") && window.BibleLang.isUnknown(lifeLineValue(life.content, "Weather") || "");
   let gauges = !simOn() && hero && isBibleTracked("<Hero>", "Needs") && /%/.test(lifeLineValue(hero.content, "Needs"));
   let items = getBibleTrackers().some(t => t.on && t.type === "item" && pages.some(p => p.title === t.page));
   let paused = getPausedTrackersText(pages.map(p => p.title));
@@ -141,9 +142,11 @@ function buildBibleReadingInstruction(pages, next, extra) {
 - Un statut temporaire porte sa fin : (jusqu'au mercredi 3 juin 2026, 20:00). Une tâche avec échéance : Rendre le livre — échéance mercredi 3 juin 2026, 14:00. Les fins atteintes et les retards sont gérés par l'application.
 - Nombres (argent, quantités, jauges en %, niveaux) : utilise "changes", avec l'écart montré par le passage ("change":-15 pour une dépense de 15) ; l'application fait le calcul. "name" sert à désigner un élément d'une ligne qui en contient plusieurs (Cuisine, Satiété), sinon "". Si le passage donne le total exact d'une quantité, utilise "edits".
 - Argent : seulement pour un gain ou une dépense du passage. Niveau : +1 seulement pour un progrès net et montré, jamais pour une simple pratique. Une compétence nouvelle s'ajoute par "changes" sur la ligne des niveaux, avec son nom et "change":1.
-- État des vêtements : change-le seulement si le passage le justifie (pluie, boue, longue journée, lavage, réparation).
+- État des vêtements : chacun a le sien, sur sa propre ligne ; change-le seulement si le passage le justifie (pluie, boue, longue journée, lavage, réparation).
+- Le jour de la semaine d'une date doit être le bon${clock ? ` : ${getLifeCalendar(clock.date)}` : ""}.
 - Si la date change, réécris Aujourd'hui depuis l'Emploi du temps, et la Météo si besoin.
 - Écris court, en français, avec les libellés existants.`);
+    if(noWeather) out.push("MÉTÉO MANQUANTE : remplis cette ligne par \"edits\" (\"old\" vide, sans citation), avec un temps plausible pour le lieu et la saison.");
     if(gauges) out.push("BESOINS EN % : la baisse avec le temps et le sommeil sont calculés par l'application. Utilise \"changes\" sur cette ligne seulement pour un effet montré (manger, se laver, se reposer sans dormir, épuisement) : par ex. 40 pour un vrai repas, -15 pour un gros effort.");
     else if(hero && !simOn()) out.push("BESOINS EN MOTS : fais-les évoluer si des heures passent ou si le passage montre un repas, du sommeil ou une toilette ; cite alors les mots qui montrent le temps ou l'action.");
     if(items) out.push("OBJETS (vêtements, inventaire, équipement) : un objet par ligne, écrit Nom : état ; détail utile. \"moves\" déplace un objet entier vers un autre titre avec tout ce qui est écrit sur lui (mettre, enlever, ranger, ramasser) : \"id\" = sa ligne, \"to\" = la ligne du titre d'arrivée ; \"to\" vide = objet perdu, donné ou détruit. Un objet nouveau va dans \"adds\", sous son titre. Son état change par \"edits\". Un effet chiffré ne change que si le passage le dit.");
@@ -171,9 +174,11 @@ function buildBibleReadingInstruction(pages, next, extra) {
 - A temporary status carries its end: (until Tue 3 Jun 2026, 20:00). A duty with a deadline: Return the book — due Tue 3 Jun 2026, 14:00. Reached ends and overdue marks are handled by the app.
 - Numbers (money, amounts, gauges in %, levels): use "changes" with the difference shown by the passage ("change":-15 for spending 15); the app computes. "name" points to one item of a line that holds several (Cooking, Food), else "". If the passage gives the exact total of an amount, use "edits".
 - Money: only for earning or spending in the passage. Level: +1 only for clear, shown progress, never for mere practice. A newly learned skill is added with "changes" on the levels line, with its name and "change":1.
-- Clothes condition: change it only if the passage supports it (rain, mud, a long day, washing, repair).
+- Condition of clothes: each has its own, on its own line; change it only if the passage supports it (rain, mud, a long day, washing, repair).
+- The weekday of a date must be the right one${clock ? `: ${getLifeCalendar(clock.date)}` : ""}.
 - If the date changes, rewrite Today from Schedule, and Weather if needed.
 - Write short values, with the existing labels.`);
+    if(noWeather) out.push("MISSING WEATHER: fill that line with \"edits\" (empty \"old\", no quote), plausible for the place and season.");
     if(gauges) out.push("NEEDS IN %: decay over time and sleep are computed by the app. Use \"changes\" on that line only for a shown effect (eating, washing, resting without sleep, exhaustion): e.g. 40 for a real meal, -15 for a big effort.");
     else if(hero && !simOn()) out.push("NEEDS IN WORDS: update them if hours pass or if the passage shows a meal, sleep or washing; quote the words showing that time or action.");
     if(items) out.push("OBJECTS (clothes, inventory, equipment): one object per line, written Name: state; useful detail. \"moves\" takes a whole object to another title with everything written about it (put on, take off, store, pick up): \"id\" = its line, \"to\" = the line of the destination title; empty \"to\" = lost, given away or destroyed. A new object goes in \"adds\", under its title. Its state changes with \"edits\". A numeric effect changes only if the passage says so.");
@@ -364,7 +369,9 @@ function applyBibleLineEdit(recs, hit, edit, passage, newDay, tracker, item) {
   // Gauges and levels only move through "changes"; the text around them can be edited.
   let numbers = v => ["gauge", "level"].includes(tracker?.type) ? getNumberPieces(tracker.type, v).map(p => p.name + p.num).join("|") : "";
   let numbersBefore = numbers(value), effectsBefore = itemEffectsKey(value);
-  let dayLine = newDay && title === "<Life>" && (known === "Today" || known === "Weather");
+  let unsaid = !value || window.BibleLang.isNone(value) || window.BibleLang.isUnknown(value);
+  // A new day, or a weather never given: the AI makes it up, no quote to ask for.
+  let dayLine = title === "<Life>" && ((newDay && known === "Today") || (known === "Weather" && (newDay || unsaid)));
   if(!dayLine && !isQuoteInPassage(edit.quote, passage)) return "quote";
   // The label itself can never change: accept a piece that repeats it, keep only the value.
   let withoutLabel = t => { let s = splitBibleLine(t); return label && normalizeForMatch(s.label) === normalizeForMatch(label) ? s.value : t; };

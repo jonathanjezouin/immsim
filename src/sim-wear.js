@@ -39,7 +39,7 @@ function normalizeSimThing(d) {
     key: normalizeForMatch(d.key || d.name).slice(0, 60), kind, zones: ids(d.zones, SIM_ZONES.map(z => z[0])), fit: simOneOf(d.fit, ["loose", "fitted", "tight"], "fitted"),
     registers: ids(d.registers, SIM_REGISTERS.map(r => r.id)), warmth: num(d.warmth, 0, 4, 1), comfort: num(d.comfort, -2, 2, 0), hinder: num(d.hinder, 0, 3, 0),
     layer: num(d.layer === "" ? null : d.layer, 0, 3, guessSimLayer(kind, d.key || d.name)), sheer: num(d.sheer === "" ? null : d.sheer, 0, 2, guessSimSheer(kind, d.key || d.name)), seen: simOneOf(d.seen, SIM_SIGHTS.map(s => s[0]), ""), // src/sim-visible.js
-    bulk: num(d.bulk, 0, 3, 0), quality: num(d.quality, 0, 4, 1), brand: simText(d.brand, 30), pockets: typeof d.pockets === "boolean" ? d.pockets : guessSimPockets(kind, d.key || d.name), price: Math.round(simNum(d.price, 0, 1e9, 0) * 100) / 100,
+    bulk: num(d.bulk, 0, 3, 0), quality: num(d.quality, 0, 4, 1), brand: simText(d.brand, 30), pockets: d.noPockets === true ? false : kind === "clothes" && SIM_ALWAYS_POCKETS.test(normalizeForMatch(d.key || d.name)) ? true : typeof d.pockets === "boolean" ? d.pockets : guessSimPockets(kind, d.key || d.name), ...(d.noPockets === true ? {noPockets: true} : {}), price: Math.round(simNum(d.price, 0, 1e9, 0) * 100) / 100,
   };
 }
 function normalizeSimThings(list) { let out = []; for(let d of list.map(normalizeSimThing).reverse()) if(d.key && !out.some(x => x.key === d.key)) out.push(d); return out.slice(0, 150).reverse(); }
@@ -222,7 +222,7 @@ function getSimLooks(sim, data, t) {
   suits = simClamp(suits - excess * 0.3, -1, 1);
   let pairs = [], dressed = worn.filter(w => w.sheet.registers.length);
   dressed.forEach((a, i) => dressed.slice(i + 1).forEach(b => pairs.push(a.sheet.registers.some(r => b.sheet.registers.includes(r)) ? 1 : -1)));
-  let state = lifeLineValue(getSimTab(data, "<Outfit>")?.content || "", "Condition"), condition = Math.min(getSimCondition(state), ...main.filter(isSeen).map(w => getSimCondition(w.detail)));
+  let condition = !main.length ? 0 : Math.min(...main.filter(isSeen).map(w => getSimCondition(w.detail)), 1);
   let good = [], bad = [], body = !minor && getSimBody(sim, t), tight = new Set(main.filter(w => w.sheet.fit === "tight").flatMap(w => w.sheet.zones));
   if(body && !body.plain) for(let z of body.zones) {
     if(hidden.has(z.id) && !tight.has(z.id)) continue;
@@ -232,7 +232,7 @@ function getSimLooks(sim, data, t) {
   let style = main.length ? simClamp(45 + 12 * avg(pairs) + 14 * suits + 6 * (avg(main.map(w => w.sheet.quality)) - 1.5) + 9 * condition + 4 * Math.min(2, good.length) - 5 * Math.min(2, bad.length) + 3 * Math.min(2, extras), 0, 100) : 20;
   let warmth = main.length ? Math.max(...main.map(w => w.sheet.warmth)) : 0, need = 2 - (scene.temp || 0);
   return {
-    reg, worn, minor, suits, excess, style, condition, good, bad, cold: warmth - need <= -2 ? -1 : warmth - need >= 2 && scene.temp > 0 ? 1 : 0,
+    reg, worn, minor, suits, excess, style, condition, spoiled: main.filter(w => isSeen(w) && getSimCondition(w.detail) < 0), good, bad, cold: warmth - need <= -2 ? -1 : warmth - need >= 2 && scene.temp > 0 ? 1 : 0,
     comfort: worn.reduce((n, w) => n + w.sheet.comfort, 0), hinder: Math.min(4, worn.reduce((n, w) => n + w.sheet.hinder, 0)), brand: worn.find(w => w.sheet.brand && w.sheet.quality >= 3 && isSeen(w))?.sheet.brand || "",
     painful: worn.filter(w => w.sheet.comfort < 0).sort((a, b) => a.sheet.comfort - b.sheet.comfort)[0]?.name || "",
   };
@@ -328,6 +328,7 @@ function openSimThing(key) { let ui = getSimUi(); ui.thing = ui.thing === key ? 
 function setSimThing(key, field, value, on) {
   let sim = getLifeSim(), i = sim.things.findIndex(x => x.key === key), old = sim.things[i] || normalizeSimThing({key, kind: "clothes"});
   let next = {...old, [field]: Array.isArray(old[field]) ? (on ? [...old[field], value] : old[field].filter(x => x !== value)) : value};
+  if(field === "pockets") next.noPockets = !value;
   if(field === "kind") { delete next.layer; delete next.sheer; } // guessed again
   if(i >= 0) sim.things[i] = normalizeSimThing(next); else sim.things.push(normalizeSimThing(next));
   requestSaveCurrentStory({debounceMs: 400});
@@ -352,14 +353,24 @@ function renderSimThing(item, sim) {
     ${row(simT("Marque", "Brand"), `<input class="simText" type="text" maxlength="30" value="${escapeHtml(s?.brand || "")}" onchange="setSimThing('${key}','brand',this.value)">`)}${row(simT("Prix neuf", "Price new"), `<input class="simNumber" type="number" min="0" step="any" value="${s?.price || ""}" onchange="setSimThing('${key}','price',this.value)">`)}</div>`;
 }
 
+// What the hero feels in these clothes; below -1, or too hot or cold, the mood goes down (applySimLooks).
+function renderSimComfort(l) {
+  let bad = l.worn.filter(w => w.sheet.comfort < 0), nice = l.worn.filter(w => w.sheet.comfort > 0), names = list => escapeHtml(list.map(w => w.name).join(", "));
+  let temp = l.cold < 0 ? simT("tu as froid : trop peu couvert", "you are cold: not dressed warmly enough") : l.cold ? simT("tu as trop chaud : trop couvert", "you are too hot: dressed too warmly") : simT("bonne", "fine");
+  let word = l.comfort < -1 || l.cold ? simT("Inconfortable", "Uncomfortable") + simT(" : pèse sur ton moral", ": weighs on your mood") : l.comfort < 0 ? simT("Un peu gênant", "Slightly uncomfortable") : l.comfort > 1 ? simT("Agréable", "Pleasant") : simT("Correct", "Fine");
+  let line = (label, value) => value ? `<div class="simLine"><span>${label}</span> ${value}</div>` : "";
+  return `<div class="simLine"><b>${word}</b></div>` + line(simT("Température", "Temperature"), temp) + line(simT("Désagréable", "Unpleasant"), names(bad)) + line(simT("Agréable à porter", "Pleasant to wear"), names(nice));
+}
+
 function renderSimOutfitCard(content) {
   let sim = getLifeSim(), data = getNotebookDataForScope("bible"), l = getSimLooks(sim, data, getSimNow(data)), items = getBibleItems(data), now = getSimNow(data), sights = getSimSights(sim, data, now), hero = getSimTab(data, "<Hero>")?.content || "", html = [renderSimIdentity(getSimIdentity(hero))];
   html.push(renderSimPosition(sim, data, now), renderSimNeeds(sim, getSimHeroValues(hero)), renderSimBody(sim, now, isSimHeroMinor(data), sights));
   let line = (label, value) => value ? `<div class="simLine"><span>${label}</span> ${escapeHtml(value)}</div>` : "";
   html.push(`<section><h4>${simT("Allure", "Looks")}</h4>${l ? line(simT("Ici", "Here"), simT(l.reg.fr, l.reg.en) + ", " + simT("personne ne regarde|quelques regards|en public", "nobody is watching|a few eyes|in public").split("|")[sim.scene.eyes]) + line(simT("Tenue", "Outfit"), getSimSuitWord(l)) + line(simT("Style", "Style"), getSimStyleWord(l.style))
-      + line(simT("Met en valeur", "Flatters"), l.good.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Souligne", "Underlines"), l.bad.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Température", "Temperature"), l.cold < 0 ? simT("trop peu couvert", "not warm enough") : l.cold ? simT("trop couvert", "too warm") : "") + line(simT("Inconfort", "Discomfort"), l.painful)
+      + line(simT("Met en valeur", "Flatters"), l.good.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Souligne", "Underlines"), l.bad.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Moins soigné", "Spoiled by"), l.spoiled.map(w => `${w.name}${w.detail ? ` (${w.detail})` : ""}`).join(", "))
     : `<div class="simNote">${simT("Évaluée dès que le lieu et les fiches des vêtements portés sont connus.", "Judged once the place and the sheets of the clothes worn are known.")}</div>`}</section>`);
-  let state = lifeLineValue(content, "Condition"), unsaid = v => !v || window.BibleLang.isNone(v) || window.BibleLang.isUnknown(v);
+  if(l) html.push(`<section><h4>${simT("Confort", "Comfort")}</h4>${renderSimComfort(l)}</section>`);
+  let away = [];
   for(let [place, title] of [["worn", simT("Porté", "Worn")], ["stored", simT("Rangé", "Stored")]]) {
     let list = items.filter(i => i.place === place);
     if(place === "stored" && list.length) {
@@ -367,11 +378,14 @@ function renderSimOutfitCard(content) {
         let here = list.filter(i => isSamePlace(getSimStoredPlace(i, items), p));
         if(!here.length) continue;
         let known = p && sim.scene?.near, near = known && isSimReachable(here[0], sim.scene.near, items);
-        html.push(`<section><h4>${escapeHtml(p ? p[0].toUpperCase() + p.slice(1) : title)}${known ? ` <span class="simNote">${near ? simT("à portée", "at hand") : simT("ailleurs", "elsewhere")}</span>` : ""}</h4>${here.map(i => renderSimThing({...i, detail: p && isSamePlace(getSimPlace(i.detail), p) ? i.detail.replace(/\s*\([^()]*\)\s*$/, "") : i.detail}, sim)).join("")}</section>`);
+        away.push(`<section><h4>${escapeHtml(p ? p[0].toUpperCase() + p.slice(1) : title)}${known ? ` <span class="simNote">${near ? simT("à portée", "at hand") : simT("ailleurs", "elsewhere")}</span>` : ""}</h4>${here.map(i => renderSimThing({...i, detail: p && isSamePlace(getSimPlace(i.detail), p) ? i.detail.replace(/\s*\([^()]*\)\s*$/, "") : i.detail}, sim)).join("")}</section>`);
       }
+      let count = list.length, near = sim.scene?.near ? list.filter(i => isSimReachable(i, sim.scene.near, items)).length : 0;
+      html.push(`<section><details${getSimUi().away ? " open" : ""} ontoggle="getSimUi().away=this.open"><summary><b class="simBlock">${simT("Ailleurs", "Elsewhere")}</b> <span class="simNote">${count} ${simT(count > 1 ? "objets" : "objet", count > 1 ? "things" : "thing")}${near ? simT(`, dont ${near} à portée`, `, ${near} at hand`) : ""}</span></summary>${away.join("")}</details></section>`);
       continue;
     }
-    if(list.length || place === "worn") html.push(`<section><h4>${title}</h4>${place === "worn" && !unsaid(state) ? line(simT("État général", "Overall condition"), state) : ""}${list.map(i => renderSimThing({...i, sight: sights.find(s => s.type === "item" && s.id === normalizeForMatch(i.name).slice(0, 60))}, sim)).join("") || `<div class="simNote">${simT("Rien.", "Nothing.")}</div>`}</section>`);
+    if(place === "worn") html.push(`<h3>${simT("Sur toi", "On you")}</h3>`);
+    if(list.length || place === "worn") html.push(`<section><h4>${title}</h4>${list.map(i => renderSimThing({...i, sight: sights.find(s => s.type === "item" && s.id === normalizeForMatch(i.name).slice(0, 60))}, sim)).join("") || `<div class="simNote">${simT("Rien.", "Nothing.")}</div>`}</section>`);
     if(place === "worn") html.push(renderSimCarried(sim, data));
   }
   if(!sim.wardrobe) html.push(`<section><h4>${simT("Garde-robe", "Wardrobe")}</h4><div class="simNote">${simT("Cette histoire a commencé sans garde-robe complète. L'IA peut en ajouter une, une seule fois : 15 à 30 pièces et quelques objets, selon ton héros.", "This story began without a full wardrobe. The AI can add one, only once: 15 to 30 pieces and a few objects, to suit your hero.")}</div><div class="simButtons"><button class="btn" onclick="completeSimWardrobe()">${simT("Compléter la garde-robe", "Complete the wardrobe")}</button></div></section>`);

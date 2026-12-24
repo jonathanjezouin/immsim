@@ -241,7 +241,7 @@ function getActiveBibleTitle() {
 // With the French interface, labels/dates/keywords left in English are rewritten
 // in French (see src/bible-lang.js). Unchanged text in English.
 function localizeBibleText(text) {
-  let t = (text ?? "").toString();
+  let t = window.BibleLang.fixWeekdays(text);
   return getUiLanguage() === "fr" ? window.BibleLang.toFrench(t) : t;
 }
 

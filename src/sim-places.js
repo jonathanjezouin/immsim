@@ -59,6 +59,9 @@ function simAdvancePlaces(sim, startMs, minutes, asleepMin) {
     if(p.route && t >= p.route.end) { p.at = p.route.to; p.route = null; }
   }
   for(let w of sim.projects) if(w.place && w.end && !w.applied && t >= w.end) { w.done = w.sessions; applySimWork(sim, w); }
+  // A badly kept home weighs while one is awake there: a little below 45, more and more toward 0.
+  let awake = Math.min(8, (minutes - asleepMin) / 60);
+  if(here?.home && here.upkeep < 45 && awake > 0) simFeelMood(sim, t, -awake * (0.1 + 0.4 * (45 - here.upkeep) / 45), simT("mal entretenu : ", "badly kept: ") + here.name);
   if(here && asleepMin >= 180) {
     let good = getSimComfort(here) - 2;
     if(good) simFeelMood(sim, t, good * (good > 0 ? 1.3 * simHabit(sim, "home:" + here.id, t) : 1.6), good > 0 ? simT("bien dormi : ", "slept well: ") + here.name : simT("mal dormi : ", "slept badly: ") + here.name);
@@ -229,8 +232,9 @@ function renderSimPlacesCard(content) {
   for(let p of sim.places) {
     let k = SIM_PLACE_KINDS[p.kind], works = sim.projects.filter(w => w.place === p.id && !w.applied), open = ui.place === p.id;
     html.push(`<section><h4>${k[2]} ${escapeHtml(p.name)}${p.home ? ` <span class="simTag">${simT("chez toi", "your home")}</span>` : ""}${p.id === sim.at ? ` <span class="simTag">${simT("tu y es", "you are here")}</span>` : ""}<button class="simEye" title="${simT("Modifier", "Edit")}" aria-expanded="${open}" onclick="openSimPlace('${p.id}')">✏️</button></h4>`);
-    html.push(`<div class="simLine"><span>${simT("État", "Condition")}</span> ${escapeHtml(getSimUpkeepWord(p))} ${renderSimBar(p.upkeep, 25, 45)}</div>`);
-    if(p.kind !== "animal") html.push(Object.entries(SIM_PLACE_SIDES).map(([key, label]) => `<div class="simLine"><span>${simT(...label)}</span> ${escapeHtml(simT(...SIM_PLACE_LEVELS[key === "comfort" ? getSimComfort(p) : p[key]]))}${key === "comfort" && getSimComfort(p) < p.comfort ? ` <i>${simT("(le manque d'entretien le gâche)", "(poor upkeep spoils it)")}</i>` : ""}</div>`).join(""));
+    html.push(`<div class="simLine"><span>${p.kind === "animal" ? simT("État", "Condition") : simT("Entretien", "Upkeep")}</span> ${escapeHtml(getSimUpkeepWord(p))} ${renderSimBar(p.upkeep, 25, 45)}</div>`);
+    if(p.kind !== "animal") html.push(Object.entries(SIM_PLACE_SIDES).map(([key, label]) => `<div class="simLine"><span>${simT(...label)}</span> ${escapeHtml(simT(...SIM_PLACE_LEVELS[key === "comfort" ? getSimComfort(p) : p[key]]))}${key === "comfort" && getSimComfort(p) < p.comfort ? ` <i>(${simT(...SIM_PLACE_LEVELS[p.comfort])}, −${p.comfort - getSimComfort(p)} ${simT("à cause de l'entretien", "because of upkeep")})</i>` : ""}</div>`).join(""));
+    if(p.kind !== "animal" && p.upkeep < 45) html.push(`<div class="simNote">${p.home ? simT("Mal entretenu, ce lieu pèse sur ton moral quand tu y es. ", "Badly kept, this place weighs on your mood while you are there. ") : ""}${simT("Pour y remédier : fais le ménage ou une réparation dans l'histoire, ou choisis « Améliorer », effet « Remettre en état ».", "To fix it: clean or repair in the story, or choose \"Improve\", effect \"Repair and restore\".")}</div>`);
     if(p.gear.length) html.push(`<div class="simLine"><span>${simT("Équipement", "Equipment")}</span> ${p.gear.map(g => escapeHtml(g.name) + (g.skill ? ` <i>(${escapeHtml(g.skill)})</i>` : "")).join(", ")}</div>`);
     if(p.route) {
       let part = simClamp((t - p.route.start) / Math.max(1, p.route.end - p.route.start) * 100, 0, 100);

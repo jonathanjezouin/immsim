@@ -15,6 +15,8 @@ const BIBLE_BASE_TRACKERS = {
   "<Plot>": {"Done": "list", "Open": "list"},
   "<Life>": {"Weather": "text", "Schedule": "text", "Today": "list", "Duties": "list", "Money": "amount"},
 };
+// No longer followed: each garment has its own state (v2.22.0). Still known, to read older pages.
+function isRetiredTracker(t) { return !!t.base && t.page === "<Outfit>" && t.name === "Condition"; }
 const BIBLE_TRACKER_TYPES = ["text", "list", "item", "gauge", "level", "amount"];
 const BIBLE_LABEL_ALIASES = {"Wearing": "Wearing now", "Places": "Place"};
 
@@ -29,7 +31,7 @@ function normalizeBibleTrackers(raw) {
   let out = [];
   for(let [page, fields] of Object.entries(BIBLE_BASE_TRACKERS)) for(let [name, type] of Object.entries(fields)) {
     let old = saved.find(t => t.base && t.page === page && t.name === name);
-    out.push({base: true, page, name, type, on: old ? old.on !== false : true, rule: rule(old), bonus: type === "item" && !!old?.bonus});
+    out.push({base: true, page, name, type, on: isRetiredTracker({base: true, page, name}) ? false : old ? old.on !== false : true, rule: rule(old), bonus: type === "item" && !!old?.bonus});
   }
   for(let t of saved) {
     let name = cleanTrackerName(t.name);
@@ -240,7 +242,7 @@ function bibleSectionFormat(section) {
 }
 
 function getPausedTrackersText(titles) {
-  return getBibleTrackers().filter(t => !t.on && titles.includes(t.page)).map(t => `${getTrackerLabel(t)} (${getBiblePageLabel(t.page)})`).join(", ");
+  return getBibleTrackers().filter(t => !t.on && !isRetiredTracker(t) && titles.includes(t.page)).map(t => `${getTrackerLabel(t)} (${getBiblePageLabel(t.page)})`).join(", ");
 }
 
 // ── Lines of the story's own trackers ──
@@ -332,7 +334,7 @@ function removeBibleTracker(tracker) {
 function buildTrackersInstruction(request) {
   let fr = getUiLanguage() === "fr";
   let pages = Object.keys(BIBLE_BASE_TRACKERS).map(p => p.slice(1, -1)).join(", ");
-  let current = getBibleTrackers().map(t => `- ${getTrackerLabel(t)} (${t.page.slice(1, -1)}, ${t.type}${t.on ? "" : fr ? ", en pause" : ", paused"})`).join("\n");
+  let current = getBibleTrackers().filter(t => !isRetiredTracker(t)).map(t => `- ${getTrackerLabel(t)} (${t.page.slice(1, -1)}, ${t.type}${t.on ? "" : fr ? ", en pause" : ", paused"})`).join("\n");
   let overview = (storyOverviewEl?.value || "").trim().slice(0, 1200);
   let story = (storySoFarEl?.value || "").trim().slice(-3000);
   let refused = getTrackerSuggestions().refused.join(", ");
@@ -556,7 +558,7 @@ function renderTrackersModal(status) {
   for(let page of Object.keys(BIBLE_BASE_TRACKERS)) {
     html.push(`<div class="modalSection" style="text-align:left;font-size:88%;"><div class="modalSectionTitle">${escapeHtml(getBiblePageLabel(page))}</div>`);
     list.forEach((t, i) => {
-      if(t.page !== page) return;
+      if(t.page !== page || isRetiredTracker(t)) return;
       html.push(`<details class="trackerRow"><summary>
           <input type="checkbox" aria-label="${escapeHtml(uiT("track.follow", {name: getTrackerLabel(t)}))}" onclick="event.stopPropagation()" onchange="setTracker(${i},'on',this.checked)"${t.on ? " checked" : ""}>
           <span style="flex:1;${t.on ? "" : "opacity:0.55;"}">${escapeHtml(getTrackerLabel(t))}</span><span style="opacity:0.65;">${uiT(t.on ? "track.type." + t.type : "track.isPaused")}</span></summary>

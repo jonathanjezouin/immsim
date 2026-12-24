@@ -179,7 +179,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.21.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.22.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -1568,7 +1568,7 @@ else ai({preload:true});
   .simNote { color: var(--text-dim); font-size: 0.85em; margin: 0.2rem 0; }
   .simNote.isWarning { color: var(--danger); }
   .simGauge { margin: 0.6rem 0 0.2rem; }
-  .simGauge > div:first-child { display: grid; grid-template-columns: 5rem 5rem minmax(0, 1fr); align-items: center; gap: 0.6rem; }
+  .simGauge > div:first-child { display: grid; grid-template-columns: minmax(5rem, max-content) 5rem minmax(0, 1fr); align-items: center; gap: 0.6rem; }
   #simCardsEl .simWide { width: 100%; margin: 0.25rem 0; }
   #simCardsEl .simSmall { font-size: 0.75rem; padding: 0.15rem 0.3rem; margin-left: auto; width: auto; font-weight: normal; }
   .simChips, .simButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
@@ -1578,6 +1578,9 @@ else ai({preload:true});
   .simChip.isOpen, .simHudBtn.isOpen, .simButtons .isOn { border-color: var(--accent); }
   .simDetail { border-left: 3px solid var(--accent); padding: 0.2rem 0.6rem; margin: 0.4rem 0; }
   .simDetail blockquote { margin: 0.25rem 0; font-style: italic; opacity: 0.85; }
+  #simCardsEl h3:not(:first-child) { border-top: 2px solid var(--border); margin-top: 1rem; padding-top: 0.8rem; }
+  #simCardsEl h3 + section { border-top: none; margin-top: 0.3rem; padding-top: 0.2rem; }
+  .simBlock { font-size: 1.15rem; }
   .simTag { font-weight: normal; font-size: 0.8em; border: 1px solid var(--border); border-radius: 1rem; padding: 0 0.5rem; }
   .simEye { background: none; border: none; cursor: pointer; font-size: 1rem; padding: 0.2rem 0.4rem; color: inherit; opacity: 0.6; }
   .simEye.isOn { opacity: 1; }

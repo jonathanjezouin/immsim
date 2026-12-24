@@ -206,7 +206,7 @@ test("wardrobe: worn, carried and stored pieces with their sheets; a cut answer 
     { time: { minutes: 5 }, sim: { scene: { register: "casual", eyes: 1 }, near: [], reached: [] } }] });
   await app.turn("Maya arrive au bureau.");
   const page = app.page("<Outfit>"), sim = app.getLifeSim();
-  assert.match(page, /^Tenue portée :\n {2}Jean droit bleu : usé\n {2}État : défraîchi\n {2}Inventaire :\n {4}Téléphone : rayé\n {2}Rangé :\n {4}Bague Force : propre \(coffret salon\)\n {4}Haut 0 : propre \(placard de la chambre\)/);
+  assert.match(page, /^Tenue portée :\n {2}Jean droit bleu : usé\n {2}Inventaire :\n {4}Téléphone : rayé\n {2}Rangé :\n {4}Bague Force : propre \(coffret salon\)\n {4}Haut 0 : propre \(placard de la chambre\)/);
   assert.equal(app.getBibleItems().length, 31, "30 pieces, the phone");
   assert.deepEqual({ ...app.getSimThing(sim, "jean droit bleu"), registers: 0, zones: 0 }, { key: "jean droit bleu", kind: "clothes", zones: 0, fit: "fitted", registers: 0, warmth: 2, comfort: 1, hinder: 0, layer: 1, sheer: 0, seen: "", bulk: 0, quality: 2, brand: "", pockets: true, price: 45 });
   assert.equal(J(app.getSimPlaces(app.data())), J(["coffret salon", "placard de la chambre"]));

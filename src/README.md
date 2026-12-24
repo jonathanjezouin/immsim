@@ -51,6 +51,21 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.22.0 — Clothes, places, nothing "unknown"
+
+- **Clothes**: no state for the whole outfit any more. The old Condition line is still understood
+  (`isRetiredTracker`) and removed by `tidySimPages()`; each garment has its own state, and Looks names the
+  spoiled ones. Comfort (`renderSimComfort`, felt, acts on mood) is shown apart from Looks (seen) and from
+  Freedom of movement (what the body can do).
+- **On the hero**: pocket, else bag, else in hand (`fallback`), else beside them (`near`: heavy, or no sheet yet).
+  Jeans and trousers always have pockets, unless the player unticks them (`noPockets`). Stored things are folded
+  under "Elsewhere".
+- **Marks**: zones written in French by the AI, older ones translated (`simZoneText`).
+- **Places**: upkeep is a line like the others; below 45 a home weighs on the mood while the hero is awake there.
+- **Unknown**: read a line to be shown with `lifeKnownValue()`. A missing weather is asked at each reading, without
+  a quote. Weekdays follow the date (`BibleLang.fixWeekdays`), and the AI gets the coming days (`getLifeCalendar`).
+- One ticked trait is enough to gain a hidden trait.
+
 ## v2.21.0 — Losing and gaining traits
 
 - **Fighting a trait** (`simStruggleStep`): any catalogue trait can be fought. Overcome, it is simply gone

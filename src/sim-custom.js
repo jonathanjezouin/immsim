@@ -258,7 +258,7 @@ function drawSimGain() {
   let sim = getLifeSim(), picks = [...(window.simGainPicks || [])].filter(id => simTrait(id) && !getSimGainBlock(sim, id));
   if(isBibleBusy()) return alert(uiT("bible.busy"));
   if(!sim.started) return;
-  if(picks.length < 2) return showStoryDriveNotice(simT("Coche au moins deux traits : avec un seul, il n'y aurait pas de surprise.", "Tick at least two traits: with only one there would be no surprise."));
+  if(!picks.length) return showStoryDriveNotice(simT("Coche au moins un trait.", "Tick at least one trait."));
   let id = simDrawTrait(sim.hero.traits.map(t => t.id), Object.keys(getSimFamilies()), picks);
   if(!id) return showStoryDriveNotice(simT("Aucun des traits cochés ne convient à ce héros. Choisis-en d'autres.", "None of the ticked traits suits this hero. Tick others."));
   sim.hero.traits.push({id, state: "hidden", clues: [], hand: true});
@@ -275,7 +275,7 @@ function renderSimGain(sim) {
     return `<label${block ? ` style="opacity:0.45"` : ""} title="${escapeHtml(block ? simT("Impossible : ", "Not possible: ") + block : simT(t.defFr, t.defEn))}"><input type="checkbox"${block ? " disabled" : picks.has(t.id) ? " checked" : ""} onchange="tickSimGain('${t.id}',this.checked)"> ${name}</label>`;
   };
   return `<details${getSimUi().gain ? " open" : ""} ontoggle="getSimUi().gain=this.open"><summary>${simT("🎲 Gagner un trait caché", "🎲 Gain a hidden trait")}</summary>
-    <div class="simNote">${simT("Coche les traits possibles : l'un d'eux est tiré au sort et reste caché. Ceux en gris sont déjà là ou s'opposent à un trait actuel.", "Tick the possible traits: one is drawn at random and stays hidden. Those in grey are already there or oppose a current trait.")}</div>
+    <div class="simNote">${simT("Coche un ou plusieurs traits : l'un d'eux est tiré au sort et reste caché. Un seul coché : c'est lui. Ceux en gris sont déjà là ou s'opposent à un trait actuel.", "Tick one or more traits: one is drawn at random and stays hidden. Only one ticked: that is the one. Those in grey are already there or oppose a current trait.")}</div>
     ${Object.entries(getSimFamilies()).map(([f, n]) => { let list = getSimTraits().filter(t => t.family === f); return list.length ? `<b>${escapeHtml(simT(...n))}</b><div class="simPool">${list.map(box).join("")}</div>` : ""; }).join("")}
     <div class="simButtons"><button class="btn" onclick="drawSimGain()">${simT("🎲 Tirer au sort", "🎲 Draw")}</button></div></details>`;
 }

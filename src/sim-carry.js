@@ -14,6 +14,12 @@ const SIM_POCKETED = /\b(jeans?|pantalons?|shorts?|bermudas?|jogging|manteaux?|v
 const SIM_POCKET_MAX = 4;
 
 function guessSimPockets(kind, name) { return kind === "clothes" && SIM_POCKETED.test(normalizeForMatch(name)); }
+// Jeans and trousers have pockets whatever the AI says, unless the player unticks them (noPockets).
+const SIM_ALWAYS_POCKETS = /\b(jeans?|pantalons?|trousers)\b/;
+function hasSimPockets(sim, item) {
+  let s = getSimThing(sim, item.name);
+  return s ? s.pockets : guessSimPockets("clothes", item.name);
+}
 function simPlaceWords(text) { return normalizeForMatch(text).split(" ").filter(w => w.length > 2 && !["des", "les", "une", "the", "poche", "poches", "pocket", "pockets"].includes(w)); }
 
 // The object of the list that a place speaks of ("sac à dos" -> "Sac à dos noir"), or null.
@@ -35,10 +41,10 @@ function isSimHeld(name, holding) {
   return !!n && h.trim() !== "" && (h.includes(` ${n} `) || (!!main && h.includes(` ${main} `)));
 }
 
-// [{...item, where: "hand" | "pocket" | "bag" | "body" | "loose", inside: name of the holder or place}]
+// [{...item, where: "hand" | "pocket" | "bag" | "body" | "near", inside: name of the holder or place}]
 function getSimCarried(sim, data) {
   let items = getBibleItems(data), worn = items.filter(i => i.place === "worn"), carried = items.filter(i => i.place === "carried");
-  let pockets = worn.filter(i => getSimThing(sim, i.name) ? getSimThing(sim, i.name).pockets : guessSimPockets("clothes", i.name)).map(i => ({name: i.name, n: 0}));
+  let pockets = worn.filter(i => hasSimPockets(sim, i)).map(i => ({name: i.name, n: 0}));
   let bags = [...worn, ...carried].filter(i => isSimBag(sim, i)), scene = sim.scene, hands = 0;
   let out = carried.map(item => ({...item, sheet: getSimThing(sim, item.name), written: getSimPlace(item.detail), where: "", inside: ""}));
   let put = (i, where, inside = "") => { i.where = where; i.inside = inside; return true; };
@@ -56,7 +62,10 @@ function getSimCarried(sim, data) {
   })());
   for(let i of rest) {
     if(isSimBag(sim, i)) put(i, "body", simT("à l'épaule ou à la main", "on the shoulder or in hand"));
-    else if(!i.sheet || !(pocket(i, pockets.find(x => x.n < SIM_POCKET_MAX)) || bag(i, bagsFor(i).find(b => b.place === "worn") || bagsFor(i)[0]))) put(i, "loose");
+    // Pocket, else bag, else in hand. Too heavy, still without a sheet, or both hands full: beside them.
+    else if(i.sheet && (pocket(i, pockets.find(x => x.n < SIM_POCKET_MAX)) || bag(i, bagsFor(i).find(b => b.place === "worn") || bagsFor(i)[0]))) continue;
+    else if(i.sheet && i.sheet.bulk < 3 && hands < 2) { put(i, "hand"); i.fallback = true; hands++; }
+    else put(i, "near");
   }
   return out;
 }
@@ -65,7 +74,7 @@ function getSimCarryWord(i) {
   if(i.where === "hand") return simT("en main", "in hand");
   if(i.where === "pocket") return simT("poche : ", "pocket: ") + i.inside;
   if(i.where === "bag") return simT("dans : ", "inside: ") + i.inside;
-  return i.where === "body" ? i.inside : simT("sur soi", "on them");
+  return i.where === "body" ? i.inside : simT("à côté de soi", "beside them");
 }
 
 // Where a stored object really is: the content of a bag is where the bag is.
@@ -115,7 +124,7 @@ function moveSimBagContents(sim, data, before) {
   for(let [bagName, names] of Object.entries(before || {})) {
     let bag = find(bagName);
     if(bag?.place !== "stored") continue;
-    let inHand = getSimCarried(sim, data).filter(i => i.where === "hand").map(i => i.name);
+    let inHand = getSimCarried(sim, data).filter(i => i.where === "hand" && !i.fallback).map(i => i.name); // really held, not "in hand for want of a bag"
     for(let name of names) if(items.some(i => i.name === name && i.place === "carried") && !inHand.includes(name)) placeSimItem(data, name, "Stored", bag.name);
   }
   items = getBibleItems(data);
@@ -166,7 +175,7 @@ function moveSimCarried(key, value) {
 }
 function renderSimCarryChoice(item, key, sim, data) {
   let worn = getBibleItems(data).filter(i => i.place === "worn"), bags = getBibleItems(data).filter(i => i.place !== "stored" && i.name !== item.name && isSimBag(sim, i));
-  let list = [["hand", simT("en main", "in hand")], ...worn.filter(i => getSimThing(sim, i.name) ? getSimThing(sim, i.name).pockets : guessSimPockets("clothes", i.name)).map(i => ["pocket:" + i.name, simT("poche : ", "pocket: ") + i.name]), ...bags.map(b => ["bag:" + b.name, simT("dans : ", "inside: ") + b.name])];
+  let list = [["hand", simT("en main", "in hand")], ...worn.filter(i => hasSimPockets(sim, i)).map(i => ["pocket:" + i.name, simT("poche : ", "pocket: ") + i.name]), ...bags.map(b => ["bag:" + b.name, simT("dans : ", "inside: ") + b.name])];
   if((item.sheet?.bulk || 0) > 0) list = list.filter(([v]) => !v.startsWith("pocket"));
   if((item.sheet?.bulk || 0) > 2) list = list.filter(([v]) => !v.startsWith("bag"));
   let now = item.where === "hand" ? "hand" : ["pocket", "bag"].includes(item.where) ? item.where + ":" + item.inside : "";
@@ -175,11 +184,12 @@ function renderSimCarryChoice(item, key, sim, data) {
 
 function renderSimCarried(sim, data) {
   let list = getSimCarried(sim, data), items = getBibleItems(data), html = [], s = sim.scene;
-  let group = (title, own, empty) => { if(own.length || empty) html.push(`<section><h4>${escapeHtml(title)}</h4>${own.map(i => renderSimThing(i.written && ["hand", "pocket", "bag"].includes(i.where) ? {...i, detail: i.detail.replace(/\s*\([^()]*\)\s*$/, "")} : i, sim)).join("") || `<div class="simNote">${escapeHtml(empty)}</div>`}</section>`); };
+  let group = (title, own, empty) => { if(own.length || empty) html.push(`<section><h4>${escapeHtml(title)}</h4>${own.map(i => renderSimThing(i.written && ["hand", "pocket", "bag", "body"].includes(i.where) ? {...i, detail: i.detail.replace(/\s*\([^()]*\)\s*$/, "")} : i, sim)).join("") || `<div class="simNote">${escapeHtml(empty)}</div>`}</section>`); };
   let held = list.filter(i => i.where === "hand");
   group(simT("En main", "In hand"), held, !s ? "" : s.hands ? s.holding || simT("Mains prises.", "Hands busy.") : simT("Mains libres.", "Hands free."));
   for(let p of [...new Set(list.filter(i => i.where === "pocket").map(i => i.inside))]) group(simT("Poche", "Pocket") + " · " + p, list.filter(i => i.where === "pocket" && i.inside === p));
   for(let b of items.filter(i => i.place !== "stored" && isSimBag(sim, i))) group(b.name, list.filter(i => i.where === "bag" && i.inside === b.name), simT("Vide.", "Empty."));
-  group(simT("Sur soi", "On you"), list.filter(i => ["body", "loose"].includes(i.where)));
+  for(let p of [...new Set(list.filter(i => i.where === "body").map(i => i.inside))]) group(p[0].toUpperCase() + p.slice(1), list.filter(i => i.where === "body" && i.inside === p));
+  group(simT("À côté de toi", "Beside you"), list.filter(i => i.where === "near"));
   return html.join("");
 }

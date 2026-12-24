@@ -153,10 +153,21 @@ function isSimRemovedPerson(name) {
   return !!a.trim() && getLifeSim().removed.some(p => { let b = ` ${simNpcKey(p.name)} `; return !!b.trim() && (a.includes(b) || b.includes(a)); });
 }
 
+// Older pages: the state of the whole outfit goes (each garment has its own), a wrong weekday is corrected.
+function tidySimPages(data) {
+  let outfit = getSimTab(data, "<Outfit>"), life = getSimTab(data, "<Life>");
+  if(outfit?.content) {
+    let lines = outfit.content.split("\n");
+    outfit.content = lines.filter((l, i) => { let o = l.trim() && getLineTracker("<Outfit>", lines, i); return !(o && !o.item && o.tracker && isRetiredTracker(o.tracker)); }).join("\n");
+  }
+  if(life?.content) life.content = window.BibleLang.fixWeekdays(life.content);
+}
+
 // Pages and sheets agree: draws the hero and the new people, writes the Traits and Needs lines.
 // hints: person key -> what the scene showed of them. Returns what to tell the player.
 function syncSimPages(data, hints) {
   if(!simOn()) return [];
+  tidySimPages(data);
   let sim = getLifeSim(), now = getSimNow(data);
   let hero = getSimTab(data, "<Hero>"), cast = getSimTab(data, "<Cast>");
   let lost = [], note = (entries, ids, who, gender) => { for(let [out, by] of adoptSimTraits(entries, ids)) lost.push(simT(`${who}${simTraitName(out, gender)} : retiré, incompatible avec ${simTraitName(by, gender)}.`, `${who}${simTraitName(out, gender)}: removed, incompatible with ${simTraitName(by, gender)}.`)); };

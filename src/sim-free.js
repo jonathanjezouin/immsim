@@ -117,5 +117,5 @@ function renderSimPosition(sim, data, t) {
   if(!sim.scene) return `<section>${title}<div class="simNote">${simT("Connue après le prochain passage de l'histoire.", "Known after the next passage of the story.")}</div></section>`;
   let f = getSimFree(sim, data, t), s = f.scene, bound = simWord(SIM_BONDS_NOW, s.bound);
   return `<section>${title}<label class="simField"><span>${simT("Le corps est", "The body is")}</span><span><select onchange="setSimPosture(this.value)">${simOptions(SIM_POSTURES.map(p => [p[0], simT(p[1], p[2])]), s.posture)}</select></span></label>
-    ${bound ? `<div class="simLine isLate">${escapeHtml(bound)}</div>` : ""}${renderSimGauge(simT("Disponible", "Available"), f.body.v, getSimBodyFreeWord(f), getSimWhyFree(f.body.why), 25, 50)}</section>`;
+    ${bound ? `<div class="simLine isLate">${escapeHtml(bound)}</div>` : ""}${renderSimGauge(simT("Liberté de mouvement", "Freedom of movement"), f.body.v, getSimBodyFreeWord(f), getSimWhyFree(f.body.why), 25, 50)}</section>`;
 }

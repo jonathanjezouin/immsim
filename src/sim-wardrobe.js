@@ -141,8 +141,7 @@ function writeSimWardrobe(data, rows, add) {
   for(let r of fresh) (worn(r) ? on : carried(r) && inventory && !add ? pocket : stored).push(r);
   let place = r => worn(r) || carried(r) || is(r, /^(worn|wearing|porte|portee)$/) ? "" : r.where;
   if(!add) {
-    let state = Math.min(0, ...on.map(r => getSimCondition(r.state)));
-    outfit.content = [simT("Tenue portée :", "Wearing now:") + (on.length ? "" : simT(" aucun", " none")), ...on.map(r => "  " + line(r)), "  " + simT("État : ", "Condition: ") + (state ? simT("défraîchi", "worn") : simT("propre", "clean")),
+    outfit.content = [simT("Tenue portée :", "Wearing now:") + (on.length ? "" : simT(" aucun", " none")), ...on.map(r => "  " + line(r)),
       ...(inventory || kept.length ? ["  " + simT("Inventaire :", "Inventory:") + (carriedLines().length ? "" : simT(" aucun", " none")), ...carriedLines().map(l => "    " + l)] : []),
       "  " + simT("Rangé :", "Stored:") + (stored.length ? "" : simT(" aucun", " none")), ...stored.map(r => "    " + line(r, place(r)))].join("\n");
   } else outfit.content = addSimItemLines(outfit.content, "<Outfit>", "Stored", stored.map(r => line(r, place(r))));

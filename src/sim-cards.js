@@ -475,16 +475,16 @@ function renderSimLifeCard(content) {
   let sim = getLifeSim(), clock = parseLifeClock(content), html = [];
   if(!clock) return `<div class="simNote">${simT("L'horloge se crée toute seule après le premier texte.", "The clock is created by itself after the first text.")}</div>` + renderSimLines(content.split("\n"), []);
   html.push(`<h3>${escapeHtml(window.BibleLang.formatDate(clock.date, getUiLanguage() === "fr"))}</h3>`);
-  let weather = lifeLineValue(content, "Weather");
+  let weather = lifeKnownValue(content, "Weather");
   if(weather) html.push(`<div class="simNote">${lifeWeatherEmoji(weather)} ${escapeHtml(weather)}</div>`);
   if(sim.started) {
     let c = getSimContext(getNotebookDataForScope("bible"));
     let why = [c.overdue && simT(`${c.overdue} tâche(s) en retard`, `${c.overdue} overdue duty(ies)`), c.debt && simT("des dettes", "debts"), c.neglected && simT("un suivi négligé", "something neglected"), c.kept && simT("un quotidien bien tenu", "a well-kept daily life")].filter(Boolean);
     html.push(`<section><h4>${getSimBalanceWord(sim.balance)}</h4>${why.length ? `<div class="simNote">${why.join(" · ")}</div>` : ""}</section>`);
   }
-  let list = label => (lifeLineValue(content, label) || "").split(";").map(s => s.trim()).filter(s => s && !window.BibleLang.isNone(s));
+  let list = label => lifeKnownValue(content, label).split(";").map(s => s.trim()).filter(s => s && !window.BibleLang.isNone(s));
   let today = list("Today"), duties = list("Duties"), minutes = clock.date.getHours() * 60 + clock.date.getMinutes();
-  if(today.length) html.push(`<section><h4>${simT("Aujourd'hui", "Today")}</h4>${today.map(s => { let m = s.match(/(\d{1,2}):(\d{2})/); return `<div class="simLine isItem${m && m[1] * 60 + +m[2] < minutes ? " isPast" : ""}">${escapeHtml(s)}</div>`; }).join("")}</section>`);
+  if(today.length || isBibleTracked("<Life>", "Today")) html.push(`<section><h4>${simT("Aujourd'hui", "Today")}</h4>${today.length ? "" : `<div class="simNote">${simT("Rien de prévu.", "Nothing planned.")}</div>`}${today.map(s => { let m = s.match(/(\d{1,2}):(\d{2})/); return `<div class="simLine isItem${m && m[1] * 60 + +m[2] < minutes ? " isPast" : ""}">${escapeHtml(s)}</div>`; }).join("")}</section>`);
   if(duties.length) html.push(`<section><h4>${simT("Tâches", "Duties")}</h4>${duties.map(s => `<div class="simLine isItem${/\((?:en retard|overdue)\)/i.test(s) ? " isLate" : ""}">${escapeHtml(s)}</div>`).join("")}</section>`);
   let rest = renderSimLines(content.split("\n"), ["Clock", "Weather", "Today", "Duties"]);
   if(rest) html.push(`<section>${rest}</section>`);
