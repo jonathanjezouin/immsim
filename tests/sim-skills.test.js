@@ -106,7 +106,7 @@ test("months in one passage; a new level is felt and serves the aspiration", asy
   s.hours = s.best = 655;
   app.applySimPractice(sim, [{ skill: s.id, minutes: 240, how: "taught", quote: "x" }], { minutes: 240, asleep: 0 }, s.last + DAY);
   assert.ok(sim.aims[0].progress > 0);
-  assert.ok(sim.causes.some(c => c.w === "Violon"));
+  assert.ok(sim.effects.some(c => c.w === "Violon"));
 });
 
 test("dice: the judge names the skill, the app counts; paused, nothing is followed", async () => {

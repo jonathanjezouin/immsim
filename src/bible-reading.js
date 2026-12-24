@@ -617,7 +617,7 @@ function shiftLastBibleReading(minutes, sleeping) {
     // The same time passes in the remembered state.
     let now = simSnapshot(sim), start = parseLifeClock(life).date.getTime();
     simRestore(sim, last.sim);
-    simAdvance(sim, start, sleeping ? 0 : minutes, sleeping ? minutes : 0, getSimHeroValues(last.pages["<Hero>"]?.before), {});
+    simAdvance(sim, start, sleeping ? 0 : minutes, sleeping ? minutes : 0, getSimHeroValues(last.pages["<Hero>"]?.before));
     last.sim = simSnapshot(sim);
     simRestore(sim, now);
   }

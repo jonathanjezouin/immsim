@@ -55,7 +55,7 @@ function simNpcNeedAfter(npc, need, v, from, to, fact, awake) {
   let hour = 3600000, step = Math.max(0.5, (to - from) / hour / 600), limit = need.low + 5 + 15 * simSeed(simNpcKey(npc.name) + need.id);
   for(let t = from; t < to - 1000;) {
     let h = Math.min(step, (to - t) / hour), asleep = !awake && isSimNpcAsleep(npc, t);
-    v = simClamp(v + simNeedRate(need, asleep, 50) * h, 0, 100);
+    v = simClamp(v + simNeedRate(need, asleep) * h, 0, 100);
     t += h * hour;
     if(need.refill === "sleep" || asleep || awake || v > limit || (fact && t - fact < SIM_NPC_FACT_H * hour)) continue;
     v = need.refill === "dose" ? Math.min(100, v + Math.ceil((limit + 1 - v) / need.dose) * need.dose) : 90;

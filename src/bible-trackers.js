@@ -330,7 +330,8 @@ function removeBibleTracker(tracker) {
 }
 
 // ── Plain words or the story -> changes to the list ──
-// request = the player's sentence (applied), or "" to ask for proposals (the player decides).
+// request = the player's sentence, or "" to ask for ideas. Both only make proposals: the player decides.
+// "needs" and "moods" go to the simulation (src/sim-mood.js) instead of the list.
 function buildTrackersInstruction(request) {
   let fr = getUiLanguage() === "fr";
   let pages = Object.keys(BIBLE_BASE_TRACKERS).map(p => p.slice(1, -1)).join(", ");
@@ -338,7 +339,8 @@ function buildTrackersInstruction(request) {
   let overview = (storyOverviewEl?.value || "").trim().slice(0, 1200);
   let story = (storySoFarEl?.value || "").trim().slice(-3000);
   let refused = getTrackerSuggestions().refused.join(", ");
-  let shape = `{"add":[{"name":"…","page":"Life","type":"list","start":"","per_day":0,"rule":"…","why":"…"}],"pause":[{"name":"…","why":"…"}],"resume":[{"name":"…"}],"rules":[{"name":"…","rule":"…","bonus":false,"why":"…"}]}`;
+  let shape = `{"add":[{"name":"…","page":"Life","type":"list","start":"","per_day":0,"rule":"…","why":"…"}],"pause":[{"name":"…","why":"…"}],"resume":[{"name":"…"}],"rules":[{"name":"…","rule":"…","bonus":false,"why":"…"}],"needs":[{"name":"…","trait":"","hours":16,"refill":"dose","act":"…","malus":5,"why":"…"}],"moods":[{"name":"…","act":"…","points":3,"hours":3,"why":"…"}]}`;
+  let sim = getLifeSim(), felt = [...sim.needs.map(n => n.name), ...sim.rules.map(r => r.name)].map(x => literal(x)).join(" ; ");
   return fr ? `Tu règles la liste de ce que suit une histoire interactive. ${request ? "Fais exactement ce que demande le joueur, rien de plus." : `Propose au joueur ce qui servirait vraiment CETTE histoire : 2 à 5 propositions au total, selon son genre et sa situation. Une vie quotidienne détaillée peut suivre ménage, courses et compétences courantes ; un médiéval fantastique, niveaux, équipement et mana ; une enquête, les indices. Ne propose rien que la liste couvre déjà.`}
 
 ${request ? `DEMANDE DU JOUEUR : """${request}"""` : `DÉBUT OU SUITE RÉCENTE DE L'HISTOIRE : """${story || "(pas encore commencée)"}"""${refused ? `\nDÉJÀ REFUSÉ PAR LE JOUEUR (ne repropose pas) : ${refused}` : ""}`}
@@ -359,6 +361,9 @@ RÈGLES :
 - "start" : valeur de départ si la demande ou l'histoire la donne (Cuisine 2 ; Épée 1), sinon "".
 - "per_day" : seulement pour une gauge qui change d'elle-même, points par jour (propreté du logement : -10 ; mana qui remonte : 100). Sinon 0.
 - "rule" : une phrase courte qui dit ce qui le fait changer, ou "". "why" : l'intérêt pour cette histoire, 12 mots au plus.
+- Ce qui agit sur le MORAL du héros ne va pas dans "add" :
+  - "needs" : un manque qui revient (énergie, faim, nicotine, sang, solitude). "trait" : le mot de caractère qui va avec s'il est donné (« fumeuse »), sinon "". "hours" : heures pour passer de comblé à vide (6 une dépendance, 16 la faim, 24 l'énergie, 72 un contact). "refill" : dose (un acte), hours (une activité qui dure) ou sleep ; "act" : cet acte. "malus" : 3, 5 ou 8 points de moral en moins quand il manque.
+  - "moods" : après un acte précis, un bonus ou un malus qui s'efface (« le café me calme » : act « boire un café », points 3, hours 3). "points" : 3, 6 ou 10, négatif si c'est désagréable. "hours" : 3, 24 ou 48.${felt ? `\n  - Déjà là : ${felt}.` : ""}
 
 Réponds UNIQUEMENT par ce JSON (noms de champs, pages et types en anglais, listes vides permises) :
 ${shape}` : `You set up the list of what an interactive story follows. ${request ? "Do exactly what the player asks, nothing more." : `Propose to the player what would really serve THIS story: 2 to 5 proposals in all, given its genre and situation. A detailed daily life may follow chores, shopping and everyday skills; a medieval fantasy, levels, equipment and mana; an investigation, clues. Propose nothing the list already covers.`}
@@ -381,6 +386,9 @@ RULES:
 - "start": starting value if the request or the story gives it (Cooking 2; Sword 1), else "".
 - "per_day": only for a gauge that changes by itself, points per day (home cleanliness: -10; mana coming back: 100). Else 0.
 - "rule": one short sentence saying what makes it change, or "". "why": the interest for this story, 12 words at most.
+- What acts on the hero's MOOD does not go in "add":
+  - "needs": a lack that comes back (energy, hunger, nicotine, blood, loneliness). "trait": the word of character that goes with it if given ("smoker"), else "". "hours": hours from full to empty (6 an addiction, 16 hunger, 24 energy, 72 company). "refill": dose (one act), hours (a lasting activity) or sleep; "act": that act. "malus": 3, 5 or 8 points of mood lost when it lacks.
+  - "moods": after a precise act, a bonus or malus that fades ("coffee calms me": act "drinking a coffee", points 3, hours 3). "points": 3, 6 or 10, negative if unpleasant. "hours": 3, 24 or 48.${felt ? `\n  - Already there: ${felt}.` : ""}
 
 Answer ONLY with this JSON (empty lists allowed):
 ${shape}`;
@@ -389,9 +397,9 @@ ${shape}`;
 // AI answer -> [{kind: "add" | "pause" | "resume" | "rule", ...}], or null when unusable.
 function parseTrackerProposals(raw) {
   let answer = parseLooseJson(raw);
-  if(!answer || !["add", "pause", "resume", "rules"].some(k => Array.isArray(answer[k]))) return null;
+  if(!answer || !["add", "pause", "resume", "rules", "needs", "moods"].some(k => Array.isArray(answer[k]))) return null;
   let out = [];
-  for(let [key, kind] of [["pause", "pause"], ["resume", "resume"], ["add", "add"], ["rules", "rule"]]) {
+  for(let [key, kind] of [["pause", "pause"], ["resume", "resume"], ["add", "add"], ["rules", "rule"], ["needs", "need"], ["moods", "mood"]]) {
     for(let d of (Array.isArray(answer[key]) ? answer[key] : []).slice(0, 12)) {
       if(typeof d === "string") d = {name: d};
       if(d && typeof d === "object") out.push({...d, kind, page: `<${(d.page ?? "").toString().replace(/[<>]/g, "")}>`, perDay: d.per_day ?? d.perDay});
@@ -402,11 +410,18 @@ function parseTrackerProposals(raw) {
 
 function normalizeTrackerProposals(raw) {
   let short = (v, n) => (v ?? "").toString().replace(/\s+/g, " ").trim().slice(0, n);
-  return (Array.isArray(raw) ? raw : []).filter(p => p && ["add", "pause", "resume", "rule"].includes(p.kind)).map(p => ({
+  return (Array.isArray(raw) ? raw : []).filter(p => p && ["add", "pause", "resume", "rule", "need", "mood"].includes(p.kind)).map(p => ({
     kind: p.kind, name: cleanTrackerName((p.name ?? "").toString().replace(/\(.*$/, "")), page: BIBLE_BASE_TRACKERS[p.page] ? p.page : "",
     type: BIBLE_TRACKER_TYPES.includes(p.type) ? p.type : "text", start: short(p.start, 80), perDay: Number(p.perDay) || 0,
-    rule: short(p.rule, 200), bonus: p.bonus === true, why: short(p.why, 140),
+    rule: short(p.rule, 200), bonus: p.bonus === true, why: short(p.why, 140), ...readMoodProposal(p, short),
   })).filter(p => p.name);
+}
+// Needs and mood rules: every value is brought back to a choice of the closed lists.
+function readMoodProposal(p, short) {
+  let near = (v, list, other) => { let n = Number(v); return Number.isFinite(n) && v !== "" && v !== null ? list.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a) : other; };
+  if(p.kind === "need") { let bad = near(p.malus, [3, 5, 8], 5); return {trait: cleanTrackerName(p.trait), hours: near(p.hours, [6, 16, 24, 72, 168], 16), refill: ["dose", "hours", "sleep"].includes(p.refill) ? p.refill : "dose", act: short(p.act, 60), malus: bad}; }
+  if(p.kind === "mood") { let points = near(p.points, [-10, -6, -3, 3, 6, 10], 3); return {act: short(p.act, 80), points, hours: near(p.hours, [3, 24, 48], 3)}; }
+  return {};
 }
 
 function findTrackerByName(name, page) {
@@ -415,6 +430,7 @@ function findTrackerByName(name, page) {
 
 // Returns {added} or {paused} with the label, or null when it changes nothing.
 function applyTrackerProposal(p) {
+  if(p.kind === "need" || p.kind === "mood") return applyMoodProposal(p);
   let t = findTrackerByName(p.name, p.page);
   if(p.kind === "add") { t = addBibleTracker({...p, page: p.page || "<Life>"}); return t && {added: getTrackerLabel(t)}; }
   if(!t) return null;
@@ -424,8 +440,25 @@ function applyTrackerProposal(p) {
   return t && {added: getTrackerLabel(t)};
 }
 
+function applyMoodProposal(p) {
+  let done = false;
+  changeSimByHand(sim => {
+    if(p.kind === "mood") { done = !!addSimRule(sim, {name: p.name, act: p.act, d: p.points, h: p.hours}); return; }
+    if(findSimNeed(sim, p.name) || sim.needs.length >= 12) return;
+    sim.needs.push(normalizeSimNeed({name: p.name, hours: p.hours, refill: p.refill, act: p.act, bad: p.malus, worse: {3: 8, 5: 12, 8: 20}[p.malus]}));
+    done = true;
+  });
+  // The trait goes on the page in the player's words, once the page exists.
+  if(done && p.trait) changeBiblePagesByHand((title, text) => {
+    if(title !== "<Hero>" || !text.trim()) return text;
+    let now = lifeLineValue(text, "Traits"), words = window.BibleLang.isNone(now) || window.BibleLang.isUnknown(now) ? "" : now;
+    return words.split(";").some(w => normalizeForMatch(w) === normalizeForMatch(p.trait)) ? text : window.BibleLang.setLineValue(text, "Traits", [p.trait, words].filter(Boolean).join(" ; "));
+  });
+  return done ? {added: p.name} : null;
+}
+
 // ── Proposals waiting for the player ──
-// Only made when the player presses the button. {pending: [proposal], refused: [name]}: saved with the story.
+// Only made when the player presses a button; each may be corrected before it is accepted. {pending: [proposal], refused: [name]}: saved with the story.
 function normalizeTrackerSuggestions(raw) {
   let r = raw && typeof raw === "object" ? raw : {};
   return {pending: normalizeTrackerProposals(r.pending).slice(0, 12), refused: (Array.isArray(r.refused) ? r.refused : []).map(cleanTrackerName).filter(Boolean).slice(-40)};
@@ -437,11 +470,12 @@ function getTrackerSuggestions() {
 }
 
 // Keeps a proposal only if it is new. Returns true when kept.
-function suggestTracker(p) {
+function suggestTracker(p, asked) {
   let box = getTrackerSuggestions();
+  if(asked === true) box.refused = box.refused.filter(n => normalizeForMatch(n) !== normalizeForMatch(p.name)); // the player asks for it now
   let same = name => normalizeForMatch(name) === normalizeForMatch(p.name);
   let t = findTrackerByName(p.name, p.page);
-  let useless = p.kind === "add" ? t?.on || ["Name", "Clock"].includes(canonicalBibleLabel(p.name)) : p.kind === "pause" ? !t?.on : p.kind === "resume" ? !t || t.on : !t || (t.rule === p.rule && t.bonus === p.bonus);
+  let useless = p.kind === "need" ? !!findSimNeed(getLifeSim(), p.name) : p.kind === "mood" ? getLifeSim().rules.some(r => same(r.name)) : p.kind === "add" ? t?.on || ["Name", "Clock"].includes(canonicalBibleLabel(p.name)) : p.kind === "pause" ? !t?.on : p.kind === "resume" ? !t || t.on : !t || (t.rule === p.rule && t.bonus === p.bonus);
   if(useless || box.pending.length >= 12 || box.pending.some(x => same(x.name)) || box.refused.some(same)) return false;
   box.pending.push(p);
   updateTrackersBadge();
@@ -489,7 +523,7 @@ async function askTrackerProposals(request) {
   return null;
 }
 
-// Window buttons: "Update the list" applies the sentence, "Propose" only adds proposals.
+// Window buttons: what comes back waits for the player's answer.
 async function requestTrackersFromModal(propose) {
   let request = propose ? "" : (window.bibleTrackersDraft || "").trim();
   if((!request && !propose) || window.bibleTrackersBusy) return;
@@ -500,12 +534,9 @@ async function requestTrackersFromModal(propose) {
     let epoch = window.trackersStoryEpoch;
     let proposals = await askTrackerProposals(request);
     if(window.trackersStoryEpoch !== epoch) status = "";
-    else if(proposals && propose) {
-      status = proposals.filter(suggestTracker).length ? "" : uiT("track.noProposal");
-    } else if(proposals) {
-      window.bibleTrackersDraft = "";
-      status = describeTrackerChanges(proposals.map(applyTrackerProposal).filter(Boolean)) || uiT("track.nothing");
-      requestSaveCurrentStory({debounceMs: 400});
+    else if(proposals) {
+      status = proposals.filter(p => suggestTracker(p, !propose)).length ? "" : uiT(propose ? "track.noProposal" : "track.nothing");
+      if(!propose && !status) window.bibleTrackersDraft = "";
     }
   } catch(e) { console.error(e); }
   finally {
@@ -535,18 +566,22 @@ function renderTrackersModal(status) {
     <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.4rem;"><button onclick="requestTrackersFromModal(false)"${busy}>${uiT(busy ? "track.working" : "track.request")}</button>
     <button onclick="requestTrackersFromModal(true)"${busy}>${uiT("track.propose")}</button></div>
     ${status ? `<div role="status" style="margin-top:0.4rem;color:var(--accent);">${escapeHtml(status)}</div>` : ""}
-    <details style="margin-top:0.6rem;"><summary>${uiT("track.manual")}</summary>
+    <details style="margin-top:0.6rem;"${window.trackerManualOpen ? " open" : ""} ontoggle="window.trackerManualOpen=this.open"><summary>${uiT("track.manual")}</summary>
+      <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.4rem 0;"><button onclick="addMoodFromModal('need')">${simT("Un besoin", "A need")}</button><button onclick="addMoodFromModal('rules')">${simT("Une règle de moral", "A mood rule")}</button></div>
+      <b>${simT("Autre chose à suivre", "Something else to follow")}</b>
       <div class="trackerFields">
         <input id="trackerNameInput" type="text" maxlength="40" placeholder="${escapeHtml(uiT("track.name"))}">
         <select id="trackerPageInput">${Object.keys(BIBLE_BASE_TRACKERS).map(p => `<option value="${p.slice(1, -1)}"${p === "<Life>" ? " selected" : ""}>${escapeHtml(getBiblePageLabel(p))}</option>`).join("")}</select>
-        <select id="trackerTypeInput">${types("list")}</select>
+        <select id="trackerTypeInput" onchange="trackerExampleEl.textContent=getTrackerTypeExample(this.value)">${types("list")}</select>
         <input id="trackerStartInput" type="text" maxlength="80" placeholder="${escapeHtml(uiT("track.start"))}">
         <button onclick="addTrackerFromModal()">${uiT("track.add")}</button>
+        <div id="trackerExampleEl" style="flex:1 1 100%;opacity:0.7;">${escapeHtml(getTrackerTypeExample("list"))}</div>
       </div></details></div>`];
   let pending = getTrackerSuggestions().pending;
   if(pending.length) {
-    html.push(`<div class="modalSection" style="text-align:left;font-size:88%;border-color:var(--accent);"><div class="modalSectionTitle">${uiT("track.proposals")}</div>`);
+    html.push(`<div class="modalSection" style="text-align:left;font-size:88%;border-color:var(--accent);"><div class="modalSectionTitle">${uiT("track.proposals")}</div><div style="opacity:0.7;">${uiT("track.proposalsNote")}</div>`);
     pending.forEach((p, i) => {
+      if(p.kind === "need" || p.kind === "mood") { html.push(renderMoodProposal(p, i)); return; }
       let details = [p.page && p.kind === "add" ? getBiblePageLabel(p.page) : "", p.kind === "add" ? uiT("track.type." + p.type) : "", p.bonus ? uiT("track.bonus") : "", p.start, p.rule].filter(Boolean).join(" · ");
       html.push(`<div class="trackerRow"><b>${escapeHtml(uiT("track.kind." + p.kind, {name: p.name}))}</b>
         ${details ? `<div>${escapeHtml(details)}</div>` : ""}${p.why ? `<div style="opacity:0.7;">${escapeHtml(p.why)}</div>` : ""}
@@ -574,6 +609,36 @@ function renderTrackersModal(status) {
     html.push(`</div>`);
   }
   bibleTrackersBodyEl.innerHTML = html.join("");
+}
+
+// Each type with an example of what the page will show.
+function getTrackerTypeExample(type) {
+  return {text: simT("Une phrase. Ex. Ambiance au bureau : tendue", "A sentence. E.g. Mood at the office: tense"), list: simT("Des éléments. Ex. Courses : lait ; pain ; café", "Several items. E.g. Shopping: milk; bread; coffee"), item: simT("Un objet par ligne, avec son état. Ex. Épée (ébréchée)", "One object per line, with its state. E.g. Sword (chipped)"),
+    gauge: simT("De 0 à 100 %, monte et descend. Ex. Réputation : 40 %", "From 0 to 100%, goes up and down. E.g. Reputation: 40%"), level: simT("Progresse lentement. Ex. Gestion 2", "Slow progress. E.g. Management 2"), amount: simT("Un nombre et son unité. Ex. 12 dossiers", "A number and its unit. E.g. 12 files")}[type] || "";
+}
+
+// A need or a mood rule to accept: its values are changed here, before the answer.
+function renderMoodProposal(p, i) {
+  let list = (key, options) => `<select onchange="setMoodProposal(${i},'${key}',this.value)">${simOptions(options, p[key])}</select>`, sign = v => [v, formatSimSigned(v)];
+  let field = (label, input) => `<label>${label} ${input}</label>`;
+  let text = p.kind === "need" ? `${p.trait ? simT("Trait et besoin", "Trait and need") + ` · ${escapeHtml(p.trait)}` : simT("Besoin", "Need")} · ${p.refill === "sleep" ? simT("se remplit en dormant", "refilled by sleeping") : simT("se remplit par : ", "refilled by: ") + escapeHtml(p.act || p.name)}` : `${simT("Règle de moral", "Mood rule")} · ${simT("après : ", "after: ")}${escapeHtml(p.act || p.name)}`;
+  let fields = p.kind === "need" ? field(simT("Se vide en", "Empties in"), list("hours", [6, 16, 24, 72, 168].map(h => [h, describeSimHours(h)]))) + field(simT("Bas, moral", "Low, mood"), list("malus", [3, 5, 8].map(v => [v, formatSimSigned(-v)])))
+    : field(simT("Moral", "Mood"), list("points", [-10, -6, -3, 3, 6, 10].map(sign))) + field(simT("Pendant", "For"), list("hours", [3, 24, 48].map(h => [h, describeSimHours(h)])));
+  return `<div class="trackerRow"><b>${escapeHtml(p.name)}</b><div>${text}</div>${p.why ? `<div style="opacity:0.7;">${escapeHtml(p.why)}</div>` : ""}<div class="trackerFields">${fields}</div>
+    <div class="trackerFields"><button onclick="answerTrackerSuggestions([${i}],true)">${uiT("track.accept")}</button><button onclick="answerTrackerSuggestions([${i}],false)">${uiT("track.refuse")}</button></div></div>`;
+}
+function setMoodProposal(i, key, value) {
+  let p = getTrackerSuggestions().pending[i];
+  if(!p || !["hours", "malus", "points"].includes(key)) return;
+  p[key] = Number(value);
+  requestSaveCurrentStory({debounceMs: 400});
+}
+// The forms are on the Mind page.
+function addMoodFromModal(what) {
+  closeTrackersModal();
+  let ui = getSimUi();
+  if(what === "need") ui.need = "new"; else ui.rules = true;
+  openSimSetup();
 }
 
 function setTracker(index, key, value) {

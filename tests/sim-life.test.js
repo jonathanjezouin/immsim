@@ -60,11 +60,7 @@ test("looks: the same clothes suit one place and not another; traits decide what
   const mood = (register, traits, things = swim, outfit = "Tenue portée :\n  Maillot", more = {}) => {
     const app = startSim({ outfit, sim: { started: true, things, scene: { register, eyes: 2, temp: 2 }, hero: { gender: "f", traits: traits.map(id => ({ id, state: "known" })) }, ...more } });
     const sim = app.getLifeSim();
-    app.applySimLooks(sim, app.data(), 5, T);
-    const first = sim.mood;
-    app.applySimLooks(sim, app.data(), 5, T + 1);
-    assert.ok(Math.abs(sim.mood - first) < 0.2, "the same scene is felt once");
-    return { mood: first, l: app.getSimLooks(sim, app.data(), T) };
+    return { mood: app.updateSimMood(sim, app.data()).v, l: app.getSimLooks(sim, app.data(), T) };
   };
   const one = [S("Maillot", ["hips", "chest", "belly"], ["beach"], { warmth: 0 })];
   assert.equal(app0().getSimSuitWord(mood("beach", [], one).l), "adapté");
@@ -74,9 +70,9 @@ test("looks: the same clothes suit one place and not another; traits decide what
   assert.ok(mood("work", ["unashamed"], one).mood > mood("work", ["modest"], one).mood + 3);
   const suit = [S("Costume", [...TOP, ...LOW, "arms"], ["formal", "party"], { quality: 4, brand: "Orsini" })], o = "Tenue portée :\n  Costume : neuf";
   const plain = mood("formal", [], suit, o).mood;
-  assert.ok(plain > 58);
+  assert.equal(plain, 56);
   assert.ok(mood("formal", ["stylish"], suit, o).mood > plain && mood("formal", ["brands"], suit, o).mood > plain);
-  assert.ok(mood("formal", ["careless_looks"], suit, o).mood < plain);
+  assert.equal(mood("formal", ["careless_looks"], suit, o).mood, plain - 10, "looks do not count at all");
 });
 const app0 = () => loadApp();
 
@@ -172,7 +168,7 @@ test("availability: full hands, bonds, money and missing objects stop the action
   assert.equal((await run({}, { force: true })).f.modifier, 2);
   const free = (scene, more) => { const app = startSim({ sim: { started: true, scene, ...more } }); return app.getSimFree(app.getLifeSim(), app.data(), T); };
   assert.equal(free({}).body.v, 100);
-  assert.ok(free({ drunk: 3, pain: 2 }, { mood: 10 }).mind.v < 25);
+  assert.equal(free({}, { mood: 10 }).body.v, 100, "the body does not depend on mood");
 });
 
 test("cards and saved data: escaped, no hole, both languages", () => {

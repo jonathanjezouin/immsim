@@ -1,4 +1,4 @@
-// Simulation engine: hidden traits, needs, mood, willpower, aspirations.
+// Simulation engine: hidden traits, needs, time, verdict on an action. Mood: src/sim-mood.js.
 // Plain script loaded by index.html; its functions are global. Lists: src/sim-catalog.js.
 //
 // The app computes and decides; the AI spots facts (with a quote) and narrates.
@@ -8,9 +8,10 @@
 const SIM_MIN_POOL = 6;       // hidden traits accepted by the player: fewer would spoil the surprise
 const SIM_CLUE_GAP_H = 2;     // two clues count twice only if they come from different moments
 const SIM_MINUTES = {talk: 3, wait: 5, move: 10, cook: 20, rest: 20, study: 30, sport: 30, work: 60, other: 5}; // least time a turn takes
+const SIM_NEED_LOW = 25, SIM_NEED_CRIT = 10; // a need lacks, then is at its lowest (%)
 const SIM_LEVELS = {soft: 0.7, normal: 1, hard: 1.3}; // how hard bad things hit
 // What goes back when a reading is cancelled. Settings (needs, level...) are not in it.
-const SIM_LIVE = ["hero", "aims", "npcs", "mood", "balance", "will", "before", "causes", "habits", "later", "eventAt", "eventTurn", "turn", "born", "tour", "plans", "move", "hook", "taste", "at", "struggles", "pending", "scene", "lookKey", "denied", "started"];
+const SIM_LIVE = ["hero", "aims", "npcs", "mood", "effects", "before", "habits", "eventAt", "eventTurn", "turn", "born", "tour", "plans", "move", "hook", "taste", "at", "struggles", "pending", "scene", "denied", "started"];
 
 function simRandom() { return (window.simRng || Math.random)(); }
 function simPick(list) { return list[Math.floor(simRandom() * list.length)]; }
@@ -25,17 +26,16 @@ function simOneOf(v, list, fallback) { return list.includes(v) ? v : fallback; }
 function normalizeSimNeed(n) {
   n = n && typeof n === "object" ? n : {};
   let name = simText(n.name, 30).replace(/[:;%\d]/g, " ").replace(/\s+/g, " ").trim();
-  let low = simNum(n.low, 1, 99, 35);
+  // Before v2.23.0: a strength from 0 to 3.
+  let force = simOneOf(n.mood, [0, 1, 2, 3], 2), bad = Math.round(simNum(n.bad, 0, 40, [0, 3, 5, 8][force])), worse = Math.max(bad, Math.round(simNum(n.worse, 0, 40, [0, 8, 12, 20][force])));
   return {
     id: simId(n.id) || "n" + Math.floor(Math.random() * 1e9).toString(36), name,
     hours: simNum(n.hours, 0.5, 8760, 24),                             // from 100 to 0 %
     refill: simOneOf(n.refill, ["dose", "hours", "sleep"], "dose"),    // one act, a lasting activity, or sleep
     act: simText(n.act, 60), dose: simNum(n.dose, 1, 100, 50), full: simNum(n.full, 0.25, 8760, 8),
     asleep: simOneOf(n.asleep, ["same", "slow", "stop"], "slow"),
-    low, crit: Math.min(low, simNum(n.crit, 0, 99, 15)),
-    mood: simNum(n.mood, 0, 3, 2), will: simNum(n.will, 0, 3, 1), dice: simNum(n.dice, 0, 3, 1),
-    stress: simNum(n.stress, 1, 2, 1),                                 // speed when mood is low
-    relief: simNum(n.relief, 0, 3, 0), cost: simNum(n.cost, 0, 3, 0),  // the act: soothes now, is paid later
+    low: SIM_NEED_LOW, crit: SIM_NEED_CRIT, bad, worse,                // points of mood lost when it lacks, then at its lowest
+    dice: worse >= 10 ? 1 : 0,                                         // for other people only (src/sim-crew.js)
     zero: simText(n.zero, 160), start: simNum(n.start, 0, 100, 100),
     npc: !!n.npc,                                                      // also followed for other people (src/sim-crew.js)
   };
@@ -78,20 +78,20 @@ function buildLifeSim(r, raw, hasStory) {
     bonds: list(r.bonds).filter(b => simBondInfo(b.kind) && needs.some(n => n.id === b.need)).map(b => ({...normalizeSimEntry(b), maybe: !!b.maybe, active: b.active !== false})),
     skills: normalizeSimSkills(list(r.skills)), npcSkills: normalizeSimNpcSkills(list(r.npcSkills)),
     body: normalizeSimBody(r.body), marks: normalizeSimMarks(list(r.marks)), things: normalizeSimThings(list(r.things)),
-    scene: normalizeSimScene(r.scene), lookKey: simText(r.lookKey, 400), denied: (Array.isArray(r.denied) ? r.denied : []).map(x => simText(x, 60)).filter(Boolean).slice(0, 5),
+    scene: normalizeSimScene(r.scene), denied: (Array.isArray(r.denied) ? r.denied : []).map(x => simText(x, 60)).filter(Boolean).slice(0, 5),
     projects: list(r.projects).map(p => ({id: simId(p.id) || "p" + Math.floor(Math.random() * 1e9).toString(36), name: simText(p.name, 60), sessions: Math.round(simNum(p.sessions, 1, 1000, 20)), done: Math.round(simNum(p.done, 0, 1000, 0)), last: Number(p.last) || 0, aim: simAimInfo(p.aim) ? p.aim : "", ...normalizeSimWork(p)})).filter(p => p.name).slice(-12),
     places: normalizeSimPlaces(list(r.places)), noPlaces: (Array.isArray(r.noPlaces) ? r.noPlaces : []).map(x => simText(x, 60)).filter(Boolean).slice(-20), at: simId(r.at),
     ...normalizeSimWorld(r),
     hero: {gender: simOneOf(r.hero?.gender, ["f", "m", "x"], ""), traits: traits(r.hero?.traits)},
-    aims: list(r.aims).filter(a => simAimInfo(a.id)).map(a => ({...normalizeSimEntry(a), real: a.real !== false, progress: simNum(a.progress, 0, 100, 0)})),
+    aims: list(r.aims).filter(a => simAimInfo(a.id)).map(a => ({id: a.id, state: normalizeSimEntry(a).state, clues: normalizeSimEntry(a).clues, progress: simNum(a.progress, 0, 100, 0), goal: normalizeSimGoal(a.goal), done: !!a.done})).slice(0, 12),
     npcs,
-    mood: simNum(r.mood, 0, 100, 58), balance: simNum(r.balance, 0, 100, 52), will: simNum(r.will, 0, 100, 80), before: simNum(r.before, 0, 100, 58),
-    causes: list(r.causes).slice(-14).map(c => ({t: Number(c.t) || 0, d: Number(c.d) || 0, w: simText(c.w, 90)})),
+    mood: Math.round(simNum(r.mood, 0, 100, SIM_BASE)), before: Math.round(simNum(r.before, 0, 100, SIM_BASE)),
+    effects: Array.isArray(r.effects) ? list(r.effects).map(normalizeSimEffect).slice(-40) : convertSimCauses(list(r.causes), needs, list(r.things)),
+    rules: normalizeSimRules(list(r.rules)), fixes: normalizeSimFixes(r.fixes), living: simNum(r.living, 0, 1e9, 0),
     habits: r.habits && typeof r.habits === "object" ? r.habits : {},
-    later: list(r.later).slice(-20).map(l => ({t: Number(l.t) || 0, d: simNum(l.d, -20, 20, 0), w: simText(l.w, 90)})),
     eventAt: Number(r.eventAt) || 0,
     struggles: list(r.struggles).filter(s => simTrait(s.from)).map(s => ({from: s.from, stage: Math.round(simNum(s.stage, 0, SIM_FADES.length - 2, 0)), points: Math.round(simNum(s.points, -3, 3, 0)), t: Number(s.t) || 0})),
-    pending: r.pending && typeof r.pending === "object" ? {price: simNum(r.pending.price, 0, 100, 0), mood: simNum(r.pending.mood, -30, 0, 0), why: simText(r.pending.why, 90), talk: normalizeSimTalk(r.pending.talk)} : null,
+    pending: r.pending && typeof r.pending === "object" ? {price: simNum(r.pending.price, 0, 100, 0), hours: simNum(r.pending.hours, 0, 200, 0), what: simText(r.pending.what, 60), talk: normalizeSimTalk(r.pending.talk)} : null,
   };
 }
 
@@ -110,9 +110,10 @@ function simSnapshot(sim) {
 // Puts the live part back. What the player decided since (settings, stance on a trait) stays.
 function simRestore(sim, snap) {
   if(!snap || typeof snap !== "object") return;
-  let people = sim.npcs, stances = sim.hero.traits.filter(t => t.stance), drawn = sim.hero.traits.filter(t => t.hand), struggles = sim.struggles, gender = sim.hero.gender;
+  let people = sim.npcs, goals = sim.aims.filter(a => a.goal), stances = sim.hero.traits.filter(t => t.stance), drawn = sim.hero.traits.filter(t => t.hand), struggles = sim.struggles, gender = sim.hero.gender;
   for(let k of SIM_LIVE) if(snap[k] !== undefined) sim[k] = simClone(snap[k]);
   if(gender) sim.hero.gender = gender;
+  for(let a of goals) { let now = sim.aims.find(x => x.id === a.id); if(now) now.goal = a.goal; }
   dropSimUnknownTraits(sim); // deleted since by the player
   keepSimCrewByHand(sim, people);
   for(let x of drawn) if(!sim.hero.traits.some(t => t.id === x.id || simTraitsClash(t.id, x.id))) sim.hero.traits.push({id: x.id, state: "hidden", clues: [], hand: true});
@@ -154,9 +155,7 @@ function simDrawHero(sim, hasOwnWords, not = []) {
   add(simDrawTrait(have(), all, pool), "hidden");
   let aims = [...sim.aimsPick];
   while(aims.length < 2) { let a = simPick(SIM_AIMS).id; if(!aims.includes(a)) aims.push(a); }
-  // The known one may be an illusion: reached, it brings almost nothing. The hidden one never is.
-  let illusion = simRandom() < 1 / 3;
-  sim.aims = aims.map((id, i) => ({id, state: i ? "hidden" : "known", real: i > 0 || !illusion, progress: 0, clues: []}));
+  sim.aims = aims.map((id, i) => ({id, state: i ? "hidden" : "known", progress: 0, clues: [], goal: null, done: false}));
   let maybe = sim.bonds.filter(b => b.maybe);
   for(let b of maybe) b.active = false;
   if(maybe.length && sim.bonds.filter(b => b.active).length < 2) { let b = simPick(maybe); b.active = true; b.state = "hidden"; }
@@ -212,11 +211,10 @@ function simIsDeep(npc, id) {
 // ── Needs ──
 function findSimNeed(sim, name) { let w = normalizeForMatch(name); return w ? sim.needs.find(n => normalizeForMatch(n.name) === w) || null : null; }
 
-// Points of % per hour. A low mood speeds up the needs that react to it, twice as fast at most.
-function simNeedRate(need, asleep, mood) {
+// Points of % per hour.
+function simNeedRate(need, asleep) {
   if(asleep && need.refill === "sleep") return 100 / need.full;
-  let speed = asleep ? {same: 1, slow: 0.5, stop: 0}[need.asleep] : 1 + (need.stress - 1) * simClamp((50 - mood) / 30, 0, 1);
-  return -100 / need.hours * speed;
+  return -100 / need.hours * (asleep ? {same: 1, slow: 0.5, stop: 0}[need.asleep] : 1);
 }
 
 // "Faim 60% ; Sang 40%" after some hours. Names that are not needs of the story are left as they are.
@@ -224,7 +222,7 @@ function tickSimNeedsLine(sim, value, hours, asleep, endMs) {
   return (value || "").split(";").map(s => s.trim()).filter(Boolean).map(seg => {
     let m = seg.match(/^([^%]*?)[\s:]*(\d{1,3})\s*%(.*)$/), need = m && findSimNeed(sim, m[1]);
     if(!need) return seg;
-    let rate = simNeedRate(need, asleep, sim.mood), end = endMs / 3600000;
+    let rate = simNeedRate(need, asleep), end = endMs / 3600000;
     // Rounded from a fixed origin: many short turns lose exactly as much as a long one.
     let v = simClamp(Number(m[2]) + Math.round(rate * end) - Math.round(rate * (end - hours)), 0, 100);
     return `${m[1].trim()} ${v}%${m[3]}`;
@@ -242,164 +240,38 @@ function getSimNeedValues(sim, line) {
 
 function writeSimNeedValues(sim, values) { return sim.needs.map(n => `${n.name} ${Math.round(values[n.id] ?? n.start)}%`).join(" ; "); }
 
-// ── Mood, balance, causes ──
-// Why the mood moved. The same reason within half a day is one line.
-function simCause(sim, t, d, w) {
-  if(!d || !w) return;
-  let same = sim.causes.find(c => c.w === w && Math.abs(t - c.t) < 12 * 3600000 && Math.sign(c.d) === Math.sign(d));
-  if(same) { same.d += d; same.t = t; }
-  else sim.causes.push({t, d, w});
-  sim.causes = sim.causes.slice(-14);
-}
-
-function getSimTopCauses(sim, t) {
-  let recent = sim.causes.filter(c => !t || t - c.t < 30 * 3600000);
-  return recent.filter(c => Math.abs(c.d) >= 0.8).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
-}
-
-// Bad things weigh less and less as one sinks: low, never hopeless. Returns the real change.
-function simMove(sim, key, d) {
-  let v = sim[key];
-  if(d < 0) d *= SIM_LEVELS[sim.level] * Math.min(1, Math.max(0.15, v / 50));
-  else if(key !== "will") d *= Math.min(1, Math.max(0.15, (100 - v) / 40));
-  sim[key] = simClamp(v + d, 0, 100);
-  return sim[key] - v;
-}
-
-function simFeelMood(sim, t, d, w) { simCause(sim, t, simMove(sim, "mood", d), w); }
-
-// The same pleasure again and again brings less and less; the effect fades in some days.
-function simHabit(sim, key, t, add) {
-  let h = sim.habits[key] || {n: 0, t};
-  let n = (Number(h.n) || 0) * Math.pow(0.5, Math.max(0, t - (Number(h.t) || t)) / 86400000 / 5);
-  sim.habits[key] = {n: Math.min(30, n + (add ?? 1)), t};
-  return 1 / (1 + 0.3 * n);
-}
-
-function simSomethingElse(d) { return d < 0 ? simT("quelque chose d'autre te pèse", "something else weighs on you") : simT("quelque chose te touche plus que prévu", "something moves you more than expected"); }
-
-// A moment of the story: joy, humiliation... size 1 to 3.
-function simFeel(sim, kind, size, why, t) {
-  let f = SIM_FEELINGS.find(x => x.id === kind);
-  if(!f) return false;
-  let force = [0.6, 1, 1.7][Math.round(simNum(size, 1, 3, 1)) - 1];
-  let base = f.mood * force * (f.mood > 0 ? simHabit(sim, "f:" + kind, t) : 1);
-  let open = 1, secret = 1;
-  for(let tr of sim.hero.traits) {
-    let k = f.traits[tr.id] ?? simTrait(tr.id).feel?.[kind];
-    if(!k) continue;
-    if(tr.stance === "accept" && f.mood < 0 && k > 1) k = 1 + (k - 1) / 2;
-    if(tr.state === "hidden" || tr.state === "suspected") secret *= k; else open *= k;
-  }
-  let label = simText(why, 60) || simT(f.fr, f.en);
-  simFeelMood(sim, t, base * open, label);
-  if(secret !== 1) { let d = base * open * (secret - 1); simFeelMood(sim, t, d, simSomethingElse(d)); }
-  simMove(sim, "balance", f.balance * force);
-  return true;
-}
-
 // One act that fills a need. Returns the new value.
 function simFillNeed(sim, need, dose, minutes, value, t) {
   let scale = {small: 0.5, normal: 1, big: 1.5}[dose] ?? 1;
   let gain = need.refill === "dose" ? need.dose * scale : 100 / need.full * simClamp(minutes || 0, 0, 1440) / 60;
   if(need.refill === "sleep") return value; // sleep is counted by the clock
-  let over = value + gain - 100;
-  let name = need.act || need.name;
-  if(need.relief) simFeelMood(sim, t, need.relief * 3 * (sim.mood < 40 ? 1.3 : 1) * simHabit(sim, "n:" + need.id, t), name);
-  if(need.cost) {
-    let part = simClamp(need.hours / 24, 0.2, 1); // ten cigarettes a day do not cost ten times a heavy night
-    sim.later.push({t: t + 8 * 3600000, d: -need.cost * 1.5 * part, w: simT("le contrecoup : ", "the aftermath: ") + name.toLowerCase()});
-    simMove(sim, "balance", -need.cost * 0.35 * part);
-  }
-  if(need.refill === "dose" && over > 25) simFeelMood(sim, t, -3, simT("trop : ", "too much: ") + name);
+  let over = value + gain - 100, name = need.act || need.name;
+  let feel = (key, d, h, w, later = 0) => addSimEffect(sim, {key: key + ":" + need.id, cat: "rules", d: simRound(d), h, w, t: t + later * 3600000});
+  if(need.refill === "dose" && over > 25) feel("over", -3, 4, simT("Trop : ", "Too much: ") + name.toLowerCase());
   for(let b of sim.bonds.filter(b => b.active && b.need === need.id)) {
-    let seen = b.state === "known" || b.state === "found";
-    let say = (d, w) => simFeelMood(sim, t, d, seen ? w : simSomethingElse(d));
-    let label = name.toLowerCase() + " (" + simT(simBondInfo(b.kind).fr, simBondInfo(b.kind).en).toLowerCase() + ")";
-    if(b.kind === "comfort") { say((sim.mood < 40 ? 7 : 4) * simHabit(sim, "b:" + need.id, t), label); simMove(sim, "balance", -0.5); }
-    if(b.kind === "control") say(-5, label);
-    if(b.kind === "pride" && (dose === "big" || over > 0)) { say(7 * simHabit(sim, "b:" + need.id, t), label); simMove(sim, "balance", -0.5); }
-    if(b.kind === "guilt") { say(3 * simHabit(sim, "b:" + need.id, t), label); sim.later.push({t: t + 3 * 3600000, d: -5, w: seen ? label : simSomethingElse(-1)}); }
-    if(b.kind === "aversion") { say(-4, label); simMove(sim, "will", -8); }
+    let seen = b.state === "known" || b.state === "found", label = `${name} (${simT(simBondInfo(b.kind).fr, simBondInfo(b.kind).en).toLowerCase()})`;
+    let say = (d, h, later) => { let e = feel("bond" + (later ? "2" : ""), d, h, seen ? label : simSomethingElse(d), later); if(e) e.secret = !seen; }, habit = () => simHabit(sim, "b:" + need.id, t);
+    if(b.kind === "comfort") say(7 * habit(), 6);
+    if(b.kind === "control") say(-6, 12);
+    if(b.kind === "pride" && (dose === "big" || over > 0)) say(7 * habit(), 8);
+    if(b.kind === "guilt") { say(3, 3); say(-6, 12, 3); }
+    if(b.kind === "aversion") say(-4, 4);
   }
   return simClamp(value + gain, 0, 100);
 }
 
-// Time passes: needs weigh, mood goes back toward balance, willpower returns.
-// values: need id -> % at the start. ctx: {overdue, debt, kept, neglected} from the bible.
-function simAdvance(sim, startMs, awakeMin, asleepMin, values, ctx) {
-  let v = {...values}, t = startMs, c = ctx || {};
-  let level = need => { let x = v[need.id]; return x === undefined ? 0 : x <= need.crit ? 2 : x < need.low ? 1 : 0; };
-  let left = (awakeMin + asleepMin) / 60, awake = awakeMin / 60;
-  while(left > 0.001) {
-    let asleep = awake <= 0.001;
-    let h = Math.min(1, left, asleep ? left : awake);
-    let moodBefore = sim.mood, day = h / 24;
-    for(let n of sim.needs) if(v[n.id] !== undefined) v[n.id] = simClamp(v[n.id] + simNeedRate(n, asleep, moodBefore) * h, 0, 100);
-    t += h * 3600000;
-    // Needs
-    let weight = 0, tired = 0;
-    for(let n of sim.needs) {
-      let l = level(n);
-      if(!l) continue;
-      weight += l * Math.max(0.5, n.mood);
-      tired += l * n.will;
-      let control = sim.bonds.find(b => b.active && b.need === n.id && b.kind === "control");
-      if(control) {
-        let d = 0.9 * h * simHabit(sim, "b:" + n.id, t, h / 10);
-        simFeelMood(sim, t, d, ["known", "found"].includes(control.state) ? simT("tenir bon : ", "holding out: ") + n.name.toLowerCase() : simSomethingElse(1));
-      } else if(n.mood) simFeelMood(sim, t, -n.mood * (l === 2 ? 1.3 : 0.6) * h * (asleep ? 0.25 : 1), n.name.toLowerCase() + simT(l === 2 ? " : au plus bas" : " : manque", l === 2 ? ": at its lowest" : ": lacking"));
-    }
-    // What was put off
-    for(let l of sim.later.filter(l => l.t <= t)) simFeelMood(sim, t, l.d, l.w);
-    sim.later = sim.later.filter(l => l.t > t);
-    // Back toward the usual level
-    sim.mood += (sim.balance - sim.mood) * (1 - Math.exp(-h / 15));
-    // Usual level: weeks. What the hero lives for lifts it, neglect lowers it.
-    let friends = Object.values(sim.npcs).filter(n => !n.away).map(n => n.trust).sort((a, b) => b - a)[0] || 0;
-    let push = (sim.needs.length && !weight ? 1 : 0) - weight * (asleep ? 0.2 : 0.55) + (friends > 60 ? 0.5 : friends < 40 ? -0.3 : 0)
-      + Math.min(1.2, (c.kept || 0) * 0.6) - Math.min(1.8, (c.neglected || 0) * 0.9) - Math.min(1.8, (c.overdue || 0) * 0.6) - (c.debt ? 1 : 0);
-    simMove(sim, "balance", push * day);
-    sim.balance += (38 + 0.4 * getSimFulfilment(sim) - sim.balance) * 0.035 * day;
-    // Willpower
-    let regen = (asleep ? 10 : 2.5) * (0.5 + sim.mood / 100) - tired * (asleep ? 0.4 : 0.9);
-    sim.will = simClamp(sim.will + regen * h, 0, 100);
-    left -= h;
-    if(!asleep) awake -= h;
-  }
-  simAdvancePlaces(sim, startMs, awakeMin + asleepMin, asleepMin);
-  sim.balance = simClamp(sim.balance, 0, 100);
-  sim.mood = simClamp(sim.mood, 0, 100);
+// Time passes: needs empty or fill, places wear out, sleep clears efforts twice as fast.
+// values: need id -> % at the start. Returns those at the end. Mood is computed afterwards (updateSimMood).
+function simAdvance(sim, startMs, awakeMin, asleepMin, values) {
+  let v = {...values}, end = startMs + (awakeMin + asleepMin) * 60000;
+  for(let n of sim.needs) if(v[n.id] !== undefined) for(let [asleep, min] of [[false, awakeMin], [true, asleepMin]]) v[n.id] = simClamp(v[n.id] + simNeedRate(n, asleep) * min / 60, 0, 100);
+  if(asleepMin) for(let e of sim.effects) if(e.cat === "effort") e.t -= asleepMin * 60000;
+  sim.effects = sim.effects.filter(e => end - e.t < e.h * 3600000);
+  simAdvancePlaces(sim, startMs, awakeMin + asleepMin);
   return v;
 }
 
-// ── Aspirations ──
-// 0-100, what really counts for this hero: only true aspirations, hidden one included.
-// One alone gives a good life, not a full one. A new aspiration at zero never lowers it.
-function getSimFulfilment(sim) {
-  let best = sim.aims.filter(a => a.real).map(a => a.progress).sort((a, b) => b - a);
-  return (best[0] || 0) * 0.6 + (best[1] || 0) * 0.4;
-}
-
-// A real step toward an aspiration. Returns the new state when something was learnt.
-function simAimStep(sim, id, size, quote, t) {
-  let a = sim.aims.find(x => x.id === id);
-  if(!a) return "";
-  let step = [1.5, 4, 9][Math.round(simNum(size, 1, 3, 1)) - 1];
-  a.progress = simClamp(a.progress + step * (1 - a.progress / 125), 0, 100);
-  if(!a.real) {
-    // An illusion: a short thrill, then nothing.
-    simFeelMood(sim, t, 2 * size * simHabit(sim, "a:" + id, t), simAimName(id).toLowerCase());
-    if(a.progress > 18 && a.state === "known" && !a.doubt) { a.doubt = 1; return "doubt"; }
-    if(a.progress > 40 && a.doubt === 1) { a.doubt = 2; return "illusion"; }
-    return "";
-  }
-  let hidden = a.state === "hidden" || a.state === "suspected";
-  simFeelMood(sim, t, 2.5 + 2.5 * size, hidden ? simSomethingElse(1) : simAimName(id).toLowerCase());
-  simMove(sim, "balance", 0.4 * size);
-  return hidden ? simAddClue(a, quote, t, size >= 3, false) : "";
-}
-
+// ── Long projects ──
 // A session of a long project: nothing now, everything at its stages. At most one per half day.
 function simProjectSession(sim, id, t) {
   let p = sim.projects.find(x => x.id === id);
@@ -417,8 +289,9 @@ function simProjectSession(sim, id, t) {
 }
 
 // ── Verdict on an action ──
-// judged: {effort 0-3, nature, target, ask, size 1-3, skill} from the fate judge. The app sets price and odds.
-function simVerdict(sim, judged, values, t, opts) {
+// judged: {effort 0-3, nature, label, target, ask, size 1-3, skill} from the fate judge. The app sets price and odds.
+// sim.mood must be up to date. ok: false = too hard today.
+function simVerdict(sim, judged, t, opts) {
   let j = judged && typeof judged === "object" ? judged : {};
   let nature = simOneOf(j.nature, SIM_NATURES, "none"), effort = Math.round(simNum(j.effort, 0, 3, 0));
   let open = 0, secret = 0;
@@ -427,18 +300,9 @@ function simVerdict(sim, judged, values, t, opts) {
     if(b > 0 && tr.stance === "accept") b /= 2;
     if(tr.state === "hidden" || tr.state === "suspected") secret += b; else open += b;
   }
-  let price = [0, 7, 15, 26][effort] || (secret + open > 1 ? 3 : 0);
-  price *= simClamp(1 + 0.25 * (open + secret), 0.4, 2.2);
-  if(sim.mood < 30) price *= 1.2;
-  let dice = 0, reasons = [];
-  for(let n of sim.needs) {
-    let x = values?.[n.id];
-    if(x === undefined || x >= n.low) continue;
-    let k = x <= n.crit ? 1.5 : 1;
-    if(effort) price += n.will * 2 * k;
-    if(n.dice) { dice -= n.dice * k; reasons.push(n.name.toLowerCase() + simT(" (plus dur)", " (harder)")); }
-  }
-  dice = Math.max(-4, Math.round(dice));
+  let cost = getSimEffort(sim, effort, simClamp(1 + 0.25 * (open + secret), 0.4, 2.2)), price = cost.price;
+  let dice = getSimMoodDice(sim.mood), reasons = [];
+  if(dice) reasons.push(dice < 0 ? simT("moral bas (plus dur)", "low mood (harder)") : simT("bon moral (plus facile)", "good mood (easier)"));
   let help = getSimSkillHelp(sim, j.skill, t);
   if(help) { dice += help.bonus; reasons.unshift(help.reason); }
   let foe = getSimFoe(sim, j, t || 0);
@@ -449,11 +313,10 @@ function simVerdict(sim, judged, values, t, opts) {
   let asks = SIM_ASKS.includes(j.ask) && j.ask !== "none";
   let talk = asks ? simNegotiate(sim, findSimNpc(sim, j.target) || simPasser(sim, j.target, t || 0), j, t || 0, opts) : null;
   if(talk && !talk.refused) { dice += talk.dice; reasons.unshift(...talk.reasons); }
-  price = Math.round(price);
-  let tier = price < 5 ? 0 : price < 13 ? 1 : price < 24 ? 2 : 3;
+  let tier = price < 3 ? 0 : price < 8 ? 1 : price < 16 ? 2 : 3;
   let feeling = ["", simT("Cela te demande un petit effort.", "This takes a little effort."), simT("Rien que d'y penser, tu es fatigué.", "Just thinking about it tires you."), simT("Tout en toi freine.", "Everything in you holds back.")][tier];
   if(tier && secret >= 1) feeling += simT(" Sans que tu saches bien pourquoi.", " And you are not sure why.");
-  return {price, tier, feeling, modifier: dice + side, reasons: reasons.slice(0, 3), refused: talk?.refused ? talk.who : "", talk, short: price > sim.will + 0.5, nature};
+  return {...cost, what: simText(j.label, 60), tier, feeling, modifier: dice + side, reasons: reasons.slice(0, 3), refused: talk?.refused ? talk.who : "", talk, nature};
 }
 
 // The price is only paid once the scene has really happened (at the next reading).
@@ -461,8 +324,7 @@ function simPayPending(sim, t) {
   let p = sim.pending;
   sim.pending = null;
   if(!p) return;
-  sim.will = simClamp(sim.will - p.price, 0, 100);
-  if(p.mood) simFeelMood(sim, t, p.mood, p.why);
+  if(p.price) addSimEffect(sim, {key: "effort:" + simNewId("e"), cat: "effort", w: simT("Effort : ", "Effort: ") + (p.what || simT("te forcer", "pushing yourself")), d: -p.price, t, h: p.hours || 24});
   if(p.talk?.grant) simRecordTalk(sim, p.talk, t);
 }
 
@@ -508,35 +370,7 @@ function simStruggleStep(sim, from, dir, t) {
 }
 
 // ── In words ──
-function getSimMoodWord(mood) {
-  let w = simT("Au plus bas,Sombre,Morose,Fragile,Stable,En forme,Rayonne", "Rock bottom,Gloomy,Down,Fragile,Steady,In good spirits,Radiant").split(",");
-  return w[[12, 26, 38, 48, 64, 82].filter(x => mood >= x).length];
-}
-function getSimWillWord(will) {
-  let w = simT("À bout,Faible,Entamée,Solide,Pleine", "Spent,Weak,Worn,Solid,Full").split(",");
-  return w[[12, 32, 55, 80].filter(x => will >= x).length];
-}
-function getSimBalanceWord(b) {
-  let w = simT("Quotidien intenable,Vie en déséquilibre,Équilibre précaire,Vie équilibrée,Vie épanouie", "Unbearable days,Life off balance,Shaky balance,Balanced life,Flourishing life").split(",");
-  return w[[20, 38, 52, 68].filter(x => b >= x).length];
-}
-function getSimFulfilmentWord(f) {
-  let w = simT("Tout reste à trouver,Une direction,Sur ta voie,Une vie qui te ressemble,Plénitude", "All still to find,A direction,On your way,A life that is yours,Fulfilment").split(",");
-  return w[[8, 28, 52, 78].filter(x => f >= x).length];
-}
 function getSimTrustWord(x) {
   let w = simT("Hostile,Distant,Prudent,Confiant,Proche,Intime", "Hostile,Distant,Careful,Trusting,Close,Intimate").split(",");
   return w[[12, 30, 45, 60, 78].filter(n => x >= n).length];
-}
-// What just happened to the mood ("" = nothing much), and whether it will last.
-function getSimMoodMove(sim) {
-  let d = sim.mood - sim.before;
-  return d <= -8 ? simT("en forte baisse", "dropping fast") : d < -1.5 ? simT("en baisse", "going down") : d >= 8 ? simT("en forte hausse", "rising fast") : d > 1.5 ? simT("en hausse", "going up") : "";
-}
-function getSimMoodOutlook(sim) {
-  let gap = sim.balance - sim.mood;
-  if(sim.mood < 38 && sim.balance < 38) return simT("Ce n'est pas qu'un mauvais moment : c'est ta vie en général qui pèse. Attendre ne suffira pas.", "Not just a bad moment: your life in general weighs. Waiting will not be enough.");
-  if(gap >= 6) return simT("Un coup de mou : cela remontera de soi-même dans les prochains jours.", "A low moment: it will lift by itself in the coming days.");
-  if(gap <= -6) return simT("Un bon moment : l'effet passera peu à peu.", "A good moment: the effect will slowly fade.");
-  return simT("Ton niveau habituel ces temps-ci.", "Your usual level these days.");
 }

@@ -185,7 +185,7 @@ function applySimBody(sim, a, list, time, t, minor) {
   let after = getSimBody(sim, t), [b0, m0, e0] = words(before), [b1, m1, e1] = words(after);
   if(b0 !== b1) {
     news.push(["body", simT("corpulence ", "build: ") + b1, "change"]);
-    if(after.fatness > before.fatness) simFeelLooks(sim, t, -2, "body", simT("ton corps qui change", "your changing body"));
+    if(after.fatness > before.fatness) addSimEffect(sim, {cat: "body", w: simT("Ton corps qui change", "Your changing body"), d: simRound(getSimTraitForce(sim, -4, id => SIM_LOOK_TRAITS.body[id]).open), t, h: 168});
   }
   if(m1 > m0) { news.push(["body", simT("musculature ", "muscles: ") + simBandWord(SIM_MUSCLE, after.muscle), "change"]); simFeel(sim, "achievement", 1, simT("tes muscles", "your muscles"), t); }
   if(e1 > e0) { news.push(["body", simT("endurance ", "endurance: ") + simBandWord(SIM_ENDURANCE, after.endurance), "change"]); simFeel(sim, "achievement", 1, simT("ton endurance", "your endurance"), t); }

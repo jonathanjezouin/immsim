@@ -6,7 +6,7 @@
 
 function simT(fr, en) { return getUiLanguage() === "fr" ? fr : en; }
 
-// What an action asks of the hero. "bent" of a trait: + costs more will, - costs less.
+// What an action asks of the hero. "bent" of a trait: + costs more mood, - costs less.
 const SIM_NATURES = ["none", "social", "conflict", "routine", "risk", "body", "study", "intimacy", "restraint"];
 // What an action asks of someone. "open" of a trait: trust points added (or removed) for that request.
 const SIM_ASKS = ["none", "favor", "money", "secret", "intimacy", "forgive", "follow", "bribe", "convince", "threat"];
@@ -95,7 +95,7 @@ const SIM_TRAITS = [
 
 const SIM_FAMILIES = {temper: ["Tempérament", "Temperament"], social: ["Rapport aux autres", "With others"], value: ["Valeurs", "Values"], drive: ["Moteur", "Drive"], flaw: ["Faille", "Flaw"]};
 
-// What can make the hero deeply happy. Known, hidden or illusory: see simDrawHero().
+// What can make the hero deeply happy. Known or hidden: see simDrawHero(). Criterion and bonus: src/sim-mood.js.
 const SIM_AIMS = [
   ["wealth", "Richesse", "Wealth", "accumuler de l'argent et de beaux biens", "gather money and fine things"],
   ["glory", "Gloire", "Glory", "être admiré et reconnu publiquement", "be admired and publicly known"],
@@ -111,29 +111,29 @@ const SIM_AIMS = [
   ["peace", "Sérénité", "Peace", "vivre simplement, sans lutte ni bruit", "live simply, without struggle or noise"],
 ].map(r => ({id: r[0], fr: r[1], en: r[2], defFr: r[3], defEn: r[4]}));
 
-// kind | mood now | balance | fr | en | traits that amplify it (above 1) or soften it (below 1)
+// kind | good or bad | category (src/sim-mood.js) | fr | en | traits that amplify it (above 1) or soften it (below 1)
 const SIM_FEELINGS = [
-  ["pleasure", 5, 0, "plaisir", "pleasure", {guilt: 0.5}],
-  ["joy", 6, 0.2, "joie", "joy", {pessimism: 0.7, optimism: 1.2}],
-  ["calm", 3, 0.4, "calme", "calm", {anxiety: 1.3, audacity: 0.6, habit: 1.3}],
-  ["relief", 5, 0.2, "soulagement", "relief", {anxiety: 1.3}],
-  ["closeness", 6, 1, "proximité", "closeness", {fear_intimacy: 0.4, dependence: 1.5, warmth: 1.2, fear_abandonment: 1.4}],
-  ["recognition", 6, 0.3, "reconnaissance", "recognition", {pride: 1.5, fear_ridicule: 1.3, effacement: 0.7}],
-  ["achievement", 7, 0.9, "réussite", "achievement", {discipline: 1.2, fear_failure: 1.4}],
-  ["meaning", 4, 1.2, "sens", "meaning", {empathy: 1.2, loyalty: 1.2}],
-  ["boredom", -3, -0.2, "ennui", "boredom", {curiosity: 1.5, audacity: 1.5, patience: 0.5, habit: 0.5}],
-  ["frustration", -4, -0.2, "frustration", "frustration", {impulsiveness: 1.4, control: 1.5, patience: 0.6}],
-  ["conflict", -6, -0.5, "conflit", "conflict", {effacement: 1.4, dominance: 0.5, grudge: 1.3, empathy: 1.3}],
-  ["humiliation", -8, -0.8, "humiliation", "humiliation", {fear_ridicule: 1.7, pride: 1.5, composure: 0.7}],
-  ["rejection", -7, -0.8, "rejet", "rejection", {fear_abandonment: 1.7, dependence: 1.5, independence: 0.5}],
-  ["failure", -6, -0.5, "échec", "failure", {fear_failure: 1.7, optimism: 0.6, pessimism: 1.2}],
-  ["fear", -6, -0.3, "peur", "fear", {anxiety: 1.5, audacity: 0.6, composure: 0.6}],
-  ["guilt", -5, -0.4, "culpabilité", "guilt", {guilt: 1.7, indifference: 0.4, empathy: 1.3}],
-  ["envy", -4, -0.3, "envie", "envy", {jealousy: 1.8, generosity: 0.6}],
-  ["pain", -5, -0.3, "douleur", "pain", {}],
-  ["loneliness", -5, -0.6, "solitude", "loneliness", {independence: 0.4, dependence: 1.6, fear_abandonment: 1.4}],
-  ["loss", -12, -2, "perte", "loss", {composure: 0.8}],
-].map(r => ({id: r[0], mood: r[1], balance: r[2], fr: r[3], en: r[4], traits: r[5]}));
+  ["pleasure", 1, "events", "plaisir", "pleasure", {guilt: 0.5}],
+  ["joy", 1, "events", "joie", "joy", {pessimism: 0.7, optimism: 1.2}],
+  ["calm", 1, "events", "calme", "calm", {anxiety: 1.3, audacity: 0.6, habit: 1.3}],
+  ["relief", 1, "events", "soulagement", "relief", {anxiety: 1.3}],
+  ["closeness", 1, "people", "proximité", "closeness", {fear_intimacy: 0.4, dependence: 1.5, warmth: 1.2, fear_abandonment: 1.4}],
+  ["recognition", 1, "events", "reconnaissance", "recognition", {pride: 1.5, fear_ridicule: 1.3, effacement: 0.7}],
+  ["achievement", 1, "events", "réussite", "achievement", {discipline: 1.2, fear_failure: 1.4}],
+  ["meaning", 1, "events", "sens", "meaning", {empathy: 1.2, loyalty: 1.2}],
+  ["boredom", -1, "events", "ennui", "boredom", {curiosity: 1.5, audacity: 1.5, patience: 0.5, habit: 0.5}],
+  ["frustration", -1, "events", "frustration", "frustration", {impulsiveness: 1.4, control: 1.5, patience: 0.6}],
+  ["conflict", -1, "people", "conflit", "conflict", {effacement: 1.4, dominance: 0.5, grudge: 1.3, empathy: 1.3}],
+  ["humiliation", -1, "events", "humiliation", "humiliation", {fear_ridicule: 1.7, pride: 1.5, composure: 0.7}],
+  ["rejection", -1, "people", "rejet", "rejection", {fear_abandonment: 1.7, dependence: 2, independence: 0.5}],
+  ["failure", -1, "events", "échec", "failure", {fear_failure: 1.7, optimism: 0.6, pessimism: 1.2}],
+  ["fear", -1, "events", "peur", "fear", {anxiety: 1.5, audacity: 0.6, composure: 0.6}],
+  ["guilt", -1, "events", "culpabilité", "guilt", {guilt: 1.7, indifference: 0.4, empathy: 1.3}],
+  ["envy", -1, "events", "envie", "envy", {jealousy: 1.8, generosity: 0.6}],
+  ["pain", -1, "body", "douleur", "pain", {}],
+  ["loneliness", -1, "people", "solitude", "loneliness", {independence: 0.4, dependence: 2, fear_abandonment: 1.4}],
+  ["loss", -1, "events", "perte", "loss", {composure: 0.8}],
+].map(r => ({id: r[0], sign: r[1], cat: r[2], fr: r[3], en: r[4], traits: r[5]}));
 
 // A special relation between the hero and one need: the body keeps the same need, the feeling changes.
 const SIM_BONDS = [
@@ -148,12 +148,12 @@ const SIM_BONDS = [
 const SIM_EVENTS = [
   {id: "breakdown", fr: "un objet, un outil ou un lieu dont le héros dépend tombe en panne ou s'abîme", en: "an object, tool or place the hero depends on breaks or gets damaged", weight: () => 3},
   {id: "expense", fr: "une dépense imprévue ou une dette réclamée, à la mesure de ses moyens", en: "an unexpected expense or a claimed debt, in proportion to their means", weight: (s, c) => c.debt ? 1 : 3},
-  {id: "illness", fr: "un malaise ou une petite maladie qui gêne un jour ou deux", en: "a minor illness or ailment that hampers for a day or two", weight: s => s.balance < 40 ? 3 : 0.7},
+  {id: "illness", fr: "un malaise ou une petite maladie qui gêne un jour ou deux", en: "a minor illness or ailment that hampers for a day or two", weight: s => s.mood < 40 ? 3 : 0.7},
   {id: "delay", fr: "un contretemps qui fait perdre du temps ou manquer un rendez-vous", en: "a setback that wastes time or makes them miss an appointment", weight: () => 3},
   {id: "duty", fr: "quelqu'un rappelle ou ajoute une obligation avec une échéance", en: "someone recalls or adds an obligation with a deadline", weight: () => 2},
   {id: "request", fr: "une connaissance demande un service au mauvais moment", en: "an acquaintance asks for a favour at a bad time", weight: (s, c) => c.people ? 3 : 0},
   {id: "tension", fr: "un proche est de mauvaise humeur ou reproche quelque chose de précis", en: "someone close is in a bad mood or blames them for something specific", weight: (s, c) => c.people ? 2 : 0},
-  {id: "temptation", fr: "une tentation facile se présente, agréable maintenant et coûteuse demain", en: "an easy temptation appears, pleasant now and costly tomorrow", weight: s => s.will < 50 ? 4 : 2},
+  {id: "temptation", fr: "une tentation facile se présente, agréable maintenant et coûteuse demain", en: "an easy temptation appears, pleasant now and costly tomorrow", weight: s => s.mood < 50 ? 4 : 2},
   {id: "opportunity", fr: "une vraie occasion se présente, qui demande un effort ou un sacrifice rapide", en: "a real opportunity appears, asking for effort or sacrifice soon", weight: () => 2.5},
   {id: "encounter", fr: "une rencontre avec une personne nouvelle, qui a ses propres soucis", en: "an encounter with someone new, who has their own worries", weight: () => 2},
   {id: "small_joy", fr: "une petite joie simple et gratuite passe à portée, à saisir ou non", en: "a small, free joy comes within reach, to take or not", weight: s => s.mood < 45 ? 5 : 1},

@@ -2,7 +2,7 @@
 // Plain script loaded by index.html; its functions are global. Rules: src/sim.js.
 //
 // The cards sit in the bible panel, in place of the page text; "Edit the text" shows it again.
-// No numbers for feelings: words and arrows. window.simUi = what is open {hud, item, need}.
+// Mood lines, their correction and the rules: src/sim-mood.js. window.simUi = what is open {hud, item, need, line}.
 
 function getSimUi() { return window.simUi || (window.simUi = {hud: "", item: "", need: "", project: false, setup: false}); }
 
@@ -105,9 +105,9 @@ function changeSimAim(from, to) {
   changeSimByHand(sim => {
     let i = sim.aims.findIndex(a => a.id === from && a.state === "known"), old = sim.aims[i];
     if(!old || !simAimInfo(to) || sim.aims.some(a => a.id === to && a.state !== "hidden")) return;
-    sim.aims[i] = {id: to, state: "known", real: old.doubt ? true : old.real, progress: 0, clues: []};
+    sim.aims[i] = {id: to, state: "known", progress: 0, clues: [], goal: null, done: false};
     let secret = sim.aims.find(a => a.state === "hidden" && a.id === to);
-    if(secret) Object.assign(secret, {id: simPick(SIM_AIMS.filter(x => x.id !== from && !sim.aims.some(a => a.id === x.id))).id, progress: 0, clues: []});
+    if(secret) Object.assign(secret, {id: simPick(SIM_AIMS.filter(x => x.id !== from && !sim.aims.some(a => a.id === x.id))).id, progress: 0, clues: [], goal: null, done: false});
   });
 }
 
@@ -120,7 +120,7 @@ function openSimNeed(id) { let ui = getSimUi(); ui.need = ui.need === id ? "" : 
 function setSimNeed(id, field, value) {
   if(id === "new") {
     getSimNeedDraft(id)[field] = value;
-    if(field === "refill") renderSimCards(true);
+    if(field !== "name" && field !== "act") renderSimCards(true);
     return;
   }
   changeSimByHand((sim, values) => {
@@ -148,21 +148,11 @@ function readSimNeedForm(form, need) {
   return out;
 }
 
+// What the player wrote so far, completed with the usual values.
+function readSimNewNeed() { let d = {...SIM_NEED_DEFAULTS, ...getSimNeedDraft("new")}; return normalizeSimNeed({...d, ...readSimNeedForm(d, d)}); }
+
 function createSimNeed() {
-  let d = readSimNeedForm(getSimNeedDraft("new")), sim = getLifeSim(), missing = [];
-  let filled = v => v !== undefined && v !== "" && !Number.isNaN(v);
-  let ask = (k, label) => { if(!filled(d[k])) missing.push(label); };
-  ask("name", simT("nom", "name"));
-  ask("hours", simT("se vide en", "empties in"));
-  ask("refill", simT("se remplit par", "refilled by"));
-  if(d.refill === "dose") ask("dose", simT("un acte rend", "one act gives"));
-  if(d.refill === "hours" || d.refill === "sleep") ask("full", simT("plein en", "full in"));
-  if(d.refill && d.refill !== "sleep") ask("asleep", simT("pendant le sommeil", "during sleep"));
-  ask("low", simT("gênant sous", "uncomfortable below"));
-  ask("crit", simT("grave sous", "serious below"));
-  for(let k of ["mood", "will", "dice"]) ask(k, {mood: simT("moral", "mood"), will: simT("volonté", "willpower"), dice: simT("dés", "dice")}[k]);
-  if(missing.length) return showStoryDriveNotice(simT("Il manque : ", "Missing: ") + missing.join(", "));
-  let need = normalizeSimNeed(d);
+  let need = readSimNewNeed(), sim = getLifeSim();
   if(!need.name || findSimNeed(sim, need.name)) return showStoryDriveNotice(simT("Ce nom est vide ou déjà pris.", "This name is empty or already used."));
   window.simNeedDraft = null;
   getSimUi().need = "";
@@ -219,13 +209,6 @@ function simTraitChoices(filter) {
   return Object.keys(getSimFamilies()).flatMap(f => getSimTraits().filter(t => t.family === f && filter(t))).map(t => [t.id, simTraitName(t.id, getLifeSim().hero.gender)]);
 }
 
-function renderSimCauses(sim, now) {
-  let list = getSimTopCauses(sim, now);
-  if(!list.length) return `<div class="simNote">${simT("Rien ne pèse ni ne porte particulièrement en ce moment.", "Nothing weighs or lifts in particular right now.")}</div>`;
-  let row = (label, causes) => causes.length ? `<div class="simLine"><span>${label}</span> ${causes.map(c => escapeHtml(c.w)).join(", ")}</div>` : "";
-  return row(simT("Ce qui pèse :", "What weighs:"), list.filter(c => c.d < 0)) + row(simT("Ce qui te porte :", "What lifts you:"), list.filter(c => c.d > 0));
-}
-
 // A gauge with its level in words, what it is, and what moves it.
 function renderSimGauge(label, value, word, note, crit = 26, low = 48) {
   return `<div class="simGauge"><div><span>${label}</span>${renderSimBar(value, crit, low)}<b>${word}</b></div><div class="simNote">${note}</div></div>`;
@@ -260,9 +243,10 @@ function renderSimChips(list, prefix) {
 function describeSimTrait(x, hero, gender) {
   gender = hero ? hero.hero.gender : gender;
   let fight = hero && ["known", "found"].includes(x.state) && hero.struggles.find(s => s.from === x.id);
-  let extra = "";
+  let extra = "", moods = hero && x.state !== "hidden" && describeSimTraitMood(x.id);
+  if(moods) extra = `<div class="simLine"><span>${simT("Moral", "Mood")}</span> ${escapeHtml(moods)}</div>`;
   if(hero && ["known", "found"].includes(x.state)) {
-    extra = `<div class="simButtons"><button class="btn${x.stance === "accept" ? " isOn" : ""}" onclick="chooseSimStance('${x.id}','accept')">${simT("L'assumer", "Accept it")}</button><button class="btn${x.stance === "fight" ? " isOn" : ""}" onclick="chooseSimStance('${x.id}','fight')">${simT("Lutter contre", "Fight it")}</button></div>
+    extra += `<div class="simButtons"><button class="btn${x.stance === "accept" ? " isOn" : ""}" onclick="chooseSimStance('${x.id}','accept')">${simT("L'assumer", "Accept it")}</button><button class="btn${x.stance === "fight" ? " isOn" : ""}" onclick="chooseSimStance('${x.id}','fight')">${simT("Lutter contre", "Fight it")}</button></div>
       <div class="simNote">${fight ? `${simT("Combat en cours", "Under way")} (${fight.stage + 1}/${SIM_FADES.length - 1}) : ${simT(...SIM_FADES[fight.stage])}` : simT("Assumer en réduit le poids. Lutter, par ses actes et avec des rechutes, finit par le faire disparaître.", "Accepting lightens it. Fighting it, through acts and with relapses, ends up removing it.")}</div>`;
   }
   return {...x, name: simTraitName(x.id, gender), def: simTraitDef(x.id), extra, mark: x.stance === "accept" ? "✓" : fight ? "⚔" : ""};
@@ -299,42 +283,65 @@ function renderSimLines(lines, skip) {
   return out.join("");
 }
 
+// What a new need starts from; everything can be changed.
+const SIM_NEED_DEFAULTS = {hours: 16, refill: "dose", dose: 50, full: 8, asleep: "slow", bad: 5, worse: 12};
+const SIM_NEED_SPEEDS = [[6, "6 heures", "6 hours"], [16, "16 heures", "16 hours"], [72, "3 jours", "3 days"], [168, "1 semaine", "1 week"]];
+// Buttons to pick one value. onPick: code with $ for the value.
+function renderSimPicks(list, selected, onPick) {
+  return `<span class="simPicks">${list.map(([v, label]) => `<button type="button" class="btn${String(v) === String(selected) ? " isOn" : ""}" aria-pressed="${String(v) === String(selected)}" onclick="${onPick.replace("$", `'${v}'`)}">${escapeHtml(label)}</button>`).join("")}</span>`;
+}
+function describeSimNeedFill(n) {
+  return n.refill === "sleep" ? simT(`Plein après ${describeSimHours(n.full)} de sommeil.`, `Full after ${describeSimHours(n.full)} of sleep.`)
+    : n.refill === "hours" ? simT(`Plein après ${describeSimHours(n.full)} d'activité.`, `Full after ${describeSimHours(n.full)} of activity.`) : simT(`Chaque fois rend ${n.dose} %.`, `Each time gives ${n.dose}%.`);
+}
+
 function renderSimNeedForm(id) {
-  let isNew = id === "new", n = isNew ? getSimNeedDraft(id) : getSimNeedDraft(id), sim = getLifeSim();
-  if(!n) return "";
-  let set = field => `onchange="setSimNeed('${id}','${field}',this.value)"`;
-  let hours = k => isNew ? {n: n[k + "N"] ?? "", unit: n[k + "Unit"] || "h"} : getSimHours(n[k]);
-  let row = (label, html) => `<label class="simField"><span>${label}</span><span>${html}</span></label>`;
-  let time = k => { let h = hours(k); return `<input class="simNumber" type="number" min="0.25" step="any" value="${h.n}" ${set(k + "N")}><select ${set(k + "Unit")}>${simOptions([["h", simT("heures", "hours")], ["d", simT("jours", "days")]], h.unit)}</select>`; };
-  let percent = k => `<input class="simNumber" type="number" min="0" max="100" value="${n[k] ?? ""}" ${set(k)}> %`;
-  let empty = isNew ? simT("— choisir —", "— choose —") : undefined;
-  let force = [[0, simT("aucun", "none")], [1, simT("léger", "slight")], [2, simT("moyen", "medium")], [3, simT("fort", "strong")]];
-  let choice = (k, list) => `<select ${set(k)}>${simOptions(list, n[k], empty)}</select>`;
+  let isNew = id === "new", saved = getSimNeedDraft(id), sim = getLifeSim();
+  if(!saved) return "";
+  let n = isNew ? {...readSimNewNeed(), name: saved.name} : saved, ui = getSimUi();
+  let set = field => `onchange="setSimNeed('${id}','${field}',this.value)"`, pick = (k, list) => renderSimPicks(list, n[k], `setSimNeed('${id}','${k}',$)`);
+  let row = (label, html) => `<label class="simField"><span>${label}</span><span>${html}</span></label>`, block = (label, html) => `<div class="simBlockField"><span>${label}</span>${html}</div>`;
+  let time = k => { let h = getSimHours(n[k]); return `<input class="simNumber" type="number" min="0.25" step="any" value="${h.n}" ${set(k + "N")}><select ${set(k + "Unit")}>${simOptions([["h", simT("heures", "hours")], ["d", simT("jours", "days")]], h.unit)}</select>`; };
+  let malus = (k, list) => pick(k, [...new Set([...list, n[k]])].sort((a, b) => a - b).map(v => [v, formatSimSigned(-v)]));
+  let other = !SIM_NEED_SPEEDS.some(x => x[0] === n.hours) || ui.needHours === id;
   let bond = !isNew && sim.bonds.find(b => b.need === id), how = bond ? (bond.maybe ? "maybe" : "known") : "";
+  let toLow = describeSimHours(n.hours * (100 - SIM_NEED_LOW) / 100), toCrit = describeSimHours(n.hours * (SIM_NEED_LOW - SIM_NEED_CRIT) / 100);
   let html = [
-    row(simT("Nom", "Name"), `<input class="simText" type="text" maxlength="30" value="${escapeHtml(n.name ?? "")}" ${set("name")}>`),
-    row(simT("Se vide en", "Empties in"), time("hours")),
-    row(simT("Se remplit par", "Refilled by"), choice("refill", [["dose", simT("un acte", "one act")], ["hours", simT("une activité qui dure", "a lasting activity")], ["sleep", simT("le sommeil", "sleep")]])),
-    n.refill === "dose" ? row(simT("Un acte normal rend", "One normal act gives"), percent("dose")) : n.refill ? row(simT("Plein en", "Full in"), time("full")) : "",
-    n.refill !== "sleep" ? row(simT("Quel acte", "Which act"), `<input class="simText" type="text" maxlength="60" value="${escapeHtml(n.act ?? "")}" placeholder="${simT("ex. boire du sang", "e.g. drinking blood")}" ${set("act")}>`) + row(simT("Pendant le sommeil", "During sleep"), choice("asleep", [["same", simT("se vide pareil", "empties the same")], ["slow", simT("se vide deux fois moins vite", "empties half as fast")], ["stop", simT("ne se vide pas", "does not empty")]])) : "",
-    row(simT("Gênant sous", "Uncomfortable below"), percent("low")),
-    row(simT("Grave sous", "Serious below"), percent("crit")),
-    row(simT("Quand il manque, moral", "When lacking, mood"), choice("mood", force)),
-    row(simT("Volonté", "Willpower"), choice("will", force)),
-    row(simT("Dés", "Dice"), choice("dice", force)),
-    isNew ? "" : row(simT("Aussi pour les personnages", "Also for the cast"), `<input type="checkbox"${n.npc ? " checked" : ""} onchange="followSimNpcNeed('${id}',this.checked)">`),
-    row(simT("À zéro", "At zero"), `<input class="simText" type="text" maxlength="160" value="${escapeHtml(n.zero ?? "")}" placeholder="${simT("ce que le corps impose (facultatif)", "what the body imposes (optional)")}" ${set("zero")}>`),
-    `<details${n.stress > 1 || n.relief || n.cost || how ? " open" : ""}><summary>${simT("Lien avec le moral", "Link with mood")}</summary>`,
-    row(simT("Quand le moral est bas", "When mood is low"), `<select ${set("stress")}>${simOptions([[1, simT("se vide normalement", "empties normally")], [1.5, simT("se vide plus vite", "empties faster")], [2, simT("se vide beaucoup plus vite", "empties much faster")]], n.stress ?? 1)}</select>`),
-    row(simT("L'acte soulage sur le coup", "The act soothes now"), `<select ${set("relief")}>${simOptions(force, n.relief ?? 0)}</select>`),
-    row(simT("Et se paie plus tard", "And is paid later"), `<select ${set("cost")}>${simOptions(force, n.cost ?? 0)}</select>`),
-    isNew ? "" : row(simT("Rapport particulier", "Special relation"), `<select onchange="setSimBond('${id}',this.value,'${how || "known"}')">${simOptions(SIM_BONDS.map(b => [b.id, `${simT(b.fr, b.en)} : ${simT(b.defFr, b.defEn)}`]), bond?.kind, simT("aucun", "none"))}</select>`)
+    row(simT("Nom", "Name"), `<input class="simText" type="text" maxlength="30" value="${escapeHtml(n.name ?? "")}" placeholder="${simT("ex. Énergie, Nicotine", "e.g. Energy, Nicotine")}" ${set("name")}>`),
+    block(simT("Se vide en", "Empties in"), renderSimPicks([...SIM_NEED_SPEEDS.map(x => [x[0], simT(x[1], x[2])]), ["other", simT("Autre…", "Other…")]], other ? "other" : n.hours, `pickSimNeedSpeed('${id}',$)`) + (other ? `<div class="simField"><span></span><span>${time("hours")}</span></div>` : "")),
+    block(simT("Se remplit par", "Refilled by"), pick("refill", [["dose", simT("Un acte", "One act")], ["hours", simT("Une activité", "An activity")], ["sleep", simT("Le sommeil", "Sleep")]])),
+    n.refill !== "sleep" ? row(n.refill === "dose" ? simT("Quel acte", "Which act") : simT("Quelle activité", "Which activity"), `<input class="simText" type="text" maxlength="60" value="${escapeHtml(n.act ?? "")}" placeholder="${simT("ex. manger, fumer une cigarette", "e.g. eating, smoking a cigarette")}" ${set("act")}>`) : "",
+    block(simT("Quand il est bas, moral", "When low, mood"), malus("bad", SIM_BADS)),
+    block(simT("Quand il est très bas, moral", "When very low, mood"), malus("worse", SIM_WORSES)),
+    `<div class="simDetail"><b>${simT("Ce que ça donne", "What it gives")}</b><div>${simT(`Plein, il devient bas après ${toLow} : moral ${formatSimSigned(-n.bad)}.`, `Once full, it gets low after ${toLow}: mood ${formatSimSigned(-n.bad)}.`)}</div><div>${simT(`Encore ${toCrit} sans rien faire : moral ${formatSimSigned(-n.worse)}.`, `Another ${toCrit} without doing anything: mood ${formatSimSigned(-n.worse)}.`)}</div><div>${describeSimNeedFill(n)}</div></div>`,
+    `<details${ui.needMore ? " open" : ""} ontoggle="getSimUi().needMore=this.open"><summary>${simT("Réglages fins (facultatif)", "Fine settings (optional)")}</summary>`,
+    n.refill === "dose" ? row(simT("Chaque fois rend", "Each time gives"), `<input class="simNumber" type="number" min="1" max="100" value="${n.dose}" ${set("dose")}> %`) : row(simT("Plein en", "Full in"), time("full")),
+    n.refill !== "sleep" ? row(simT("Pendant le sommeil", "During sleep"), `<select ${set("asleep")}>${simOptions([["same", simT("se vide pareil", "empties the same")], ["slow", simT("se vide deux fois moins vite", "empties half as fast")], ["stop", simT("ne se vide pas", "does not empty")]], n.asleep)}</select>`) : "",
+    row(simT("À zéro", "At zero"), `<input class="simText" type="text" maxlength="160" value="${escapeHtml(n.zero ?? "")}" placeholder="${simT("ce que le corps impose", "what the body imposes")}" ${set("zero")}>`),
+    isNew ? "" : row(simT("Aussi pour les personnages", "Also for the cast"), `<input type="checkbox"${n.npc ? " checked" : ""} onchange="followSimNpcNeed('${id}',this.checked)">`)
+      + row(simT("Rapport particulier", "Special relation"), `<select onchange="setSimBond('${id}',this.value,'${how || "known"}')">${simOptions(SIM_BONDS.map(b => [b.id, `${simT(b.fr, b.en)} : ${simT(b.defFr, b.defEn)}`]), bond?.kind, simT("aucun", "none"))}</select>`)
       + (bond ? row(simT("Il est", "It is"), `<select onchange="setSimBond('${id}','${bond.kind}',this.value)">${simOptions([["known", simT("connu", "known")], ["maybe", simT("peut-être là, en secret (l'application tire au sort)", "maybe there, in secret (the app draws)")]], how)}</select>`) : ""),
     "</details>",
-    isNew ? `<div class="simButtons"><button class="btn" onclick="createSimNeed()">${simT("Créer ce besoin", "Create this need")}</button></div>`
+    isNew ? `<div class="simButtons"><button class="btn" onclick="createSimNeed()">${simT("Créer ce besoin", "Create this need")}</button><button class="btn" onclick="window.simNeedDraft=null;openSimNeed('new')">${simT("Annuler", "Cancel")}</button></div>`
       : row(simT("Niveau actuel", "Current level"), `<input class="simNumber" type="number" min="0" max="100" value="${Math.round(getSimHeroValues(getSimTab(getNotebookDataForScope("bible"), "<Hero>")?.content)[id] ?? n.start)}" ${set("level")}> %`) + `<div class="simButtons"><button class="btn-danger" onclick="deleteSimNeed('${id}')">${simT("Supprimer", "Delete")}</button></div>`,
   ];
   return `<div class="simForm">${html.join("")}</div>`;
+}
+const SIM_BADS = [3, 5, 8], SIM_WORSES = [8, 12, 20];
+function pickSimNeedSpeed(id, value) {
+  getSimUi().needHours = value === "other" ? id : "";
+  if(value === "other") { renderSimCards(true); return; }
+  if(id === "new") { let d = getSimNeedDraft("new"); delete d.hoursN; delete d.hoursUnit; }
+  setSimNeed(id, "hours", value);
+}
+
+// "Low in 7 h", "Very low in 3 h: −12".
+function describeSimNeed(n, v) {
+  let rate = 100 / n.hours, change = d => simT("moral ", "mood ") + formatSimChange(-d);
+  if(v <= 0) return escapeHtml(n.zero || simT("À zéro : le corps décide.", "At zero: the body decides."));
+  if(v <= n.crit) return simT(`Très bas : ${change(n.worse)}. À zéro dans ${describeSimHours(v / rate)}.`, `Very low: ${change(n.worse)}. At zero in ${describeSimHours(v / rate)}.`);
+  if(v < n.low) return simT(`Bas : ${change(n.bad)}. Très bas dans ${describeSimHours((v - n.crit) / rate)} : ${change(n.worse)}.`, `Low: ${change(n.bad)}. Very low in ${describeSimHours((v - n.crit) / rate)}: ${change(n.worse)}.`);
+  return simT(`Bas dans ${describeSimHours((v - n.low) / rate)}.`, `Low in ${describeSimHours((v - n.low) / rate)}.`);
 }
 
 // ── Hero ──
@@ -342,7 +349,7 @@ function renderSimSetup(sim) {
   let pick = (list, count, choices, label, def) => `<b>${label}</b>${Array.from({length: count}, (_, i) => `<select class="simWide" aria-label="${label} ${i + 1}" onchange="pickSimStart('${list}',${i},this.value)">${simOptions(list === "heroPick" ? choices.filter(([id]) => !sim[list].some((x, k) => k !== i && (x === id || simTraitsClash(x, id)))) : choices, sim[list][i], simT("🎲 au hasard", "🎲 random"))}</select>${sim[list][i] ? `<div class="simNote">${escapeHtml(def(sim[list][i]))}</div>` : ""}`).join("")}`;
   let fresh = !(storySoFarEl.value || "").trim();
   return `<section><h4>${simT("Préparer mon héros (facultatif)", "Prepare my hero (optional)")}</h4>
-    <div class="simNote">${simT("L'histoire s'écrit sur la page principale ; ici, tu peux préciser qui est ton héros. Tout ce que tu laisses est tiré au sort, ou déduit de ta présentation. Deux traits et une aspiration de plus resteront cachés, à découvrir en jouant. Les besoins et la silhouette se règlent sur la page Corps, quand tu veux.", "The story is written on the main page; here you may specify who your hero is. Whatever you leave is drawn at random, or taken from your overview. Two more traits and one aspiration stay hidden, to be discovered by playing. Needs and build are set on the Body page, at any time.")}</div>
+    <div class="simNote">${simT("L'histoire s'écrit sur la page principale ; ici, tu peux préciser qui est ton héros. Tout ce que tu laisses est tiré au sort, ou déduit de ta présentation. Deux traits et une aspiration de plus resteront cachés, à découvrir en jouant. Les besoins se règlent plus bas et la silhouette sur la page Corps, quand tu veux.", "The story is written on the main page; here you may specify who your hero is. Whatever you leave is drawn at random, or taken from your overview. Two more traits and one aspiration stay hidden, to be discovered by playing. Needs are set below and build on the Body page, at any time.")}</div>
     ${fresh ? `<div class="simButtons"><button class="btn" onclick="beginSimStory()">${simT("▶ Commencer l'histoire", "▶ Begin the story")}</button></div>` : ""}
     ${pick("heroPick", 3, simTraitChoices(t => t.family !== "drive" && t.family !== "flaw"), simT("Traits connus (compatibles entre eux)", "Known traits (compatible with each other)"), simTraitDef)}
     ${pick("aimsPick", 1, SIM_AIMS.map(a => [a.id, simT(a.fr, a.en)]), simT("Aspiration", "Aspiration"), id => simT(simAimInfo(id).defFr, simAimInfo(id).defEn))}
@@ -375,28 +382,44 @@ function renderSimIdentity(id) {
   return `<h3>${escapeHtml(id.name || simT("Nom encore inconnu", "Name still unknown"))}</h3>${id.look.length ? `<div class="simNote">${escapeHtml(id.look.join(" ; "))}</div>` : ""}${line(simT("Lieu", "Where"), id.where)}${line(simT("Statut", "Status"), id.status)}`;
 }
 
-function getSimMindWord(sim, free) { return getSimMoodWord(sim.mood) + (sim.scene && free.mind.v < 78 ? ", " + getSimMindFreeWord(free) : ""); }
+// ── Aspirations ──
+function setSimGoal(id, field, value) {
+  changeSimByHand(sim => {
+    let a = sim.aims.find(x => x.id === id);
+    if(!a || a.done) return;
+    let next = normalizeSimGoal({...(a.goal || {}), [field]: field === "money" ? Number(value) || 0 : value});
+    a.goal = next && {...next, ok: field === "ok" ? true : next.ok || field === "text"};
+    if(next) checkSimMoneyAims(sim, getSimMoney(getNotebookDataForScope("bible")));
+  });
+}
+function endSimAim(id) { changeSimByHand(sim => { finishSimAim(sim, id); }); }
+function renderSimAims(sim, money) {
+  let ui = getSimUi(), html = sim.aims.map((a, i) => {
+    let seen = a.state === "known" || a.state === "found", guess = a.state === "suspected", key = "a" + i, open = ui.item === key;
+    if(!seen && !guess && !window.simRevealed) return `<div class="simMoodLine isBase"><span>?<small>${simT("à découvrir en jouant", "to be discovered by playing")}</small></span></div>`;
+    let g = a.goal, sum = money && g?.money ? simT(` · tu as ${formatSimAmount(money.amount)} ${money.unit}`, ` · you have ${formatSimAmount(money.amount)} ${money.unit}`) : "";
+    let state = a.done ? simT("accompli : bonus acquis pour toujours", "accomplished: bonus kept for ever") : guess ? simT("ce n'est qu'une impression", "only an impression") : !g ? simT("critère proposé au prochain passage, ou écris-le", "criterion proposed at the next passage, or write it") : !g.ok ? simT("critère proposé, à valider", "criterion proposed, to accept") : escapeHtml(g.text) + escapeHtml(sum);
+    let detail = "", field = (label, input) => `<label class="simField"><span>${label}</span><span>${input}</span></label>`;
+    if(open || (seen && g && !g.ok && !a.done)) detail = `<div class="simDetail">${escapeHtml(simT(simAimInfo(a.id).defFr, simAimInfo(a.id).defEn))}${a.clues.map(c => `<blockquote>« ${escapeHtml(c.q)} »</blockquote>`).join("")}
+      ${seen && !a.done ? `${field(simT("Accompli quand", "Accomplished when"), `<input class="simText" type="text" maxlength="100" value="${escapeHtml(g?.text || "")}" placeholder="${simT("ex. plus de 50 000 €", "e.g. more than $50,000")}" onchange="setSimGoal('${a.id}','text',this.value)">`)}
+      ${g ? field(simT("Somme à avoir (0 = autre critère)", "Sum to own (0 = other criterion)"), `<input class="simNumber" type="number" min="0" value="${g.money}" onchange="setSimGoal('${a.id}','money',this.value)">`) : ""}
+      <div class="simButtons">${g && !g.ok ? `<button class="btn" onclick="setSimGoal('${a.id}','ok',true)">${simT("Accepter ce critère", "Accept this criterion")}</button>` : ""}${g?.ok ? `<button class="btn" onclick="endSimAim('${a.id}')">${simT("C'est accompli", "It is accomplished")}</button>` : ""}${a.state === "known" ? `<select aria-label="${simT("Changer d'aspiration", "Change aspiration")}" onchange="changeSimAim('${a.id}',this.value)">${simOptions(SIM_AIMS.filter(x => !sim.aims.some(y => y.id === x.id && y.state !== "hidden")).map(x => [x.id, simT(x.fr, x.en) + " : " + simT(x.defFr, x.defEn)]), "", simT("Changer (repart de zéro)…", "Change (starts from zero)…"))}</select>` : ""}</div>` : ""}</div>`;
+    return `<button class="simMoodLine" aria-expanded="${open}" onclick="openSimItem('${key}')"><span>${escapeHtml(simAimName(a.id))}${guess ? " ?" : ""}<small>${state}</small>${seen && !a.done ? renderSimBar(getSimAimProgress(a, money), 0, 0) : ""}</span><b class="${a.done ? "isUp" : "isDim"}">${formatSimChange(SIM_AIM_BONUS)}${a.done ? " ✓" : ""}</b></button>${detail}`;
+  }).join("");
+  return `<section><h4>${simT("Aspirations", "Aspirations")}</h4><div class="simNote">${simT("Un but de vie avec un critère clair. Une fois rempli, le bonus est définitif.", "A goal in life with a clear criterion. Once met, the bonus is permanent.")}</div>${html}</section>`;
+}
+function formatSimAmount(n) { return Math.round(n).toLocaleString(getUiLanguage() === "fr" ? "fr-FR" : "en-US"); }
 
 function renderSimHeroCard(content) {
   let sim = getLifeSim(), data = getNotebookDataForScope("bible"), now = getSimNow(data), id = getSimIdentity(content), html = [renderSimIdentity(id)];
-  if(!sim.started) html.push(renderSimSetup(sim));
+  if(!sim.started) html.push(renderSimSetup(sim), renderSimNeeds(sim, getSimHeroValues(content)));
   else {
-    let free = getSimFree(sim, data, now), feels = lifeLineValue(content, "Now");
-    html.push(`<section><h4>${simT("État d'esprit", "State of mind")} <span class="simTag">${escapeHtml(getSimMindWord(sim, free))}</span></h4>
+    let r = updateSimMood(sim, data), feels = lifeLineValue(content, "Now");
+    html.push(`<section><h4>${simT("Moral", "Mood")} <span class="simTag">${escapeHtml(formatSimMood(sim.mood))}</span></h4>${renderSimBar(sim.mood, 20, 40)}
       ${feels && !window.BibleLang.isNone(feels) && !window.BibleLang.isUnknown(feels) ? `<div class="simLine"><span>${simT("Humeur", "Feeling")}</span> ${escapeHtml(feels)}</div>` : ""}
-      ${renderSimGauge(simT("Moral", "Mood"), sim.mood, getSimMoodWord(sim.mood) + (getSimMoodMove(sim) ? ", " + getSimMoodMove(sim) : ""), getSimMoodOutlook(sim))}${renderSimCauses(sim, now)}
-      ${renderSimGauge(simT("Disponible", "Available"), free.mind.v, getSimMindFreeWord(free), getSimWhyFree(free.mind.why), 25, 50)}
-      ${renderSimGauge(simT("Volonté", "Willpower"), sim.will, getSimWillWord(sim.will), simT("Ta réserve pour faire ce qui te coûte. Le sommeil la remplit.", "Your reserve for doing what is hard. Sleep refills it."))}</section>`);
-    html.push(`<section><h4>${simT("Ta vie", "Your life")}</h4>
-      ${renderSimGauge(simT("Équilibre", "Balance"), sim.balance, getSimBalanceWord(sim.balance), simT("Ta vie en général. Bouge sur des semaines : besoins, tâches, dettes, proches. Le moral y revient toujours.", "Your life in general. Moves over weeks: needs, duties, debts, close ones. Mood always returns to it."))}
-      ${renderSimGauge(simT("Plénitude", "Fulfilment"), getSimFulfilment(sim), getSimFulfilmentWord(getSimFulfilment(sim)), simT("Ton but à long terme. Bouge sur des mois, quand tu avances vers tes vraies aspirations.", "Your long-term goal. Moves over months, as you advance toward your true aspirations."), 0, 0)}</section>`);
+      ${renderSimMoodLines(r, true)}${r.lines.length ? `<div class="simNote">${simT("Touche une ligne pour corriger sa valeur ou sa durée.", "Tap a line to correct its value or length.")}</div>` : ""}${describeSimMargin(sim)}${renderSimMoodHelp()}${renderSimRules(sim)}</section>`, renderSimNeeds(sim, getSimHeroValues(content)), renderSimAims(sim, getSimMoney(data)));
     let own = readSimTraitsLine(lifeLineValue(content, "Traits")).own;
-    html.push(`<section><h4>${simT("Traits", "Traits")} <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button><select class="simSmall" aria-label="${simT("Accord des mots", "Gender")}" onchange="setSimHeroGender(this.value)">${simOptions([["f", simT("au féminin", "she")], ["m", simT("au masculin", "he")], ["x", simT("neutre", "they")]], sim.hero.gender, simT("accord ?", "gender?"))}</select></h4><div class="simNote">${simT("Touche un trait pour son explication. Les « ? » se découvrent en jouant.", "Tap a trait for its explanation. Each \"?\" is discovered by playing.")}</div>${own.length ? renderSimChips(own.map(w => describeSimOwnTrait(w, sim)), "o") : ""}${renderSimChips(sortSimTraits(sim.hero.traits).map(t => describeSimTrait(t, sim)), "h")}${renderSimGain(sim)}</section>`);
-    html.push(`<section><h4>${simT("Aspirations", "Aspirations")}</h4><div class="simNote">${simT("Ce que ton héros veut faire de sa vie. S'en approcher remplit la plénitude. Touche une aspiration connue pour en changer : elle peut se révéler décevante. Celle qui est marquée « ? » reste à découvrir en jouant.", "What your hero wants from life. Getting closer fills fulfilment. Tap a known one to change it: it may prove disappointing. The one marked \"?\" is to be discovered by playing.")}</div>${renderSimChips(sim.aims.map(a => {
-      let felt = a.doubt === 2 || (window.simRevealed && !a.real) ? simT("Ce n'est pas ce qui te rend heureux.", "This is not what makes you happy.") : a.doubt ? simT("Tu espérais ressentir davantage.", "You hoped to feel more.") : getSimBand(a.progress, [3, 20, 50, 80], simT("Pas encore commencé.|Les premiers pas.|Cela prend forme.|Tu y es presque.|Accompli.", "Not started.|First steps.|Taking shape.|Almost there.|Accomplished.").split("|"));
-      let visible = a.state !== "hidden" || window.simRevealed;
-      return {...a, name: simAimName(a.id), def: simT(simAimInfo(a.id).defFr, simAimInfo(a.id).defEn), extra: visible ? `<div class="simNote">${felt}</div>${a.state === "known" ? `<select aria-label="${simT("Changer d'aspiration", "Change aspiration")}" onchange="changeSimAim('${a.id}',this.value)">${simOptions(SIM_AIMS.filter(x => !sim.aims.some(y => y.id === x.id && y.state !== "hidden")).map(x => [x.id, simT(x.fr, x.en) + " : " + simT(x.defFr, x.defEn)]), "", simT("Changer (repart de zéro)…", "Change (starts from zero)…"))}</select>` : ""}` : "", mark: a.doubt === 2 ? "✕" : ""};
-    }), "a")}</section>`);
+    html.push(`<section><h4>${simT("Traits", "Traits")} <button class="simEye${window.simRevealed ? " isOn" : ""}" aria-pressed="${!!window.simRevealed}" title="${simT("Tout révéler (gâche la découverte)", "Reveal all (spoils the discovery)")}" onclick="toggleSimReveal()">👁</button><select class="simSmall" aria-label="${simT("Accord des mots", "Gender")}" onchange="setSimHeroGender(this.value)">${simOptions([["f", simT("au féminin", "she")], ["m", simT("au masculin", "he")], ["x", simT("neutre", "they")]], sim.hero.gender, simT("accord ?", "gender?"))}</select></h4><div class="simNote">${simT("Touche un trait pour voir ce qu'il change. Les « ? » se découvrent en jouant ; quand l'un d'eux agit, tu lis « Quelque chose te pèse ».", "Tap a trait to see what it changes. Each \"?\" is discovered by playing; when one acts, you read \"Something weighs on you\".")}</div>${own.length ? renderSimChips(own.map(w => describeSimOwnTrait(w, sim)), "o") : ""}${renderSimChips(sortSimTraits(sim.hero.traits).map(t => describeSimTrait(t, sim)), "h")}${renderSimGain(sim)}</section>`);
   }
   html.push(`<div class="simButtons"><button class="btn" onclick="openSimTraits()">${simT("🎭 Catalogue des traits", "🎭 Trait catalogue")}${sim.customTraits.length ? ` (${simT("dont", "incl.")} ${sim.customTraits.length} ${simT("à toi", "of yours")})` : ""}</button></div>`, renderSimSkills(sim, now));
   // Projects
@@ -413,14 +436,14 @@ function renderSimHeroCard(content) {
   return html.join("");
 }
 
-// Shown on the Body card.
+// Shown on the Mind card, under mood.
 function renderSimNeeds(sim, values) {
   let ui = getSimUi();
   let library = Object.entries(getSimNeedsLibrary()).filter(([id]) => id !== String(window.currentStoryId ?? window.storyManager?.currentId));
   return `<section><h4>${simT("Besoins", "Needs")}</h4>${sim.needs.length ? "" : `<div class="simNote">${simT("Aucun. C'est toi qui décides de quoi ce héros a besoin, et à quel rythme.", "None. You decide what this hero needs, and at what pace.")}</div>`}
     ${sim.needs.map(n => {
       let bond = sim.bonds.find(b => b.need === n.id && (["suspected", "found", "known"].includes(b.state) || (window.simRevealed && b.active)));
-      return `<button class="simNeed" aria-expanded="${ui.need === n.id}" onclick="openSimNeed('${n.id}')"><span>${escapeHtml(n.name)}${bond ? ` <i>${escapeHtml(simT(simBondInfo(bond.kind).fr, simBondInfo(bond.kind).en))}${bond.state === "suspected" ? " ?" : ""}</i>` : ""}</span>${renderSimNeedBar(n, values[n.id])}<span>${Math.round(values[n.id] ?? n.start)} %</span></button>${ui.need === n.id ? renderSimNeedForm(n.id) : ""}`;
+      return `<button class="simNeed" aria-expanded="${ui.need === n.id}" onclick="openSimNeed('${n.id}')"><span>${escapeHtml(n.name)}${bond ? ` <i>${escapeHtml(simT(simBondInfo(bond.kind).fr, simBondInfo(bond.kind).en))}${bond.state === "suspected" ? " ?" : ""}</i>` : ""}<small>${describeSimNeed(n, values[n.id] ?? n.start)}</small></span>${renderSimNeedBar(n, values[n.id])}<span>${areSimArrowsOn() ? "" : Math.round(values[n.id] ?? n.start) + " %"}</span></button>${ui.need === n.id ? renderSimNeedForm(n.id) : ""}`;
     }).join("")}
     <div class="simButtons">${sim.needs.length < 12 ? `<button class="btn" aria-expanded="${ui.need === "new"}" onclick="openSimNeed('new')">${simT("+ Nouveau besoin", "+ New need")}</button>` : ""}${library.length ? `<select aria-label="${simT("Copier les besoins d'une autre histoire", "Copy the needs of another story")}" onchange="copySimNeeds(this.value)">${simOptions(library.map(([id, l]) => [escapeHtml(id), (l.title || "?") + " : " + l.needs.map(n => n.name).join(", ")]).reverse(), "", simT("Copier d'une autre histoire…", "Copy from another story…"))}</select>` : ""}</div>
     ${ui.need === "new" ? renderSimNeedForm("new") : ""}</section>`;
@@ -478,9 +501,9 @@ function renderSimLifeCard(content) {
   let weather = lifeKnownValue(content, "Weather");
   if(weather) html.push(`<div class="simNote">${lifeWeatherEmoji(weather)} ${escapeHtml(weather)}</div>`);
   if(sim.started) {
-    let c = getSimContext(getNotebookDataForScope("bible"));
-    let why = [c.overdue && simT(`${c.overdue} tâche(s) en retard`, `${c.overdue} overdue duty(ies)`), c.debt && simT("des dettes", "debts"), c.neglected && simT("un suivi négligé", "something neglected"), c.kept && simT("un quotidien bien tenu", "a well-kept daily life")].filter(Boolean);
-    html.push(`<section><h4>${getSimBalanceWord(sim.balance)}</h4>${why.length ? `<div class="simNote">${why.join(" · ")}</div>` : ""}</section>`);
+    let money = getSimMoney(getNotebookDataForScope("bible")), line = getSimMoneyLine(sim, money);
+    if(money) html.push(`<section><h4>${simT("Argent et moral", "Money and mood")}</h4><label class="simField"><span>${simT("Un mois de vie coûte environ", "A month of living costs about")}</span><span><input class="simNumber" type="number" min="0" value="${sim.living || ""}" placeholder="?" onchange="setSimLiving(this.value)"> ${escapeHtml(money.unit)}</span></label>
+      <div class="simNote">${line ? `${escapeHtml(line.w)} : ${simT("moral", "mood")} ${formatSimChange(sim.fixes[line.key] ?? line.d)} (${escapeHtml(line.when)})` : sim.living ? simT("Aucun effet sur le moral en ce moment.", "No effect on mood right now.") : simT("Estimé au prochain passage. Sert à savoir si tu es à l'aise ou à court.", "Estimated at the next passage. It tells whether you are comfortable or short.")}</div></section>`);
   }
   let list = label => lifeKnownValue(content, label).split(";").map(s => s.trim()).filter(s => s && !window.BibleLang.isNone(s));
   let today = list("Today"), duties = list("Duties"), minutes = clock.date.getHours() * 60 + clock.date.getMinutes();
@@ -490,6 +513,8 @@ function renderSimLifeCard(content) {
   if(rest) html.push(`<section>${rest}</section>`);
   return html.join("");
 }
+
+function setSimLiving(value) { changeSimByHand(sim => { sim.living = simNum(value === "" ? NaN : value, 0, 1e9, 0); }); }
 
 // force: also when the player is typing in the card.
 function renderSimCards(force) {
@@ -517,25 +542,20 @@ function renderSimHud() {
   let sim = getLifeSim(), data = getNotebookDataForScope("bible");
   if(!simOn() || !sim.started) { simHudEl.hidden = true; return; }
   let values = getSimHeroValues(getSimTab(data, "<Hero>")?.content), open = getSimUi().hud, now = getSimNow(data);
-  let free = getSimFree(sim, data, now), chip = (id, html) => `<button class="simHudBtn${open === id ? " isOpen" : ""}" aria-expanded="${open === id}" onclick="toggleSimHud('${id}')">${html}</button>`;
-  let html = chip("mind", `${simT("Moral", "Mood")} ${renderSimBar(sim.mood, 26, 48)} <span><b>${getSimMoodWord(sim.mood)}</b></span>`)
-    + (sim.scene ? chip("free", `${simT("Disponibilité", "Availability")} ${renderSimBar(free.mind.v, 25, 50)} <span><b>${getSimMindFreeWord(free)}</b></span>`) : "")
-    + chip("will", `${simT("Volonté", "Willpower")} ${renderSimBar(sim.will, 26, 48)} <span><b>${getSimWillWord(sim.will)}</b></span>`)
-    + (sim.scene ? chip("body", `${simT("Corps", "Body")} ${renderSimBar(free.body.v, 25, 50)} <span><b>${escapeHtml(simWord(SIM_POSTURES, sim.scene.posture))}, ${getSimBodyFreeWord(free)}</b></span>`) : "")
-    + sim.needs.map(n => chip(n.id, `${escapeHtml(n.name)} ${renderSimNeedBar(n, values[n.id])}`)).join("");
-  let need = sim.needs.find(n => n.id === open), detail = "";
-  if(open === "mind") detail = `<div class="simNote">${getSimMoodOutlook(sim)}</div>${renderSimCauses(sim, now)}`;
-  if(open === "free" && sim.scene) detail = `<div class="simNote">${simT("Ce qui occupe l'esprit : ", "What occupies the mind: ")}${free.mind.why.length ? getSimWhyFree(free.mind.why) : simT("rien.", "nothing.")}</div>`;
-  if(open === "will") detail = `<div class="simNote">${simT("Ta réserve pour faire ce qui te coûte. Le sommeil la remplit.", "Your reserve for doing what is hard. Sleep refills it.")}</div>`;
+  let r = updateSimMood(sim, data), free = getSimFree(sim, data, now), chip = (id, html) => `<button class="simHudBtn${open === id ? " isOpen" : ""}" aria-expanded="${open === id}" onclick="toggleSimHud('${id}')">${html}</button>`;
+  // Only what lacks is shown; the other needs are on the Mind card.
+  let lacking = sim.needs.filter(n => (values[n.id] ?? n.start) < n.low);
+  let html = chip("mind", `${simT("Moral", "Mood")} ${renderSimBar(sim.mood, 20, 40)} <span><b>${formatSimMood(sim.mood)}</b></span>`)
+    + lacking.map(n => chip(n.id, `${escapeHtml(n.name)} ${renderSimNeedBar(n, values[n.id])} <span><b>${areSimArrowsOn() ? (values[n.id] <= n.crit ? simT("très bas", "very low") : simT("bas", "low")) : Math.round(values[n.id] ?? n.start) + " %"}</b></span>`)).join("")
+    + (sim.scene ? chip("body", `${escapeHtml(simWord(SIM_POSTURES, sim.scene.posture))}, ${getSimBodyFreeWord(free)}`) : "");
+  let need = lacking.find(n => n.id === open), detail = "";
+  if(open === "mind") detail = `${renderSimMoodLines(r)}<div class="simMoodLine isTotal"><span>${simT("Moral", "Mood")}</span><b>${formatSimMood(sim.mood)}</b></div>${describeSimMargin(sim)}<div class="simButtons"><button class="btn" onclick="openSimSetup()">${simT("Voir la page Esprit", "See the Mind page")}</button></div>`;
   if(sim.scene && open === "body") {
     let on = listSimCarried(sim, data, x => escapeHtml(x));
     detail = `<div class="simNote">${getSimWhyFree(free.body.why)}</div>${on ? `<div class="simLine"><span>${simT("Sur toi :", "On you:")}</span> ${on}</div>` : ""}`;
   }
   if(need) {
-    let v = values[need.id] ?? need.start, h = v / (100 / need.hours), at = Math.max(0, (v - need.low) / (100 / need.hours));
-    let say = x => x >= 48 ? Math.round(x / 24) + simT(" jours", " days") : Math.max(1, Math.round(x)) + " h";
-    let fill = need.refill === "sleep" ? simT("dormir", "sleeping") : need.act || need.name;
-    detail = `<div class="simNote">${v <= 0 ? escapeHtml(need.zero || simT("À zéro : le corps décide.", "At zero: the body decides.")) : v < need.low ? simT(`Il manque. À zéro dans ${say(h)}.`, `It is lacking. At zero in ${say(h)}.`) : simT(`Gênant dans ${say(at)}.`, `Uncomfortable in ${say(at)}.`)} ${simT("Se remplit par : ", "Refilled by: ")}${escapeHtml(fill.toLowerCase())}.</div>`;
+    detail = `<div class="simNote">${describeSimNeed(need, values[need.id] ?? need.start)}</div><div class="simNote">${simT("Pour le remplir : ", "To refill it: ")}${escapeHtml((need.refill === "sleep" ? simT("dormir", "sleeping") : need.act || need.name).toLowerCase())}.</div>`;
   }
   simHudEl.innerHTML = `<div class="simHudRow">${html}</div>${detail ? `<div class="simHudDetail">${detail}</div>` : ""}`;
   simHudEl.hidden = false;
@@ -554,5 +574,6 @@ function renderSimSettings() {
   if(simSettingsEl.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
   simSettingsEl.innerHTML = `<div class="modalSectionTitle">${simT("Simulation de vie", "Life simulation")}</div>
     ${sim.on ? `<div class="modalRow" style="margin-top:0.35rem;"><select aria-label="${simT("Exigence", "Demand")}" onchange="setSimLevel(this.value)">${simOptions([["soft", simT("Douce", "Gentle")], ["normal", simT("Normale", "Normal")], ["hard", simT("Dure", "Harsh")]], sim.level)}</select></div>` : ""}
-    <div style="font-size:78%; opacity:0.75; margin-top:0.25rem;">${simT("Exigence du monde pour cette histoire. L'horloge, l'esprit et le corps du héros, les personnages et la vie sont toujours suivis.", "How demanding the world is in this story. The clock, the hero's mind and body, the cast and life are always followed.")}</div>`;
+    <div style="font-size:78%; opacity:0.75; margin-top:0.25rem;">${simT("Exigence du monde pour cette histoire. L'horloge, l'esprit et le corps du héros, les personnages et la vie sont toujours suivis.", "How demanding the world is in this story. The clock, the hero's mind and body, the cast and life are always followed.")}</div>
+    <label class="modalRow" style="margin-top:0.5rem;"><span>${simT("Affichage des jauges", "Gauge display")}</span> <select onchange="setSimGaugeMode(this.value)">${simOptions([["numbers", simT("Chiffres", "Numbers")], ["arrows", simT("Flèches", "Arrows")]], areSimArrowsOn() ? "arrows" : "numbers")}</select></label>`;
 }

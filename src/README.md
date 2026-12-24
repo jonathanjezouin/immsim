@@ -51,6 +51,33 @@ A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
 
+## v2.23.0 — One gauge: mood
+
+Mood is the only gauge of the hero. Balance, fulfilment, willpower and availability are gone; the rules of
+v2.9.0 and v2.17.0 about them no longer apply.
+
+- **Mood = 50 + every bonus and malus of the moment** (`src/sim-mood.js`, `getSimMoodLines()`), 0 to 100.
+  Lines last as long as they are true (needs, clothes, home, money, late duties, close ones: computed each time,
+  never saved), fade (`sim.effects`: events, pain, efforts, rules) or stay for ever (accomplished aspiration, +10).
+  A category never goes beyond 20 (`SIM_CAPPED`), needs, efforts, rules and aspirations excepted.
+  `sim.mood` is only the last result: call `updateSimMood(sim, data)` before reading it.
+- **Who decides**: the app computes; the AI names an event and picks a strength (`SIM_SIZES`) and a length
+  (`SIM_LASTS`) in closed lists; the player may correct each line (`sim.fixes` for states, the effect itself else).
+- **Efforts** (`SIM_EFFORTS`: 6, 10, 25, times the traits) are fading maluses, twice as fast asleep. They never
+  bring mood below 20: too dear, the action is refused. From "hard" on, the player sees the price first.
+  Dice: -2 below 20, -1 below 40, +1 from 65, +2 from 85.
+- **Needs**: low at 25 %, very low at 10 %, with one malus each (`bad`, `worse`). Form reduced to seven fields, the
+  others are folded. Shown on the Mind page; under the story, only those that lack.
+- **Aspirations** have a criterion (`goal`), proposed by the AI and accepted by the player; money is checked by the app.
+- **Rules** (`sim.rules`): "after this act, +3 for 3 h". Accepted once, applied the same way each time.
+- **Followed items**: "Update the list" no longer applies anything by itself; everything waits under "To accept".
+  A need or a mood rule may be corrected there.
+- **Money**: `getSimMoneyLine()` alone turns money into mood (months of living ahead, `sim.living`). To be
+  replaced by a real budget.
+- **Display** (`localStorage.simGaugeMode`): numbers or arrows.
+- **Older stories** are converted when opened: traits, aspirations and needs are kept, recent causes go on fading.
+- **Balance check**: `node tests/sim-days.js` (nine ways of life, 60 days).
+
 ## v2.22.0 — Clothes, places, nothing "unknown"
 
 - **Clothes**: no state for the whole outfit any more. The old Condition line is still understood

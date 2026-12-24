@@ -47,6 +47,7 @@ window.__bridgePjsGlobals();
 <script src="src/sim-people.js"></script>
 <script src="src/sim-world.js"></script>
 <script src="src/sim-places.js"></script>
+<script src="src/sim-mood.js"></script>
 <script src="src/sim-skills.js"></script>
 <script src="src/sim-crew.js"></script>
 <script src="src/sim-body.js"></script>
@@ -179,7 +180,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.22.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.23.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -522,8 +523,8 @@ if(localStorage.welcomeComplete) {
 <!-- Story's Bible quick icons: jump straight to a Bible page (no menus) -->
 <div id="bibleQuickBarEl" role="group" data-i18n-aria="bible.quickLabelTitle" aria-label="Story's Bible pages">
   <button class="btn-alt bibleQuickLabelBtn" onclick="toggleBiblePanel()" data-i18n-title="bible.quickLabelTitle" title="Story's Bible — open/close" data-i18n-aria="bible.quickLabelAria" aria-label="Toggle Story's Bible panel">[icon("book","font-size:1.05rem")]<span data-i18n="bible.quickLabel">Bible</span></button>
-  <button class="bibleQuickBtn" data-bible-page="Hero" onclick="openBibleTab('Hero')" data-i18n-title="bible.page.heroTitle" title="Mind — mood, willpower, traits, aspirations, skills, projects" data-i18n-aria="bible.page.heroTitle" aria-label="Open Mind page"><span class="bibleQuickIcon">[icon("brain","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.hero">Mind</span><span class="bibleQuickDot" hidden></span></button>
-  <button class="bibleQuickBtn" data-bible-page="Outfit" onclick="openBibleTab('Outfit')" data-i18n-title="bible.page.outfitTitle" title="Body — position, hands, needs, build and marks, clothes worn, objects carried and stored" data-i18n-aria="bible.page.outfitTitle" aria-label="Open Body page"><span class="bibleQuickIcon">[icon("person","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.outfit">Body</span><span class="bibleQuickDot" hidden></span></button>
+  <button class="bibleQuickBtn" data-bible-page="Hero" onclick="openBibleTab('Hero')" data-i18n-title="bible.page.heroTitle" title="Mind — mood, needs, traits, aspirations, skills, projects" data-i18n-aria="bible.page.heroTitle" aria-label="Open Mind page"><span class="bibleQuickIcon">[icon("brain","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.hero">Mind</span><span class="bibleQuickDot" hidden></span></button>
+  <button class="bibleQuickBtn" data-bible-page="Outfit" onclick="openBibleTab('Outfit')" data-i18n-title="bible.page.outfitTitle" title="Body — position, hands, build and marks, clothes worn, objects carried and stored" data-i18n-aria="bible.page.outfitTitle" aria-label="Open Body page"><span class="bibleQuickIcon">[icon("person","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.outfit">Body</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" data-bible-page="Life" onclick="openBibleTab('Life')" data-i18n-title="bible.page.lifeTitle" title="Story's Bible — Life: clock (ticks Hero needs/status expiry, Today + overdue duties and outfit wear), weather, schedule, today, duties, money" data-i18n-aria="bible.page.lifeTitle" aria-label="Open Life page"><span class="bibleQuickIcon">[icon("clock","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.life">Life</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" data-bible-page="Cast" onclick="openBibleTab('Cast')" data-i18n-title="bible.page.castTitle" title="Story's Bible — Cast: one short entry per person (relation + want, optional core traits, optional group link + stance toward hero's change)" data-i18n-aria="bible.page.castTitle" aria-label="Open Cast page"><span class="bibleQuickIcon">[icon("users","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.cast">Cast</span><span class="bibleQuickDot" hidden></span></button>
   <button class="bibleQuickBtn" data-bible-page="World" onclick="openBibleTab('World')" data-i18n-title="bible.page.worldTitle" title="Story's Bible — World: places, groups/factions and rules" data-i18n-aria="bible.page.worldTitle" aria-label="Open World page"><span class="bibleQuickIcon">[icon("globe","font-size:1.05rem")]</span><span class="bibleQuickName" data-i18n="bible.page.world">World</span><span class="bibleQuickDot" hidden></span></button>
@@ -1596,6 +1597,17 @@ else ai({preload:true});
   .simField > span:last-child { display: flex; gap: 0.35rem; align-items: center; min-width: 0; }
   .simField .simText, .simField select { flex: 1; min-width: 0; width: 100%; }
   .simField .simNumber { width: 5rem; }
+  .simPicks { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .simPicks .btn.isOn { border-color: var(--accent); font-weight: bold; }
+  .simBlockField { margin: 0.5rem 0; }
+  .simBlockField > span:first-child { display: block; margin-bottom: 0.25rem; }
+  .simMoodLine { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center; width: 100%; box-sizing: border-box; padding: 0.35rem 0; border: none; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+  button.simMoodLine { cursor: pointer; }
+  .simMoodLine small, .simNeed small { display: block; color: var(--text-dim); font-size: 0.85em; white-space: normal; }
+  .simMoodLine b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .simMoodLine.isBase, .simMoodLine .isDim { opacity: 0.75; }
+  .isDown { color: var(--danger); }
+  .isUp { color: light-dark(#2f6b3a, #7cc48a); }
   .simPool { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.2rem 0.6rem; margin: 0.2rem 0 0.6rem; }
   .simPool label { min-width: 0; overflow-wrap: anywhere; }
   .simLine { margin: 0.2rem 0; overflow-wrap: anywhere; }
@@ -1606,7 +1618,7 @@ else ai({preload:true});
   .simHudRow { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
   .simHudBtn { border: 1px solid var(--border); border-radius: 1rem; background: var(--bg-surface); color: inherit; font: inherit; padding: 0.25rem 0.7rem; cursor: pointer; }
   .simHudBtn .simBar { width: 2.8rem; margin-left: 0.25rem; }
-  .simHudDetail { margin-top: 0.3rem; }
+  .simHudDetail { padding-right: 0.6rem; margin: 0.3rem auto 0; max-width: 34rem; text-align: left; }
   .simChoice { position: fixed; inset: 0; z-index: 99999998; display: grid; place-items: center; background: rgba(0,0,0,0.65); }
   .simChoice > div { max-width: min(92vw, 420px); padding: 1rem; border-radius: 8px; background: light-dark(#fff,#222); color: light-dark(#000,#fff); text-align: left; line-height: 1.45; }
   .simChoice p { margin: 0 0 0.8rem; }

@@ -49,7 +49,7 @@ test("clothes: no overall state, the spoiled piece is named, comfort apart from 
   const html = app.card("<Outfit>");
   assert.doesNotMatch(html, /État général|défraîchi|Sur soi/);
   assert.match(html, /Moins soigné<\/span> Chemise \(froissée\)/);
-  assert.match(html, /<h4>Confort<\/h4><div class="simLine"><b>Un peu gênant[^]*Désagréable<\/span> Jean slim/);
+  assert.match(html, /<h4>Confort<\/h4><div class="simLine"><b>Inconfortable[^]*Désagréable<\/span> Jean slim/);
   assert.match(html, /Poche · Jean slim<\/h4>[^]*iPhone/, "a jean has pockets whatever its sheet says");
   assert.match(html, /Liberté de mouvement/);
   await app.turn("Apolline attend.");
@@ -71,17 +71,12 @@ test("marks: zones in French, older ones translated, never doubled", () => {
   assert.equal(open({ language: "en" }).simZoneText("left arm"), "left arm");
 });
 
-test("home: a poor upkeep is explained and weighs only while one is there", () => {
+test("home: a poor upkeep is explained and weighs until something is done", () => {
   const place = { id: "m1", name: "Colocation", kind: "home", home: true, comfort: 2, upkeep: 40 };
   const app = open({ sim: { at: "m1", mood: 60, places: [place] } }), sim = app.getLifeSim(), html = app.card("<World>");
   assert.match(html, /Entretien<\/span> fatigué/);
   assert.match(html, /Confort<\/span> faible <i>\(correct, −1 à cause de l'entretien\)/);
   assert.match(html, /pèse sur ton moral/);
-  app.simAdvancePlaces(sim, T, 8 * 60, 0);
-  assert.match(app.getSimTopCauses(sim, T + 8 * H)[0].w, /mal entretenu : Colocation/);
-  const drop = up => { const a = open({ sim: { at: "m1", mood: 60, places: [{ ...place, upkeep: up }] } }), s = a.getLifeSim(); a.simAdvancePlaces(s, T, 480, 0); return 60 - s.mood; };
-  assert.ok(drop(5) > 2 * drop(40) && drop(40) > 0.8 && drop(5) < 5 && drop(60) === 0);
-  sim.at = ""; sim.causes = [];
-  app.simAdvancePlaces(sim, T, 480, 0);
-  assert.equal(sim.causes.length, 0);
+  const line = up => app.getSimMoodLines({ ...sim, places: [{ ...sim.places[0], upkeep: up }] }, { t: T }).lines.find(x => /Mal entretenu : Colocation/.test(x.w))?.d;
+  assert.equal(JSON.stringify([line(60), line(40), line(5)]), "[null,-3,-6]");
 });

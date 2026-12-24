@@ -20,12 +20,11 @@ const SIM_QUALITY = [["0", "médiocre", "poor"], ["1", "ordinaire", "ordinary"],
 const SIM_SOURCES = ["buy", "sell", "gift", "found", "made", "stolen", "borrowed", "own"];
 // What each kind of look-related feeling weighs for whom.
 const SIM_LOOK_TRAITS = {
-  proud: {stylish: 1.8, pride: 1.3, recognition: 1.3, careless_looks: 0.2, effacement: 0.6},
-  odd: {stylish: 1.4, fear_ridicule: 1.7, recognition: 1.3, careless_looks: 0.3, rebellion: 0.3, casualness: 0.6, composure: 0.7},
+  proud: {stylish: 1.8, pride: 1.3, recognition: 1.3, careless_looks: 0, effacement: 0.6},
+  odd: {stylish: 1.4, fear_ridicule: 1.7, recognition: 1.3, careless_looks: 0, rebellion: 0.3, casualness: 0.6, composure: 0.7},
   bare: {modest: 1.9, unashamed: 0.2, fear_ridicule: 1.3, body_shame: 1.5, audacity: 0.6},
-  body: {body_shame: 2.2, unashamed: 0.3, stylish: 1.2, careless_looks: 0.4},
-  shown: {unashamed: 1.6, stylish: 1.3, modest: 0, body_shame: 0.2},
-  brand: {brands: 1, sober: 0},
+  body: {body_shame: 2.2, unashamed: 0.3, stylish: 1.2, careless_looks: 0},
+  shown: {careless_looks: 0, unashamed: 1.6, stylish: 1.3, modest: 0, body_shame: 0.2},
 };
 
 function simWord(list, id) { let r = list.find(x => String(x[0]) === String(id)); return r ? simT(r[1], r[2]) : ""; }
@@ -240,46 +239,6 @@ function getSimLooks(sim, data, t) {
 function getSimStyleWord(v) { return getSimBand(v, [25, 42, 58, 74], simT("négligé|quelconque|soigné|élégant|remarquable", "sloppy|unremarkable|neat|elegant|striking").split("|")); }
 function getSimSuitWord(l) { return l.excess > 1.5 ? simT("trop dévêtu pour l'endroit", "too bare for this place") : l.suits > 0.5 ? simT("adapté", "suitable") : l.suits > -0.2 ? simT("un peu décalé", "slightly off") : simT("déplacé", "out of place"); }
 
-// A feeling about one's looks: traits change its strength, a hidden trait stays unnamed.
-function simFeelLooks(sim, t, base, kind, why) {
-  let open = 1, secret = 1, table = SIM_LOOK_TRAITS[kind];
-  for(let tr of sim.hero.traits) {
-    let k = table[tr.id];
-    if(k === undefined) continue;
-    if(base < 0 && k > 1 && tr.stance === "accept") k = 1 + (k - 1) / 2;
-    if(tr.state === "hidden" || tr.state === "suspected") secret *= k; else open *= k;
-  }
-  simFeelMood(sim, t, base * open, why);
-  if(secret !== 1) { let d = base * open * (secret - 1); simFeelMood(sim, t, d, simSomethingElse(d)); }
-}
-
-// Once per scene: same place, same eyes, same clothes bring nothing new.
-function applySimLooks(sim, data, minutes, t) {
-  let l = getSimLooks(sim, data, t);
-  if(!l) return;
-  let hours = Math.min(6, minutes / 60);
-  if(l.comfort < -1) simFeelMood(sim, t, -Math.min(3, hours * 0.5 * -l.comfort), simT("mal à l'aise dans : ", "uncomfortable in: ") + l.painful.toLowerCase());
-  if(l.cold) simFeelMood(sim, t, -Math.min(3, hours * 1.5), l.cold < 0 ? simT("trop peu couvert", "not dressed warmly enough") : simT("trop couvert", "dressed too warmly"));
-  let eyes = sim.scene.eyes, key = [l.reg.id, eyes, l.excess.toFixed(1), l.condition, ...l.worn.map(w => w.sheet.key)].join("|").slice(0, 400);
-  if(key === sim.lookKey) return;
-  sim.lookKey = key;
-  if(!eyes) return;
-  let k = eyes === 2 ? 1.5 : 1, habit = () => simHabit(sim, "looks", t);
-  if(l.suits < -0.2) simFeelLooks(sim, t, 3.5 * k * l.suits, "odd", simT("ta tenue déplacée", "your out-of-place outfit"));
-  else if(l.style >= 62) simFeelLooks(sim, t, (l.style - 50) / 9 * k * habit(), "proud", simT("bien habillé", "well dressed"));
-  if(l.reg.id !== "intimate") {
-    // Modesty also suffers from what is accepted by all: a swimsuit at the beach.
-    let modest = sim.hero.traits.some(x => ["modest", "body_shame"].includes(x.id)), felt = l.excess + (modest && l.reg.bare >= 4 && l.reg.id !== "home" && l.reg.id !== "night" ? 1.2 : 0);
-    if(felt > 0.8) simFeelLooks(sim, t, -Math.min(9, 1.8 * felt) * k, "bare", simT("te sentir exposé", "feeling exposed"));
-  }
-  if(l.bad.length) simFeelLooks(sim, t, -1.2 * l.bad.length, "body", simT("ce que ta tenue souligne", "what your outfit underlines"));
-  if(l.good.length && !l.excess && l.suits > 0) simFeelLooks(sim, t, 1.2 * Math.min(2, l.good.length) * habit(), "shown", simT("ton corps mis en valeur", "your body shown to advantage"));
-  if(sim.hero.traits.some(x => x.id === "brands")) {
-    if(l.brand) simFeelLooks(sim, t, 3 * k * simHabit(sim, "brand:" + l.brand, t), "brand", l.brand);
-    else simFeelLooks(sim, t, -1, "brand", simT("rien de marque sur toi", "no fine brand on you"));
-  }
-}
-
 // ── People's taste: light version, always the same for one name ──
 const SIM_TASTES = [
   ["sober", "sobre", "sober", l => l.brand || l.excess > 0.5 ? -1 : l.suits > 0.3 ? 1 : 0], ["elegant", "élégant", "elegant", l => l.style >= 62 ? 1 : l.style < 42 ? -1 : 0],
@@ -357,14 +316,14 @@ function renderSimThing(item, sim) {
 function renderSimComfort(l) {
   let bad = l.worn.filter(w => w.sheet.comfort < 0), nice = l.worn.filter(w => w.sheet.comfort > 0), names = list => escapeHtml(list.map(w => w.name).join(", "));
   let temp = l.cold < 0 ? simT("tu as froid : trop peu couvert", "you are cold: not dressed warmly enough") : l.cold ? simT("tu as trop chaud : trop couvert", "you are too hot: dressed too warmly") : simT("bonne", "fine");
-  let word = l.comfort < -1 || l.cold ? simT("Inconfortable", "Uncomfortable") + simT(" : pèse sur ton moral", ": weighs on your mood") : l.comfort < 0 ? simT("Un peu gênant", "Slightly uncomfortable") : l.comfort > 1 ? simT("Agréable", "Pleasant") : simT("Correct", "Fine");
+  let word = l.comfort < 0 || l.cold ? simT("Inconfortable", "Uncomfortable") + simT(" : pèse sur ton moral", ": weighs on your mood") : l.comfort > 1 ? simT("Agréable", "Pleasant") : simT("Correct", "Fine");
   let line = (label, value) => value ? `<div class="simLine"><span>${label}</span> ${value}</div>` : "";
   return `<div class="simLine"><b>${word}</b></div>` + line(simT("Température", "Temperature"), temp) + line(simT("Désagréable", "Unpleasant"), names(bad)) + line(simT("Agréable à porter", "Pleasant to wear"), names(nice));
 }
 
 function renderSimOutfitCard(content) {
   let sim = getLifeSim(), data = getNotebookDataForScope("bible"), l = getSimLooks(sim, data, getSimNow(data)), items = getBibleItems(data), now = getSimNow(data), sights = getSimSights(sim, data, now), hero = getSimTab(data, "<Hero>")?.content || "", html = [renderSimIdentity(getSimIdentity(hero))];
-  html.push(renderSimPosition(sim, data, now), renderSimNeeds(sim, getSimHeroValues(hero)), renderSimBody(sim, now, isSimHeroMinor(data), sights));
+  html.push(renderSimPosition(sim, data, now), renderSimBody(sim, now, isSimHeroMinor(data), sights));
   let line = (label, value) => value ? `<div class="simLine"><span>${label}</span> ${escapeHtml(value)}</div>` : "";
   html.push(`<section><h4>${simT("Allure", "Looks")}</h4>${l ? line(simT("Ici", "Here"), simT(l.reg.fr, l.reg.en) + ", " + simT("personne ne regarde|quelques regards|en public", "nobody is watching|a few eyes|in public").split("|")[sim.scene.eyes]) + line(simT("Tenue", "Outfit"), getSimSuitWord(l)) + line(simT("Style", "Style"), getSimStyleWord(l.style))
       + line(simT("Met en valeur", "Flatters"), l.good.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Souligne", "Underlines"), l.bad.map(z => simT(z.fr, z.en)).join(", ")) + line(simT("Moins soigné", "Spoiled by"), l.spoiled.map(w => `${w.name}${w.detail ? ` (${w.detail})` : ""}`).join(", "))

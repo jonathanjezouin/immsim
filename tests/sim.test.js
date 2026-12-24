@@ -52,38 +52,39 @@ test("the simulation is always on, an older story is marked for conversion; no n
   assert.match(saved.lifeSim.needs[1].id, /^[\w-]+$/);
 });
 
-test("60 days: no simple recipe wins, every life can be played", () => {
+test("60 days: mood is never stuck, high or low; every life can be played", () => {
   const r = Object.fromEntries(Object.entries(PROFILES).map(([k, p]) => [k, play(p)]));
-  for (const good of ["balanced", "vampire", "cat"]) assert.ok(r[good].mood > 55 && r[good].mood < 80, good + r[good].mood);
-  for (const bad of ["party", "workaholic", "sport", "restrict"]) assert.ok(r[bad].mood < 40 && r[bad].mood > 8, bad + r[bad].mood);
-  assert.ok(r.smoker.mood > 25 && r.smoker.mood < r.balanced.mood - 15, "suffers, not doomed");
-  const back = play({ ...PROFILES.balanced, start: { mood: 8, balance: 10, will: 5 } });
-  assert.ok(back.mood > 55, "one can recover");
-  assert.ok(play({ ...PROFILES.party, level: "hard" }).mood < play({ ...PROFILES.party, level: "soft" }).mood);
+  for (const ok of ["balanced", "vampire", "sport", "smoker"]) assert.ok(r[ok].mood >= 40 && r[ok].mood < 65 && r[ok].refused === 0, ok + r[ok].mood);
+  assert.ok(r.easy.mood >= 65 && r.easy.max < 85, "comfort alone does not make radiant: " + r.easy.max);
+  assert.ok(r.poor.mood > 20 && r.poor.mood < 40 && r.poor.refused < 30, "hard, not doomed: " + r.poor.mood);
+  for (const bad of ["workaholic", "exhausted"]) assert.ok(r[bad].mood < 35 && r[bad].refused > 10, bad + r[bad].mood);
+  assert.ok(r.party.mood < r.party.early - 5, "the same pleasures fade");
+  assert.ok(play({ ...PROFILES.workaholic, level: "hard" }).mood <= play({ ...PROFILES.workaholic, level: "soft" }).mood);
+  assert.equal(play({ ...PROFILES.balanced, start: { effects: [{ id: "x", key: "x", cat: "events", w: "deuil", d: -20, t: Date.UTC(2026, 0, 5, 7), h: 336 }] } }).mood, r.balanced.mood, "a loss fades");
 });
 
-test("needs: many short turns equal one long, sleep fills, low mood speeds up at most twice", () => {
+test("needs: many short turns equal one long, sleep fills; older needs get plain values", () => {
   const app = loadApp();
-  const sim = app.normalizeLifeSim({ on: true, needs: [SANG, { id: "s", name: "Sommeil", hours: 4, refill: "sleep", full: 20 }, { id: "c", name: "Cigarette", hours: 10, stress: 2 }] });
+  const sim = app.normalizeLifeSim({ on: true, needs: [SANG, { id: "s", name: "Sommeil", hours: 4, refill: "sleep", full: 20 }] });
   let a = "Sang 90%", t = 1e12;
   for (let i = 1; i <= 144; i++) a = app.tickSimNeedsLine(sim, a, 1 / 12, false, t + i * 300000);
   assert.equal(a, app.tickSimNeedsLine(sim, "Sang 90%", 12, false, t + 12 * 3600000));
   assert.equal(app.tickSimNeedsLine(sim, "Sommeil 0% ; Autre 50%", 20, true, t), "Sommeil 100% ; Autre 50%");
-  assert.equal(app.simNeedRate(sim.needs[2], false, 60), -10);
-  assert.equal(app.simNeedRate(sim.needs[2], false, 5), -20);
+  assert.equal(J([sim.needs[0].bad, sim.needs[0].worse, sim.needs[0].low, sim.needs[0].crit]), "[5,12,25,10]");
 });
 
 test("a special relation changes the feeling, never what the body gets", () => {
   const app = loadApp();
   const run = kind => {
     const sim = app.normalizeLifeSim({ on: true, needs: [SANG], bonds: kind ? [{ need: "sang", kind, state: "hidden" }] : [] });
-    return { value: app.simFillNeed(sim, sim.needs[0], "normal", 0, 20, 1e12), mood: sim.mood, causes: J(sim.causes) };
+    const value = app.simFillNeed(sim, sim.needs[0], "normal", 0, 20, 1e12);
+    return { value, mood: app.getSimMoodLines(sim, { t: 1e12, values: {} }).v, words: sim.effects.map(e => e.w).join() };
   };
   const plain = run("");
   for (const kind of ["comfort", "control", "pride", "guilt", "aversion"]) assert.equal(run(kind).value, plain.value);
   assert.ok(run("comfort").mood > plain.mood);
   assert.ok(run("control").mood < plain.mood);
-  assert.match(run("control").causes, /quelque chose d'autre te pèse/, "hidden: the cause stays vague");
+  assert.match(run("control").words, /Quelque chose te pèse/, "hidden: the cause stays vague");
 });
 
 test("reading: time, need, feeling, clue, trust; undone exactly by a regeneration", async () => {
@@ -115,7 +116,7 @@ test("reading: time, need, feeling, clue, trust; undone exactly by a regeneratio
   assert.match(app.page("<Life>"), /15:03/);
   assert.match(app.page("<Hero>"), /Sang 100%/);
   assert.ok(app.sim().mood < 50, "" + app.sim().mood);
-  assert.ok(app.getSimTopCauses(app.sim()).some(c => c.w === "la moquerie de Léa"));
+  assert.ok(app.sim().effects.some(e => e.w === "La moquerie de Léa" && e.d < -9));
   assert.ok(app.sim().npcs.lea.trust < 58);
   assert.equal(app.sim().hero.traits.filter(t => t.state === "suspected").length, 1);
   assert.match(app.page("<Hero>"), /\(soupçonné\) ; \?/);
@@ -155,32 +156,32 @@ test("traits written on the page: a hidden one becomes known; erased ones are fo
 test("verdict: hidden traits stay vague, needs weigh, people refuse, too hard asks the player", async () => {
   const judge = o => ({ needsRoll: true, dc: 12, modifier: 0, reasons: [], autoOutcome: "none", reason: "r", ...o });
   const app = startSim({ tabs: { ...TABS(), "<Hero>": SIM_HERO + "\n  Besoins : Sang 10%", "<Cast>": "Nom : Léa" }, story: "x", sim: {
-    started: true, will: 10, hero: { traits: [{ id: "fear_ridicule", state: "hidden" }] }, npcs: { lea: { name: "Léa", trust: 30, traits: [{ id: "greed", state: "hidden" }] } } },
+    started: true, hero: { traits: [{ id: "fear_ridicule", state: "hidden" }] }, npcs: { lea: { name: "Léa", trust: 30, traits: [{ id: "greed", state: "hidden" }] } } },
     answers: [judge({ effort: 2, nature: "social" }), judge({ effort: 3 }), judge({ target: "Léa", ask: "money", size: 3 }), judge({ effort: 3 })] });
   const asked = [];
-  let answer = "force";
-  app.askSimChoice = async v => { asked.push(v); return answer; };
+  let answer = "go";
+  app.askSimChoice = async (v, mood) => { asked.push({ ...v, mood }); return answer; };
   let f = await app.evaluateFateForAction("je chante devant tout le monde");
   assert.match(app.prompts[0], /"effort"/);
   assert.ok(f.modifier < 0);
   assert.match(f.reasons.join(), /quelque chose en toi résiste/);
   assert.doesNotMatch(f.reasons.join(), /ridicule/i);
-  assert.match(f.reasons.join(), /sang/);
   assert.equal(asked.length, 1);
-  assert.ok(app.sim().pending.mood < 0 && app.sim().pending.price === 10);
-  const roll = f.roll;
+  assert.equal(asked[0].mood, 38, "blood at its lowest: 50 - 12");
+  assert.ok(asked[0].ok && asked[0].price > 10, "a hidden trait makes it dearer");
+  const roll = f.roll, price = asked[0].price;
   app.sim().pending = null;
   assert.equal(app.keepSimFate("je chante devant tout le monde"), true, "regenerating keeps the dice");
   assert.equal(app.lastFate.roll, roll);
-  assert.equal(app.sim().pending.price, 10);
-  answer = "half";
-  f = await app.evaluateFateForAction("je cours");
-  assert.equal(app.sim().will, 0, "the previous action was paid");
-  assert.match(f.reasons.join(), /à moitié/);
+  assert.equal(app.sim().pending.price, price);
+  answer = "drop";
+  assert.equal(await app.evaluateFateForAction("je cours"), null, "too hard today");
+  assert.equal(app.sim().mood, 38 - price, "the previous action was paid");
+  assert.equal(asked[1].ok, false);
+  assert.ok(asked[1].after < 20);
   f = await app.evaluateFateForAction("je demande mille euros");
   assert.equal(f.outcome, "auto-fail");
   assert.match(app.getSimPrompt(), /REFUS certain : Léa/);
-  answer = "drop";
   assert.equal(await app.evaluateFateForAction("je recommence"), null);
 });
 
@@ -199,14 +200,13 @@ test("fighting a trait: one stage at a time, then it is gone", () => {
   assert.equal(app.isSimStageJump("punk — curieux", "punk — essaie en secret"), false);
 });
 
-test("a long project pays at its stages, an illusion does not make happy", () => {
+test("a long project pays at its stages and serves its aspiration", () => {
   const app = loadApp(), d = 86400000;
-  const sim = app.normalizeLifeSim({ on: true, started: true, projects: [{ id: "p", name: "Roman", sessions: 8, aim: "glory" }], aims: [{ id: "glory", state: "known", real: false }, { id: "home", state: "hidden" }] });
+  const sim = app.normalizeLifeSim({ on: true, started: true, projects: [{ id: "p", name: "Roman", sessions: 8, aim: "glory" }], aims: [{ id: "glory", state: "known" }, { id: "home", state: "hidden" }] });
   const r = Array.from({ length: 8 }, (_, i) => app.simProjectSession(sim, "p", d * (i + 1)));
   assert.equal(J(r), J(["", "stage", "", "stage", "", "stage", "", "done"]));
   assert.equal(app.simProjectSession(sim, "p", d * 20), "");
-  assert.ok(sim.aims[0].progress > 10);
-  assert.equal(app.getSimFulfilment(sim), 0);
+  assert.ok(sim.aims[0].progress > 10 && !sim.aims[0].done, "steps never accomplish it by themselves");
 });
 
 test("missing pages are created, a failed creation still gives a clock", async () => {
@@ -246,14 +246,16 @@ test("pages written with a passage go away with it, except one the player has ed
 });
 
 test("clock buttons move the hero too, and survive a later cancellation", async () => {
-  const app = startSim({ tabs: TABS(), sim: { needs: [{ ...SANG, hours: 10 }] }, answers: [{ time: { minutes: 10 } }] });
+  const app = startSim({ tabs: { ...TABS(), "<Hero>": SIM_HERO + "\n  Besoins : Sang 100%" }, sim: { needs: [{ ...SANG, hours: 10 }] }, answers: [{ time: { minutes: 10 } }] });
   await app.turn("Maya attend.");
   const before = app.sim().mood;
   app.advanceLifeClock(4);
   app.advanceLifeClock(4);
-  assert.match(app.page("<Hero>"), /Sang 20%/);
+  assert.match(app.page("<Hero>"), /Sang 18%/);
   assert.ok(app.sim().mood < before);
   app.undoLastBibleReading();
+  assert.match(app.page("<Hero>"), /Sang 2\d%/);
+  app.updateSimMood(app.sim(), app.getNotebookDataForScope("bible"));
   assert.match(app.page("<Life>"), /22:00/);
   assert.ok(app.sim().mood < before, "the time of the buttons stays");
 });
@@ -296,12 +298,14 @@ test("cards: everything shown is escaped, secrets are hidden until revealed, bot
   }
 });
 
-test("needs form: nothing is prefilled, all is asked, another story can copy", () => {
+test("needs form: a name is enough, everything can be changed, another story can copy", () => {
   const app = startSim({ tabs: TABS(), sim: { needs: [] } });
-  app.setSimNeed("new", "name", "Sommeil");
   app.createSimNeed();
-  assert.match(app.notices[0], /se vide en/);
-  for (const [k, v] of Object.entries({ hoursN: "2", hoursUnit: "d", refill: "sleep", fullN: "20", low: "30", crit: "10", mood: "2", will: "1", dice: "0" })) app.setSimNeed("new", k, v);
+  assert.match(app.notices[0], /nom est vide/);
+  assert.match(app.renderSimNeedForm("new"), /Plein, il devient bas après 12 h : moral −5[^]*Encore 2 h sans rien faire : moral −12[^]*Chaque fois rend 50 %/);
+  app.setSimNeed("new", "name", "Sommeil");
+  for (const [k, v] of Object.entries({ hoursN: "2", hoursUnit: "d", refill: "sleep", fullN: "20", bad: "3", worse: "8" })) app.setSimNeed("new", k, v);
+  assert.match(app.renderSimNeedForm("new"), /après 2 jours : moral −3[^]*Plein après 20 h de sommeil/);
   app.createSimNeed();
   const need = app.sim().needs[0];
   assert.equal(need.hours, 48);
@@ -330,12 +334,60 @@ test("trait names: agree with the hero, old names and both genders are still rea
   assert.equal(new Set(names).size, names.length, "a name means one trait only");
 });
 
-test("mood: a passing low moment and a life that weighs are told apart", () => {
-  const app = startSim({ tabs: TABS(), answers: [] });
-  const say = (mood, balance) => app.getSimMoodOutlook({ mood, balance });
-  assert.match(say(20, 60), /remontera/);
-  assert.match(say(20, 25), /vie en général/);
-  assert.match(say(80, 50), /passera/);
+test("mood: 50 plus what is true now, what fades and what is won for ever; capped; the player corrects", () => {
+  const app = loadApp(), t = 1e12, H = 3600000;
+  const sim = app.normalizeLifeSim({ on: true, started: true, needs: [SANG], living: 1000, aims: [{ id: "wealth", state: "known", goal: { text: "plus de 50 000 €", money: 50000, ok: true } }] });
+  const at = (h, env) => app.getSimMoodLines(sim, { t: t + h * H, values: {}, ...env });
+  assert.equal(at(0).v, 50);
+  assert.equal(at(0, { values: { sang: 24 } }).v, 45);
+  assert.equal(at(0, { values: { sang: 10 } }).v, 38);
+  assert.equal(at(0, { money: { amount: -20 } }).v, 40);
+  assert.equal(at(0, { money: { amount: 4000 } }).v, 55);
+  app.simFeel(sim, "rejection", 3, "pas de réponse de ton père", t, "days");
+  assert.equal(at(0).v, 40);
+  assert.equal(at(36).v, 45);
+  assert.match(at(36).lines[0].when, /s'efface dans 1|s'efface dans 36|2 jours.*−10 au départ/);
+  assert.equal(at(72).v, 50);
+  for (const w of ["un", "deux", "trois", "quatre"]) app.simFeel(sim, "loss", 4, w, t, "weeks");
+  assert.equal(at(0).lines.filter(x => x.cat === "events").reduce((n, x) => n + x.d, 0), -20, "never more than 20 for a category");
+  sim.effects = [];
+  assert.equal(J(app.checkSimMoneyAims(sim, { amount: 60000 })), J(["wealth"]));
+  assert.equal(at(0, { money: { amount: 100 } }).v, 56, "kept for ever: +10, and almost out of money: -4");
+  sim.fixes.short = 0;
+  assert.equal(at(0, { money: { amount: 100 } }).v, 60, "corrected by the player");
+  assert.equal(J([19, 20, 39, 40, 64, 65, 84, 85].map(app.getSimMoodDice)), J([-2, -1, -1, 0, 0, 1, 1, 2]));
+});
+
+test("mood: traits cancel, reduce or strengthen; a hidden one stays unnamed", () => {
+  const app = loadApp(), t = 1e12;
+  const run = (id, state, kind) => { const sim = app.normalizeLifeSim({ on: true, hero: { traits: id ? [{ id, state }] : [] } }); app.simFeel(sim, kind, 2, "x", t); return { v: app.getSimMoodLines(sim, { t }).v, w: sim.effects.map(e => e.w).join() }; };
+  assert.ok(run("dependence", "known", "rejection").v < run("", "", "rejection").v);
+  assert.match(run("dependence", "hidden", "rejection").w, /Quelque chose te pèse/);
+  assert.doesNotMatch(run("dependence", "known", "rejection").w, /Quelque chose/);
+});
+
+test("mood rules: accepted once, applied the same way each time; never doubled", () => {
+  const app = startSim({ tabs: TABS(), sim: { started: true, needs: [] } });
+  app.simRuleDraft = { name: "Boire un café", d: "3", h: "3" };
+  app.createSimRule();
+  app.simRuleDraft = { name: "boire un CAFÉ", d: "10", h: "3" };
+  app.createSimRule();
+  const sim = app.sim();
+  assert.equal(sim.rules.length, 1);
+  assert.match(app.getSimMoodReadingPart(sim, 1e12).text, /"rules"[^]*Boire un café/);
+  app.applySimRule(sim, sim.rules[0].id, 1e12);
+  app.applySimRule(sim, sim.rules[0].id, 1e12);
+  assert.equal(app.getSimMoodLines(sim, { t: 1e12 }).v, 53);
+});
+
+test("older stories: one gauge, what weighed goes on fading, needs keep their pace", () => {
+  const app = loadApp(), t = 1e12;
+  const sim = app.normalizeLifeSim({ on: true, started: true, mood: 30, balance: 20, will: 5, needs: [{ ...SANG, mood: 3 }], causes: [{ w: "la moquerie de Léa", d: -6.4, t }, { w: "Sang", d: -5, t }, { w: "mal dormi : Studio", d: -4, t }], hero: { traits: [{ id: "warmth", state: "known" }] }, aims: [{ id: "love", state: "known", real: false, doubt: 1, progress: 20 }] });
+  assert.equal(J(sim.effects.map(e => [e.w, e.d])), J([["la moquerie de Léa", -6]]));
+  assert.equal(sim.balance, undefined);
+  assert.equal(sim.needs[0].bad, 8);
+  assert.equal(J(sim.aims), J([{ id: "love", state: "known", clues: [], progress: 20, goal: null, done: false }]));
+  assert.equal(sim.hero.traits.length, 1);
 });
 
 test("aspiration: the player may change a known one; taking the hidden one gives nothing away", async () => {
@@ -357,25 +409,28 @@ test("point of view: the chosen person is named with its pronouns", () => {
   }
 });
 
-test("aspirations: one known, one hidden and true; older stories keep three; a change never lowers fulfilment", () => {
+test("aspirations: one known, one hidden; the criterion waits for the player, then the bonus is permanent", async () => {
   const app = loadApp();
-  let illusions = 0;
-  for(let i = 0; i < 300; i++) {
+  for(let i = 0; i < 50; i++) {
     const sim = app.normalizeLifeSim({ on: true, aimsPick: ["love", "glory"] });
     app.simDrawHero(sim, false);
     assert.equal(J(sim.aims.map(a => a.state)), J(["known", "hidden"]));
     assert.equal(sim.aims[0].id, "love");
-    assert.ok(sim.aims[1].real && sim.aims[1].id !== "love");
-    if(!sim.aims[0].real) illusions++;
+    assert.notEqual(sim.aims[1].id, "love");
   }
-  assert.ok(illusions > 50 && illusions < 160, String(illusions));
-  const old = app.normalizeLifeSim({ on: true, started: true, aims: [{ id: "love", state: "known", progress: 50 }, { id: "glory", state: "known", real: false, progress: 90 }, { id: "home", state: "hidden" }] });
-  assert.equal(old.aims.length, 3);
-  assert.equal(app.getSimFulfilment(old), 30);
-  const swap = app.normalizeLifeSim({ on: true, aims: [{ id: "glory", state: "known", real: false, progress: 90 }, { id: "home", state: "found", progress: 40 }] });
-  const before = app.getSimFulfilment(swap);
-  Object.assign(swap.aims[0], { id: "love", real: true, progress: 0 });
-  assert.ok(app.getSimFulfilment(swap) >= before);
+  const story = startSim({ tabs: TABS(), sim: { started: true, needs: [], aims: [{ id: "love", state: "known" }, { id: "home", state: "hidden" }] }, answers: [
+    a => { assert.match(a, /"goals"[^]*love = [^]*home = /); return { time: { minutes: 5 }, sim: { goals: [{ id: "love", text: "vivre avec Karim" }, { id: "home", text: "acheter une maison" }], living: 900 } }; },
+    a => { assert.doesNotMatch(a, /"goals"|"living"/); assert.match(a, /"reached"[^]*love = vivre avec Karim/); return { time: { minutes: 5 }, sim: { reached: [{ id: "love", quote: "Maya emménage" }] } }; }] });
+  await story.turn("Maya attend.");
+  assert.equal(J(story.sim().aims.map(a => a.goal.ok)), J([false, true]), "what is secret cannot be asked");
+  assert.equal(story.sim().living, 900);
+  assert.match(story.renderSimAims(story.sim(), null), /critère proposé, à valider[^]*vivre avec Karim[^]*Accepter ce critère/);
+  assert.doesNotMatch(story.renderSimAims(story.sim(), null), /acheter une maison/);
+  story.setSimGoal("love", "ok", true);
+  await story.turn("Maya emménage chez Karim.");
+  assert.equal(story.sim().aims[0].done, true);
+  assert.match(story.notices.join(), /Aspiration accomplie[^]*\+10/);
+  assert.ok(story.updateSimMood(story.sim(), story.getNotebookDataForScope("bible")).lines.some(x => x.d === 10 && /Accompli : vivre avec Karim/.test(x.w)));
 });
 
 test("incompatible traits: never together, whatever the way they arrive", async () => {
