@@ -80,7 +80,7 @@ Trois appels à l'IA par tour. Si l'un d'eux échoue, le tour reste jouable : le
 
 ## 5. Le moral et la nuit
 
-- **Moral = 50 + la somme des lignes visibles ou sans nom**, entre 0 et 100. Sous 30, une nouvelle ligne négative prend un cran de plus.
+- **Moral = 50 + la somme des lignes visibles ou sans nom**, entre 0 et 100. 
 - **S'efface** : divisée par deux toutes les 6 heures (un peu), 24 heures (nettement), 72 heures (beaucoup).
 - **Monte** : un cran à chaque délai manqué, propre à la ligne.
 - **Tient** : ne bouge pas. **Dort** : ne pèse rien, et revient quand la même personne ou le même lieu revient.
@@ -143,6 +143,12 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
    une promesse. D'où : le corps qui souffre ne compte qu'une fois dans le dé, et les gênes ne s'empilent plus ; un mauvais moral
    n'alourdit plus chaque ennui (la règle du cran de plus sous 30 est retirée) ; seul qui s'y connaît juge du corps ; l'attente visée est
    relue si la lecture la nie ; **les objets suivent l'histoire** (reçus, changés, partis). Reste à voir avec la vraie IA : une nuit, les gendarmes.
+   **Deuxième test automatique (37 tours)** : 5 tours sur 18 puis 5 sur 19 au dé, 0 relevé manqué. Corrigé : un objet perdait son nom
+   quand son état changeait ; promesse seulement si le joueur la dit, pour plus tard ; des gens encore là au milieu de la nuit ; la nuit
+   va jusqu'au matin ; un récit coupé finit à sa dernière phrase ; une question au jeu glissée dans une action a sa propre réponse.
+   **Étape 3 construite, à essayer** : « + Nouvelle vie… ». L'IA remplit en trois fois une fiche de lignes « CLÉ : valeur », puis écrit
+   le début ; l'app en fait une vie, avec une valeur de repli pour tout ce qui n'est pas indispensable. Le joueur peut relire et corriger la même fiche.
+   Un monde sans notre calendrier compte ses jours. Test : « Tester la création de vies », quatre phrases, 5 tours chacune.
 3. **La vie tirée d'une phrase.**
 
 Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).

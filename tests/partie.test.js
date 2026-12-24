@@ -220,3 +220,80 @@ test("belongings follow the story", () => {
   assert.equal(P.parseThings(g, "rien").length, 0);
 });
 test("someone the hero lives with is not a witness", () => { const g = start("fier", 1, "anselme"); step(g, {}, yes(["mark:seen", "Jeanne"])); assert.equal(g.marks.seen || 0, 0); step(g, {}, yes(["mark:seen", "Firmin"])); assert.equal(g.marks.seen, 1); });
+
+// From the second automatic test (37 turns).
+test("a state never erases the name of a thing", () => {
+  const g = start("fier", 1, "anselme"), one = t => P.parseThings(g, t).map(x => ({ ...x }))[0];
+  assert.deepEqual(one("4 | diminué (un morceau mangé)"), { from: "un demi-pain", to: "un demi-pain (diminué un morceau mangé)" });
+  assert.equal(one("6 | rangé"), undefined); assert.equal(one("6 | dans la poche"), undefined); assert.equal(one("nouveau | barre protéinée (mangée)"), undefined);
+  assert.equal(one("4 | fini (mangé)").to, ""); g.things[3] = "un demi-pain (entamé)"; assert.equal(one("4 | rassis").to, "un demi-pain (rassis)");
+});
+test("only what the player says, for later, is a promise", () => {
+  const g = start(), q = [{ key: "promise", q: "?", mine: true }], scene = "> Je sors.\n\nTu récupères le sac.";
+  assert.equal(P.judge(g, q, P.parseReading("1 | oui | Éric | Tu récupères le sac"), scene, "", "Je sors.")[0].why, "pas dit par le joueur");
+  const a = start("fier", 1, "anselme"), n = a.duties.length; step(a, {}, yes(["promise", "Anselme", "je lui ai promis une lettre"])); assert.equal(a.duties.length, n, "already expected");
+});
+test("a night lasts till morning, a nap in full day does not last eight hours", () => {
+  const g = start(); g.duties = []; g.t = at(14, 22, 30); let p = P.decide(g, plan(g, { min: 480, sleep: true })); assert.equal(p.to, at(15, 7));
+  g.t = at(14, 10); assert.equal(P.decide(g, plan(g, { min: 480, sleep: true })).to, at(14, 12)); assert.equal(P.decide(g, plan(g, { min: 300, sleep: true, timed: true })).to, at(14, 15));
+});
+test("a story cut in mid-sentence ends at its last whole sentence, a note is not a story", () => {
+  assert.equal(P.wholeStory("Tu tailles un oiseau. Jeanne traverse la pièce pour rangerer"), "Tu tailles un oiseau."); assert.equal(P.wholeStory("« Bonjour. »"), "« Bonjour. »");
+  assert.equal(P.cleanStory("Tu t'assois.\n\n(Note : le rendez-vous est à 14 h.)"), "Tu t'assois.");
+});
+test("a question slipped into an action is set apart", () => {
+  const g = start(), p = P.parseUnderstanding(g, "TYPE : action\nDEMANDE : À quelle heure est le match ?\nENJEU : s'asseoir\nDIFFICULTÉ : facile", "Je m'assois. (À quelle heure est le match ?)"); assert.match(p.ask, /match/); quiet(P.decide(g, p)); assert.match(P.tellPrompt(g, "x", p), /Ne réponds pas à cette question/);
+});
+
+// Step 3: a life drawn from a sentence.
+const SHEET = `Voici la fiche :
+**PRÉNOM** : Ysolde
+NOM : Ysolde Marr
+GENRE : féminin
+MÉTIER : guérisseuse dans la cité de Vaur
+ÉPOQUE : aucune
+HEURE : 6h30
+LIEU : son officine
+HISTOIRE : Elle a 51 ans. Elle soigne contre du pain.
+BUT : retrouver le visage de sa fille
+TRAITS : sèche, généreuse et distraite
+MANIE : Elle compte les marches.
+LANGAGE : On se vouvoie.
+RÈGLE : Chaque sort coûte un souvenir.
+RÈGLE : Les guérisseurs portent des grelots.
+EXCLURE : 2, 3
+PERSONNE : Oren | 30 ans, apprenti, zélé ; il veut un secret de métier | il vend des remèdes en cachette
+- PERSONNE : Dame Hesse | la voisine ; elle veut dormir | rien
+OBJET : trois poudres
+OBJET : un manteau à grelots
+GÊNE : un grelot tinte
+PLAISIR : une odeur de thym
+DURÉES : Préparer un remède : 30.
+ATTENTE : soigner le fils du boulanger | J+0 18:00 | rendez-vous | effort | Le petit a attendu | beaucoup
+ATTENTE : payer la guilde | J + 2, 12 h | avant | simple | rien | nettement
+ATTENTE : ouvrir l'officine | J+0 6:00 | rendez-vous | simple | Porte close | un peu
+ATTENTE : sans heure | bientôt | avant
+CORPS : sa main gauche | Oren | les sorts
+CONSTAT : Une raideur.
+CONSTAT : Elle tremble.
+CONSTAT : Elle ne serre plus.
+CONSTAT : Elle est perdue.
+DOULEUR : ta main gauche tire | ta main tremble | ta main obéit
+SECRET : tu as oublié le visage de ta fille | Ysolde a oublié le visage de sa fille | Oren
+JOIE : l'officine est à toi
+SOUCI : il a plu dans la réserve
+ÉVÈNEMENT : J+1 15:00 | La guilde passe sans entrer | La guilde fouille l'officine | la guilde te surveille
+N'IMPORTE : quoi`;
+test("a sheet of lines becomes a playable life", () => {
+  const { life, missing } = P.readLife("y", SHEET, "Tu te lèves."); assert.deepEqual([...missing], []);
+  assert.deepEqual([life.name, life.full, life.she, life.traits.length, life.people.length, life.never.join()], ["Ysolde", "Ysolde Marr", true, 3, 2, "fier,utile"]); assert.equal(life.duties.length, 3); assert.equal(life.duties[2].at, "2 6:00", "an hour already gone is for tomorrow"); assert.ok(!life.people[1].truth);
+  P.LIVES.push(life); const g = P.newGame("y"); g.body.g = 1; assert.equal(P.when(g.t), "jour 1, 6 h 30"); assert.equal(P.when(g.duties[1].due), "jour 3, 12 h 00");
+  let text = ""; for (let i = 0; i < 30; i++) { const p = P.decide(g, plan(g, { min: 200, exam: i === 1, effort: 2 })); assert.ok(p.to > g.t); text += P.understandPrompt(g, "z") + P.tellPrompt(g, "z", p) + P.questionsFor(g, p).map(q => q.q).join(" "); g.n++; P.apply(g, "z", p, yes(["line:secret", "Oren"], "exam", "hit")); }
+  assert.doesNotMatch(text, /undefined|NaN|[@~]|Ysolde a-t-il/); assert.match(text, /Ysolde a-t-elle fait ceci : payer la guilde/); assert.ok(g.events.length === 1 && !g.hidden.secret); P.LIVES.pop();
+  const again = P.readLife("y", life.source, "Tu te lèves."); assert.deepEqual(JSON.stringify(again.life), JSON.stringify(life), "reading its own sheet again gives the same life");
+});
+test("any date holds: antiquity, end of year, no calendar; a poor sheet says what is missing", () => {
+  const w = (d, h = "7:00") => { const { life } = P.readLife("y", SHEET.replace("ÉPOQUE : aucune", "ÉPOQUE : " + d).replace("6h30", h), "x"); P.LIVES.push(life); const g = P.newGame("y"), t = [P.when(g.t), P.when(g.duties[1].due), g.duties.every(x => x.due > g.t)]; P.LIVES.pop(); return t; };
+  assert.match(w("0079-08-23")[0], /23 août, 7 h 00/); assert.match(w("1340-12-28")[1], /30 décembre/); assert.match(w("2024-12-30")[0], /30 décembre/); assert.ok(w("1340-12-28").pop() && w("0079-08-23").pop() && w("aucune", "23:50").pop());
+  assert.deepEqual([...P.readLife("y", "PRÉNOM : Léo", "").missing].slice(0, 2), ["MÉTIER", "BUT"]); assert.ok(P.readLife("y", "", "").missing.length > 5);
+});
