@@ -75,7 +75,7 @@ function openBibleTitle(recs, rec) {
 
 // Moves an object, with everything written about it, under another title; no destination = it is gone.
 // Returns "" when applied, else the reason of the refusal.
-function applyBibleItemMove(pages, byId, move, passage) {
+function applyBibleItemMove(pages, byId, move, unread) {
   let find = id => byId[(id ?? "").toString().trim().toUpperCase()];
   let ownerOf = (title, rec) => {
     let live = pages[title].filter(r => !r.deleted);
@@ -86,7 +86,7 @@ function applyBibleItemMove(pages, byId, move, passage) {
   let from = ownerOf(hit.title, hit.rec);
   if(from.tracker?.type !== "item") return "not an object";
   if(!from.tracker.on) return "paused";
-  if(!isQuoteInPassage(move.quote, passage)) return "quote";
+  if(!isQuoteInPassage(move.quote, unread(hit.title))) return "quote";
 
   let target = null, title = null, isStored = t => t?.base && t.name === "Stored", hasPlace = t => isStored(t) || (t?.base && t.name === "Inventory");
   if((move.to ?? "").toString().trim()) {

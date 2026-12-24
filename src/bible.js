@@ -515,8 +515,7 @@ function bibleSectionBaseFormat(section) {
         "  Relation / envie : (1 ligne, par ex. Mentor ; veut une dernière victoire ; uniquement si montré dans l'histoire : groupe Nom (membre/leader/pont/gardien/rejeté) ; attitude envers le changement du héros (soutien/moquerie/ignorance/menace))",
       ],
       "<Outfit>": [
-        "Tenue portée : (les vêtements et accessoires portés, description simple)",
-        "  État : (1 ligne, en ce moment, par ex. propre / froissé / mouillé / manche déchirée — s'aggrave avec le port prolongé, le voyage et la météo ; ne s'améliore que quand un lavage, un changement ou une réparation est montré)",
+        "Tenue portée : (les vêtements et accessoires portés, chacun avec son propre état : propre, froissé, mouillé, manche déchirée…)",
         "  Inventaire : (ce que le héros a sur lui, hors vêtements portés, avec sa place entre parenthèses : main, poche du manteau, sac à dos…)",
         "  Rangé : (vêtements et objets laissés ailleurs, avec l'endroit où ils sont)",
       ],
@@ -530,11 +529,11 @@ function bibleSectionBaseFormat(section) {
       ],
       "<Life>": [
         "Horloge : (toujours la première ligne, jamais en arrière, par ex. mercredi 3 juin 2026, 14:00)",
-        "Météo : (maintenant, plus une tendance si elle existe)",
+        "Météo : (toujours une météo plausible pour le lieu et la saison, jamais Inconnu ; plus une tendance si elle existe)",
         "Emploi du temps : (rythme hebdomadaire, par ex. lundi-vendredi 09:00-17:00 travail à la boulangerie ; mardi et jeudi 18:00 cours ; samedi marché le matin ; dimanche repos ; une nouvelle pratique ou réunion n'entre que lorsqu'elle est récurrente, pas au premier essai secret)",
         "Aujourd'hui : (événements et rendez-vous du jour courant avec HH:MM uniquement, ou aucun)",
         "Tâches : (corvées/obligations/échéances, par ex. Rendre le livre — échéance mercredi 3 juin 2026, 14:00 ; Payer le loyer (en retard) ; ou aucun — les besoins, statuts et l'état des vêtements ne vivent jamais ici)",
-        "Argent : (solde + devise ; rythme du salaire et du loyer ; dernier mouvement uniquement)",
+        simOn() ? "Argent : (compte 1 420 € ; liquide 80 €, dans la monnaie du monde ; une seule somme si ce monde n'a pas de banque ; rien d'autre)" : "Argent : (solde + devise ; rythme du salaire et du loyer ; dernier mouvement uniquement)",
       ],
     };
     return (formats[section] || []).join("\n");
@@ -567,8 +566,7 @@ function bibleSectionBaseFormat(section) {
   // <Outfit> (worn now + stored, simple)
   if (section === "<Outfit>") {
     lines.push(
-  `# Wearing now: (clothes and accessories worn, plain description)
-  ## Condition: (1 line snapshot as of now, e.g. clean / rumpled / wet / torn sleeve — worsens with long wear, travel and weather; resets only when washing, changing or repair is shown)
+  `# Wearing now: (clothes and accessories worn, each with its own state: clean, rumpled, wet, torn sleeve…)
   ## Inventory: (what the hero has on them, apart from clothes worn, with its place between brackets: hand, coat pocket, backpack…)
   ## Stored: (clothes and objects left elsewhere, with where they are)`
     );
@@ -590,7 +588,7 @@ function bibleSectionBaseFormat(section) {
   // <Life> (clock + weather + weekly schedule + today + duties + money, canonical lines)
   if (section === "<Life>") {
     lines.push(
-      `Clock: (Weekday day Mon year, HH:MM 24h — always first line, never backwards)\nWeather: (now, plus turning trend if any)\nSchedule: (weekly pattern, e.g. Mon-Fri 09:00-17:00 work at bakery; Tue/Thu 18:00 class; Sat market morning; Sun rest; a new practice/meeting enters only once recurring/established, not on a first secret trial)\nToday: (HH:MM timed events/rendezvous for the current date only, or none)\nDuties: (chores/obligations/deadlines as "thing — due Weekday day Mon year, HH:MM" or "thing (overdue)", or none — needs, status and outfit condition never live here)\nMoney: (balance + currency; wage/rent pattern; last: latest movement)`
+      `Clock: (Weekday day Mon year, HH:MM 24h — always first line, never backwards)\nWeather: (always a plausible weather for the place and season, never Not discovered; plus turning trend if any)\nSchedule: (weekly pattern, e.g. Mon-Fri 09:00-17:00 work at bakery; Tue/Thu 18:00 class; Sat market morning; Sun rest; a new practice/meeting enters only once recurring/established, not on a first secret trial)\nToday: (HH:MM timed events/rendezvous for the current date only, or none)\nDuties: (chores/obligations/deadlines as "thing — due Weekday day Mon year, HH:MM" or "thing (overdue)", or none — needs, status and outfit condition never live here)\n${simOn() ? "Money: (account 1420 €; cash 80 €, in the currency of the world; one sum if this world has no bank; nothing else)" : "Money: (balance + currency; wage/rent pattern; last: latest movement)"}`
     );
   }
   

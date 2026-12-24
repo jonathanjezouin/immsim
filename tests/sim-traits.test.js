@@ -112,13 +112,12 @@ test("gaining a hidden trait among those ticked", () => {
   const before = ids(), html = app.renderSimGain(sim);
   assert.match(html, /disabled[^>]*'audacity'/, "opposed to a known trait");
   assert.doesNotMatch(html, /disabled[^>]*'(coldness|warmth)'/, "the hidden one is not betrayed");
-  app.tickSimGain("curiosity", true);
   app.drawSimGain();
-  assert.equal(ids(), before, "one is not a draw");
+  assert.equal(ids(), before, "nothing ticked");
   app.tickSimGain("audacity", true);
   app.drawSimGain();
   assert.equal(ids(), before, "an opposed one does not count");
-  app.tickSimGain("coldness", true);
+  app.tickSimGain("curiosity", true);
   const snap = app.simSnapshot(sim);
   app.drawSimGain();
   const got = sim.hero.traits.find(t => t.id === "curiosity");

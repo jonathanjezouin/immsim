@@ -36,7 +36,7 @@ test("identity: shown on both cards however the page is written", () => {
 });
 
 test("a page created without a name gets its line", async () => {
-  const run = async text => { const app = startSim({ hero: "", outfit: PAGE, answers: [text, { time: { minutes: 5 } }] }); await app.turn("Maya attend."); return app.page("<Hero>"); };
+  const run = async text => { const app = startSim({ hero: "", outfit: PAGE, answers: ["=== HÉROS ===\n" + text, { time: { minutes: 5 } }] }); await app.turn("Maya attend."); return app.page("<Hero>"); };
   assert.match(await run("**Maya**\n  Lieu : gare"), /^Nom : Maya\n/);
   assert.match(await run("  Âge / apparence : 28 ans"), /^Nom : Inconnu\n {2}Âge/);
 });
@@ -44,16 +44,17 @@ test("a page created without a name gets its line", async () => {
 test("mind and body: each thing on its card", () => {
   const app = startSim({ sim: { needs: [{ id: "sang", name: "Sang", hours: 24, refill: "dose", dose: 50, act: "boire" }], marks: [{ name: "serpent", at: T }] } });
   const mind = app.card("<Hero>"), body = app.card("<Outfit>");
-  assert.match(body, /Couteau <i>émoussé \(ceinture\)/);
-  assert.match(mind, /État d'esprit[^]*inquiète[^]*Volonté[^]*Traits[^]*Aspirations[^]*Compétences[^]*Projets/);
-  assert.doesNotMatch(mind, /Sang|serpent|Porté|Silhouette/);
-  assert.match(body, /Position[^]*Besoins[^]*Sang[^]*Silhouette[^]*serpent[^]*Porté[^]*En main[^]*Mains libres[^]*Poche · Jean[^]*Clés[^]*Sac à dos<\/h4>[^]*Livre[^]*Sur soi[^]*Rangé|Placard/);
-  assert.match(body, /<h4>Porté<\/h4><div class="simLine"><span>État général<\/span> propre/);
+  assert.match(body, /Couteau <i>émoussé<\/i>/);
+  assert.match(mind, /Moral <span[^]*\/100[^]*inquiète[^]*Base[^]*Ta marge pour un effort[^]*Comment marche le moral[^]*Tes règles de moral[^]*Besoins[^]*Sang[^]*Bas dans[^]*Aspirations[^]*Traits[^]*Compétences[^]*Projets/);
+  assert.doesNotMatch(mind, /serpent|Porté|Silhouette|Volonté|Équilibre|Plénitude/);
+  assert.match(body, /Position[^]*Silhouette[^]*serpent[^]*Porté[^]*En main[^]*Mains libres[^]*Poche · Jean[^]*Clés[^]*Sac à dos<\/h4>[^]*Livre[^]*Ceinture<\/h4>[^]*Couteau[^]*À côté de toi[^]*Vélo[^]*<details[^>]*><summary><b class="simBlock">Ailleurs[^]*1 objet[^]*Placard/);
+  assert.match(body, /<h3>Sur toi<\/h3><section><h4>Porté/);
+  assert.doesNotMatch(body, /État général|Sur soi/);
   assert.doesNotMatch(body, /Argent/);
-  assert.match(app.card("<Life>"), /Argent<\/span> 50 €/);
+  assert.match(app.card("<Life>"), /<small>Argent<\/small><b class="">50 €/);
   app.renderSimHud();
-  assert.equal(app.simHudEl.innerHTML.match(/<button/g).length, 5, "mood, available, willpower, body, one need");
-  assert.match(app.simHudEl.innerHTML, /Moral[^]*Disponibilité[^]*Volonté[^]*Corps[^]*Sang/);
+  assert.equal(app.simHudEl.innerHTML.match(/<button/g).length, 2, "mood and position; a need only when it lacks");
+  assert.doesNotMatch(app.simHudEl.innerHTML, /Sang/);
   app.setSimPosture("lying");
   assert.equal(app.getLifeSim().scene.posture, "lying");
   assert.match(app.simHudEl.innerHTML, /allongé/);
@@ -61,21 +62,21 @@ test("mind and body: each thing on its card", () => {
 
 test("where things are: hand, pocket, bag, body; impossible places are corrected", () => {
   let app = startSim();
-  assert.equal(J(app.where()), J({ Clés: "pocket:Jean", Livre: "bag:Sac à dos", Vélo: "loose", Couteau: "body:ceinture" }));
+  assert.equal(J(app.where()), J({ Clés: "pocket:Jean", Livre: "bag:Sac à dos", Vélo: "near", Couteau: "body:ceinture" }));
   app = startSim({ sim: { scene: scene({ hands: 1, holding: "un vieux livre" }) } });
   assert.equal(app.where().Livre, "hand");
   app = startSim({ outfit: PAGE.replace("Livre : neuf", "Livre : neuf (poche du jean)").replace("Clés : rouillées", "Clés : rouillées (main)").replace("  Jean : usé\n", "") });
-  assert.equal(J(app.where()), J({ Clés: "bag:Sac à dos", Livre: "bag:Sac à dos", Vélo: "loose", Couteau: "body:ceinture" }), "no pocket, empty hands");
+  assert.equal(J(app.where()), J({ Clés: "bag:Sac à dos", Livre: "bag:Sac à dos", Vélo: "near", Couteau: "body:ceinture" }), "no pocket, empty hands");
   app = startSim({ outfit: PAGE.replace("  Sac à dos : vert\n", "").replace("Livre : neuf", "Livre : neuf (sac à dos)") });
-  assert.equal(app.where().Livre, "loose", "no bag any more");
-  assert.equal(startSim({ outfit: "Tenue portée :\n  Jean\n  Inventaire : clés ; pain" }).where().pain, "loose");
+  assert.equal(app.where().Livre, "hand", "no bag any more");
+  assert.equal(startSim({ outfit: "Tenue portée :\n  Jean\n  Inventaire : clés ; pain" }).where().pain, "near");
 });
 
 test("reading: from the bag to the pocket; a bag put down keeps its content, taken back brings it", async () => {
   const at = near => ({ scene: scene(), near, reached: near });
   const app = startSim({ answers: [
     a => { assert.match(a, /INVENTAIRE = ce que/); assert.match(a, /dans : Sac à dos → Livre/); return { time: { minutes: 1 }, moves: [{ id: "O6", to: "O5", place: "sac à dos", quote: "glisse ses clés dans son sac" }], sim: at([]) }; },
-    { time: { minutes: 1 }, moves: [{ id: "O3", to: "O10", place: "vestiaire", quote: "laisse son sac au vestiaire" }], sim: at([]) },
+    { time: { minutes: 1 }, moves: [{ id: "O3", to: "O9", place: "vestiaire", quote: "laisse son sac au vestiaire" }], sim: at([]) },
     a => { assert.match(a, /parmi : vestiaire ; placard\./, "a bag is not a storage place"); return { time: { minutes: 1 }, moves: [{ id: "O" + (app.page("<Outfit>").split("\n").findIndex(l => /Sac à dos :/.test(l)) + 1), to: "O1", quote: "reprend son sac" }], sim: at(["vestiaire"]) }; }] });
   await app.turn("Maya glisse ses clés dans son sac.");
   assert.match(app.page("<Outfit>"), /Clés : rouillées \(sac à dos\)/);

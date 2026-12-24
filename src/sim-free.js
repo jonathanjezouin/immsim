@@ -1,9 +1,8 @@
-// Simulation: how available the body and the mind are, now. Scene, position, hands, load.
+// Simulation: what the body can do now. Scene, position, hands, load. It does not touch mood.
 // Plain script loaded by index.html; its functions are global. Other rules: src/sim.js.
 //
-// The reading describes the end of each passage (sim.scene). The app turns it, with clothes,
-// needs, mood and body, into two levels shown under the story, and into obstacles: full hands,
-// bonds, heels... An impossible action is refused before it is played.
+// The reading describes the end of each passage (sim.scene). The app turns it, with clothes
+// and build, into a freedom of movement and into obstacles: full hands, bonds, heels... An impossible action is refused before it is played.
 
 const SIM_POSTURES = [["standing", "debout", "standing"], ["sitting", "assis", "sitting"], ["lying", "allongé", "lying down"], ["crouching", "accroupi", "crouching"], ["walking", "en marche", "walking"], ["running", "en course", "running"], ["swimming", "dans l'eau", "in water"], ["riding", "en véhicule ou en selle", "riding or driving"]];
 const SIM_BONDS_NOW = [["none", "", ""], ["hands", "mains attachées", "hands tied"], ["legs", "jambes entravées", "legs bound"], ["whole", "immobilisé", "immobilised"]];
@@ -20,35 +19,28 @@ function normalizeSimScene(s) {
 
 function getSimSceneReadingPart() {
   return {
-    text: simT(`- "scene" : TOUJOURS, l'état du héros à la FIN du passage : "register" ce que le lieu attend comme tenue (${SIM_REGISTERS.map(r => r.id).join(", ")}) ; "eyes" 0 seul ou avec un intime, 1 quelques personnes, 2 en public ; "temp" ressentie de -2 glacial à 2 brûlant ; "degrees" température réelle de l'air en °C là où il est, plausible selon la saison, l'heure, la météo, dedans ou dehors ; "posture" ${SIM_POSTURES.map(p => p[0]).join(", ")} ; "hands" mains occupées 0 à 2 et "holding" par quoi ; "load" charge portée 0 à 3 ; "bound" none, hands, legs ou whole (attaché, coincé) ; "drunk" ivresse ou drogue 0 à 3 ; "pain" douleur 0 à 3 ; "busy" ce qui accapare son esprit, en 2 à 6 mots, sinon "".`,
-      `- "scene": ALWAYS, the hero's state at the END of the passage: "register" what clothes the place expects (${SIM_REGISTERS.map(r => r.id).join(", ")}); "eyes" 0 alone or with an intimate, 1 a few people, 2 in public; felt "temp" from -2 freezing to 2 burning; "degrees" real air temperature in °C where they are, plausible for the season, hour, weather, indoors or outdoors; "posture" ${SIM_POSTURES.map(p => p[0]).join(", ")}; "hands" busy 0 to 2 and "holding" what; "load" carried 0 to 3; "bound" none, hands, legs or whole (tied, stuck); "drunk" or drugged 0 to 3; "pain" 0 to 3; "busy" what occupies their mind, in 2 to 6 words, else "".`),
+    text: simT(`- "scene" : TOUJOURS, l'état du héros à la FIN du passage : "register" ce que le lieu attend comme tenue (${SIM_REGISTERS.map(r => r.id).join(", ")}) ; "eyes" 0 seul ou avec un intime, 1 quelques personnes, 2 en public ; "temp" ressentie de -2 glacial à 2 brûlant ; "degrees" température plausible de l'air en °C là où il est ; "posture" ${SIM_POSTURES.map(p => p[0]).join(", ")} ; "hands" mains occupées 0 à 2 et "holding" par quoi ; "load" charge portée 0 à 3 ; "bound" none, hands, legs ou whole (attaché, coincé) ; "drunk" ivresse ou drogue 0 à 3 ; "pain" douleur 0 à 3 ; "busy" ce qui accapare son esprit, en 2 à 6 mots, sinon "".`,
+      `- "scene": ALWAYS, the hero's state at the END of the passage: "register" what clothes the place expects (${SIM_REGISTERS.map(r => r.id).join(", ")}); "eyes" 0 alone or with an intimate, 1 a few people, 2 in public; felt "temp" from -2 freezing to 2 burning; "degrees" plausible air temperature in °C where they are; "posture" ${SIM_POSTURES.map(p => p[0]).join(", ")}; "hands" busy 0 to 2 and "holding" what; "load" carried 0 to 3; "bound" none, hands, legs or whole (tied, stuck); "drunk" or drugged 0 to 3; "pain" 0 to 3; "busy" what occupies their mind, in 2 to 6 words, else "".`),
     shape: `"scene":{"register":"casual","eyes":1,"temp":0,"degrees":19,"posture":"standing","hands":0,"holding":"","load":0,"bound":"none","drunk":0,"pain":0,"busy":""}`,
   };
 }
 
-// {body: {v 0-100, why: [text]}, mind: {v, why}, hinder, load} — why, the heaviest first.
+// {body: {v 0-100, why: [text]}, hinder, load} — why, the heaviest first.
 function getSimFree(sim, data, t) {
-  let s = sim.scene || normalizeSimScene({}), values = getSimHeroValues(getSimTab(data, "<Hero>")?.content), ctx = getSimContext(data);
+  let s = sim.scene || normalizeSimScene({}), shape = getSimBody(sim, t);
   let items = getBibleItems(data).filter(i => i.place !== "stored").map(i => ({...i, sheet: getSimThing(sim, i.name)})).filter(i => i.sheet);
   let carried = items.filter(i => i.place === "carried").reduce((n, i) => n + [0, 0.15, 1, 2.5][i.sheet.bulk], 0);
   let load = Math.max(s.load, Math.min(3, Math.floor(carried))), hinder = Math.min(4, items.filter(i => i.place === "worn").reduce((n, i) => n + i.sheet.hinder, 0));
-  let hindering = items.filter(i => i.place === "worn" && i.sheet.hinder).sort((a, b) => b.sheet.hinder - a.sheet.hinder)[0]?.name || "", shape = getSimBody(sim, t);
+  let hindering = items.filter(i => i.place === "worn" && i.sheet.hinder).sort((a, b) => b.sheet.hinder - a.sheet.hinder)[0]?.name || "";
   let sum = (list) => { list = list.filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]); return {v: simClamp(100 - list.reduce((n, x) => n + x[0], 0), 0, 100), why: list.map(x => x[1]).filter(Boolean)}; };
-  let lack = k => sim.needs.filter(n => values[n.id] !== undefined && values[n.id] < n.low && n[k]).map(n => [(values[n.id] <= n.crit ? 9 : 5) * n[k], n.name.toLowerCase() + simT(" : manque", ": lacking")]);
   let body = sum([
     [{none: 0, hands: 55, legs: 60, whole: 95}[s.bound], simWord(SIM_BONDS_NOW, s.bound)], [s.hands * 14, s.hands ? (s.hands === 2 ? simT("deux mains prises", "both hands busy") : simT("une main prise", "one hand busy")) + (s.holding ? ` (${s.holding})` : "") : ""],
     [load * 12, simT("|chargé|lourdement chargé|écrasé par la charge", "|loaded|heavily loaded|crushed by the load").split("|")[load]], [hinder * 8, simT("gêné par : ", "hindered by: ") + hindering.toLowerCase()], [s.pain * 13, simT("douleur", "pain")], [s.drunk * 11, simT("ivresse", "drunkenness")],
-    [{lying: 12, sitting: 4, crouching: 5}[s.posture] || 0, simWord(SIM_POSTURES, s.posture)], [shape && !shape.plain && shape.endurance < 20 ? 6 : 0, simT("peu de souffle", "short of breath")], ...lack("dice"),
+    [{lying: 12, sitting: 4, crouching: 5}[s.posture] || 0, simWord(SIM_POSTURES, s.posture)], [shape && !shape.plain && shape.endurance < 20 ? 6 : 0, simT("peu de souffle", "short of breath")],
   ]);
-  let cause = getSimTopCauses(sim, t).find(c => c.d < 0)?.w || "";
-  let mind = sum([
-    [Math.max(0, 50 - sim.mood), simT("moral bas", "low mood") + (cause ? ` (${cause})` : "")], [Math.max(0, 40 - sim.will) * 0.6, simT("volonté usée", "worn willpower")], [s.drunk * 17, simT("ivresse", "drunkenness")], [s.pain * 9, simT("douleur", "pain")],
-    [s.busy ? 14 : 0, s.busy], [Math.min(24, ctx.overdue * 8), simT("tâches en retard", "overdue duties")], [ctx.debt ? 8 : 0, simT("dettes", "debts")], ...lack("will"),
-  ]);
-  return {body, mind, hinder, load, hindering, shape, scene: s};
+  return {body, hinder, load, hindering, shape, scene: s};
 }
 function getSimBodyFreeWord(f) { return f.scene.bound === "whole" ? simT("immobilisé", "immobilised") : getSimBand(f.body.v, [25, 50, 78], simT("très entravé|entravé|un peu gêné|libre", "very hampered|hampered|slightly hampered|free").split("|")); }
-function getSimMindFreeWord(f) { return getSimBand(f.mind.v, [25, 50, 78], simT("saturé|préoccupé|un peu distrait|disponible", "overwhelmed|preoccupied|slightly distracted|clear").split("|")); }
 
 // ── Before an action ──
 function getSimFreeFateRule(data) {
@@ -84,7 +76,6 @@ function getSimFreeVerdict(sim, judged, data, t) {
   if(yes(j.dig) && getSimCarried(sim, data).some(i => i.where === "bag")) add(-2, simT("fouiller dans ton sac", "searching your bag"));
   if(move || hands || yes(j.force)) add(-s.pain, simT("douleur", "pain"));
   if(move || hands || yes(j.mind)) add(-s.drunk, simT("ivresse", "drunkenness"));
-  if(yes(j.mind)) { let v = f.mind.v; if(v < 50) add(v < 25 ? -2 : -1, simT("esprit préoccupé", "preoccupied mind")); else if(v >= 90) add(1, simT("esprit clair", "clear mind")); }
   if(j.nature === "social" || (j.ask && j.ask !== "none")) {
     let l = getSimLooks(sim, data, t);
     if(l) {
@@ -99,7 +90,7 @@ function getSimFreePrompt() {
   let sim = getLifeSim(), data = getNotebookDataForScope("bible");
   if(!sim.scene) return "";
   let f = getSimFree(sim, data, getSimNow(data));
-  return simT("- Corps, maintenant : ", "- Body, now: ") + [simWord(SIM_POSTURES, f.scene.posture), getSimBodyFreeWord(f), ...f.body.why.slice(0, 4)].map(x => literal(x)).join(", ") + simT(" ; esprit : ", "; mind: ") + [getSimMindFreeWord(f), ...f.mind.why.slice(0, 2)].map(x => literal(x)).join(", ")
+  return simT("- Corps, maintenant : ", "- Body, now: ") + [simWord(SIM_POSTURES, f.scene.posture), getSimBodyFreeWord(f), ...f.body.why.slice(0, 4)].map(x => literal(x)).join(", ") + (f.scene.busy ? simT(" ; ce qui l'occupe : ", "; what occupies them: ") + literal(f.scene.busy) : "")
     + simT(". Tiens-en compte à chaque geste : une main prise ne sert pas à autre chose, on ne court pas chargé ou en talons comme en baskets, se lever ou poser un objet prend un instant.", ". Respect it in every gesture: a busy hand does nothing else, one does not run loaded or in heels as in trainers, standing up or putting something down takes a moment.");
 }
 
@@ -117,5 +108,5 @@ function renderSimPosition(sim, data, t) {
   if(!sim.scene) return `<section>${title}<div class="simNote">${simT("Connue après le prochain passage de l'histoire.", "Known after the next passage of the story.")}</div></section>`;
   let f = getSimFree(sim, data, t), s = f.scene, bound = simWord(SIM_BONDS_NOW, s.bound);
   return `<section>${title}<label class="simField"><span>${simT("Le corps est", "The body is")}</span><span><select onchange="setSimPosture(this.value)">${simOptions(SIM_POSTURES.map(p => [p[0], simT(p[1], p[2])]), s.posture)}</select></span></label>
-    ${bound ? `<div class="simLine isLate">${escapeHtml(bound)}</div>` : ""}${renderSimGauge(simT("Disponible", "Available"), f.body.v, getSimBodyFreeWord(f), getSimWhyFree(f.body.why), 25, 50)}</section>`;
+    ${bound ? `<div class="simLine isLate">${escapeHtml(bound)}</div>` : ""}${renderSimGauge(simT("Liberté de mouvement", "Freedom of movement"), f.body.v, getSimBodyFreeWord(f), getSimWhyFree(f.body.why), 25, 50)}</section>`;
 }

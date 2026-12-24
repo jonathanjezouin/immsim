@@ -34,6 +34,8 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `sim-people.js` | life simulation: what people want, remember, grant or refuse |
 | `sim-world.js` | life simulation: rules of the story, initiatives, events, hidden threads, world turn |
 | `sim-places.js` | life simulation: places and belongings of the hero, journeys, works |
+| `sim-budget.js` | life simulation: the two sums, dated income and expenses, jobs and classes |
+| `sim-budget-cards.js` | life simulation: the same on the Life page, forms and corrections |
 | `sim-skills.js` | life simulation: skills, from the rules to the card |
 | `sim-crew.js` | life simulation: skills and needs followed for other people |
 | `sim-body.js` | life simulation: height, weight, build, endurance, marks on the body |
@@ -42,6 +44,7 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `sim-wardrobe.js` | life simulation: starting wardrobe, places where things are stored |
 | `sim-free.js` | life simulation: scene, availability of body and mind, impossible actions |
 | `sim-story.js` | life simulation: bible pages, readings, prompts, verdict before an action |
+| `sim-pages.js` | life simulation: the first pages of a story, written together in one AI call |
 | `sim-carry.js` | life simulation: what the hero has on them, in hand, pocket or bag |
 | `sim-cards.js` | life simulation: bar under the story, Mind / Cast / Life / World cards, needs form |
 | `import-export.js` | loading a story, import, export, shared links |
@@ -50,6 +53,79 @@ plain scripts: functions are global, and can use the plugins and prompts of
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.25.0 — Fewer AI calls for the bible
+
+- **First text**: `ensureSimPages()` (`src/sim-pages.js`) asks Life, Hero, World, Plot and Cast in one call
+  (`=== PAGE ===` titles, `parseSimFirstPages`), then the wardrobe. Only Hero and Life are asked a second time.
+  The `Sheet` line of a person (gender, closeness) feeds the draw of their traits and is not kept on the page.
+- **Empty World, Plot, Cast**: filled by the usual reading (`isBiblePageFollowed`), never written again each turn.
+- **Late pages**: `getNextBiblePassage()` needs two calls at most (long backlogs apart). Life never reads a passage twice.
+  A page further on than the others is listed in `ahead`: only a quote from what it has not read is accepted.
+- **One spinner**, on the Bible button, as long as `isBibleBusy()`. Badges wait for the end of the update.
+- **Shorter prompts**: about 15 to 20 % less for a reading. The rules of an identity change are only sent once the hero is
+  changing. Fields of `sim` without a fact are left out of the answer, except those marked ALWAYS.
+- **Body page**: the bags are looked for once per list (`getSimBags`), not once per stored object.
+- Calls and spinner are checked in `tests/bible-calls.test.js`.
+
+## v2.24.0 — Budget and commitments
+
+- **Two sums** on the Money line of the Life page: `compte 1 420 € ; liquide 80 €`. One sum when the world has no
+  bank (`sim.banks === false`). `sim.banks` is asked once; the sum of an older story goes to the account.
+- **Every movement goes through `moveSimMoney()`**: card first, then cash, unless told. The reading reports them in
+  `sim.money`; purchases of objects stay in `sim.trades`. `takeSimMoneyMoves()` counts once what is told twice, and
+  still accepts old-style `changes`. `sim.moves` = the last 30, which the player may correct or undo.
+- **Dated sums** (`sim.dues`): `settleSimDues()` applies them in order when the clock moves, even over a long jump.
+  Not enough money: unpaid, taken as soon as there is enough. `auto: false` = handed over in the story (`paid`).
+- **Commitments** (`sim.jobs`, jobs and classes): `recordSimPresence()` only notes facts (present, late, absent,
+  excused, not noted). A passage of a day or more counts as present unless told otherwise. **No threshold is coded**:
+  `getSimBudgetPrompt()` gives the facts to the AI, which plays the person in charge; `boss` reports a decision only
+  when it is narrated. A dismissal ends the salary; `endSimJob()` pays the days worked.
+- **New lines wait** in `sim.asks` (Life page, "To accept"). What is refused is not proposed again (`sim.noLines`).
+- **Mood**: unpaid or overdrawn −10, position at risk −5, three months of bills ahead +5. `sim.living` is gone.
+- `changeSimByHand(change)` now gives `change(sim, values, data)`: `getNotebookDataForScope()` returns a copy, so the
+  pages must be written in this `data`.
+
+## v2.23.0 — One gauge: mood
+
+Mood is the only gauge of the hero. Balance, fulfilment, willpower and availability are gone; the rules of
+v2.9.0 and v2.17.0 about them no longer apply.
+
+- **Mood = 50 + every bonus and malus of the moment** (`src/sim-mood.js`, `getSimMoodLines()`), 0 to 100.
+  Lines last as long as they are true (needs, clothes, home, money, late duties, close ones: computed each time,
+  never saved), fade (`sim.effects`: events, pain, efforts, rules) or stay for ever (accomplished aspiration, +10).
+  A category never goes beyond 20 (`SIM_CAPPED`), needs, efforts, rules and aspirations excepted.
+  `sim.mood` is only the last result: call `updateSimMood(sim, data)` before reading it.
+- **Who decides**: the app computes; the AI names an event and picks a strength (`SIM_SIZES`) and a length
+  (`SIM_LASTS`) in closed lists; the player may correct each line (`sim.fixes` for states, the effect itself else).
+- **Efforts** (`SIM_EFFORTS`: 6, 10, 25, times the traits) are fading maluses, twice as fast asleep. They never
+  bring mood below 20: too dear, the action is refused. From "hard" on, the player sees the price first.
+  Dice: -2 below 20, -1 below 40, +1 from 65, +2 from 85.
+- **Needs**: low at 25 %, very low at 10 %, with one malus each (`bad`, `worse`). Form reduced to seven fields, the
+  others are folded. Shown on the Mind page; under the story, only those that lack.
+- **Aspirations** have a criterion (`goal`), proposed by the AI and accepted by the player; money is checked by the app.
+- **Rules** (`sim.rules`): "after this act, +3 for 3 h". Accepted once, applied the same way each time.
+- **Followed items**: "Update the list" no longer applies anything by itself; everything waits under "To accept".
+  A need or a mood rule may be corrected there.
+- **Money**: `getSimMoneyLines()` (`src/sim-budget.js`, since v2.24.0).
+- **Display** (`localStorage.simGaugeMode`): numbers or arrows.
+- **Older stories** are converted when opened: traits, aspirations and needs are kept, recent causes go on fading.
+- **Balance check**: `node tests/sim-days.js` (nine ways of life, 60 days).
+
+## v2.22.0 — Clothes, places, nothing "unknown"
+
+- **Clothes**: no state for the whole outfit any more. The old Condition line is still understood
+  (`isRetiredTracker`) and removed by `tidySimPages()`; each garment has its own state, and Looks names the
+  spoiled ones. Comfort (`renderSimComfort`, felt, acts on mood) is shown apart from Looks (seen) and from
+  Freedom of movement (what the body can do).
+- **On the hero**: pocket, else bag, else in hand (`fallback`), else beside them (`near`: heavy, or no sheet yet).
+  Jeans and trousers always have pockets, unless the player unticks them (`noPockets`). Stored things are folded
+  under "Elsewhere".
+- **Marks**: zones written in French by the AI, older ones translated (`simZoneText`).
+- **Places**: upkeep is a line like the others; below 45 a home weighs on the mood while the hero is awake there.
+- **Unknown**: read a line to be shown with `lifeKnownValue()`. A missing weather is asked at each reading, without
+  a quote. Weekdays follow the date (`BibleLang.fixWeekdays`), and the AI gets the coming days (`getLifeCalendar`).
+- One ticked trait is enough to gain a hidden trait.
 
 ## v2.21.0 — Losing and gaining traits
 

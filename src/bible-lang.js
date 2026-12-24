@@ -50,6 +50,7 @@
     "<World>": "<Monde>", "<Plot>": "<Intrigue>", "<Life>": "<Vie>"
   };
   var WEEKDAYS_EN = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var WEEKDAYS_LONG = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
   var WEEKDAYS_FR = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
   var MONTHS_EN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   var MONTHS_FR = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
@@ -124,6 +125,21 @@
     var mo = (french ? MONTHS_FR : MONTHS_EN)[date.getMonth()];
     var day = french && date.getDate() === 1 ? "1er" : date.getDate();
     return wd + " " + day + " " + mo + " " + date.getFullYear() + ", " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+  }
+
+  // "lundi 12 mai 2024" when the 12th is a Sunday: the date wins, the weekday is corrected.
+  function fixWeekdays(text){
+    return str(text).replace(/(^|[^\p{L}])(\p{L}{3,9})(\.?,?\s+)(\d{1,2})(er)?(\s+)(\p{L}{3,9})(\.?\s+)(\d{4})(?!\d)/gu, function(m, before, wd, s1, day, er, s2, mo, s3, year){
+      var w = wd.toLowerCase(), month = monthIndex(mo);
+      var fr = WEEKDAYS_FR.indexOf(w), en = WEEKDAYS_EN.findIndex(function(d){ return d.toLowerCase() === w; }), full = WEEKDAYS_LONG.indexOf(w);
+      if(month < 0 || (fr < 0 && en < 0 && full < 0)) return m;
+      var d = buildDate(Number(year), month, Number(day), 0, 0);
+      if(!d) return m;
+      var right = (fr >= 0 ? WEEKDAYS_FR : en >= 0 ? WEEKDAYS_EN : WEEKDAYS_LONG)[d.getDay()];
+      if(right.toLowerCase() === w) return m;
+      if(/^\p{Lu}/u.test(wd)) right = right.charAt(0).toUpperCase() + right.slice(1);
+      return before + right + s1 + day + (er || "") + s2 + mo + s3 + year;
+    });
   }
 
   // ── Clock ticks (structured values only, prose is left to the AI) ──
@@ -213,7 +229,7 @@
 
   var api = {
     LABELS_FR: LABELS_FR, lineValue: lineValue, setLineValue: setLineValue, isFrenchLine: isFrenchLine,
-    isNone: isNone, isUnknown: isUnknown, sectionName: sectionName, parseDate: parseDate, parseClock: parseClock,
+    fixWeekdays: fixWeekdays, isNone: isNone, isUnknown: isUnknown, sectionName: sectionName, parseDate: parseDate, parseClock: parseClock,
     formatDate: formatDate, tickStatus: tickStatus, tickDuties: tickDuties, stripUntil: stripUntil,
     toFrench: toFrench, looksFrench: looksFrench
   };

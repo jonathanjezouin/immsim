@@ -166,6 +166,7 @@ function bibleTimeTickInstruction() {
     let parsed = null;
     try { parsed = parseLifeClock(); } catch(e) { logIgnoredError(e, "bibleTimeTickInstruction"); }
     if(parsed) lines.push(frMode ? "- Horloge actuelle dans <Vie> : " + window.BibleLang.formatDate(parsed.date, frMode) + ". Juge chaque heure limite, échéance et décroissance ci-dessous par rapport à cette horloge, jamais en arrière." : "- Current clock in <Life>: " + window.BibleLang.formatDate(parsed.date, frMode) + ". Judge every until-time, due-time and decay below against this clock, never backwards.");
+    if(parsed && section === "<Life>") lines.push((frMode ? "- Le jour de la semaine de chaque date doit être le bon : " : "- The weekday of every date must be right: ") + getLifeCalendar(parsed.date) + ".");
     if(window.lifeClockNote) lines.push(frMode ? "- Avance manuelle de l'horloge à l'instant : " + window.lifeClockNote : "- Manual clock advance just happened: " + window.lifeClockNote);
     if(section === "<Hero>") {
       lines.push(frMode ? "- Besoins (dans cette section uniquement) : fais-les décroître selon le temps réellement écoulé dans les nouveaux événements — des minutes changent à peine les mots, des heures éveillé affament, fatiguent et salissent le héros, le sommeil ou le repos restaurent Énergie sauf si l'histoire montre un mauvais sommeil, et des jours sans nourriture, boisson ou repos deviennent sévères. Garde les chiffres en % si la ligne Besoins existante les utilise (environ Énergie −4/h éveillé et +12/h en dormant, Satiété −6/h éveillé et −3/h en dormant, Hygiène −2/h éveillé), sinon garde les mots simples ; ne change jamais de format. Ne restaure un besoin QUE si l'histoire montre manger, boire, dormir, se laver ou se reposer — ne guéris jamais par la seule horloge." : "- Needs (this section only): decay them by the time the new events actually took — minutes barely change wording, hours awake make the hero hungrier, tireder and dirtier, sleep or rest raises Energy unless the story shows bad sleep, and days without food, drink or rest become severe. Keep % numbers if the existing Needs line uses them (roughly Energy -4/h awake and +12/h sleeping, Food -6/h awake and -3/h sleeping, Hygiene -2/h awake), otherwise keep plain words; never switch formats. Restore a need ONLY when the story shows eating, drinking, sleeping, washing or resting — never heal by the clock alone.");
@@ -173,10 +174,15 @@ function bibleTimeTickInstruction() {
     } else if(section === "<Life>") {
       lines.push(frMode ? "- Cette section possède l'horloge, jamais le corps : aucune ligne Besoins, Statut ou état de tenue ici, même comme rappel. Écris les échéances des Tâches en format complet (par exemple échéance mercredi 3 juin 2026, 14:00) pour que le mécanisme de retard puisse les lire, reporte les tâches inachevées comme (en retard) au lieu de les supprimer, et reconstruis Aujourd'hui depuis Emploi du temps dès que la date a changé." : "- This section owns the clock, never the body: no Needs, Status or outfit-condition lines here, even as reminders. Write Duties due-times as full Weekday day Mon year, HH:MM so the overdue tick can parse them, carry unfinished duties over as overdue instead of deleting them, and rebuild Today from Schedule whenever the date has changed.");
     } else if(section === "<Outfit>") {
-      lines.push(frMode ? "- État (dans cette section uniquement) est un instantané à l'horloge actuelle : le port prolongé, le voyage, le travail, le combat, la pluie, la boue ou le sommeil avec les vêtements l'aggravent progressivement (propres, puis portés, froissés ou sales, puis mouillés, boueux ou déchirés) exactement autant que les nouveaux événements le justifient. Le lavage, le changement ou la réparation ne réinitialisent ou n'améliorent que si l'histoire les montre. N'invente jamais un lavage ou un changement qui n'a pas eu lieu, et n'ajoute ni ne retire jamais de vêtement au-delà de ce que l'histoire montre." : "- Condition (this section only) is a snapshot as of the current clock: long wear, travel, work, fighting, rain, mud or sleeping in the clothes gradually worsens it (clean, then worn, rumpled or dirty, then wet, muddy or torn) exactly as far as the new events support. Washing, changing or repair resets or improves it ONLY when the story shows it. Never invent washing or changing that did not happen, and never add or remove garments beyond what the story shows.");
+      lines.push(frMode ? "- L'état de chaque vêtement (écrit sur sa propre ligne, jamais une ligne État pour l'ensemble) est un instantané à l'horloge actuelle : le port prolongé, le voyage, le travail, le combat, la pluie, la boue ou le sommeil avec les vêtements l'aggravent progressivement (propres, puis portés, froissés ou sales, puis mouillés, boueux ou déchirés) exactement autant que les nouveaux événements le justifient. Le lavage, le changement ou la réparation ne réinitialisent ou n'améliorent que si l'histoire les montre. N'invente jamais un lavage ou un changement qui n'a pas eu lieu, et n'ajoute ni ne retire jamais de vêtement au-delà de ce que l'histoire montre." : "- The state of each garment (on its own line, never one Condition line for the whole outfit) is a snapshot as of the current clock: long wear, travel, work, fighting, rain, mud or sleeping in the clothes gradually worsens it (clean, then worn, rumpled or dirty, then wet, muddy or torn) exactly as far as the new events support. Washing, changing or repair resets or improves it ONLY when the story shows it. Never invent washing or changing that did not happen, and never add or remove garments beyond what the story shows.");
     }
     return lines.join("\n");
   } catch(e) { logIgnoredError(e, "bibleTimeTickInstruction"); return ""; }
+}
+
+// The coming days with their weekday: the AI often gets them wrong.
+function getLifeCalendar(date) {
+  return Array.from({length: 8}, (_, i) => { let d = new Date(date); d.setDate(d.getDate() + i); return window.BibleLang.formatDate(d, getUiLanguage() === "fr").replace(/ \d+, .*$/, ""); }).join(", ");
 }
 
 function lifeWeatherEmoji(weather) {
@@ -226,6 +232,12 @@ function getNextLifeTodayItem(content, parsed) {
   } catch(e) { logIgnoredError(e, "getNextLifeTodayItem"); return ""; }
 }
 
+// A line of the page, or "" when it says nothing ("aucun", "Inconnu").
+function lifeKnownValue(content, label) {
+  let v = lifeLineValue(content, label) || "";
+  return window.BibleLang.isNone(v) || window.BibleLang.isUnknown(v) ? "" : v;
+}
+
 function updateLifeHud() {
   try {
     renderSimUi();
@@ -239,7 +251,7 @@ function updateLifeHud() {
     let hh = String(d.getHours()).padStart(2, "0");
     let mm = String(d.getMinutes()).padStart(2, "0");
     let parts = [`${weekdays[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} · ${hh}:${mm}`];
-    let weather = lifeLineValue(content, "Weather");
+    let weather = lifeKnownValue(content, "Weather");
     let degrees = getLifeTemperature(weather);
     if(degrees) parts.push(`🌡️ ${degrees}`);
     if(weather) {
@@ -249,15 +261,15 @@ function updateLifeHud() {
     let next = getNextLifeTodayItem(content, parsed);
     if(next) parts.push(`⏰ ${next}`);
     else {
-      let duties = lifeLineValue(content, "Duties");
-      if(duties && !window.BibleLang.isNone(duties)) parts.push(`📌 ${uiT("life.dutiesPrefix", {text: truncateLifeText(duties, 38)})}`);
+      let duties = lifeKnownValue(content, "Duties");
+      if(duties) parts.push(`📌 ${uiT("life.dutiesPrefix", {text: truncateLifeText(duties, 38)})}`);
     }
-    let money = lifeLineValue(content, "Money");
+    let money = lifeKnownValue(content, "Money");
     if(money) parts.push(`💰 ${truncateLifeText(money, 34)}`);
     try {
       let heroContent = getHeroTabContent();
-      let status = lifeLineValue(heroContent, "Status");
-      if(status && !window.BibleLang.isNone(status)) {
+      let status = lifeKnownValue(heroContent, "Status");
+      if(status) {
         let firstStatus = window.BibleLang.stripUntil(status.split(";")[0]);
         if(firstStatus) parts.push(uiT("life.statusPrefix", {text: truncateLifeText(firstStatus, 30)}));
       }
@@ -307,7 +319,7 @@ function advanceLifeClock(step) {
     let tick = moveBibleClock(data, minutes, step === "morning");
     tab.lastEditedTime = Date.now();
     shiftLastBibleReading(minutes, step === "morning");
-    advanceSimByHand(tickBeforeContents["<Hero>"], from.getTime(), minutes, step === "morning");
+    advanceSimByHand(tickBeforeContents["<Hero>"], from.getTime(), minutes, step === "morning", data);
     // v2.1.0: the deterministic tick (clock line, Needs/Status, Today/Duties)
     // is a bible change too — record changed lines as unseen / highlighted.
     try {

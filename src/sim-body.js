@@ -168,8 +168,8 @@ function getSimBodyReadingPart() {
       `- "body": estimate the hero's body from all you know: "height" in cm, "weight" in kg, "human" true or false, "muscle" and "endurance" from 0 (very weak) to 4 (athlete), "stores" (where weight goes) belly, hips or even.`));
     shape.push(`"body":{"height":170,"weight":65,"human":true,"muscle":1,"endurance":1,"stores":"even"}`);
   }
-  out.push(simT(`- "food" : le héros a mangé nettement plus ou moins que d'habitude : "amount" -2 presque rien, -1 peu, 1 beaucoup, 2 énormément. Un repas ordinaire ne se signale pas.\n- "training" : un effort physique soutenu a eu lieu : "kind" strength (force), cardio (souffle) ou mixed ; "minutes" au total. L'endurance et la musculation vont ici, pas dans "practice".\n- "marks" : ce qui marque le corps du héros. "kind" parmi ${Object.keys(SIM_MARKS).join(", ")} ; "name" court (tatouage de serpent, piercing, coupe courte, maquillage léger) ; "zone" ; "gone":true si c'est enlevé, lavé ou effacé.`,
-    `- "food": the hero ate clearly more or less than usual: "amount" -2 almost nothing, -1 little, 1 a lot, 2 hugely. An ordinary meal is not reported.\n- "training": sustained physical effort took place: "kind" strength, cardio or mixed; "minutes" in total. Endurance and body building go here, not in "practice".\n- "marks": what marks the hero's body. "kind" among ${Object.keys(SIM_MARKS).join(", ")}; short "name" (snake tattoo, piercing, short haircut, light makeup); "zone"; "gone":true if removed, washed off or erased.`));
+  out.push(simT(`- "food" : seulement si le héros a mangé nettement plus ou moins que d'habitude : "amount" -2 presque rien, -1 peu, 1 beaucoup, 2 énormément.\n- "training" : un effort physique soutenu a eu lieu : "kind" strength (force), cardio (souffle) ou mixed ; "minutes" au total. L'endurance et la musculation vont ici, pas dans "practice".\n- "marks" : ce qui marque le corps du héros. "kind" parmi ${Object.keys(SIM_MARKS).join(", ")} ; "name" court (tatouage de serpent, piercing, coupe courte, maquillage léger) ; "zone" l'endroit du corps, en français (yeux, bras gauche, bas du dos) ; "gone":true si c'est enlevé, lavé ou effacé.`,
+    `- "food": only if the hero ate clearly more or less than usual: "amount" -2 almost nothing, -1 little, 1 a lot, 2 hugely.\n- "training": sustained physical effort took place: "kind" strength, cardio or mixed; "minutes" in total. Endurance and body building go here, not in "practice".\n- "marks": what marks the hero's body. "kind" among ${Object.keys(SIM_MARKS).join(", ")}; short "name" (snake tattoo, piercing, short haircut, light makeup); "zone" the place on the body, in English (eyes, left arm, lower back); "gone":true if removed, washed off or erased.`));
   shape.push(`"food":[{"amount":1,"quote":"…"}]`, `"training":[{"kind":"mixed","minutes":30,"quote":"…"}]`, `"marks":[{"kind":"tattoo","name":"…","zone":"…","gone":false,"quote":"…"}]`);
   return {text: out.join("\n"), shape: shape.join(",")};
 }
@@ -185,7 +185,7 @@ function applySimBody(sim, a, list, time, t, minor) {
   let after = getSimBody(sim, t), [b0, m0, e0] = words(before), [b1, m1, e1] = words(after);
   if(b0 !== b1) {
     news.push(["body", simT("corpulence ", "build: ") + b1, "change"]);
-    if(after.fatness > before.fatness) simFeelLooks(sim, t, -2, "body", simT("ton corps qui change", "your changing body"));
+    if(after.fatness > before.fatness) addSimEffect(sim, {cat: "body", w: simT("Ton corps qui change", "Your changing body"), d: simRound(getSimTraitForce(sim, -4, id => SIM_LOOK_TRAITS.body[id]).open), t, h: 168});
   }
   if(m1 > m0) { news.push(["body", simT("musculature ", "muscles: ") + simBandWord(SIM_MUSCLE, after.muscle), "change"]); simFeel(sim, "achievement", 1, simT("tes muscles", "your muscles"), t); }
   if(e1 > e0) { news.push(["body", simT("endurance ", "endurance: ") + simBandWord(SIM_ENDURANCE, after.endurance), "change"]); simFeel(sim, "achievement", 1, simT("ton endurance", "your endurance"), t); }
@@ -208,10 +208,23 @@ const SIM_MARKS = {
 };
 const SIM_MARK_WORDS = [["tattoo", /tatou|tattoo/], ["piercing", /piercing|boucle d oreille perc/], ["scar", /cicatri|\bscar/], ["wound", /blessure|plaie|coupure|brulure|wound|\bcut\b|\bburn/], ["bruise", /\bbleu|ecchymose|hematome|bruise/], ["makeup", /maquill|rouge a levres|fard|mascara|makeup|lipstick/], ["nails", /ongle|vernis|\bnail/], ["shaving", /epil|\brase|shav|\bwax/], ["hair", /cheve|coupe|coiff|tresse|barbe|moustache|hair|beard|braid/]];
 
+// Where a mark is, when the AI wrote it in English: "left arm" -> "bras gauche". Unknown words stay.
+const SIM_ZONE_FR = {head: "tête", scalp: "crâne", hair: "cheveux", face: "visage", eye: "œil", eyes: "yeux", eyelid: "paupière", eyelids: "paupières", eyebrow: "sourcil", eyebrows: "sourcils", lip: "lèvre", lips: "lèvres", mouth: "bouche", nose: "nez", ear: "oreille", ears: "oreilles", cheek: "joue", cheeks: "joues", chin: "menton", jaw: "mâchoire", forehead: "front", temple: "tempe", neck: "cou", nape: "nuque", throat: "gorge", shoulder: "épaule", shoulders: "épaules", arm: "bras", arms: "bras", "upper arm": "haut du bras", forearm: "avant-bras", forearms: "avant-bras", elbow: "coude", elbows: "coudes", wrist: "poignet", wrists: "poignets", hand: "main", hands: "mains", palm: "paume", finger: "doigt", fingers: "doigts", fingernails: "ongles", nails: "ongles", collarbone: "clavicule", chest: "poitrine", breast: "sein", breasts: "seins", nipple: "téton", nipples: "tétons", back: "dos", "upper back": "haut du dos", "lower back": "bas du dos", "shoulder blade": "omoplate", side: "flanc", ribs: "côtes", belly: "ventre", stomach: "ventre", abdomen: "ventre", navel: "nombril", waist: "taille", hip: "hanche", hips: "hanches", buttock: "fesse", buttocks: "fesses", groin: "aine", leg: "jambe", legs: "jambes", thigh: "cuisse", thighs: "cuisses", "inner thigh": "intérieur de la cuisse", knee: "genou", knees: "genoux", calf: "mollet", calves: "mollets", shin: "tibia", ankle: "cheville", ankles: "chevilles", foot: "pied", feet: "pieds", toe: "orteil", toes: "orteils", toenails: "ongles des pieds", skin: "peau", body: "corps", "whole body": "tout le corps"};
+const SIM_ZONE_FEMININE = /^(tête|paupière|lèvre|oreille|joue|tempe|épaule|main|paume|clavicule|omoplate|hanche|fesse|jambe|cuisse|cheville|intérieur de la cuisse)$/;
+function simZoneText(zone) {
+  if(getUiLanguage() !== "fr") return zone;
+  return zone.split(/(\s*[,\/&]\s*|\s+and\s+)/i).map(part => {
+    if(/^\s+and\s+$/i.test(part)) return " et ";
+    let [, side, , name] = part.trim().toLowerCase().match(/^((left|right)\s+)?(.*)$/), fr = SIM_ZONE_FR[name.replace(/^the /, "")];
+    if(!fr) return part;
+    return fr + (!side ? "" : side.trim() === "left" ? " gauche" : SIM_ZONE_FEMININE.test(fr) ? " droite" : " droit");
+  }).join("");
+}
+
 function guessSimMark(name) { let n = normalizeForMatch(name); return SIM_MARK_WORDS.find(([, re]) => re.test(n))?.[0] || "other"; }
 function normalizeSimMark(m) {
   let name = simText(m.name, 50).replace(/[();:]/g, " ").replace(/\s+/g, " ").trim();
-  return {id: simId(m.id) || "m" + Math.floor(Math.random() * 1e9).toString(36), kind: SIM_MARKS[m.kind] ? m.kind : guessSimMark(name), name, zone: simText(m.zone, 30).replace(/[();:]/g, " ").trim(), at: Number(m.at) || 0, rev: Math.round(simNum(m.rev, 0, 1e9, 0))};
+  return {id: simId(m.id) || "m" + Math.floor(Math.random() * 1e9).toString(36), kind: SIM_MARKS[m.kind] ? m.kind : guessSimMark(name), name, zone: simZoneText(simText(m.zone, 30).replace(/[();:]/g, " ").trim()), at: Number(m.at) || 0, rev: Math.round(simNum(m.rev, 0, 1e9, 0))};
 }
 function normalizeSimMarks(list) { return list.map(normalizeSimMark).filter(m => m.name).slice(0, 30); }
 
@@ -221,7 +234,7 @@ function getSimMarkState(m, t) {
 }
 function getSimMarks(sim, t) { return sim.marks.map(m => ({...m, state: getSimMarkState(m, t)})).filter(m => m.state !== "gone"); }
 function findSimMark(sim, name, zone) {
-  let n = normalizeForMatch(name), z = normalizeForMatch(zone);
+  let n = normalizeForMatch(name), z = normalizeForMatch(simZoneText(zone || ""));
   return sim.marks.find(m => normalizeForMatch(m.name) === n && (!z || !m.zone || normalizeForMatch(m.zone) === z)) || null;
 }
 function simAddMark(sim, d, t, rev) {
@@ -248,7 +261,7 @@ function writeSimMarksLine(sim, t) {
 function readSimMarksLine(value) {
   if(window.BibleLang.isNone(value) || window.BibleLang.isUnknown(value)) return [];
   let states = Object.values(SIM_MARKS).flat().flatMap(s => [s[1], s[2]]).filter(Boolean);
-  return (value || "").split(";").map(seg => { let m = seg.trim().match(/^([^(]*)(?:\(([^)]*)\))?/); return {name: normalizeSimMark({name: m[1]}).name, zone: (m[2] || "").split(",").map(s => s.trim()).filter(s => !states.includes(s))[0] || ""}; }).filter(m => m.name);
+  return (value || "").split(";").map(seg => { let m = seg.trim().match(/^([^(]*)(?:\(([^)]*)\))?/); return {name: normalizeSimMark({name: m[1]}).name, zone: simZoneText((m[2] || "").split(",").map(s => s.trim()).filter(s => !states.includes(s))[0] || "")}; }).filter(m => m.name);
 }
 // An old mark written on the page is healed already.
 function adoptSimMarks(sim, value, t) { for(let d of readSimMarksLine(value)) if(!findSimMark(sim, d.name, d.zone)) simAddMark(sim, d, guessSimMark(d.name) === "makeup" ? t : Math.max(1, t - 1200 * 3600000), 1); }
@@ -303,7 +316,7 @@ function renderSimBody(sim, now, minor, sights = []) {
       ${row(simT("Taille", "Height"), num("height", s ? Math.round(s.height) : escapeHtml(d.height || ""), "cm"))}${row(simT("Poids", "Weight"), num("weight", s ? s.weight.toFixed(1) : escapeHtml(d.weight || ""), "kg"))}
       ${s ? row(simT("Musculature", "Muscles"), `<select onchange="setSimBodyField('muscle',this.value)">${level(SIM_MUSCLE, s.muscle)}</select>`) + row(simT("Endurance", "Endurance"), `<select onchange="setSimBodyField('endurance',this.value)">${level(SIM_ENDURANCE, s.endurance)}</select>`)
         + (s.plain ? "" : row(simT("Prend du poids", "Gains weight"), `<select onchange="setSimBodyField('stores',this.value)">${simOptions([["even", simT("partout", "evenly")], ["belly", simT("surtout au ventre", "mostly belly")], ["hips", simT("surtout aux hanches", "mostly hips")]], sim.body.stores)}</select>`)) : ""}</div></details>
-    ${marks.map(x => `<div class="simNeed simMark"><span>${escapeHtml(x.name)} <i>${escapeHtml([x.zone, x.state].filter(Boolean).join(", "))}</i>${(s => s ? `<span class="simNote" style="display:block">${escapeHtml(describeSimSight(s))}</span>` : "")(sights.find(s => s.type === "mark" && s.id === x.id))}</span><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimMark('${x.id}')">✕</button></div>`).join("")}
+    ${marks.map(x => `<div class="simNeed simMark"><span>${escapeHtml(x.name)} <i>${escapeHtml([x.kind === "hair" ? "" : x.zone, x.state].filter(Boolean).join(", "))}</i>${(s => s ? `<span class="simNote" style="display:block">${escapeHtml(describeSimSight(s))}</span>` : "")(sights.find(s => s.type === "mark" && s.id === x.id))}</span><button class="simEye" title="${simT("Supprimer", "Delete")}" onclick="deleteSimMark('${x.id}')">✕</button></div>`).join("")}
     <details><summary>${simT("+ Tatouage, piercing, coiffure, cicatrice…", "+ Tattoo, piercing, hair, scar…")}</summary><div class="simForm">
       ${row(simT("Nom", "Name"), `<input class="simText" type="text" maxlength="50" value="${escapeHtml(m.name || "")}" oninput="window.simMarkDraft.name=this.value">`)}${row(simT("Où", "Where"), `<input class="simText" type="text" maxlength="30" value="${escapeHtml(m.zone || "")}" oninput="window.simMarkDraft.zone=this.value">`)}
       <div class="simButtons"><button class="btn" onclick="addSimMarkByHand()">${simT("Ajouter", "Add")}</button></div></div></details></section>`;

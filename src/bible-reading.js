@@ -70,19 +70,27 @@ function getBibleReadOffset(title, text) {
   return cut < 0 ? text.length - BIBLE_PASSAGE_MAX : cut + 2;
 }
 
-// Next passage to read: the oldest unread text, for the pages that have not read it yet.
+// Pages the reading follows. In the life simulation an empty one is filled by the reading.
+function isBiblePageFollowed(title, content) { return !!(content || "").trim() || (simOn() && ["<Cast>", "<World>", "<Plot>"].includes(title)); }
+
+// Next passage to read, for all the pages in as few calls as possible. Pages may be at different
+// points of the story: the Life page never reads a passage twice (its time would count twice), so
+// the late pages first catch up with it, then all read together. A page already further on is
+// told so ("ahead"), and only a quote from what it has not read is accepted for it.
 function getNextBiblePassage(titles, text) {
   let pages = titles.map(title => ({title, offset: getBibleReadOffset(title, text)})).filter(p => text.slice(p.offset).trim());
   if(!pages.length) return null;
-  let start = Math.min(...pages.map(p => p.offset));
-  let end = Math.min(text.length, ...pages.filter(p => p.offset > start).map(p => p.offset));
+  let start = Math.min(...pages.map(p => p.offset)), life = pages.find(p => p.title === "<Life>");
+  let end = life && life.offset > start ? life.offset : text.length;
   if(end - start > BIBLE_PASSAGE_MAX) {
     let cut = text.lastIndexOf("\n\n", start + BIBLE_PASSAGE_MAX);
     end = cut > start ? cut + 2 : start + BIBLE_PASSAGE_MAX;
   }
   // Automatic summaries are inserted in the story text: they repeat what was already read.
-  let passage = stripBibleUpdateMarkers(text.slice(start, end)).split(/\n{2,}/).filter(p => !/^\s*SUMMARY\^\d+:/.test(p)).join("\n\n").trim();
-  return {titles: pages.filter(p => p.offset === start).map(p => p.title), start, end, passage, context: text.slice(Math.max(0, start - 600), start).trim()};
+  let clean = from => stripBibleUpdateMarkers(text.slice(from, end)).split(/\n{2,}/).filter(p => !/^\s*SUMMARY\^\d+:/.test(p)).join("\n\n").trim();
+  pages = pages.filter(p => p.offset < end);
+  let ahead = Object.fromEntries(pages.filter(p => p.offset > start).map(p => [p.title, clean(p.offset)]));
+  return {titles: pages.map(p => p.title), start, end, passage: clean(start), ahead, context: text.slice(Math.max(0, start - 600), start).trim()};
 }
 
 // ── Prompt ──
@@ -98,8 +106,10 @@ function buildBibleReadingInstruction(pages, next, extra) {
   let life = pages.find(p => p.title === "<Life>");
   let clock = life && parseLifeClock(life.content);
   let hero = pages.find(p => p.title === "<Hero>");
+  let noWeather = !!clock && isBibleTracked("<Life>", "Weather") && window.BibleLang.isUnknown(lifeLineValue(life.content, "Weather") || "");
   let gauges = !simOn() && hero && isBibleTracked("<Hero>", "Needs") && /%/.test(lifeLineValue(hero.content, "Needs"));
   let items = getBibleTrackers().some(t => t.on && t.type === "item" && pages.some(p => p.title === t.page));
+  let levels = getBibleTrackers().some(t => t.on && t.type === "level" && pages.some(p => p.title === t.page) && !isSimOwnedLine(t.page, t.name + ":"));
   let paused = getPausedTrackersText(pages.map(p => p.title));
   let sim = getSimReadingPart(pages.map(p => p.title), next.passage);
   let scene = [next.context, next.start ? (window.storySoFarEl?.value || "").slice(Math.max(0, next.start - 2500), next.start) : "", next.passage, extra].filter(Boolean).join("\n");
@@ -118,71 +128,72 @@ function buildBibleReadingInstruction(pages, next, extra) {
     "<Plot>": "what is done and the open threads",
     "<Life>": "clock, weather, schedule, today, duties, money",
   };
+  let listed = pages.map(p => `${name(p.title)} — ${owns[p.title]}\n${numberBibleLines(p.title, p.content, scene) || (fr ? "(page vide : \"adds\" avec \"after\" vide)" : "(empty page: \"adds\" with an empty \"after\")")}`).join("\n\n");
+  let ahead = pages.filter(p => next.ahead?.[p.title]).map(p => simT(`${name(p.title)} a déjà lu le début du passage : n'y reporte que ce qui arrive à partir de « ${shortBriefValue(next.ahead[p.title].replace(/\s+/g, " "), 80)} ».`, `${name(p.title)} has already read the start of the passage: report on it only what happens from "${shortBriefValue(next.ahead[p.title].replace(/\s+/g, " "), 80)}".`));
   let out = [];
   if(fr) {
-    out.push("Tu tiens à jour la bible d'une histoire interactive. Tu ne réécris jamais une page : tu lis UN nouveau passage et tu signales uniquement ce qu'il change, ligne par ligne. L'application vérifie et applique. Tout ce que tu ne signales pas reste identique.");
+    out.push("Tu tiens à jour la bible d'une histoire interactive. Tu lis UN nouveau passage et tu signales uniquement ce qu'il change, ligne par ligne ; l'application vérifie et applique, le reste ne bouge pas.");
     if(next.context) out.push(`CONTEXTE DÉJÀ LU (pour comprendre qui parle, ne signale RIEN venant d'ici) :\n"""${next.context}"""`);
     out.push(`NOUVEAU PASSAGE (ta seule source ; une ligne qui commence par « > » est l'action voulue par le joueur, la suite montre ce qui arrive vraiment) :\n"""${next.passage}"""`);
-    out.push("PAGES ACTUELLES (chaque ligne a un identifiant) :\n" + pages.map(p => `${name(p.title)} — ${owns[p.title]}\n${numberBibleLines(p.title, p.content, scene)}`).join("\n\n"));
+    out.push("PAGES ACTUELLES (chaque ligne a un identifiant) :\n" + listed);
     if(pages.some(p => p.title === "<Cast>" && getBriefBibleLines(p.title, p.content, scene, true).includes(null))) out.push("Des personnes absentes de la scène, tu ne vois que le nom et le statut : leurs autres lignes existent, ne les recrée pas.");
-    if(clock) out.push(`TEMPS : il est actuellement ${window.BibleLang.formatDate(clock.date, true)}. Estime seulement la durée du passage, l'application calcule la nouvelle heure.
-- "minutes" : durée réellement prise par le passage (un échange : 1 à 10 ; un repas : 30 à 60 ; un trajet ou un travail : sa durée plausible). 0 si le passage ne prend pas de temps.
-- Si le passage indique une heure d'arrivée (« il est 18 h », « au réveil à 7 h »), donne plutôt "end_time":"18:00", et "days":1 si c'est le lendemain, 2 le surlendemain, etc.
-- "asleep" : minutes de sommeil comprises dans cette durée, sinon 0.
-- Ne modifie jamais la ligne Horloge.`);
+    if(ahead.length) out.push(ahead.join("\n"));
+    if(clock) out.push(`TEMPS : il est ${window.BibleLang.formatDate(clock.date, true)}. Estime la durée du passage, l'application calcule l'heure (ne touche pas à la ligne Horloge).
+- "minutes" : durée réelle (échange 1 à 10 ; repas 30 à 60 ; trajet, travail : durée plausible ; 0 si rien ne dure). "asleep" : la part de sommeil, sinon 0.
+- Si le passage dit l'heure d'arrivée (« il est 18 h »), donne plutôt "end_time":"18:00", et "days":1 pour le lendemain, 2 le surlendemain.`);
     out.push(`RÈGLES :
-- Signale tout ce que le passage change ou établit pour ces pages, et rien d'autre. Beaucoup de passages changent 0 à 3 lignes ; des listes vides sont une bonne réponse.
-- Suis TOUTES les lignes numérotées, y compris celles choisies par le joueur (Courses, Ménage, Compétences…). N'invente pas de nouveau libellé hors de la liste donnée plus bas.
-- Une intention, une hypothèse, un rêve ou un souvenir n'est pas un fait. Un seul geste ne change pas les Traits.
-- Chaque changement porte "quote" : quelques mots recopiés tels quels du NOUVEAU PASSAGE. Sans citation exacte, il est refusé. N'utilise pas de guillemets doubles à l'intérieur des valeurs.
-- "edits" : change le plus petit morceau possible. "old" = morceau recopié exactement de la ligne, "new" = son remplacement. "old" vide = ajouter "new" à la fin de la ligne ; "new" vide = retirer "old".
-- "adds" : nouvelles lignes. "after" = identifiant de la ligne qui précède. Pour une nouvelle personne, un nouveau lieu ou un nouveau fil, vérifie d'abord qu'il n'existe pas.
-- Un fil résolu : retire-le d'En cours et ajoute-le à Terminé. Une personne partie devient « inactif », jamais supprimée.
-- Un statut temporaire porte sa fin : (jusqu'au mercredi 3 juin 2026, 20:00). Une tâche avec échéance : Rendre le livre — échéance mercredi 3 juin 2026, 14:00. Les fins atteintes et les retards sont gérés par l'application.
-- Nombres (argent, quantités, jauges en %, niveaux) : utilise "changes", avec l'écart montré par le passage ("change":-15 pour une dépense de 15) ; l'application fait le calcul. "name" sert à désigner un élément d'une ligne qui en contient plusieurs (Cuisine, Satiété), sinon "". Si le passage donne le total exact d'une quantité, utilise "edits".
-- Argent : seulement pour un gain ou une dépense du passage. Niveau : +1 seulement pour un progrès net et montré, jamais pour une simple pratique. Une compétence nouvelle s'ajoute par "changes" sur la ligne des niveaux, avec son nom et "change":1.
-- État des vêtements : change-le seulement si le passage le justifie (pluie, boue, longue journée, lavage, réparation).
-- Si la date change, réécris Aujourd'hui depuis l'Emploi du temps, et la Météo si besoin.
+- Signale tout ce que le passage change ou établit pour ces pages, rien d'autre : souvent 0 à 3 lignes, des listes vides conviennent.
+- Suis TOUTES les lignes numérotées, même celles choisies par le joueur. Aucun libellé hors de la liste plus bas.
+- Une intention, une hypothèse, un rêve ou un souvenir n'est pas un fait.${simOn() ? "" : " Un seul geste ne change pas les Traits."}
+- "quote" partout : quelques mots recopiés tels quels du NOUVEAU PASSAGE, sinon le changement est refusé. Pas de guillemets doubles dans les valeurs.
+- "edits" : le plus petit morceau possible, "old" recopié exactement de la ligne, "new" son remplacement. "old" vide = ajouter à la fin ; "new" vide = retirer.
+- "adds" : une ligne nouvelle, placée après la ligne "after". Vérifie d'abord que cette personne, ce lieu ou ce fil n'existe pas.
+- Un fil résolu : retire-le d'En cours, ajoute-le à Terminé. Une personne partie devient « inactif », jamais supprimée.
+- Un statut temporaire porte sa fin : (jusqu'au mercredi 3 juin 2026, 20:00). Une tâche à échéance : Rendre le livre — échéance mercredi 3 juin 2026, 14:00. L'application gère les fins et les retards.
+- "changes" : pour tout nombre (quantité, jauge en %, niveau), l'écart montré par le passage ; "name" = l'élément visé si la ligne en contient plusieurs, sinon "". Total exact donné par le passage : "edits".
+- Argent : ${simOn() ? "par \"money\" (voir SIMULATION), jamais par \"changes\"" : "seulement pour un gain ou une dépense du passage"}.${levels ? " Niveau : +1 seulement pour un progrès net et montré, jamais pour une simple pratique. Une compétence nouvelle s'ajoute par \"changes\" sur la ligne des niveaux, avec son nom et \"change\":1." : ""}${clock ? `
+- Jours exacts : ${getLifeCalendar(clock.date)}. Si la date change, réécris Aujourd'hui depuis l'Emploi du temps, et la Météo si besoin.` : ""}
 - Écris court, en français, avec les libellés existants.`);
+    if(noWeather) out.push("MÉTÉO MANQUANTE : remplis cette ligne par \"edits\" (\"old\" vide, sans citation), avec un temps plausible pour le lieu et la saison.");
     if(gauges) out.push("BESOINS EN % : la baisse avec le temps et le sommeil sont calculés par l'application. Utilise \"changes\" sur cette ligne seulement pour un effet montré (manger, se laver, se reposer sans dormir, épuisement) : par ex. 40 pour un vrai repas, -15 pour un gros effort.");
     else if(hero && !simOn()) out.push("BESOINS EN MOTS : fais-les évoluer si des heures passent ou si le passage montre un repas, du sommeil ou une toilette ; cite alors les mots qui montrent le temps ou l'action.");
-    if(items) out.push("OBJETS (vêtements, inventaire, équipement) : un objet par ligne, écrit Nom : état ; détail utile. \"moves\" déplace un objet entier vers un autre titre avec tout ce qui est écrit sur lui (mettre, enlever, ranger, ramasser) : \"id\" = sa ligne, \"to\" = la ligne du titre d'arrivée ; \"to\" vide = objet perdu, donné ou détruit. Un objet nouveau va dans \"adds\", sous son titre. Son état change par \"edits\". Un effet chiffré ne change que si le passage le dit.");
+    if(items) out.push("OBJETS (vêtements, inventaire, équipement) : un par ligne, Nom : état ; détail utile. \"moves\" le déplace avec tout ce qui est écrit sur lui (mettre, enlever, ranger, ramasser) : \"id\" = sa ligne, \"to\" = la ligne du titre d'arrivée, vide s'il est perdu, donné ou détruit. Nouvel objet : \"adds\", sous son titre. État : \"edits\", seulement si le passage le justifie (pluie, boue, lavage, réparation). Un effet chiffré ne change que si le passage le dit.");
     if(paused) out.push(`EN PAUSE, ne signale rien pour : ${paused}.`);
     if(extra) out.push(`DEMANDE DU JOUEUR pour cette lecture : ${extra}`);
   } else {
-    out.push("You keep the bible of an interactive story up to date. You never rewrite a page: you read ONE new passage and report only what it changes, line by line. The app checks and applies. Whatever you do not report stays identical.");
+    out.push("You keep the bible of an interactive story up to date. You read ONE new passage and report only what it changes, line by line; the app checks and applies, the rest stays as it is.");
     if(next.context) out.push(`CONTEXT ALREADY READ (to understand who is who; report NOTHING from here):\n"""${next.context}"""`);
     out.push(`NEW PASSAGE (your only source; a line starting with ">" is the action the player wants, what follows shows what really happens):\n"""${next.passage}"""`);
-    out.push("CURRENT PAGES (each line has an id):\n" + pages.map(p => `${name(p.title)} — ${owns[p.title]}\n${numberBibleLines(p.title, p.content, scene)}`).join("\n\n"));
+    out.push("CURRENT PAGES (each line has an id):\n" + listed);
     if(pages.some(p => p.title === "<Cast>" && getBriefBibleLines(p.title, p.content, scene, true).includes(null))) out.push("For people out of the scene you only see the name and status: their other lines exist, do not create them again.");
-    if(clock) out.push(`TIME: it is now ${window.BibleLang.formatDate(clock.date, false)}. Only estimate how long the passage takes; the app computes the new time.
-- "minutes": time the passage really takes (an exchange: 1 to 10; a meal: 30 to 60; travel or work: a plausible duration). 0 if it takes no time.
-- If the passage states a time of arrival ("it is 6 pm", "waking at 7"), give "end_time":"18:00" instead, with "days":1 if it is the next day, 2 the day after, etc.
-- "asleep": minutes of sleep within that duration, else 0.
-- Never edit the Clock line.`);
+    if(ahead.length) out.push(ahead.join("\n"));
+    if(clock) out.push(`TIME: it is ${window.BibleLang.formatDate(clock.date, false)}. Estimate how long the passage takes; the app computes the time (never touch the Clock line).
+- "minutes": real duration (an exchange 1 to 10; a meal 30 to 60; travel, work: plausible; 0 if nothing takes time). "asleep": the part spent sleeping, else 0.
+- If the passage tells the time of arrival ("it is 6 pm"), give "end_time":"18:00" instead, with "days":1 for the next day, 2 the day after.`);
     out.push(`RULES:
-- Report everything the passage changes or establishes for these pages, and nothing else. Many passages change 0 to 3 lines; empty lists are a good answer.
-- Follow ALL numbered lines, including those chosen by the player (Shopping, Chores, Skills…). Do not invent a label outside the list given below.
-- An intention, guess, dream or memory is not a fact. A single act does not change Traits.
-- Every change has a "quote": a few words copied as they are from the NEW PASSAGE. Without an exact quote it is refused. Do not use double quotes inside values.
-- "edits": change the smallest possible piece. "old" = piece copied exactly from the line, "new" = its replacement. Empty "old" = append "new" to the line; empty "new" = remove "old".
-- "adds": new lines. "after" = id of the line just before. For a new person, place or thread, first check it does not exist.
-- A resolved thread: remove it from Open and add it to Done. A person who left becomes "inactive", never deleted.
-- A temporary status carries its end: (until Tue 3 Jun 2026, 20:00). A duty with a deadline: Return the book — due Tue 3 Jun 2026, 14:00. Reached ends and overdue marks are handled by the app.
-- Numbers (money, amounts, gauges in %, levels): use "changes" with the difference shown by the passage ("change":-15 for spending 15); the app computes. "name" points to one item of a line that holds several (Cooking, Food), else "". If the passage gives the exact total of an amount, use "edits".
-- Money: only for earning or spending in the passage. Level: +1 only for clear, shown progress, never for mere practice. A newly learned skill is added with "changes" on the levels line, with its name and "change":1.
-- Clothes condition: change it only if the passage supports it (rain, mud, a long day, washing, repair).
-- If the date changes, rewrite Today from Schedule, and Weather if needed.
+- Report everything the passage changes or establishes for these pages, nothing else: often 0 to 3 lines, empty lists are fine.
+- Follow ALL numbered lines, even those chosen by the player. No label outside the list below.
+- An intention, guess, dream or memory is not a fact.${simOn() ? "" : " A single act does not change Traits."}
+- "quote" everywhere: a few words copied as they are from the NEW PASSAGE, else the change is refused. No double quotes inside values.
+- "edits": the smallest possible piece, "old" copied exactly from the line, "new" its replacement. Empty "old" = append; empty "new" = remove.
+- "adds": a new line, placed after the line "after". First check that this person, place or thread does not exist.
+- A resolved thread: remove it from Open, add it to Done. A person who left becomes "inactive", never deleted.
+- A temporary status carries its end: (until Tue 3 Jun 2026, 20:00). A duty with a deadline: Return the book — due Tue 3 Jun 2026, 14:00. The app handles ends and overdue marks.
+- "changes": for any number (amount, gauge in %, level), the difference shown by the passage; "name" = the item meant if the line holds several, else "". Exact total given by the passage: "edits".
+- Money: ${simOn() ? "through \"money\" (see SIMULATION), never through \"changes\"" : "only for earning or spending in the passage"}.${levels ? " Level: +1 only for clear, shown progress, never for mere practice. A newly learned skill is added with \"changes\" on the levels line, with its name and \"change\":1." : ""}${clock ? `
+- Exact days: ${getLifeCalendar(clock.date)}. If the date changes, rewrite Today from Schedule, and Weather if needed.` : ""}
 - Write short values, with the existing labels.`);
+    if(noWeather) out.push("MISSING WEATHER: fill that line with \"edits\" (empty \"old\", no quote), plausible for the place and season.");
     if(gauges) out.push("NEEDS IN %: decay over time and sleep are computed by the app. Use \"changes\" on that line only for a shown effect (eating, washing, resting without sleep, exhaustion): e.g. 40 for a real meal, -15 for a big effort.");
     else if(hero && !simOn()) out.push("NEEDS IN WORDS: update them if hours pass or if the passage shows a meal, sleep or washing; quote the words showing that time or action.");
-    if(items) out.push("OBJECTS (clothes, inventory, equipment): one object per line, written Name: state; useful detail. \"moves\" takes a whole object to another title with everything written about it (put on, take off, store, pick up): \"id\" = its line, \"to\" = the line of the destination title; empty \"to\" = lost, given away or destroyed. A new object goes in \"adds\", under its title. Its state changes with \"edits\". A numeric effect changes only if the passage says so.");
+    if(items) out.push("OBJECTS (clothes, inventory, equipment): one per line, Name: state; useful detail. \"moves\" takes it elsewhere with everything written about it (put on, take off, store, pick up): \"id\" = its line, \"to\" = the line of the destination title, empty if lost, given away or destroyed. New object: \"adds\", under its title. State: \"edits\", only if the passage supports it (rain, mud, washing, repair). A numeric effect changes only if the passage says so.");
     if(paused) out.push(`PAUSED, report nothing for: ${paused}.`);
     if(extra) out.push(`PLAYER'S REQUEST for this reading: ${extra}`);
   }
   out.push((fr ? "LIBELLÉS PRÉVUS si une ligne manque (n'ajoute que ce que le passage montre) :\n" : "EXPECTED LABELS if a line is missing (add only what the passage shows):\n")
     + pages.map(p => [p, getMissingBibleFormat(p.title, p.content)]).filter(([p, format]) => format.trim()).map(([p, format]) => `${name(p.title)}\n${format}`).join("\n"));
-  let becoming = pages.filter(p => p.title !== "<Hero>" || isBibleTracked("<Hero>", "Becoming")).map(p => bibleBecomingInstruction(p.title)).filter(Boolean);
+  // The rules of an identity change: whole once the hero is changing; before, only how to begin the line.
+  let changing = !!hero && !!lifeLineValue(hero.content, "Becoming"), becoming = pages.filter(p => p.title === "<Hero>" ? isBibleTracked("<Hero>", "Becoming") : !simOn() || (changing && p.title !== "<World>")).map(p => bibleBecomingInstruction(p.title)).filter(Boolean);
   if(sim.text) out.push(sim.text);
   if(becoming.length) out.push(becoming.map((t, i) => i ? t.split("\n").slice(1).join("\n") : t).join("\n"));
   let first = BIBLE_LINE_PREFIX[pages[0].title];
@@ -257,9 +268,9 @@ function moveBibleClock(data, minutes, sleeping) {
 
 // ── Applying the reported changes ──
 // Changes data.tabs and returns {minutes, asleep, start, applied, refused:[reason]}.
-// sent = the pages as shown to the AI (the player may have typed since).
+// sent = the pages as shown to the AI (the player may have typed since); passage: see "ahead" in getNextBiblePassage.
 function applyBibleReading(data, sent, answer, passage) {
-  let refused = [], applied = 0;
+  let refused = [], applied = 0, unread = title => sent.find(p => p.title === title)?.passage ?? passage;
   let refuse = (what, why) => refused.push(why + ": " + JSON.stringify(what).slice(0, 200));
   let tabs = sent.map(p => (data.tabs || []).find(t => t.title === p.title)).filter(Boolean);
   // With the simulation, the body always follows the clock, even if the Hero page is not read now.
@@ -317,7 +328,7 @@ function applyBibleReading(data, sent, answer, passage) {
     if(isSimOwnedLine(hit.title, hit.rec.text)) { refuse(ch, "written by the app"); continue; }
     if(!owner.on) { refuse(ch, "paused"); continue; }
     if(!["gauge", "level", "amount"].includes(owner.tracker.type)) { refuse(ch, "not a number"); continue; }
-    if(!isQuoteInPassage(ch.quote, passage)) { refuse(ch, "quote"); continue; }
+    if(!isQuoteInPassage(ch.quote, unread(hit.title))) { refuse(ch, "quote"); continue; }
     let {head, label, value} = splitBibleLine(hit.rec.text);
     let next = changeTrackedNumber(owner.tracker, label, value, ch.name, Number(ch.change));
     if(next === null || next === value) { refuse(ch, "change"); continue; }
@@ -329,19 +340,19 @@ function applyBibleReading(data, sent, answer, passage) {
   for(let edit of answer.edits) {
     let hit = byId[(edit.id ?? "").toString().trim().toUpperCase()];
     let owner = hit && !hit.rec.deleted && isFollowed(hit.title, hit.rec);
-    let why = !owner ? "unknown line" : !owner.on ? "paused" : applyBibleLineEdit(pages[hit.title], hit, edit, passage, newDay, owner.tracker, owner.item);
+    let why = !owner ? "unknown line" : !owner.on ? "paused" : applyBibleLineEdit(pages[hit.title], hit, edit, unread(hit.title), newDay, owner.tracker, owner.item);
     if(why) refuse(edit, why); else applied++;
   }
 
   // Objects put on, taken off, picked up, lost.
   for(let move of answer.moves) {
-    let why = applyBibleItemMove(pages, byId, move, passage);
+    let why = applyBibleItemMove(pages, byId, move, unread);
     if(why) refuse(move, why); else applied++;
   }
 
   // 5. New lines.
   for(let add of answer.adds) {
-    let why = applyBibleLineAdd(pages, byId, add, passage);
+    let why = applyBibleLineAdd(pages, byId, add, unread);
     if(why) refuse(add, why); else applied++;
   }
 
@@ -364,7 +375,9 @@ function applyBibleLineEdit(recs, hit, edit, passage, newDay, tracker, item) {
   // Gauges and levels only move through "changes"; the text around them can be edited.
   let numbers = v => ["gauge", "level"].includes(tracker?.type) ? getNumberPieces(tracker.type, v).map(p => p.name + p.num).join("|") : "";
   let numbersBefore = numbers(value), effectsBefore = itemEffectsKey(value);
-  let dayLine = newDay && title === "<Life>" && (known === "Today" || known === "Weather");
+  let unsaid = !value || window.BibleLang.isNone(value) || window.BibleLang.isUnknown(value);
+  // A new day, or a weather never given: the AI makes it up, no quote to ask for.
+  let dayLine = title === "<Life>" && ((newDay && known === "Today") || (known === "Weather" && (newDay || unsaid)));
   if(!dayLine && !isQuoteInPassage(edit.quote, passage)) return "quote";
   // The label itself can never change: accept a piece that repeats it, keep only the value.
   let withoutLabel = t => { let s = splitBibleLine(t); return label && normalizeForMatch(s.label) === normalizeForMatch(label) ? s.value : t; };
@@ -423,13 +436,14 @@ function findBiblePiece(value, piece) {
   return found.length === 1 ? found[0] : -1;
 }
 
-function applyBibleLineAdd(pages, byId, add, passage) {
+// unread(title): the passage, or only its end for a page that had already read the start.
+function applyBibleLineAdd(pages, byId, add, unread) {
   let hit = byId[(add.after ?? "").toString().trim().toUpperCase()];
   let title = hit ? hit.title : getBibleSectionTitles().find(t => normalizeForMatch(t) === normalizeForMatch(add.page) || normalizeForMatch(window.BibleLang.sectionName(t, true)) === normalizeForMatch(add.page));
   let recs = pages[title];
   if(!recs) return "unknown page";
   if(hit && hit.rec.deleted) hit = null;
-  if(!isQuoteInPassage(add.quote, passage)) return "quote";
+  if(!isQuoteInPassage(add.quote, unread(title))) return "quote";
   let lines = localizeBibleText((add.text ?? "").toString().replace(/\t/g, "  ")).split("\n").map(l => l.trimEnd()).filter(l => l.trim() && !isSimOwnedLine(title, l)).slice(0, 12);
   if(!lines.length) return "empty";
   let live = recs.filter(r => !r.deleted && r.text.trim());
@@ -610,7 +624,7 @@ function shiftLastBibleReading(minutes, sleeping) {
     // The same time passes in the remembered state.
     let now = simSnapshot(sim), start = parseLifeClock(life).date.getTime();
     simRestore(sim, last.sim);
-    simAdvance(sim, start, sleeping ? 0 : minutes, sleeping ? minutes : 0, getSimHeroValues(last.pages["<Hero>"]?.before), {});
+    simAdvance(sim, start, sleeping ? 0 : minutes, sleeping ? minutes : 0, getSimHeroValues(last.pages["<Hero>"]?.before));
     last.sim = simSnapshot(sim);
     simRestore(sim, now);
   }
@@ -646,11 +660,6 @@ function showBiblePagesAfterChange() {
   updateBibleQuickBar();
 }
 
-function setBibleReadingBusy(titles, busy) {
-  for(let title of titles) window.generatingBibleSection[title] = busy;
-  updateBibleQuickBar();
-}
-
 // ── Reading ──
 // An AI that stays silent for BIBLE_SILENCE_MAX is given up: the player is waiting for it.
 async function askBibleReader(instruction, slot = "reading") {
@@ -679,62 +688,59 @@ async function readBiblePassages(titles, storyText, extra, made) {
   let read = false;
   syncOpenBiblePage();
   syncBibleTrackersFromPages();
-  setBibleReadingBusy(titles, true);
-  try {
-    for(let n = 0; n < BIBLE_CALLS_PER_READING; n++) {
-      syncOpenBiblePage();
-      let contents = Object.fromEntries(getNotebookDataForScope("bible").tabs.map(t => [t.title, t.content || ""]));
-      let next = getNextBiblePassage(titles.filter(t => (contents[t] || "").trim() || (t === "<Cast>" && simOn())), storyText);
-      if(!next) break;
-      let sent = next.titles.map(title => ({title, content: contents[title]}));
-      let answer = null;
-      if(next.passage) {
-        let instruction = buildBibleReadingInstruction(sent, next, extra);
-        for(let attempt = 0; attempt < 2 && !answer; attempt++) {
-          let reply = await askBibleReader(instruction);
-          if(stale()) return {ok: false, read};
-          if(["user", "silent"].includes(reply.stopped)) return {ok: false, read};
-          answer = parseBibleReading(reply.text);
-        }
-        if(!answer) { console.warn("Bible reading: no usable answer, the passage will be read next time."); return {ok: false, read}; }
+  for(let n = 0; n < BIBLE_CALLS_PER_READING; n++) {
+    syncOpenBiblePage();
+    let contents = Object.fromEntries(getNotebookDataForScope("bible").tabs.map(t => [t.title, t.content || ""]));
+    let next = getNextBiblePassage(titles.filter(t => isBiblePageFollowed(t, contents[t])), storyText);
+    if(!next) break;
+    let sent = next.titles.map(title => ({title, content: contents[title], passage: next.ahead[title]}));
+    let answer = null;
+    if(next.passage) {
+      let instruction = buildBibleReadingInstruction(sent, next, extra);
+      for(let attempt = 0; attempt < 2 && !answer; attempt++) {
+        let reply = await askBibleReader(instruction);
+        if(stale()) return {ok: false, read};
+        if(["user", "silent"].includes(reply.stopped)) return {ok: false, read};
+        answer = parseBibleReading(reply.text);
       }
-      syncOpenBiblePage();
-      let data = getNotebookDataForScope("bible");
-      let before = Object.fromEntries(data.tabs.map(t => [t.title, t.content || ""]));
-      if(answer) {
-        if(simOn() && !record.sim) record.sim = simSnapshot(getLifeSim());
-        let trades = simOn() ? prepareSimTrades(data, sent, answer, next.passage) : null;
-        let result = applyBibleReading(data, sent, answer, next.passage);
-        if(trades) Object.assign(result, {trades});
-        if(simOn()) applySimReading(data, before["<Hero>"], answer.sim, result, next.passage, next.titles);
-        if(result.refused.length) console.info("Bible reading: refused changes:\n" + result.refused.join("\n"));
-        if(codeDebug || aiDebug) console.log("bible reading:", next.titles, answer, result);
-      }
-      // The simulation may also have written on a page that was not read.
-      let touched = data.tabs.filter(t => next.titles.includes(t.title) || (t.content || "") !== before[t.title]).map(t => t.title);
-      for(let title of touched) {
-        let tab = data.tabs.find(t => t.title === title);
-        if(!record.pages[title]) record.pages[title] = {before: before[title], after: "", cursor: getBibleCursor(title)};
-        if(tab.content !== before[title]) {
-          tab.lastEditedTime = Date.now();
-          // Several passages in one reading: show all the changes since its start.
-          noteBibleTabChanged(tab, record.pages[title].before);
-        }
-        record.pages[title].after = tab.content;
-        if(next.titles.includes(title)) setBibleCursorAt(title, next.end, storyText);
-      }
-      record.end = made?.end || getBibleCursor(next.titles[0]);
-      setNotebookDataForScope("bible", data);
-      // Another page read separately up to the same point belongs to the same reading.
-      let last = window.lastBibleReading;
-      let sameEnd = last && !made?.end && resolveBibleCursor(last.end, storyText) === next.end;
-      window.lastBibleReading = {end: record.end, pages: mergeBibleReadings(sameEnd ? last.pages : {}, record.pages), sim: (sameEnd && last.sim) || record.sim || null};
-      read = true;
-      showBiblePagesAfterChange();
-      requestSaveCurrentStory({debounceMs: 400});
+      if(!answer) { console.warn("Bible reading: no usable answer, the passage will be read next time."); return {ok: false, read}; }
     }
-    return {ok: true, read};
-  } finally { setBibleReadingBusy(titles, false); }
+    syncOpenBiblePage();
+    let data = getNotebookDataForScope("bible");
+    let before = Object.fromEntries(data.tabs.map(t => [t.title, t.content || ""]));
+    if(answer) {
+      if(simOn() && !record.sim) record.sim = simSnapshot(getLifeSim());
+      let trades = simOn() ? prepareSimTrades(data, sent, answer, next.passage) : null;
+      let result = applyBibleReading(data, sent, answer, next.passage);
+      if(trades) Object.assign(result, {trades});
+      if(simOn()) applySimReading(data, before["<Hero>"], answer.sim, result, next.passage, next.titles);
+      if(result.refused.length) console.info("Bible reading: refused changes:\n" + result.refused.join("\n"));
+      if(codeDebug || aiDebug) console.log("bible reading:", next.titles, answer, result);
+    }
+    // The simulation may also have written on a page that was not read.
+    let touched = data.tabs.filter(t => next.titles.includes(t.title) || (t.content || "") !== before[t.title]).map(t => t.title);
+    for(let title of touched) {
+      let tab = data.tabs.find(t => t.title === title);
+      if(!record.pages[title]) record.pages[title] = {before: before[title], after: "", cursor: getBibleCursor(title)};
+      if(tab.content !== before[title]) {
+        tab.lastEditedTime = Date.now();
+        // Several passages in one reading: show all the changes since its start.
+        noteBibleTabChanged(tab, record.pages[title].before);
+      }
+      record.pages[title].after = tab.content;
+      if(next.titles.includes(title)) setBibleCursorAt(title, next.end, storyText);
+    }
+    record.end = made?.end || getBibleCursor(next.titles[0]);
+    setNotebookDataForScope("bible", data);
+    // Another page read separately up to the same point belongs to the same reading.
+    let last = window.lastBibleReading;
+    let sameEnd = last && !made?.end && resolveBibleCursor(last.end, storyText) === next.end;
+    window.lastBibleReading = {end: record.end, pages: mergeBibleReadings(sameEnd ? last.pages : {}, record.pages), sim: (sameEnd && last.sim) || record.sim || null};
+    read = true;
+    showBiblePagesAfterChange();
+    requestSaveCurrentStory({debounceMs: 400});
+  }
+  return {ok: true, read};
 }
 
 function mergeBibleReadings(old, now) {
@@ -777,7 +783,7 @@ async function followStory(titles, storyText, extra, stale) {
 // After a deletion, the reading that was cancelled may also have covered text that remains.
 function readRemainingStory() {
   if(window.currentlyGenerating || isBibleBusy()) return;
-  let tabs = getNotebookDataForScope("bible").tabs, titles = getBibleAutoTitles().filter(t => (t === "<Cast>" && simOn()) || (tabs.find(x => x.title === t)?.content || "").trim());
+  let tabs = getNotebookDataForScope("bible").tabs, titles = getBibleAutoTitles().filter(t => isBiblePageFollowed(t, tabs.find(x => x.title === t)?.content));
   let next = getNextBiblePassage(titles, storySoFarEl.value);
   if(next && getSimNarrated(next.passage).trim()) readBibleAfterGeneration();
 }
@@ -785,6 +791,7 @@ function readRemainingStory() {
 // The story only continues from an up-to-date bible: no new passage meanwhile.
 function isBibleBusy() { return !!(window.bibleReadingsPending || window.currentBibleGeneration); }
 function updateStorySubmitLock() {
+  updateBibleQuickBar(); // its spinner turns as long as the bible is being read
   if(typeof generateBtn === "undefined") return;
   if(isBibleBusy()) {
     generateBtn.disabled = true;

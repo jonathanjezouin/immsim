@@ -58,6 +58,9 @@ test("a request in plain words fills the list and the pages", async () => {
   }] });
   app.bibleTrackersDraft = "suis le ménage";
   await app.requestTrackersFromModal();
+  assert.equal(app.page("<Life>"), LIFE, "nothing without the player's agreement");
+  assert.match(app.bibleTrackersBodyEl.innerHTML, /À valider[^]*Ménage/);
+  app.answerTrackerSuggestions(app.getTrackerSuggestions().pending.map((p, i) => i), true);
   assert.equal(app.page("<Life>"), LIFE + "\nMénage : vaisselle\nPropreté : 80%");
   assert.equal(app.page("<Hero>"), HERO + "\n  Compétences : Cuisine 2");
   assert.equal(app.page("<Cast>"), CAST + "\n  Affection : 50%\nNom : Karim\n  Statut : actif\n  Affection : 50%");
@@ -69,6 +72,24 @@ test("a request in plain words fills the list and the pages", async () => {
   // The gauge follows the clock, in small steps too.
   for (let i = 0; i < 24; i++) app.moveBibleClock({ tabs: app.currentStoryNotebookData.tabs }, 30, false);
   assert.match(app.page("<Life>"), /Propreté : 68%/);
+});
+test("what acts on mood becomes a need or a rule, corrected then accepted", async () => {
+  const app = start({ tabs: { "<Life>": LIFE, "<Hero>": HERO, "<Cast>": CAST }, story: "x", answers: [{
+    needs: [{ name: "Nicotine", trait: "fumeuse", hours: 5, refill: "dose", act: "fumer une cigarette", malus: 4 }], moods: [{ name: "Le café te calme", act: "boire un café", points: 4, hours: 3 }, { name: "Le bruit", points: -99, hours: 2 }] }] });
+  app.showStoryDriveNotice = () => {};
+  app.bibleTrackersDraft = "je fume, le café me calme";
+  await app.requestTrackersFromModal();
+  const box = app.getTrackerSuggestions(), html = app.bibleTrackersBodyEl.innerHTML, sim = app.getLifeSim();
+  assert.match(html, /Nicotine[^]*Trait et besoin · fumeuse[^]*Se vide en[^]*Le café te calme[^]*Règle de moral/);
+  assert.equal(JSON.stringify(box.pending.map(p => [p.hours, p.malus ?? p.points])), "[[6,3],[3,3],[3,-10]]", "back to the closed lists");
+  assert.equal(sim.needs.length + sim.rules.length, 0);
+  app.setMoodProposal(0, "malus", "8");
+  app.answerTrackerSuggestions([0, 1], true);
+  assert.equal(JSON.stringify([sim.needs[0].name, sim.needs[0].hours, sim.needs[0].bad, sim.needs[0].worse]), '["Nicotine",6,8,20]');
+  assert.equal(JSON.stringify([sim.rules[0].name, sim.rules[0].d, sim.rules[0].h]), '["Le café te calme",3,3]');
+  assert.match(app.page("<Hero>"), /Traits : fumeuse/);
+  app.answerTrackerSuggestions([0], false);
+  assert.equal(sim.rules.length, 1);
 });
 test("a new person gets the followed lines; removing a tracker removes its lines only", async () => {
   const app = start({ tabs: { "<Cast>": CAST, "<Life>": LIFE }, story: "Karim entre.", answers: [{ time: { minutes: 0 }, adds: [{ page: "Cast", text: "Nom : Karim\n  Statut : actif\n  Karma : 3", quote: "Karim entre" }] }] });

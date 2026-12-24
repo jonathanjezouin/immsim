@@ -229,9 +229,7 @@ test("a place wears out, comforts, sails and arrives", () => {
   const { app, sim } = make({ at: "m1", places: [{ id: "m1", name: "La Mouette", kind: "vehicle", home: true, mobile: true, comfort: 5, upkeep: 80, at: "Nantes" }] });
   sim.npcs = {};
   const p = () => sim.places[0];
-  sim.mood = 50; sim.will = 20;
-  app.simAdvance(sim, T0, 0, 480, {}, {});
-  assert.ok(sim.causes.some(c => /bien dormi/.test(c.w)));
+  assert.ok(app.getSimMoodLines(sim, { t: T0 }).lines.some(x => /logement.*La Mouette/i.test(x.w) && x.d > 0));
   app.startSimTrip(p(), "Lisbonne", 4, T0);
   assert.equal(app.isSimTravelling(sim), true);
   app.simAdvance(sim, T0, 2 * 1440, 0, {}, {});
@@ -242,7 +240,7 @@ test("a place wears out, comforts, sails and arrives", () => {
   assert.ok(p().upkeep < 75);
   p().upkeep = 10;
   assert.equal(app.getSimComfort(p()), 3);
-  assert.equal(app.addSimPlaceContext(sim, { kept: 0, neglected: 0 }).neglected, 1);
+  assert.equal(app.addSimPlaceContext(sim, {}).worn, true);
 });
 
 test("works: a quote, money paid once, sessions told by the story, then a real effect", async () => {
