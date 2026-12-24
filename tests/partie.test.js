@@ -108,7 +108,7 @@ test("without a manner the story stops once, at kick-off, then never again", () 
   assert.ok(!P.questionsFor(g, p).some(q => q.key === "duty:opp")); assert.equal(P.decide(g, plan(g, { duty: "opp", manner: "", min: 90 })).wait, false);
 });
 test("a manner given while warming up is kept for the match", () => {
-  const g = start(); step(g, { manner: "pour me montrer" }); assert.equal(P.decide(g, plan(g, { duty: "opp", manner: "", min: 90 })).manner, "pour me montrer");
+  const g = start(); const q = quiet(P.decide(g, plan(g, { manner: "pour me montrer" }))); P.apply(g, "Je m'échauffe, je veux me montrer à l'opposition", q, []); assert.equal(P.decide(g, plan(g, { duty: "opp", manner: "", min: 90 })).manner, "pour me montrer");
 });
 test("a call begun is not a call made, an announcement proves nothing", () => {
   const g = start(); step(g, {}, [{ key: "duty:kev", ok: "en partie" }]); assert.ok(g.duties.some(d => d.id === "kev"));
@@ -199,3 +199,24 @@ test("the report counts, and keeps what the game answered without a turn", () =>
   const g = start(); g.asides = [{ after: 0, text: "bla", answer: "pas compris" }]; g.turns.push({ n: 1, at: g.t, text: "x", plan: { ...plan(g), hard: "limite", roll: 9, goal: 8, to: g.t, result: "réussi", air: "calm", read: true }, told: "y", answers: [{ q: "q", said: "", who: "", quote: "", why: "illisible" }], changes: [], mood: 50, seconds: [1, 2, 3] });
   const t = P.report(g, false); assert.match(t, /Difficulté : limite 1\. Dés : réussi 1[\s\S]*illisible 1[\s\S]*6 en moyenne[\s\S]*sans tour\) > bla\nLe jeu répond : pas compris/);
 });
+
+// From the automatic test (32 turns): mood fell to 9, and hindrances piled up.
+test("hindrances never pile up beyond one step", () => {
+  const g = start(); g.lines = [{ key: "body", what: "x", w: -12, life: "hold", t: g.t }, { key: "a", what: "y", w: -12, life: "hold", t: g.t }]; assert.ok(P.mood(g) < 30); assert.equal(P.decide(g, plan(g, { hard: "dur", effort: 1, help: -1 })).goal, 14);
+});
+test("a bad day costs what it costs, not more", () => { const g = start(); for (const k of ["a", "b", "c"]) P.addLine(g, { key: k, what: k, w: -12, life: "hold" }); assert.equal(P.addLine(g, { key: "z", what: "z", w: -3, life: "fade" }).w, -3); });
+test("only someone who can tell gives the verdict on the body", () => {
+  const g = start("fier", 1), t = P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, { exam: true })))); assert.match(t, /Si Priya ou un médecin examine[^\n]*Personne d'autre ne peut le dire/);
+});
+test("a manner of lying is not kept for the match", () => {
+  const g = start(), q = quiet(P.decide(g, plan(g, { manner: "force un sourire" }))); P.apply(g, "C'est rien, coach. Je force un sourire", q, []); assert.equal(g.intent, null);
+});
+test("the hero's words prove what the hero said, even if the reader names the listener", () => {
+  const g = start(), said = "Moore, ne dis rien à Hale pour ma cheville", r = P.judge(g, [{ key: "a", q: "?", mine: true }], P.parseReading("1 | oui | Moore | ne dis rien à Hale pour ma cheville"), "> " + said, "", said); assert.equal(r[0].ok, "oui");
+});
+test("belongings follow the story", () => {
+  const g = start("fier", 1, "anselme"), c = P.parseThings(g, "4 | parti\n3. deux bottes, la gauche recousue\nnouveau | un oiseau de bois\n99 | rien\nblabla"); assert.equal(c.length, 3);
+  const p = quiet(P.decide(g, plan(g, {}))); P.apply(g, "x", p, [], c); const all = P.sheet(g); assert.doesNotMatch(all, /demi-pain/); assert.match(all, /gauche recousue/); assert.match(all, /oiseau de bois/); assert.ok(P.LIVES[1].things.includes("un demi-pain"), "the life itself is untouched");
+  assert.equal(P.parseThings(g, "rien").length, 0);
+});
+test("someone the hero lives with is not a witness", () => { const g = start("fier", 1, "anselme"); step(g, {}, yes(["mark:seen", "Jeanne"])); assert.equal(g.marks.seen || 0, 0); step(g, {}, yes(["mark:seen", "Firmin"])); assert.equal(g.marks.seen, 1); });

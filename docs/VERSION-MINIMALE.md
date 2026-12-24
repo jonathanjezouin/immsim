@@ -129,16 +129,20 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
    liste ; plus de ligne libre au relevé ; un geste absurde mais faisable se joue.
    **Règles et vies séparées** : une vie est une fiche de données (`LIVES`), les règles ne nomment plus personne, un test le vérifie.
    Deux vies : Éric et Anselme. Le corps qui glisse, les secrets, les rendez-vous et les gestes du monde (équipe affichée, gendarmes)
-   suivent les mêmes règles. La fiche est la forme que l'étape 3 devra produire à partir d'une phrase. Limite connue : les objets
-   de « Ce que j'ai » ne changent pas encore quand on les donne, les perd ou les dépense.
+   suivent les mêmes règles. La fiche est la forme que l'étape 3 devra produire à partir d'une phrase.
    **Le corps et l'humeur peuvent réagir d'eux-mêmes** (un léger soulagement) : le joueur est la conscience, pas le corps. Restent
    interdits : décider, parler ou penser en mots à sa place.
    **Première partie d'Anselme (7 tours)** : un saut d'un jour en sciant du bois et aucun petit évènement, car les dates d'avant 1970
    sont des nombres négatifs ; un relevé coupé après deux réponses sur dix ; aucun dé, tout jugé « facile ». D'où : les questions
    sans réponse sont reposées une fois ; mentir, convaincre ou plaire à qui se méfie se joue au dé ; les paroles du héros ne prouvent
    rien sur les autres ; une même personne qui le voit ne compte qu'une fois ; deux minutes dans la neige n'abîment pas le pied.
-   **Test automatique** (Outils d'essai) : une IA joue le joueur, Éric puis Anselme, 16 tours chacun, une consigne par tour (mentir,
+   **Test automatique** (Outils d'essai) : une IA joue le joueur, Éric puis Anselme, 20 tours chacun, une consigne par tour (mentir,
    deux actions, absurde, sans aucun sens, nuit…). Elle ne voit que ce que voit un joueur. Il mesure la mécanique, pas l'envie de continuer.
+   **Premier test automatique (29 tours joués)** : 0 relevé manqué, 0 lecture ratée, 17 dés, 13 à 20 s par tour en moyenne. Mais un moral
+   tombé à 9, aider une voisine jugé « dur », Moore qui diagnostique une entorse, un appel fait et compté manqué, une menace prise pour
+   une promesse. D'où : le corps qui souffre ne compte qu'une fois dans le dé, et les gênes ne s'empilent plus ; un mauvais moral
+   n'alourdit plus chaque ennui (la règle du cran de plus sous 30 est retirée) ; seul qui s'y connaît juge du corps ; l'attente visée est
+   relue si la lecture la nie ; **les objets suivent l'histoire** (reçus, changés, partis). Reste à voir avec la vraie IA : une nuit, les gendarmes.
 3. **La vie tirée d'une phrase.**
 
 Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).
