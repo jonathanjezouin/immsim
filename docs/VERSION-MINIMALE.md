@@ -137,6 +137,8 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
    sont des nombres négatifs ; un relevé coupé après deux réponses sur dix ; aucun dé, tout jugé « facile ». D'où : les questions
    sans réponse sont reposées une fois ; mentir, convaincre ou plaire à qui se méfie se joue au dé ; les paroles du héros ne prouvent
    rien sur les autres ; une même personne qui le voit ne compte qu'une fois ; deux minutes dans la neige n'abîment pas le pied.
+   **Test automatique** (Outils d'essai) : une IA joue le joueur, Éric puis Anselme, 16 tours chacun, une consigne par tour (mentir,
+   deux actions, absurde, sans aucun sens, nuit…). Elle ne voit que ce que voit un joueur. Il mesure la mécanique, pas l'envie de continuer.
 3. **La vie tirée d'une phrase.**
 
 Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).

@@ -3,7 +3,7 @@ const test = require("node:test"), assert = require("node:assert"), vm = require
 const { read } = require("./load-app.js");
 const H = 3600000, M = 60000;
 function load() {
-  const box = { console, document: { getElementById: () => null }, setTimeout, clearTimeout };
+  const box = { console, localStorage: { getItem: () => null, setItem() {} }, document: { getElementById: () => null }, setTimeout, clearTimeout };
   box.window = box; vm.createContext(box);
   vm.runInContext(read("partie/index.html").match(/<script>([\s\S]*)<\/script>/)[1], box);
   return box;
@@ -190,3 +190,12 @@ test("two minutes in the snow are not hours in the snow, a sprint is a sprint", 
   g = start(); assert.equal(P.decide(g, plan(g, { min: 2, effort: 3 })).effort, 3);
 });
 test("other stray English words", () => { assert.equal(P.cleanStory("Lucie te regarde un instant, lease expression indéchiffrable."), "Lucie te regarde un instant, expression indéchiffrable."); });
+
+test("the automatic player knows no more than a player", () => {
+  for (const life of P.LIVES) for (const t of P.TRAITS) { const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose te pèse", w: -7, life: "fade" }); const text = P.playerPrompt(g, P.ORDERS[0]);
+    assert.ok(text.includes("Quelque chose te pèse") && !text.includes(P.fill(life, t.cause)) && !life.people.some(p => p.truth && text.includes(p.truth))); assert.doesNotMatch(text, /[@~]|undefined/); }
+});
+test("the report counts, and keeps what the game answered without a turn", () => {
+  const g = start(); g.asides = [{ after: 0, text: "bla", answer: "pas compris" }]; g.turns.push({ n: 1, at: g.t, text: "x", plan: { ...plan(g), hard: "limite", roll: 9, goal: 8, to: g.t, result: "réussi", air: "calm", read: true }, told: "y", answers: [{ q: "q", said: "", who: "", quote: "", why: "illisible" }], changes: [], mood: 50, seconds: [1, 2, 3] });
+  const t = P.report(g, false); assert.match(t, /Difficulté : limite 1\. Dés : réussi 1[\s\S]*illisible 1[\s\S]*6 en moyenne[\s\S]*sans tour\) > bla\nLe jeu répond : pas compris/);
+});

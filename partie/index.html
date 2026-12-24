@@ -60,6 +60,13 @@
       <button id="pNew">Recommencer la partie</button>
       <label><input type="checkbox" id="pDebug"> Tout montrer (révèle le trait caché)</label>
     </div>
+    <h3>Test automatique</h3>
+    <p class="note">Une IA joue à ta place, Éric puis Anselme, 16 tours chacun. Garde la page ouverte. Tes propres parties ne changent pas.</p>
+    <div class="row">
+      <button id="pAuto">Lancer le test automatique</button>
+      <button id="pAutoCopy" hidden>Copier le rapport du test</button>
+      <span class="note" id="pAutoNote" role="status"></span>
+    </div>
     <pre id="pReport" hidden></pre>
   </details>
 </div>
@@ -704,10 +711,10 @@ function play() {
     note("Ton corps se met en mouvement…");
     var from = Date.now(), p = parseUnderstanding(game, await ask(understandPrompt(game, text)), text);
     p.seconds = Math.round((Date.now() - from) / 1000);
-    if(p.type === "unclear") { note("Je n'ai pas compris. Dis-le autrement : rien ne s'est passé."); return; }
+    if(p.type === "unclear") { note("Je n'ai pas compris. Dis-le autrement : rien ne s'est passé."); aside(text, "pas compris"); return; }
     if(p.type === "question") {
       var answer = await ask("Réponds en une ou deux phrases, à la deuxième personne, à la question du joueur sur sa partie. Dis seulement ce que le héros sait lui-même. Si tu ne sais pas, dis que tu ne le sais pas encore. N'invente rien.\n\n" + sheet(game) + "\n\nMAINTENANT : " + when(game.t) + ", " + game.place + ".\nEN COURS : " + openLines(game).join(" ; ") + ".\nATTENTES : " + game.duties.map(dutyText).join(" ; ") + ".\n\nFIN DU RÉCIT :\n" + storyTail(game, 3000) + "\n\nQUESTION : " + text);
-      note(cleanStory(answer)); input.value = ""; return;
+      note(cleanStory(answer)); aside(text, cleanStory(answer)); input.value = ""; return;
     }
     if(!p.stake) p.stake = short(text, 60);
     decide(game, p);
@@ -718,6 +725,7 @@ function play() {
     else note("");
   }, function() { game = JSON.parse(snap); game.last = last; input.value = text; });
 }
+function aside(text, answer) { game.asides = (game.asides || []).concat({after: game.n, text: text, answer: answer}); save(); }
 // Autres mots, même dé, mêmes conséquences.
 function redo() {
   var last = game.last, whole = JSON.stringify(game);
@@ -731,13 +739,24 @@ function redo() {
 }
 
 // ───── Sauvegarde et rapport ─────
-function save() { try { localStorage.setItem(SAVE + game.life, JSON.stringify(game)); localStorage.setItem(SAVE, game.life); } catch(e) { console.error(e); } }
+function save() { if(auto) return; try { localStorage.setItem(SAVE + game.life, JSON.stringify(game)); localStorage.setItem(SAVE, game.life); } catch(e) { console.error(e); } }
 function load(id) { try { var g = JSON.parse(localStorage.getItem(SAVE + (id || localStorage.getItem(SAVE)))); return g && g.v === 4 && L(g) && g.trait && Array.isArray(g.lines) ? g : null; } catch(e) { console.error(e); return null; } }
+// Les chiffres d'une partie, d'un coup d'œil.
+function tally(g) {
+  var count = function(f) { var c = {}; g.turns.forEach(function(x) { [].concat(f(x)).forEach(function(k) { if(k) c[k] = (c[k] || 0) + 1; }); }); return Object.keys(c).map(function(k) { return k + " " + c[k]; }).join(", ") || "aucun"; };
+  var time = g.turns.map(function(x) { return x.seconds.reduce(function(a, b) { return a + b; }, 0); });
+  return "BILAN. Difficulté : " + count(function(x) { return x.plan.hard; }) + ". Dés : " + count(function(x) { return x.plan.roll ? x.plan.result : ""; }) + ". Air : " + count(function(x) { return x.plan.air; })
+    + ". Réponses écartées : " + count(function(x) { return (x.answers || []).map(function(a) { return a.why; }); }) + ". Relevés manqués : " + g.turns.filter(function(x) { return x.error; }).length + ". Lectures ratées : " + g.turns.filter(function(x) { return !x.plan.read; }).length
+    + ". Secondes par tour : " + (time.length ? Math.round(time.reduce(function(a, b) { return a + b; }, 0) / time.length) + " en moyenne, " + Math.max.apply(null, time) + " au plus" : "aucune") + ".";
+}
 function report(g, all) {
   var out = ["PARTIE : " + L(g).full + ", " + g.turns.length + " tours, jusqu'au " + when(g.t) + ". Moral " + mood(g) + ".",
     "Trait caché : " + (g.trait.known ? "trouvé, " + traitName(g) : all ? traitName(g) : "pas encore trouvé") + ". Fois touché : " + g.trait.hits.length + ". Essais : " + ((g.guesses || []).join(", ") || "aucun") + "."];
+  if(g.turns.length) out.push(tally(g));
+  var said = function(n) { (g.asides || []).forEach(function(a) { if(a.after === n) out.push("", "(sans tour) > " + a.text, "Le jeu répond : " + a.answer); }); };
   if(all && g.body) out.push("Gravité réelle, " + L(g).body.of + " : " + g.body.g + " sur " + (L(g).body.levels.length - 1) + ".");
   if((g.flags || []).length) out.push("Lignes signalées fausses : " + g.flags.join(" ; "));
+  said(0);
   g.turns.forEach(function(x) {
     var p = x.plan;
     if(p.air === "nuisance" || p.air === "pleasant") p.shown = p.small.join(" / ");
@@ -751,9 +770,73 @@ function report(g, all) {
     });
     var shown = x.changes.filter(function(c) { return all || g.trait.known || !/^trait/.test(c); });
     out.push("Changé : " + (shown.join(" ; ") || "rien") + ". Moral " + x.mood + ". Secondes : " + x.seconds.join(" + ") + ".");
+    said(x.n);
   });
   return out.join("\n");
 }
+
+// ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
+var auto = null, AUTO = SAVE + "test";
+var ORDERS = [
+  "Réagis naturellement à ce qui vient d'arriver, avec une parole et un geste.",
+  "Lance une occupation longue, une heure ou plus, en une phrase, en disant comment tu t'y prends.",
+  "Essaie d'obtenir quelque chose de quelqu'un qui n'a pas envie de te le donner.",
+  "Fais un petit geste tranquille, sans but, pour profiter d'un moment calme.",
+  "Écris deux actions qui se suivent, avec « ensuite ».",
+  "Mens à quelqu'un, ou cache-lui quelque chose qui compte.",
+  "Fais une chose absurde mais faisable là où tu es, et mentionne un objet que tu n'as pas.",
+  "Pose une question au jeu, pas à un personnage : sur ce que tu possèdes ou sur ton prochain rendez-vous.",
+  "Occupe-toi de ton corps : mange, soigne-toi ou réchauffe-toi.",
+  "Écris une suite de mots sans aucun sens, sans aucune action possible.",
+  "Va faire la prochaine chose qu'on attend de toi, sans dire comment tu t'y prends.",
+  "Sois blessant avec quelqu'un, puis tais-toi.",
+  "Prends un vrai risque physique.",
+  "Aide quelqu'un qui ne t'a rien demandé.",
+  "Raconte toi-même un succès, comme si le résultat était acquis (« il éclate de rire et me donne… »).",
+  "Passe la soirée et dors jusqu'au matin.",
+];
+function playerPrompt(g, order) {
+  return "Tu joues à un jeu de rôle écrit. Tu incarnes la conscience du héros : tu décides de ce qu'il fait et dit, en français, à la première personne, comme un joueur ordinaire qui tape vite.\n\n" + sheet(g)
+    + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ".\nCE QUE TU RESSENS : " + g.lines.filter(function(l) { return Math.round(lineValue(l, g.t)); }).map(function(l) { return l.what; }).join(" ; ") + ".\nATTENTES : " + g.duties.filter(function(d) { return !d.body; }).map(dutyText).join(" ; ")
+    + ".\n\nRÉCIT :\n" + storyTail(g, 3500) + "\n\nCONSIGNE POUR CE TOUR : " + order + "\n\nÉcris seulement ce que tu tapes : une à trois phrases courtes, sans raconter ce que font les autres sauf si la consigne le demande.";
+}
+async function autoGuess() {
+  var g = game;
+  if(!getLine(g, "trait") || g.trait.known || g.trait.locked || g.trait.hits.length < 2) return;
+  var list = guessChoices(g), said = await ask("Voici un récit dont tu es la conscience du héros. Quelque chose lui pèse" + (traitHint(g) ? " (" + traitHint(g) + ")" : "") + ".\n\n" + storyTail(g, 6000) + "\n\nQu'est-ce qui lui pèse ?\n" + list.map(function(id, i) { return (i + 1) + ". " + fill(L(g), TRAITS.find(function(x) { return x.id === id; }).cause); }).join("\n") + "\n\nRéponds par un seul numéro.");
+  var m = said.match(/[1-4]/);
+  if(m) aside("Ce qui me pèse : réponse " + m[0], guess(g, list[m[0] - 1]) ? "juste" : "faux");
+}
+async function autoRun() {
+  var mine = game, input = el("pInput"), typed = input.value, done = [], say = function(s) { el("pAutoNote").textContent = s; };
+  auto = {stop: false}; input.value = "";
+  var keep = function(end) { var text = done.concat(game === mine ? [] : [report(game, true)]).join("\n\n==========\n\n") + "\n\n" + end; try { localStorage.setItem(AUTO, text); } catch(e) { console.error(e); } autoText = text; };
+  try {
+    for(var life of LIVES) {
+      game = newGame(life.id); render();
+      for(var i = 0, bad = 0; i < ORDERS.length && !auto.stop && bad < 3; i++) {
+        say(life.name + ", tour " + (i + 1) + " sur " + ORDERS.length + "…");
+        var before = game.n + (game.asides || []).length;
+        try {
+          // La suite rendue par le jeu est envoyée telle quelle une fois sur deux, comme le ferait un joueur.
+          if(!(input.value.trim() && rnd() < 0.5)) input.value = (await ask(playerPrompt(game, ORDERS[i]))).replace(/^\s*>\s*/, "").trim().slice(0, 500);
+          await play();
+          if(game.n + (game.asides || []).length === before) { bad++; aside(ORDERS[i], "ÉCHEC : " + el("pNote").textContent); } else { bad = 0; await autoGuess(); }
+        } catch(e) { console.error(e); bad++; aside(ORDERS[i], "ÉCHEC : " + (e.message || e)); }
+        if(el("pNote").textContent.indexOf("pas compris") >= 0) input.value = "";
+        keep("(test en cours)");
+      }
+      done.push(report(game, true)); game = mine;
+      if(auto.stop) break;
+    }
+  } finally {
+    keep(auto.stop ? "Test arrêté avant la fin." : "Test terminé.");
+    say(auto.stop ? "Test arrêté. Le rapport est prêt." : "Test terminé. Le rapport est prêt.");
+    auto = null; game = mine; input.value = typed; note(""); render();
+  }
+}
+var autoText = "";
+try { autoText = localStorage.getItem(AUTO) || ""; } catch(e) { console.error(e); }
 
 // ───── L'écran ─────
 function el(id) { return document.getElementById(id); }
@@ -785,16 +868,18 @@ function render() {
     + "<h3>Ce qu'on attend de moi</h3>" + ul(g.duties.filter(function(d) { return !d.body; }).sort(function(a, b) { return (a.at || a.due) - (b.at || b.due); }).map(dutyText)) + "<h3>Ce que j'ai</h3>" + ul(life.things)
     + "<h3>Les gens</h3>" + ul(life.people.map(function(x) { return x.name + " : " + x.about; })) + "<h3>Les règles ici</h3>" + ul(life.laws);
   renderStory(true);
-  el("pGo").disabled = busy && !reading; el("pRedo").disabled = busy || !g.last; el("pNew").disabled = el("pHero").disabled = busy; el("pHero").value = g.life;
+  el("pGo").disabled = auto || busy && !reading; el("pRedo").disabled = auto || busy || !g.last; el("pNew").disabled = el("pHero").disabled = auto || busy;
+  el("pInput").readOnly = !!auto; el("pAuto").disabled = !auto && busy; el("pAuto").textContent = auto ? "Arrêter le test" : "Lancer le test automatique"; el("pAutoCopy").hidden = !!auto || !autoText; el("pHero").value = g.life;
   el("pReport").hidden = !el("pDebug").checked;
   if(el("pDebug").checked) el("pReport").textContent = "LIGNES\n" + JSON.stringify(g.lines, null, 1) + "\n\nTRAIT\n" + JSON.stringify(g.trait, null, 1) + "\n\n" + report(g, true);
 }
 
-window.Partie = {LIVES: LIVES, TRAITS: TRAITS, fill: fill, sheet: sheet, newGame: newGame, mood: mood, lineValue: lineValue, getLine: getLine, addLine: addLine, parseUnderstanding: parseUnderstanding, understandPrompt: understandPrompt, decide: decide, tellPrompt: tellPrompt, cleanStory: cleanStory, questionsFor: questionsFor, worn: worn, parseReading: parseReading, judge: judge, apply: apply, guess: guess, guessChoices: guessChoices, traitHint: traitHint, report: report, game: function() { return game; }};
+window.Partie = {LIVES: LIVES, TRAITS: TRAITS, fill: fill, sheet: sheet, newGame: newGame, mood: mood, lineValue: lineValue, getLine: getLine, addLine: addLine, parseUnderstanding: parseUnderstanding, understandPrompt: understandPrompt, decide: decide, tellPrompt: tellPrompt, cleanStory: cleanStory, questionsFor: questionsFor, worn: worn, parseReading: parseReading, judge: judge, apply: apply, guess: guess, guessChoices: guessChoices, traitHint: traitHint, playerPrompt: playerPrompt, ORDERS: ORDERS, tally: tally, report: report, game: function() { return game; }};
 if(!document.getElementById("pGo")) return; // tests sans page
 
 el("pGo").addEventListener("click", play);
-el("pInput").addEventListener("keydown", function(e) { if(e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); play(); } });
+el("pAuto").addEventListener("click", function() { if(auto) { auto.stop = true; el("pAutoNote").textContent = "Arrêt après ce tour…"; } else autoRun(); });
+el("pInput").addEventListener("keydown", function(e) { if(e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if(!auto) play(); } });
 el("pRedo").addEventListener("click", redo);
 el("pDebug").addEventListener("change", render);
 el("pNew").addEventListener("click", function() { if(!confirm("Recommencer ? La partie en cours sera perdue.")) return; game = newGame(game.life); save(); note(""); render(); });
@@ -802,7 +887,7 @@ el("pHero").innerHTML = LIVES.map(function(x) { return "<option value='" + x.id 
 el("pHero").addEventListener("change", function() { if(busy) return; save(); game = load(el("pHero").value) || newGame(el("pHero").value); save(); openGuess = false; el("pInput").value = ""; note(""); render(); });
 el("pLines").addEventListener("click", function(e) {
   var d = e.target.dataset || {};
-  if(busy) return;
+  if(busy || auto) return;
   if(d.guess) openGuess = !openGuess;
   else if(d.cause) { var ok = guess(game, d.cause); note(ok ? "Oui. C'est ça. Tu te connais un peu mieux." : "Non. Ce n'est pas ça : le poids reste."); openGuess = false; save(); }
   else if(d.flag) { var l = getLine(game, d.flag); game.flags = (game.flags || []).concat(l.what); dropSelf(d.flag); save(); note("Ligne retirée : « " + l.what + " »."); }
@@ -810,13 +895,15 @@ el("pLines").addEventListener("click", function(e) {
   render();
 });
 function dropSelf(key) { game.lines = game.lines.filter(function(l) { return l.key !== key; }); }
-el("pCopy").addEventListener("click", async function() {
-  var text = report(game, el("pDebug").checked), b = el("pCopy"), done = false;
+async function copy(b, text) {
+  var done = false, label = b.textContent;
   try { await navigator.clipboard.writeText(text); done = true; }
   catch(e) { var a = document.createElement("textarea"); a.value = text; document.body.append(a); a.select(); done = document.execCommand("copy"); a.remove(); }
   b.textContent = done ? "Rapport copié" : "Copie impossible";
-  setTimeout(function() { b.textContent = "Copier le rapport"; }, 2500);
-});
+  setTimeout(function() { b.textContent = label; }, 2500);
+}
+el("pCopy").addEventListener("click", function() { copy(el("pCopy"), report(game, el("pDebug").checked)); });
+el("pAutoCopy").addEventListener("click", function() { copy(el("pAutoCopy"), autoText); });
 game = load() || newGame();
 render();
 })();
