@@ -85,7 +85,7 @@ que le joueur refuse de lâcher et ce qu'il accepte de payer, à plusieurs repri
 | **Gênes** | chemise serrée, bus bondé, genoux | laine mouillée, sabots fendus | gencives, métro bondé, horaires | pieds glacés, bure, bruits de sœur Berthe |
 | **Attaches (service rendu)** | la nourriture (console), son rôle de drôle (protège) | le seigneur (protège), la terre (nourrit), sa mère (l'aime) | la soif cédée (rend forte), le secret (protège) | la règle (porte), l'orgueil, caché (donne la force de tenir) |
 | **Prises** | la piscine | un colporteur | un collègue attentif | l'abbesse |
-| **Nouveau problème** | sans nourriture, son couple se tait mal | en ville, personne ne répond de lui ; sa mère paie | son seul ami est devenu sa réserve | son cap était en partie de la vanité |
+| **Nouveau problème** | la nourriture ne fait plus taire les problèmes de son couple | en ville, personne ne répond de lui ; sa mère paie | son seul ami est devenu sa réserve | son cap était en partie de la vanité |
 
 ## 7. Écart avec la 2.25.0
 
