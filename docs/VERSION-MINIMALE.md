@@ -1,0 +1,130 @@
+# Version minimale
+
+La plus petite version jouable de `docs/NOYAU.md`. Elle sert à répondre à une question : **a-t-on envie de continuer après une heure ?**
+Rien n'est encore codé. Tous les chiffres sont des points de départ.
+
+## 1. Ce qui est dedans, ce qui attend
+
+| Dedans | Attend |
+|---|---|
+| une vie courte, tirée d'une phrase | vie complète, garde-robe, budget, menus détaillés |
+| le tour : j'essaie, le dé tranche, l'IA raconte | dés multiples pour un même enjeu |
+| le relevé par questions fermées | monde qui bouge seul, voisinages, rumeurs |
+| le moral en lignes, dont une sans nom | sentiments complets des autres, trait qui naît ou meurt |
+| l'heure, et la nuit qui range | résumé de plusieurs semaines |
+
+C'est une **page à part** : l'application actuelle n'est pas modifiée.
+
+## 2. Le départ
+
+Le joueur écrit une phrase. L'IA propose une vie, dans un format imposé :
+
+- **qui** : nom, âge, lieu, époque, un but, trois traits connus, un détail contre le cliché ;
+- **quatre attentes** : au moins une aujourd'hui à heure fixe, une du corps, une d'un proche ;
+- **six objets**, dont deux qui gênent ou aident le corps ;
+- **trois personnes** : ce que chacune veut du héros, ce qu'elle éprouve pour lui (une ligne) ;
+- **deux lois** du lieu.
+
+L'application tire en secret **un trait ignoré** dans la liste du chapitre 6 (jamais un trait connu, ni son contraire). Le joueur lit sa vie,
+garde ou recommence. La première scène s'ouvre une heure avant la première attente à heure fixe.
+
+## 3. Une ligne
+
+Tout ce qui est en cours est une ligne :
+
+| Champ | Exemple |
+|---|---|
+| **de qui, envers qui** | Éric, envers le club |
+| **quoi** | tu caches ta cheville |
+| **poids** : un peu 3, nettement 7, beaucoup 12, en plus ou en moins | −7 |
+| **façon de vivre** : s'efface, monte, tient, dort | tient |
+| **fin** : heure, ou question fermée | « A-t-il dit qu'il avait mal ? » |
+| **visible** : en clair, sans nom, ou non | en clair |
+| **origine** | la phrase du récit |
+
+**Six modèles de questions** suffisent, remplis à la naissance de la ligne :
+
+| Ligne | Question |
+|---|---|
+| attente | le héros a-t-il fait [chose] ? |
+| promesse | a-t-il tenu [promesse] ? |
+| secret | [personne] a-t-elle appris [fait] ? |
+| tort causé | a-t-il présenté des excuses à [personne] ? *(apaise, n'efface pas)* |
+| besoin du corps | a-t-il [mangé, dormi…] ? |
+| gêne | a-t-il encore [objet, douleur] sur lui ? |
+
+## 4. Le tour
+
+1. **Comprendre** (IA). Le texte du joueur devient : but, manière, durée, difficulté (facile, limite, dur, très dur, impossible), ou « question »,
+   ou « incompréhensible ». Si la manière manque et qu'elle compte, le récit s'arrête au seuil.
+2. **Trancher** (application). Facile : réussi. Impossible : bloqué, avec des suites. Sinon un d20 contre 8, 12 ou 16 :
+   - moral sous 30 : +2 ; au-dessus de 70 : −2 ;
+   - une ligne du corps « nettement » ou plus qui gêne l'acte : +2 ;
+   - un trait connu : 2 dans un sens ou dans l'autre ; un objet : 1.
+
+   Résultat : réussi, réussi de justesse (0 à 2 au-dessus), raté, désastre (1 au dé).
+3. **Raconter** (IA). Elle reçoit le résultat, les lignes à portée, au plus un comportement dû au trait ignoré, **jamais sa cause**.
+   Elle nomme qui agit, ne décide ni des pensées ni des choix du héros, et peut finir sans question.
+4. **Relever** (IA). Elle répond aux questions des lignes à portée (dix au plus) : oui, en partie ou non, par qui, citation. Plus deux lignes libres.
+5. **Appliquer** (application). Une citation absente du récit annule la réponse. « Oui » ferme la ligne, « en partie » la réduit d'un cran.
+   Puis l'heure avance et les lignes vivent.
+
+Trois appels à l'IA par tour. Si l'un d'eux échoue, le tour reste jouable : le relevé manqué est refait avec le suivant.
+
+**Refaire le texte** est permis : même dé, mêmes conséquences, autres mots. **Annuler un tour** ne l'est pas.
+
+## 5. Le moral et la nuit
+
+- **Moral = 50 + la somme des lignes visibles ou sans nom**, entre 0 et 100. Sous 30, une nouvelle ligne négative prend un cran de plus.
+- **S'efface** : divisée par deux toutes les 6 heures (un peu), 24 heures (nettement), 72 heures (beaucoup).
+- **Monte** : un cran à chaque délai manqué, propre à la ligne.
+- **Tient** : ne bouge pas. **Dort** : ne pèse rien, et revient quand la même personne ou le même lieu revient.
+- **La nuit** : les lignes à moins de 1 disparaissent ; trois petites lignes sur une même personne n'en font plus qu'une.
+
+## 6. La ligne sans nom
+
+| Trait ignoré | Il pèse quand le héros… | Il s'apaise quand il… |
+|---|---|---|
+| loyal | cache quelque chose aux siens | l'avoue |
+| fier | reçoit une aide qu'il n'a pas demandée | rend ce qu'il a reçu |
+| besoin d'être utile | refuse un service | aide quelqu'un |
+| peur d'être quitté | voit un proche prendre ses distances | obtient un signe de lui |
+| ne supporte pas l'injustice | y assiste et se tait | prend parti |
+| besoin de solitude | reste des heures avec du monde | s'isole |
+| jaloux | entend louer quelqu'un devant lui | est reconnu à son tour |
+| besoin de finir | laisse une tâche à moitié | la termine |
+
+Chaque tour, le relevé pose la question de la deuxième colonne, puis de la troisième.
+
+1. **Première fois** : « Quelque chose te pèse, −7, depuis 9 h 30 ».
+2. **Deuxième fois** : la ligne ajoute la circonstance (« quand tu es avec Priya »).
+3. **Le joueur touche la ligne** et choisit parmi quatre causes, une vraie et trois tirées de la liste. Faux : la ligne reste, et il faut attendre qu'elle revienne.
+4. **Juste** : elle prend son nom, perd un cran, et le trait rejoint ceux que le héros connaît.
+
+## 7. L'écran
+
+- **En haut** : jour, heure, lieu.
+- **Au centre** : le récit, puis le champ de texte.
+- **En dessous** : le moral et ses lignes, les plus lourdes d'abord, cinq au plus, le reste replié.
+- **Un seul tiroir, « Ma vie »** : qui je suis, ce qu'on attend de moi, ce que j'ai, les gens. Il montre ce que le héros sait, pas le vrai.
+
+Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
+
+## 8. Construire, puis juger
+
+1. **Le relevé seul**, avec l'IA de Perchance, sur les scènes déjà corrigées. *On s'arrête là si moins de 9 réponses sur 10 sont justes.*
+2. **Le tour complet** avec Éric, écrit à la main.
+3. **La vie tirée d'une phrase.**
+
+Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).
+
+| Question | Bon signe |
+|---|---|
+| A-t-on envie de continuer ? | oui, sans se forcer |
+| Un problème résolu en a-t-il amené un autre ? | au moins une fois par heure |
+| A-t-on remarqué la ligne sans nom ? | oui, et cherché sa cause |
+| Le jeu a-t-il parlé à la place du joueur ? | jamais |
+| Y a-t-il eu un moment calme agréable ? | au moins un |
+| L'attente entre deux tours gêne-t-elle ? | non |
+
+Si la première réponse est non, on revient au noyau avant d'ajouter quoi que ce soit.
