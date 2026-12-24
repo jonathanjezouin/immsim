@@ -3,7 +3,7 @@
 Page de référence : ce que le jeu doit faire vivre, et les règles qui en découlent. Elle est pensée sans partir du code
 existant. Un système, un écran ou une donnée qui n'y sert pas peut être simplifié ou retiré.
 
-Le chapitre 8 distingue ce qui a été éprouvé en jouant de ce qui est seulement supposé.
+Le chapitre 9 distingue ce qui a été éprouvé en jouant de ce qui est seulement supposé.
 
 ## 1. Ce que le jeu fait vivre
 
@@ -47,6 +47,7 @@ Une personne, un chat, un village, une armée, une île déserte : **la même ch
 | **Autour** | **lieux** | qu'est-ce qui est à portée ? | le paquet resté à la maison |
 | | **lois** | qu'est-ce qui est possible ou puni ici ? | un sort coûte un souvenir |
 
+- **Un trait change le prix des choses, et il exige aussi** : le loyal se doit d'être franc, le coquet d'être présentable.
 - **Une exigence** a un demandeur, un déclencheur, un gain, une suite si l'on manque, une façon d'en sortir. Quatre
   déclencheurs : l'horloge (mardi 17 h), le manque (depuis la dernière fois), l'événement, l'occasion. Une vie sans
   routine a les mêmes exigences, sans l'horloge. L'emploi du temps n'est que leur pose sur un calendrier.
@@ -98,7 +99,14 @@ sans bouger (prison, veuvage, nouvelle école).
 - **Un échec déplace, il ne bloque jamais**, et n'est jamais raconté comme un renoncement. Essayer compte, même raté.
 - Aucune fenêtre ne demande au joueur s'il est sûr.
 
-**Le hasard fixe la gravité, jamais l'IA.** Elle est tirée avant que l'IA raconte. Chiffres de départ, à régler : rien
+**Le hasard fixe la gravité, jamais l'IA.** Trois tirages à ne pas confondre :
+- **ce qui est** : la gravité, tirée quand le fait naît (la douleur du dimanche), au plus tard avant le premier événement qui en dépend ;
+- **ce qu'on en sait** : un examen, un regard, une question révèlent ce qui est, plus ou moins bien ;
+- **ce qui arrive** : un risque pris, d'après ce qui est, l'intensité choisie et les circonstances.
+
+Le joueur ne voit que ce que la conscience peut estimer (« ça pique, difficile à dire »), jamais les chances réelles.
+
+Pour la gravité, chiffres de départ, à régler : rien
 60 %, gêne 25 %, problème 12 %, grave 3 %. Les faits, le type de vie et le goût du joueur (paisible, normale, tourmentée) les décalent.
 
 | Défaut de l'IA | Remède |
@@ -110,7 +118,44 @@ sans bouger (prison, veuvage, nouvelle école).
 
 L'application se souvient, tire et choisit ; l'IA propose et raconte.
 
-## 5. La mise en scène
+## 5. L'état et ses changements
+
+**On n'établit jamais l'état du monde. On retient ce qui a été établi, et on note ce qui change.** Ce qui va de soi (il y a
+des douches au vestiaire) ou reste inconnu n'est pas écrit. Pour un tour, on ne prend que ce qui est à portée.
+
+**Huit questions après chaque événement**, qu'il vienne du héros ou d'un autre :
+
+| Notion | Question |
+|---|---|
+| **traits** | ai-je agi selon moi, ou contre moi ? |
+| **moyens** | qu'est-ce que ça a usé ou donné ? |
+| **pentes** | qu'est-ce qui démarre, freine ou s'arrête ? |
+| **cap** | m'en suis-je rapproché ? |
+| **exigences** | qu'ai-je honoré ou manqué, même en partie ? |
+| **regards** | qui l'a vu et qu'en croit-il, moi compris ? |
+| **lieux** | où suis-je, qu'est-ce qui est à portée ? |
+| **lois** | qu'ai-je respecté ou enfreint ? |
+
+- **« Rien » est la réponse normale.** Un trait n'est touché que si le héros aurait pu faire autrement et que cela lui coûtait.
+- **Les lois jugent** : leur verdict retombe chez les autres si l'acte est vu, et en soi si l'on y croit.
+- **Un dilemme** : le même acte satisfait une part de soi et en trahit une autre.
+- **Le nombre de notions touchées** mesure l'importance d'une scène.
+- **On s'arrête au premier cercle.** Ce qui est plus loin devient une pente, réglée à son heure. Un être hors de portée
+  est mis à jour quand on le recroise.
+
+**Une ligne d'état** : qui · quelle notion · quoi · intensité (un peu, nettement, beaucoup) · jusqu'à quand · quelle phrase
+du récit l'a établi · ce qu'on en croit, si c'est différent du vrai.
+
+**L'ordre** : l'application tire avant le récit ; l'IA raconte dans ce cadre ; l'IA relève les changements ; l'application
+vérifie, applique et fait passer le temps. Si le récit contredit un fait établi, le fait gagne.
+
+**Le sommeil range** : chaque nuit, ce qui est périmé s'efface, les petits faits répétés se fondent en un seul, et un peu de
+trait se dépose là où des décisions se sont répétées. Une promesse, une blessure ou un secret ne s'efface pas.
+
+**Un trait ignoré se paie sans explication.** Le malaise vient, au mauvais moment, sans que le récit en dise la cause. Quand
+la même circonstance le ramène, le joueur peut la nommer, et se tromper en la nommant.
+
+## 6. La mise en scène
 
 **Le monde propose, le metteur en scène choisit. Il décide du moment et de l'angle, jamais de l'issue.**
 
@@ -124,7 +169,7 @@ L'application se souvient, tire et choisit ; l'IA propose et raconte.
 - **Le hasard peut mettre le héros dans l'ennui, jamais l'en sortir.** Une porte s'ouvre par quelqu'un qui veut quelque chose.
 - **Trois ou quatre fils ouverts** ; on rappelle un fil ancien avant d'en ouvrir un.
 
-## 6. L'incarnation
+## 7. L'incarnation
 
 **On sent ce qui change**, puis on s'habitue. Quatre occasions : le contraste (ôter son manteau dans un vestiaire
 surchauffé), l'évolution (les muscles qui se délient), l'entrave (le téléphone qui tape la cuisse), le calme.
@@ -139,7 +184,7 @@ déchausser et d'avouer. Ils se contaminent, et ils mentent parfois : à chaud, 
 (j'ai souri). Le jeu est dans leur écart : la honte, la mauvaise foi et le désir en naissent, et les traits cachés s'y montrent.
 Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf nécessité extrême.
 
-## 7. Les vies d'épreuve
+## 8. Les vies d'épreuve
 
 **Un modèle de données est bon s'il les représente toutes sans cas particulier.**
 
@@ -155,13 +200,14 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 | **Sœur Agnès**, veut devenir sainte | un défaut caché qui donne la force de tenir |
 | **Un chat** | des exigences qui ne sont pas humaines |
 
-## 8. Ce qui est sûr, ce qui ne l'est pas
+## 9. Ce qui est sûr, ce qui ne l'est pas
 
 | Éprouvé en jouant (quelques tours) | Seulement pensé | Encore ouvert |
 |---|---|---|
-| l'essai et les dés | la tenue qui pèse sur les choix | comment tenir l'état du monde, avant et après un tour |
+| l'essai et les dés | la tenue qui pèse sur les choix | relever les changements par une IA qui n'a pas été prévenue |
 | le tirage de la gravité | le changement de voisinage | la mort et la fin d'une histoire |
 | la frontière entre joueur et monde | le trait caché qui se montre | ce que voit le joueur à l'écran |
 | le calme entre deux tensions | les trois couches | |
+| les huit questions, sur trois moments calmes | une scène à fort enjeu ; la nuit qui range | |
 | | le trait qui naît de décisions répétées, le cap qui se nomme | |
 | | la durée, sur des semaines | |
