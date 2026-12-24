@@ -319,7 +319,7 @@ function advanceLifeClock(step) {
     let tick = moveBibleClock(data, minutes, step === "morning");
     tab.lastEditedTime = Date.now();
     shiftLastBibleReading(minutes, step === "morning");
-    advanceSimByHand(tickBeforeContents["<Hero>"], from.getTime(), minutes, step === "morning");
+    advanceSimByHand(tickBeforeContents["<Hero>"], from.getTime(), minutes, step === "morning", data);
     // v2.1.0: the deterministic tick (clock line, Needs/Status, Today/Duties)
     // is a bible change too — record changed lines as unseen / highlighted.
     try {

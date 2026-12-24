@@ -104,18 +104,6 @@ function applySimRule(sim, id, t) {
   return r ? addSimEffect(sim, {key: "rule:" + r.id, cat: "rules", w: r.name, d: r.d, t, h: r.h}) : null;
 }
 
-// ── Money ──
-// Kept apart: a real budget will replace it. sim.living = what a month of ordinary life costs this hero (0 = unknown).
-function getSimMoneyLine(sim, money) {
-  if(!money) return null;
-  if(money.amount < 0) return {key: "debt", d: sim.living && -money.amount > 3 * sim.living ? -15 : -10, w: simT("Dettes", "Debts"), when: simT("tant qu'elles ne sont pas payées", "until they are paid")};
-  if(!sim.living) return null;
-  let n = money.amount / sim.living, when = simT(`environ ${n < 1 ? "moins d'un" : Math.round(n)} mois de vie d'avance`, `about ${n < 1 ? "less than one" : Math.round(n)} month(s) of living ahead`);
-  if(n >= 12) return {key: "rich", d: 8, w: simT("Très à l'aise financièrement", "Very comfortable financially"), when};
-  if(n >= 3) return {key: "easy", d: 5, w: simT("À l'aise financièrement", "Comfortable financially"), when};
-  return n < 0.5 ? {key: "short", d: -4, w: simT("Presque plus d'argent", "Almost out of money"), when: simT("tant que c'est vrai", "as long as it is true")} : null;
-}
-
 // ── Lines ──
 // env: {t, values: need id -> %, looks, eyes, money, overdue}. Everything the bible says; the rest is in sim.
 function getSimMoodEnv(sim, data) {
@@ -176,8 +164,7 @@ function getSimMoodLines(sim, env) {
     add("upkeep:" + home.id, "home", home.upkeep < 25 ? -6 : home.upkeep < 45 ? -3 : 0, simT("Mal entretenu : ", "Badly kept: ") + home.name, simT("tant que rien n'est fait", "until something is done"));
   }
   for(let p of sim.places.filter(p => p.kind === "animal" && p.upkeep < 25)) add("upkeep:" + p.id, "home", -3, simT("Négligé : ", "Neglected: ") + p.name, simT("tant que rien n'est fait", "until something is done"));
-  let m = getSimMoneyLine(sim, env.money);
-  if(m) add(m.key, "money", m.d, m.w, m.when);
+  for(let m of getSimMoneyLines(sim, env.money)) add(m.key, "money", m.d, m.w, m.when);
   if(env.overdue) add("overdue", "duties", -Math.min(12, 4 * env.overdue), simT(`Tâches en retard : ${env.overdue}`, `Overdue duties: ${env.overdue}`), simT("tant qu'elles ne sont pas faites", "until they are done"));
   let friend = Object.values(sim.npcs).filter(n => !n.away).sort((a, b) => b.trust - a.trust)[0];
   if(friend?.trust > 60) add("friend", "people", friend.trust >= 78 ? 6 : 4, simT("Pouvoir compter sur ", "Being able to rely on ") + friend.name, simT("tant que ce lien tient", "as long as this bond holds"));
@@ -266,10 +253,6 @@ function getSimMoodReadingPart(sim, t) {
     out.push((fr ? `- "reached" : seulement si le passage montre que ce critère est PLEINEMENT rempli : ` : `- "reached": only if the passage shows this criterion FULLY met: `) + clear.map(a => `${a.id} = ${literal(a.goal.text)}`).join(" ; "));
     shape.push(`"reached":[{"id":"${clear[0].id}","quote":"…"}]`);
   }
-  if(!sim.living && isBibleTracked("<Life>", "Money")) {
-    out.push(fr ? `- "living" : TOUJOURS, ce que coûte à ce héros un mois de vie ordinaire (toit, repas, déplacements), en nombre, dans la monnaie de la page Vie.` : `- "living": ALWAYS, what a month of ordinary life (roof, meals, travel) costs this hero, as a number, in the currency of the Life page.`);
-    shape.push(`"living":900`);
-  }
   return {text: out.join("\n"), shape: shape.join(",")};
 }
 
@@ -284,7 +267,6 @@ function applySimMoodReading(sim, a, list, t, money) {
     if(aim) aim.goal = normalizeSimGoal({...g, ok: aim.state === "hidden" || aim.state === "suspected"}); // nobody can accept what is still secret
   }
   for(let r of list(a.reached)) if(sim.aims.some(x => x.id === r.id && !x.goal?.money)) news.push(["aim", r.id, finishSimAim(sim, r.id)]);
-  if(!sim.living && Number(a.living) > 0) sim.living = simNum(a.living, 0, 1e9, 0);
   for(let id of checkSimMoneyAims(sim, money)) news.push(["aim", id, "reached"]);
   holdSimPain(sim, t);
   return news;

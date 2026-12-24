@@ -16,7 +16,7 @@ function changeSimByHand(change) {
   syncOpenBiblePage();
   let sim = getLifeSim(), data = getNotebookDataForScope("bible"), hero = getSimTab(data, "<Hero>");
   let values = getSimHeroValues(hero?.content);
-  change(sim, values);
+  change(sim, values, data); // data is a copy: write the pages in this one
   if((hero?.content || "").trim() && sim.needs.length) {
     let lines = hero.content.split("\n");
     setSimBlockLine(lines, 0, lines.length, "Needs", writeSimNeedValues(sim, values));
@@ -500,21 +500,18 @@ function renderSimLifeCard(content) {
   html.push(`<h3>${escapeHtml(window.BibleLang.formatDate(clock.date, getUiLanguage() === "fr"))}</h3>`);
   let weather = lifeKnownValue(content, "Weather");
   if(weather) html.push(`<div class="simNote">${lifeWeatherEmoji(weather)} ${escapeHtml(weather)}</div>`);
-  if(sim.started) {
-    let money = getSimMoney(getNotebookDataForScope("bible")), line = getSimMoneyLine(sim, money);
-    if(money) html.push(`<section><h4>${simT("Argent et moral", "Money and mood")}</h4><label class="simField"><span>${simT("Un mois de vie coûte environ", "A month of living costs about")}</span><span><input class="simNumber" type="number" min="0" value="${sim.living || ""}" placeholder="?" onchange="setSimLiving(this.value)"> ${escapeHtml(money.unit)}</span></label>
-      <div class="simNote">${line ? `${escapeHtml(line.w)} : ${simT("moral", "mood")} ${formatSimChange(sim.fixes[line.key] ?? line.d)} (${escapeHtml(line.when)})` : sim.living ? simT("Aucun effet sur le moral en ce moment.", "No effect on mood right now.") : simT("Estimé au prochain passage. Sert à savoir si tu es à l'aise ou à court.", "Estimated at the next passage. It tells whether you are comfortable or short.")}</div></section>`);
-  }
+  let ui = getSimUi(), job = sim.started && sim.jobs.find(j => j.id === ui.job);
+  if(job) return renderSimJobPage(sim, job, clock.date.getTime());
+  if(sim.started) html.push(renderSimAsks(sim), renderSimPurse(sim), renderSimDues(sim, clock.date.getTime()), renderSimJobs(sim, clock.date.getTime()));
   let list = label => lifeKnownValue(content, label).split(";").map(s => s.trim()).filter(s => s && !window.BibleLang.isNone(s));
   let today = list("Today"), duties = list("Duties"), minutes = clock.date.getHours() * 60 + clock.date.getMinutes();
   if(today.length || isBibleTracked("<Life>", "Today")) html.push(`<section><h4>${simT("Aujourd'hui", "Today")}</h4>${today.length ? "" : `<div class="simNote">${simT("Rien de prévu.", "Nothing planned.")}</div>`}${today.map(s => { let m = s.match(/(\d{1,2}):(\d{2})/); return `<div class="simLine isItem${m && m[1] * 60 + +m[2] < minutes ? " isPast" : ""}">${escapeHtml(s)}</div>`; }).join("")}</section>`);
   if(duties.length) html.push(`<section><h4>${simT("Tâches", "Duties")}</h4>${duties.map(s => `<div class="simLine isItem${/\((?:en retard|overdue)\)/i.test(s) ? " isLate" : ""}">${escapeHtml(s)}</div>`).join("")}</section>`);
-  let rest = renderSimLines(content.split("\n"), ["Clock", "Weather", "Today", "Duties"]);
+  let rest = renderSimLines(content.split("\n"), ["Clock", "Weather", "Today", "Duties", ...(sim.started && getSimMoney(getNotebookDataForScope("bible")) ? ["Money"] : [])]);
+  if(sim.started) html.push(renderSimMoves(sim));
   if(rest) html.push(`<section>${rest}</section>`);
   return html.join("");
 }
-
-function setSimLiving(value) { changeSimByHand(sim => { sim.living = simNum(value === "" ? NaN : value, 0, 1e9, 0); }); }
 
 // force: also when the player is typing in the card.
 function renderSimCards(force) {

@@ -397,6 +397,9 @@ function getSimReadingPart(titles, passage) {
       shape.push(`"acts":[{"id":"${acts[0].id}","dose":"normal","minutes":0,"quote":"…"}]`);
     }
     for(let part of [getSimWorldReadingPart(), getSimHomesReadingPart()]) if(part) { out.push(part.text); shape.push(part.shape); }
+    let budget = getSimBudgetReadingPart(getNotebookDataForScope("bible"));
+    out.push(budget.text);
+    shape.push(budget.shape);
     let projects = sim.projects.filter(p => p.done < p.sessions && !p.end);
     if(projects.length) {
       out.push((fr ? `- "projects" : une vraie séance de travail a eu lieu sur : ` : `- "projects": a real work session took place on: `) + projects.map(p => `${p.id} = ${p.name}`).join(" ; "));
@@ -462,7 +465,8 @@ function getSimContext(data) {
   let life = getSimTab(data, "<Life>")?.content || "", ctx = {overdue: 0, debt: false, people: Object.values(getLifeSim().npcs).some(n => !n.away)};
   let on = label => isBibleTracked("<Life>", label);
   if(on("Duties")) ctx.overdue = (lifeLineValue(life, "Duties").match(/\((?:en retard|overdue)\)/gi) || []).length;
-  if(on("Money")) ctx.debt = (getNumberPieces("amount", lifeLineValue(life, "Money"))[0]?.num ?? 0) < 0;
+  if(on("Money")) ctx.debt = (getSimMoney(data)?.amount ?? 0) < 0;
+  if(getLifeSim().dues.some(d => d.owed)) ctx.debt = true;
   return addSimPlaceContext(getLifeSim(), ctx);
 }
 
@@ -478,6 +482,8 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     if(who && !who.gender) who.gender = g.is;
   }
   if(titles.includes("<Cast>")) for(let p of list(a.people)) hints[simNpcKey(p.name)] = p;
+  let budget = [];
+  if(titles.includes("<Life>") && !time.start) budget = applySimBudgetReading(sim, a, list, time, data, told);
   if(titles.includes("<Life>") && time.start) {
     let t = time.start + time.minutes * 60000;
     sim.before = sim.mood;
@@ -486,6 +492,7 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     simPayPending(sim, time.start);
     let onTheWay = sim.places.filter(p => p.route).map(p => p.id), works = sim.projects.filter(p => p.place && !p.applied);
     simAdvance(sim, time.start, time.minutes - time.asleep, time.asleep, getSimHeroValues(heroBefore));
+    budget = applySimBudgetReading(sim, a, list, time, data, told);
     let hero = getSimTab(data, "<Hero>"), values = getSimHeroValues(hero?.content);
     for(let act of list(a.acts)) {
       let need = sim.needs.find(n => n.id === act.id);
@@ -539,7 +546,7 @@ function applySimReading(data, heroBefore, answer, time, passage, titles) {
     if(applySimProfiles(sim, a.profiles)) lost.push(...syncSimPages(data)); // a hidden trait more: a "?" more on the page
     if(sim.needs.some(n => n.npc)) applySimStates(sim, list(a.states), getSimPeopleIn(told), time, time.start + time.minutes * 60000);
   }
-  let said = [...describeSimNews(news.filter(n => n[2])), ...lost.slice(0, 3)], lines = updateSimMood(sim, data).lines, moved = sim.mood - sim.before;
+  let said = [...budget, ...describeSimNews(news.filter(n => n[2])), ...lost.slice(0, 3)], lines = updateSimMood(sim, data).lines, moved = sim.mood - sim.before;
   if(titles.includes("<Life>") && time.start && Math.abs(moved) >= 12) {
     let why = getSimTopLines(lines, 9).find(c => Math.sign(c.d) === Math.sign(moved))?.w;
     said.push((moved < 0 ? simT("Ton moral chute", "Your mood drops") : simT("Ton moral remonte", "Your mood lifts")) + (why ? simT(" : ", ": ") + why : "") + ".");
@@ -567,12 +574,14 @@ function describeSimNews(news) {
 }
 
 // Clock buttons: the time that passes counts too.
-function advanceSimByHand(heroBefore, startMs, minutes, sleeping) {
+function advanceSimByHand(heroBefore, startMs, minutes, sleeping, data) {
   if(!simOn()) return;
   let sim = getLifeSim();
   sim.before = sim.mood;
   simAdvance(sim, startMs, sleeping ? 0 : minutes, sleeping ? minutes : 0, getSimHeroValues(heroBefore));
-  updateSimMood(sim, getNotebookDataForScope("bible"));
+  let news = applySimBudgetReading(sim, {}, () => [], {start: startMs, minutes}, data, "");
+  if(news.length) showStoryDriveNotice(news.join("\n"));
+  updateSimMood(sim, data);
 }
 
 // ── Prompts ──
@@ -615,7 +624,7 @@ function getSimPrompt() {
   }
   out.push(getSimWillRules());
   out.push(getSimWearPrompt(people));
-  for(let part of [getSimHomesPrompt(), getSimWorldPrompt()]) if(part) out.push(part);
+  for(let part of [getSimBudgetPrompt(data), getSimHomesPrompt(), getSimWorldPrompt()]) if(part) out.push(part);
   if(fate) {
     if(fate.tier >= 2) out.push(fr ? "- Cette action coûte vraiment au héros : montre-le brièvement." : "- This action really costs the hero: show it briefly.");
     if(fate.blocked) out.push((fr ? "- IMPOSSIBLE, à montrer comme un obstacle concret, sans solution offerte : " : "- IMPOSSIBLE, to be shown as a concrete obstacle, with no solution offered: ") + literal(fate.blocked));

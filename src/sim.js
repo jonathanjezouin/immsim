@@ -11,7 +11,7 @@ const SIM_MINUTES = {talk: 3, wait: 5, move: 10, cook: 20, rest: 20, study: 30, 
 const SIM_NEED_LOW = 25, SIM_NEED_CRIT = 10; // a need lacks, then is at its lowest (%)
 const SIM_LEVELS = {soft: 0.7, normal: 1, hard: 1.3}; // how hard bad things hit
 // What goes back when a reading is cancelled. Settings (needs, level...) are not in it.
-const SIM_LIVE = ["hero", "aims", "npcs", "mood", "effects", "before", "habits", "eventAt", "eventTurn", "turn", "born", "tour", "plans", "move", "hook", "taste", "at", "struggles", "pending", "scene", "denied", "started"];
+const SIM_LIVE = ["hero", "aims", "npcs", "mood", "effects", "before", "habits", "eventAt", "eventTurn", "turn", "born", "tour", "plans", "move", "hook", "taste", "at", "struggles", "pending", "scene", "denied", "started", "moves", "budgeted"];
 
 function simRandom() { return (window.simRng || Math.random)(); }
 function simPick(list) { return list[Math.floor(simRandom() * list.length)]; }
@@ -87,7 +87,7 @@ function buildLifeSim(r, raw, hasStory) {
     npcs,
     mood: Math.round(simNum(r.mood, 0, 100, SIM_BASE)), before: Math.round(simNum(r.before, 0, 100, SIM_BASE)),
     effects: Array.isArray(r.effects) ? list(r.effects).map(normalizeSimEffect).slice(-40) : convertSimCauses(list(r.causes), needs, list(r.things)),
-    rules: normalizeSimRules(list(r.rules)), fixes: normalizeSimFixes(r.fixes), living: simNum(r.living, 0, 1e9, 0),
+    rules: normalizeSimRules(list(r.rules)), fixes: normalizeSimFixes(r.fixes), ...normalizeSimBudget(r),
     habits: r.habits && typeof r.habits === "object" ? r.habits : {},
     eventAt: Number(r.eventAt) || 0,
     struggles: list(r.struggles).filter(s => simTrait(s.from)).map(s => ({from: s.from, stage: Math.round(simNum(s.stage, 0, SIM_FADES.length - 2, 0)), points: Math.round(simNum(s.points, -3, 3, 0)), t: Number(s.t) || 0})),
@@ -104,6 +104,7 @@ function simSnapshot(sim) {
   s.projects = sim.projects.map(p => ({id: p.id, done: p.done, last: p.last, ...(p.place ? {applied: p.applied} : {})}));
   s.places = simClone(sim.places);
   s.threads = simClone(sim.threads);
+  for(let k of ["dues", "jobs", "asks"]) s[k] = simClone(sim[k]);
   return s;
 }
 
@@ -131,6 +132,7 @@ function simRestore(sim, snap) {
   for(let p of sim.projects) { let o = (snap.projects || []).find(x => x.id === p.id); if(o) { p.done = o.done; p.last = o.last; if(p.place) p.applied = !!o.applied; } }
   sim.places = simRestoreList(sim.places, snap.places).filter(p => !sim.noPlaces.includes(p.name));
   sim.threads = simRestoreList(sim.threads, snap.threads);
+  restoreSimBudget(sim, snap);
 }
 
 // ── Drawing people ──

@@ -12,7 +12,7 @@ const home = (comfort, upkeep = 70) => [{ id: "h", name: "Chez soi", kind: "home
 function play({ needs = [], bonds = [], traits = [], places = home(2), hour, days = 60, seed = 7, level = "normal", projects = [], life = {}, start = {} }) {
   const app = loadApp();
   app.simRng = rng(seed);
-  const sim = app.normalizeLifeSim({ on: true, level, needs, projects, places, living: 1000 }, false);
+  const sim = app.normalizeLifeSim({ on: true, level, needs, projects, places, dues: [{ name: "Loyer", change: -1000, every: "month", date: 1 }] }, false);
   sim.bonds = bonds.map(b => ({ need: sim.needs.find(n => n.name === b[0]).id, kind: b[1], state: "known", active: true, clues: [] }));
   sim.hero.traits = traits.map(id => ({ id, state: "known", clues: [] }));
   sim.aims = ["mastery", "friendship"].map(id => ({ id, state: "known", progress: 0, clues: [], goal: null, done: false }));

@@ -58,13 +58,6 @@ function getSimResale(thing, detail) {
   return v >= 20 ? Math.round(v) : Math.round(v * 10) / 10;
 }
 
-function getSimMoney(data) {
-  let life = getSimTab(data, "<Life>")?.content || "", value = lifeLineValue(life, "Money");
-  if(!value || window.BibleLang.isUnknown(value) || !isBibleTracked("<Life>", "Money")) return null; // not followed: nothing to check
-  let piece = getNumberPieces("amount", value)[0];
-  return piece ? {amount: piece.num, unit: piece.after.split(/[\s,(]/)[0]} : window.BibleLang.isNone(value) ? {amount: 0, unit: ""} : null;
-}
-
 // ── Purchase, resale, other sources ──
 // Runs before the changes of a reading are applied: takes out of the answer what the hero cannot
 // have, and turns purchases and sales into money. Returns {refused: [text for the player], names, bags: their content}.
@@ -112,7 +105,9 @@ function prepareSimTrades(data, sent, answer, passage) {
     return false;
   });
   if(!life) return {refused, names, bags}; // a page read alone: no money, nothing more to check
-  let money = getSimMoney(data), left = money ? money.amount : Infinity, moneyId = "";
+  let money = getSimMoney(data), left = money ? money.amount : Infinity, moneyId = "", clock = parseLifeClock(life.content);
+  let elapsed = money && clock && resolveBibleElapsed(answer.time, clock.date, passage);
+  if(elapsed) left += getSimDuesSum(sim, clock.date.getTime() + elapsed.minutes * 60000);
   life.content.split("\n").forEach((l, i) => { if(!moneyId && canonicalBibleLabel(splitBibleLine(l).label) === "Money") moneyId = "L" + (i + 1); });
   let paid = [], dead = [], price = x => simNum(x.price, 0, 1e9, 0), sum = n => (Math.round(n * 100) / 100).toString().replace(".", simT(",", ".")) + (money?.unit ? " " + money.unit : "");
   let refuse = (name, why) => { names.push(name); refused.push(`${name} : ${why}`); };
@@ -122,7 +117,7 @@ function prepareSimTrades(data, sent, answer, passage) {
     let ok = true;
     if(tr.how === "buy") {
       if(price(tr) > left) { ok = false; dead.push(-price(tr)); refuse(simText(tr.what, 60), simT(`pas assez d'argent (${sum(price(tr))} demandés, ${sum(left)} en poche).`, `not enough money (${sum(price(tr))} asked, ${sum(left)} left).`)); }
-      else { left -= price(tr); if(price(tr)) paid.push({change: -price(tr), quote: tr.quote}); }
+      else { left -= price(tr); if(price(tr)) paid.push({change: -price(tr), what: tr.what, by: tr.by, trade: true}); }
     } else if(tr.how === "own" && simNum(tr.value, 0, 4, 2) > 1) { ok = false; refuse(simText(tr.what, 60), simT("rien ne dit d'où vient cet objet de valeur.", "nothing tells where this valuable object comes from.")); }
     verdicts.set(tr, ok);
     return ok;
@@ -132,7 +127,7 @@ function prepareSimTrades(data, sent, answer, passage) {
     let item = owned.find(o => plain(o.name) === plain(tr.what)) || owned.find(o => same(o.name, tr.what));
     if(!item) { dead.push(price(tr)); refuse(simText(tr.what, 60), simT("tu ne le possèdes pas, rien n'est vendu.", "you do not own it, nothing is sold.")); continue; }
     left += price(tr);
-    if(price(tr)) paid.push({change: price(tr), quote: tr.quote});
+    if(price(tr)) paid.push({change: price(tr), what: simT("Vente : ", "Sale: ") + item.name, by: tr.by, trade: true});
     // The object leaves the pages even if the reading forgot to say so.
     for(let p of sent) p.content.split("\n").forEach((l, i, texts) => {
       let id = BIBLE_LINE_PREFIX[p.title] + (i + 1), o = l.trim() && getLineTracker(p.title, texts, i);
@@ -167,16 +162,10 @@ function prepareSimTrades(data, sent, answer, passage) {
     return namesIn(next).filter(n => !had.some(h => h === plain(n) || h.includes(plain(n)) || plain(n).includes(h))).map(allowed).every(Boolean);
   });
   for(let tr of sources) if(!used.has(tr) && tr.how === "buy") judge(tr); // paid, even if the object was not written
-  // One movement of money each: the reading may have reported them too.
-  let done = [...paid.map(p => p.change), ...dead], all = [paid.reduce((n, p) => n + p.change, 0), dead.reduce((n, p) => n + p, 0)].filter(Boolean);
-  if(done.length) {
-    let isMoney = x => (x.id ?? "").toString().trim().toUpperCase() === moneyId;
-    answer.changes = answer.changes.filter(c => !isMoney(c) || ![...done, ...all].some(d => Math.abs(d - Number(c.change)) < 0.005));
-    answer.edits = answer.edits.filter(e => !isMoney(e));
-    if(money && moneyId) answer.changes.push(...paid.map(p => ({id: moneyId, name: "", ...p})));
-  }
+  // Every movement of money is applied after the pages, by applySimBudgetReading: one each, told twice or not.
+  let moves = moneyId && isBibleTracked("<Life>", "Money") ? takeSimMoneyMoves(answer, moneyId, paid, dead, passage) : [];
   for(let tr of trades) if(tr.how === "buy" && verdicts.get(tr)) { let thing = getSimThing(sim, tr.what); if(thing && price(tr)) thing.price = price(tr); }
-  return {refused, names, bags};
+  return {refused, names, bags, moves};
 }
 
 // The sheets are long to describe: asked only when an object has none, or may be new.
@@ -184,13 +173,13 @@ function getSimWearReadingPart(data, passage) {
   let sim = getLifeSim(), missing = [...new Set(getBibleItems(data).map(i => i.name))].filter(n => !getSimThing(sim, n)).slice(0, 8), money = getSimMoney(data);
   let sheets = missing.length || mayBringNewThing(passage);
   return {
-    text: simT(`- "trades" : OBLIGATOIRE pour tout objet qui entre dans les pages ou en sort par une vente, sinon il est refusé. "what" le nom écrit sur la page ; "how" : buy, sell, gift, found, made, stolen, borrowed, ou own (affaire banale qu'il avait forcément déjà) ; "price" la somme payée ou reçue (si elle n'est pas dite, le prix courant dans ce monde${money?.unit ? `, en ${money.unit}` : ""}) ; "value" de 0 (babiole) à 4 (luxe). Ne répète pas cette somme dans "changes".${sheets ? `
+    text: simT(`- "trades" : OBLIGATOIRE pour tout objet qui entre dans les pages ou en sort par une vente, sinon il est refusé. "what" le nom écrit sur la page ; "how" : buy, sell, gift, found, made, stolen, borrowed, ou own (affaire banale qu'il avait forcément déjà) ; "by" card, cash ou "" si rien ne le dit ; "price" la somme payée ou reçue (si elle n'est pas dite, le prix courant dans ce monde${money?.unit ? `, en ${money.unit}` : ""}) ; "value" de 0 (babiole) à 4 (luxe). Ne répète pas cette somme dans "money".${sheets ? `
 - "sheets" : la fiche de chaque objet nouveau${missing.length ? ` et de : ${missing.join(" ; ")}` : ""}. "name" exact ; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")} ; "zones" couvertes (bijou, accessoire : où il se porte) parmi ${SIM_ZONES.map(z => z[0]).join(", ")} ; "fit" loose, fitted, tight ; "layer" 0 sur la peau (sous-vêtement, bijou), 1 tenue, 2 par-dessus (pull, veste), 3 manteau ; "sheer" 0 opaque, 1 laisse deviner, 2 transparent ; "registers" où cela convient : ${SIM_REGISTERS.map(r => `${r.id} (${r.fr})`).join(", ")} ; "warmth" 0 à 4 ; "comfort" -2 à 2 ; "hinder" gêne pour bouger 0 à 3 ; "bulk" encombrement 0 à 3 ; "quality" 0 à 4 ; "pockets" true si ce vêtement a des poches ; "brand" si l'histoire la donne ; "price" neuf. Sans "quote".` : ""}
 - L'état écrit d'un vêtement porté dit aussi ce qui change ce qu'on voit, tant que cela dure : ouvert, déboutonné, manches relevées, trempé.`,
-      `- "trades": REQUIRED for any object entering the pages, or leaving them by a sale, else it is refused. "what" the name written on the page; "how": buy, sell, gift, found, made, stolen, borrowed, or own (a trifle they surely had already); "price" the sum paid or received (if not told, the usual price in this world${money?.unit ? `, in ${money.unit}` : ""}); "value" from 0 (trinket) to 4 (luxury). Do not repeat this sum in "changes".${sheets ? `
+      `- "trades": REQUIRED for any object entering the pages, or leaving them by a sale, else it is refused. "what" the name written on the page; "how": buy, sell, gift, found, made, stolen, borrowed, or own (a trifle they surely had already); "by" card, cash or "" if nothing tells; "price" the sum paid or received (if not told, the usual price in this world${money?.unit ? `, in ${money.unit}` : ""}); "value" from 0 (trinket) to 4 (luxury). Do not repeat this sum in "money".${sheets ? `
 - "sheets": the sheet of each new object${missing.length ? ` and of: ${missing.join("; ")}` : ""}. Exact "name"; "kind" ${SIM_KINDS.map(k => k[0]).join(", ")}; covered "zones" (jewel, accessory: where it is worn) among ${SIM_ZONES.map(z => z[0]).join(", ")}; "fit" loose, fitted, tight; "layer" 0 on the skin (underwear, jewel), 1 main, 2 over it (jumper, jacket), 3 coat; "sheer" 0 opaque, 1 lets one guess, 2 see-through; "registers" where it is suitable: ${SIM_REGISTERS.map(r => r.id).join(", ")}; "warmth" 0 to 4; "comfort" -2 to 2; "hinder" to movement 0 to 3; "bulk" 0 to 3; "quality" 0 to 4; "pockets" true if this garment has pockets; "brand" if the story gives it; "price" when new. No "quote".` : ""}
 - The written state of a worn garment also says what changes what can be seen, as long as it lasts: open, unbuttoned, sleeves rolled up, soaked.`),
-    shape: `"trades":[{"what":"…","how":"buy","price":20,"value":1,"quote":"…"}]${sheets ? `,"sheets":[{"name":"…","kind":"clothes","zones":["chest","belly","back"],"fit":"fitted","layer":1,"sheer":0,"registers":["casual"],"warmth":1,"comfort":0,"hinder":0,"bulk":0,"quality":1,"pockets":false,"brand":"","price":20}]` : ""}`,
+    shape: `"trades":[{"what":"…","how":"buy","by":"card","price":20,"value":1,"quote":"…"}]${sheets ? `,"sheets":[{"name":"…","kind":"clothes","zones":["chest","belly","back"],"fit":"fitted","layer":1,"sheer":0,"registers":["casual"],"warmth":1,"comfort":0,"hinder":0,"bulk":0,"quality":1,"pockets":false,"brand":"","price":20}]` : ""}`,
   };
 }
 function applySimSheets(sim, sheets, data) {

@@ -51,7 +51,7 @@ test("mind and body: each thing on its card", () => {
   assert.match(body, /<h3>Sur toi<\/h3><section><h4>Porté/);
   assert.doesNotMatch(body, /État général|Sur soi/);
   assert.doesNotMatch(body, /Argent/);
-  assert.match(app.card("<Life>"), /Argent<\/span> 50 €/);
+  assert.match(app.card("<Life>"), /<small>Argent<\/small><b class="">50 €/);
   app.renderSimHud();
   assert.equal(app.simHudEl.innerHTML.match(/<button/g).length, 2, "mood and position; a need only when it lacks");
   assert.doesNotMatch(app.simHudEl.innerHTML, /Sang/);

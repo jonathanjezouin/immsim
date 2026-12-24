@@ -202,13 +202,9 @@ function startSimWork(hired) {
   if(sim.projects.filter(p => p.done < p.sessions).length >= 6) return showStoryDriveNotice(simT("Six projets au plus à la fois.", "Six projects at most at a time."));
   let price = hired ? q.hired : q.cost;
   if(money && price > money.amount) return showStoryDriveNotice(simT(`Pas assez d'argent : il faut ${price} ${q.unit}.`, `Not enough money: ${price} ${q.unit} needed.`));
-  if(money && price) changeBiblePagesByHand((title, content) => {
-    if(title !== "<Life>") return content;
-    let value = changeTrackedNumber(findBibleTracker("<Life>", "Money"), "Money", lifeLineValue(content, "Money"), "", -price);
-    return value === null ? content : window.BibleLang.setLineValue(content, "Money", value);
-  });
   window.simWorkDraft = null;
-  changeSimByHand(sim => {
+  changeSimByHand((sim, values, data) => {
+    if(money && price) moveSimMoney(sim, data, {what: d.wish, change: -price, by: "", t});
     sim.projects = sim.projects.filter(p => !p.applied || sim.projects.length < 12);
     sim.projects.push({id: simNewId("p"), name: d.wish, sessions: hired ? 1 : q.sessions, done: 0, last: 0, aim: "", ...normalizeSimWork({place: d.place, gives: d.gives, skill: q.skill, needs: q.needs, cost: price, end: hired ? t + q.days * 86400000 : 0})});
   });

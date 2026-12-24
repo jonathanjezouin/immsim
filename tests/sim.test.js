@@ -336,7 +336,7 @@ test("trait names: agree with the hero, old names and both genders are still rea
 
 test("mood: 50 plus what is true now, what fades and what is won for ever; capped; the player corrects", () => {
   const app = loadApp(), t = 1e12, H = 3600000;
-  const sim = app.normalizeLifeSim({ on: true, started: true, needs: [SANG], living: 1000, aims: [{ id: "wealth", state: "known", goal: { text: "plus de 50 000 €", money: 50000, ok: true } }] });
+  const sim = app.normalizeLifeSim({ on: true, started: true, needs: [SANG], dues: [{ name: "Loyer", change: -1000, every: "month", date: t + 9e9 }], aims: [{ id: "wealth", state: "known", goal: { text: "plus de 50 000 €", money: 50000, ok: true } }] });
   const at = (h, env) => app.getSimMoodLines(sim, { t: t + h * H, values: {}, ...env });
   assert.equal(at(0).v, 50);
   assert.equal(at(0, { values: { sang: 24 } }).v, 45);
@@ -352,9 +352,9 @@ test("mood: 50 plus what is true now, what fades and what is won for ever; cappe
   assert.equal(at(0).lines.filter(x => x.cat === "events").reduce((n, x) => n + x.d, 0), -20, "never more than 20 for a category");
   sim.effects = [];
   assert.equal(J(app.checkSimMoneyAims(sim, { amount: 60000 })), J(["wealth"]));
-  assert.equal(at(0, { money: { amount: 100 } }).v, 56, "kept for ever: +10, and almost out of money: -4");
-  sim.fixes.short = 0;
-  assert.equal(at(0, { money: { amount: 100 } }).v, 60, "corrected by the player");
+  assert.equal(at(0, { money: { amount: 100 } }).v, 60, "kept for ever: +10");
+  sim.fixes.debt = 0;
+  assert.equal(at(0, { money: { amount: -100 } }).v, 60, "corrected by the player");
   assert.equal(J([19, 20, 39, 40, 64, 65, 84, 85].map(app.getSimMoodDice)), J([-2, -1, -1, 0, 0, 1, 1, 2]));
 });
 
@@ -419,11 +419,10 @@ test("aspirations: one known, one hidden; the criterion waits for the player, th
     assert.notEqual(sim.aims[1].id, "love");
   }
   const story = startSim({ tabs: TABS(), sim: { started: true, needs: [], aims: [{ id: "love", state: "known" }, { id: "home", state: "hidden" }] }, answers: [
-    a => { assert.match(a, /"goals"[^]*love = [^]*home = /); return { time: { minutes: 5 }, sim: { goals: [{ id: "love", text: "vivre avec Karim" }, { id: "home", text: "acheter une maison" }], living: 900 } }; },
-    a => { assert.doesNotMatch(a, /"goals"|"living"/); assert.match(a, /"reached"[^]*love = vivre avec Karim/); return { time: { minutes: 5 }, sim: { reached: [{ id: "love", quote: "Maya emménage" }] } }; }] });
+    a => { assert.match(a, /"goals"[^]*love = [^]*home = /); return { time: { minutes: 5 }, sim: { goals: [{ id: "love", text: "vivre avec Karim" }, { id: "home", text: "acheter une maison" }] } }; },
+    a => { assert.doesNotMatch(a, /"goals"/); assert.match(a, /"reached"[^]*love = vivre avec Karim/); return { time: { minutes: 5 }, sim: { reached: [{ id: "love", quote: "Maya emménage" }] } }; }] });
   await story.turn("Maya attend.");
   assert.equal(J(story.sim().aims.map(a => a.goal.ok)), J([false, true]), "what is secret cannot be asked");
-  assert.equal(story.sim().living, 900);
   assert.match(story.renderSimAims(story.sim(), null), /critère proposé, à valider[^]*vivre avec Karim[^]*Accepter ce critère/);
   assert.doesNotMatch(story.renderSimAims(story.sim(), null), /acheter une maison/);
   story.setSimGoal("love", "ok", true);

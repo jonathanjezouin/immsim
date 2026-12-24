@@ -34,6 +34,8 @@ plain scripts: functions are global, and can use the plugins and prompts of
 | `sim-people.js` | life simulation: what people want, remember, grant or refuse |
 | `sim-world.js` | life simulation: rules of the story, initiatives, events, hidden threads, world turn |
 | `sim-places.js` | life simulation: places and belongings of the hero, journeys, works |
+| `sim-budget.js` | life simulation: the two sums, dated income and expenses, jobs and classes |
+| `sim-budget-cards.js` | life simulation: the same on the Life page, forms and corrections |
 | `sim-skills.js` | life simulation: skills, from the rules to the card |
 | `sim-crew.js` | life simulation: skills and needs followed for other people |
 | `sim-body.js` | life simulation: height, weight, build, endurance, marks on the body |
@@ -50,6 +52,24 @@ plain scripts: functions are global, and can use the plugins and prompts of
 A value computed in `main.pjs` (`x = [...]`) may be frozen when read from `src/`:
 read the page element instead. Older notes below may say "in `main.pjs`" for
 code that now lives in `src/`. Tests: `node --test tests/*.test.js`.
+
+## v2.24.0 — Budget and commitments
+
+- **Two sums** on the Money line of the Life page: `compte 1 420 € ; liquide 80 €`. One sum when the world has no
+  bank (`sim.banks === false`). `sim.banks` is asked once; the sum of an older story goes to the account.
+- **Every movement goes through `moveSimMoney()`**: card first, then cash, unless told. The reading reports them in
+  `sim.money`; purchases of objects stay in `sim.trades`. `takeSimMoneyMoves()` counts once what is told twice, and
+  still accepts old-style `changes`. `sim.moves` = the last 30, which the player may correct or undo.
+- **Dated sums** (`sim.dues`): `settleSimDues()` applies them in order when the clock moves, even over a long jump.
+  Not enough money: unpaid, taken as soon as there is enough. `auto: false` = handed over in the story (`paid`).
+- **Commitments** (`sim.jobs`, jobs and classes): `recordSimPresence()` only notes facts (present, late, absent,
+  excused, not noted). A passage of a day or more counts as present unless told otherwise. **No threshold is coded**:
+  `getSimBudgetPrompt()` gives the facts to the AI, which plays the person in charge; `boss` reports a decision only
+  when it is narrated. A dismissal ends the salary; `endSimJob()` pays the days worked.
+- **New lines wait** in `sim.asks` (Life page, "To accept"). What is refused is not proposed again (`sim.noLines`).
+- **Mood**: unpaid or overdrawn −10, position at risk −5, three months of bills ahead +5. `sim.living` is gone.
+- `changeSimByHand(change)` now gives `change(sim, values, data)`: `getNotebookDataForScope()` returns a copy, so the
+  pages must be written in this `data`.
 
 ## v2.23.0 — One gauge: mood
 
@@ -72,8 +92,7 @@ v2.9.0 and v2.17.0 about them no longer apply.
 - **Rules** (`sim.rules`): "after this act, +3 for 3 h". Accepted once, applied the same way each time.
 - **Followed items**: "Update the list" no longer applies anything by itself; everything waits under "To accept".
   A need or a mood rule may be corrected there.
-- **Money**: `getSimMoneyLine()` alone turns money into mood (months of living ahead, `sim.living`). To be
-  replaced by a real budget.
+- **Money**: `getSimMoneyLines()` (`src/sim-budget.js`, since v2.24.0).
 - **Display** (`localStorage.simGaugeMode`): numbers or arrows.
 - **Older stories** are converted when opened: traits, aspirations and needs are kept, recent causes go on fading.
 - **Balance check**: `node tests/sim-days.js` (nine ways of life, 60 days).

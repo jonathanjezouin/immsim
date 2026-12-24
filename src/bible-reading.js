@@ -141,7 +141,7 @@ function buildBibleReadingInstruction(pages, next, extra) {
 - Un fil résolu : retire-le d'En cours et ajoute-le à Terminé. Une personne partie devient « inactif », jamais supprimée.
 - Un statut temporaire porte sa fin : (jusqu'au mercredi 3 juin 2026, 20:00). Une tâche avec échéance : Rendre le livre — échéance mercredi 3 juin 2026, 14:00. Les fins atteintes et les retards sont gérés par l'application.
 - Nombres (argent, quantités, jauges en %, niveaux) : utilise "changes", avec l'écart montré par le passage ("change":-15 pour une dépense de 15) ; l'application fait le calcul. "name" sert à désigner un élément d'une ligne qui en contient plusieurs (Cuisine, Satiété), sinon "". Si le passage donne le total exact d'une quantité, utilise "edits".
-- Argent : seulement pour un gain ou une dépense du passage. Niveau : +1 seulement pour un progrès net et montré, jamais pour une simple pratique. Une compétence nouvelle s'ajoute par "changes" sur la ligne des niveaux, avec son nom et "change":1.
+- Argent : ${simOn() ? "passe par \"money\" (voir SIMULATION), jamais par \"changes\"" : "seulement pour un gain ou une dépense du passage"}. Niveau : +1 seulement pour un progrès net et montré, jamais pour une simple pratique. Une compétence nouvelle s'ajoute par "changes" sur la ligne des niveaux, avec son nom et "change":1.
 - État des vêtements : chacun a le sien, sur sa propre ligne ; change-le seulement si le passage le justifie (pluie, boue, longue journée, lavage, réparation).
 - Le jour de la semaine d'une date doit être le bon${clock ? ` : ${getLifeCalendar(clock.date)}` : ""}.
 - Si la date change, réécris Aujourd'hui depuis l'Emploi du temps, et la Météo si besoin.
@@ -173,7 +173,7 @@ function buildBibleReadingInstruction(pages, next, extra) {
 - A resolved thread: remove it from Open and add it to Done. A person who left becomes "inactive", never deleted.
 - A temporary status carries its end: (until Tue 3 Jun 2026, 20:00). A duty with a deadline: Return the book — due Tue 3 Jun 2026, 14:00. Reached ends and overdue marks are handled by the app.
 - Numbers (money, amounts, gauges in %, levels): use "changes" with the difference shown by the passage ("change":-15 for spending 15); the app computes. "name" points to one item of a line that holds several (Cooking, Food), else "". If the passage gives the exact total of an amount, use "edits".
-- Money: only for earning or spending in the passage. Level: +1 only for clear, shown progress, never for mere practice. A newly learned skill is added with "changes" on the levels line, with its name and "change":1.
+- Money: ${simOn() ? "goes through \"money\" (see SIMULATION), never through \"changes\"" : "only for earning or spending in the passage"}. Level: +1 only for clear, shown progress, never for mere practice. A newly learned skill is added with "changes" on the levels line, with its name and "change":1.
 - Condition of clothes: each has its own, on its own line; change it only if the passage supports it (rain, mud, a long day, washing, repair).
 - The weekday of a date must be the right one${clock ? `: ${getLifeCalendar(clock.date)}` : ""}.
 - If the date changes, rewrite Today from Schedule, and Weather if needed.

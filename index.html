@@ -47,6 +47,7 @@ window.__bridgePjsGlobals();
 <script src="src/sim-people.js"></script>
 <script src="src/sim-world.js"></script>
 <script src="src/sim-places.js"></script>
+<script src="src/sim-budget.js"></script>
 <script src="src/sim-mood.js"></script>
 <script src="src/sim-skills.js"></script>
 <script src="src/sim-crew.js"></script>
@@ -58,6 +59,7 @@ window.__bridgePjsGlobals();
 <script src="src/sim-free.js"></script>
 <script src="src/sim-story.js"></script>
 <script src="src/sim-cards.js"></script>
+<script src="src/sim-budget-cards.js"></script>
 <script src="src/import-export.js"></script>
 <script src="src/media-theme.js"></script>
 <script>
@@ -180,7 +182,7 @@ window.createTextEditor = function(opts) {
 
 [favicon("https://user-uploads.perchance.org/file/f913a068fa7f9271f4528cc5cd282ba5.png")]
 
-<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.23.0</div>
+<div id="appVersionEl" style="text-align:center; font-size:11px; opacity:0.6; letter-spacing:0.08em; margin-top:0.35rem; pointer-events:none;">v2.24.0</div>
 
 <div id="topStuffEl">
 <h1 style="margin-top:1rem; font-size:140%;">🔮 Purple's RPG Stories</h1>
@@ -1605,6 +1607,14 @@ else ai({preload:true});
   button.simMoodLine { cursor: pointer; }
   .simMoodLine small, .simNeed small { display: block; color: var(--text-dim); font-size: 0.85em; white-space: normal; }
   .simMoodLine b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .simPurse { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.6rem; }
+  .simPurse button { display: block; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-surface); color: inherit; font: inherit; padding: 0.7rem 0.85rem; text-align: left; cursor: pointer; }
+  .simPurse button.isOpen { border-color: var(--accent); }
+  .simPurse small { display: block; color: var(--text-dim); }
+  .simPurse b { font-size: 1.3em; font-variant-numeric: tabular-nums; }
+  .simMoodLine small.isDown { color: var(--danger); }
+  .isWarn { color: light-dark(#a85505, #f0a860); }
+  .simDays { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.3rem 0; }
   .simMoodLine.isBase, .simMoodLine .isDim { opacity: 0.75; }
   .isDown { color: var(--danger); }
   .isUp { color: light-dark(#2f6b3a, #7cc48a); }
