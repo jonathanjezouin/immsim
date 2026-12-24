@@ -1,106 +1,150 @@
 # Noyau du jeu
 
-Page de référence : ce que le jeu doit faire vivre, et les règles qui en découlent. Un système, un écran ou une
-donnée qui n'y sert pas peut être simplifié ou retiré. Elle remplace l'ancienne charte (`docs/CHARTER.md`, dans l'historique git).
+Page de référence : ce que le jeu doit faire vivre, et les règles qui en découlent. Elle est pensée sans partir du code
+existant. Un système, un écran ou une donnée qui n'y sert pas peut être simplifié ou retiré.
 
-Rien de ce qui suit n'est encore codé, sauf mention contraire (« Écart avec la 2.25.0 »).
+Le chapitre 8 distingue ce qui a été éprouvé en jouant de ce qui est seulement supposé.
 
 ## 1. Ce que le jeu fait vivre
 
-Le joueur entre dans un personnage et partage ses joies, ses peines et ses choix, dans l'univers qu'il veut.
+Le joueur entre dans un personnage, dans l'univers qu'il veut, et partage ses joies, ses peines et ses choix.
 
 **Vouloir ne suffit pas.** Un homme obèse ne devient pas sportif parce qu'il l'a décidé ; un serf ne part pas faire
-fortune parce que son seigneur l'agace. Le corps et l'esprit sont pris dans des nécessités dont on s'affranchit
-difficilement, et le quotidien (une veste qui gratte, un bus bondé) use les forces qu'il faudrait pour changer.
+fortune parce que son seigneur l'agace. Le corps et l'esprit sont pris dans des nécessités dont on s'affranchit difficilement.
 
-Après deux heures, le joueur doit se dire : *« j'ai surmonté ça, mais entre-temps un nouveau problème est arrivé ; je dois
-le résoudre avant d'aller vers mon but »*. Ce but peut être connu (fortune, gloire, sainteté) ou se découvrir en vivant.
+Après deux heures, le joueur se dit : *« j'ai surmonté ça, mais entre-temps un nouveau problème est arrivé ; je dois le
+résoudre avant d'aller vers mon but »*. Ce but est connu, ou se découvre en vivant. Le nouveau problème naît surtout de
+la solution du précédent : ce qu'on quitte rendait aussi un service.
 
-**L'IA raconte ; l'application se souvient, compte et tranche.**
+## 2. Le monde : des êtres
 
-## 2. Les sept notions
+Une personne, un chat, un village, une armée, une île déserte : **la même chose, à des tailles différentes.**
 
-Elles valent dans tout univers. Seul leur contenu change.
-
-| Notion | Ce que c'est | Exemples |
-|---|---|---|
-| **Condition** | ce qu'est la vie du héros aujourd'hui ; un équilibre tenu par des forces | obèse, serf, vampire, endetté |
-| **Nécessité** | revient toujours, ne se supprime pas ; on la satisfait, la reporte ou la trompe, et la reporter coûte plus cher | dormir, manger, boire du sang, être à l'office |
-| **Attache** | une force qui maintient la condition ; elle peut céder | la honte, une dette, une mère, l'orgueil |
-| **Prise** | ce qui permet d'agir sur une attache | un allié, un savoir, de l'argent, une occasion, une habitude |
-| **Marge** | ce qui reste au héros quand le quotidien s'est servi | le soir, Marc n'en a plus |
-| **Effort** | ce qu'une tentative, ou une résistance, prend sur la marge | courir, avouer, refuser une part |
-| **Cap** | le but lointain, connu ou à découvrir | courir avec sa fille |
-
-Une attache a :
-- une **source** : corps, esprit, lien, loi, matière ou croyance ;
-- un **poids** ;
-- un **service rendu** : ce qu'elle apporte au héros. C'est la donnée la plus importante : sans elle, pas de dilemme ;
-- un **point faible** ;
-- une **visibilité** : elle peut être cachée, y compris au héros.
-
-## 3. La boucle
-
-> Je bute → je cherche une prise → je paie → l'attache cède → **le service qu'elle rendait manque** → nouveau problème →
-> le cap se rapproche ou se précise.
-
-Le nouveau problème naît surtout de la solution du précédent, pas d'un tirage au sort. Un cap inconnu se découvre par ce
-que le joueur refuse de lâcher et ce qu'il accepte de payer, à plusieurs reprises.
-
-## 4. Qui décide
-
-**Le joueur décide d'essayer. Les dés disent si le corps et le monde suivent. Les limites claires ne se tirent pas.**
-
-| | Le joueur | Les dés | Le monde |
+| Où | Notion | Question | Exemples |
 |---|---|---|---|
-| **Action facile** | décide | – | suit |
-| **Action limite** (vidé, il va courir) | décide d'essayer | moins il reste de marge, plus c'est dur | fait payer l'échec, plus cher sans marge |
-| **Action impossible** (jambes dans le plâtre) | peut essayer | – | bloque, et l'essai a des suites |
-| **Tentation d'une attache** | cède ou résiste, toujours maître | – | résister, ou ignorer la tentation, use la marge |
-| **Nécessité poussée à l'extrême** | peut lutter | peuvent l'emporter sur lui | l'a annoncé plusieurs fois dans le récit |
+| **Dans un être** | **traits** | qu'est-ce que ça me coûte, à moi ? | coquet : un ciré qui pue gâche la soirée |
+| | **moyens** | avec quoi je fais face ? | temps, forces, argent, objets, savoir-faire, souvenirs |
+| | **pentes** | qu'est-ce qui avance tout seul ? | un dos qui s'use, une traque, une plaie qui guérit |
+| | **cap** | vers quoi je vais ? | la Suisse, la sainteté |
+| **Entre deux êtres** | **exigences** | qu'attend-on de moi ? | dormir, la marée, la prière, une promesse |
+| | **regards** | que sait ou croit-on de moi ? | la fermière le croit en permission |
+| **Autour** | **lieux** | qu'est-ce qui est à portée ? | le paquet resté à la maison |
+| | **lois** | qu'est-ce qui est possible ou puni ici ? | un sort coûte un souvenir |
 
-- **Aucune fenêtre** ne demande au joueur s'il est sûr : il incarne le personnage, la tentation est la sienne.
-- **Un échec n'est jamais raconté comme un renoncement.** « Au bout de 400 mètres, ton genou lâche », jamais « tu préfères rester ».
-- **Essayer compte, même raté** : cela use un peu l'attache.
-- **La sanction suit la logique du monde** et vise l'acte tenté. Un simple oubli du joueur appelle un rappel.
+- **Une exigence** a un demandeur, un déclencheur, un gain, une suite si l'on manque, une façon d'en sortir. Quatre
+  déclencheurs : l'horloge (mardi 17 h), le manque (depuis la dernière fois), l'événement, l'occasion. Une vie sans
+  routine a les mêmes exigences, sans l'horloge. L'emploi du temps n'est que leur pose sur un calendrier.
+- **Aucun besoin n'est générique** : il vient du corps qu'on a, de la place qu'on tient ou de ce qu'on est devenu.
+- **Les exigences vont dans les deux sens.** Une relation, c'est ce que chacun attend de l'autre et le regard que chacun porte.
+- **Un acte crée des pentes** : un incendie, une lettre, un faux nom continuent d'avancer seuls.
+- **Les êtres s'emboîtent** (monde, région, village, ferme) et les lois descendent, avec des exceptions locales.
 
-## 5. Faire sentir le quotidien
+Le reste s'en déduit. *Condition* : l'ensemble tel qu'il tient aujourd'hui. *Nécessité* : une exigence dont on ne sort
+pas. *Attache* : ce qu'on perdrait en sortant. *Prise* : un moyen ou un être qui ouvre une issue. *Marge* : l'état des
+forces, dit en mots. *Effort* : ce qu'un acte, ou une résistance, prend sur la marge.
 
-- **La gêne revient au mauvais moment** : la veste gratte pendant l'entretien d'embauche.
-- **Le corps coupe la parole** : une crampe, un regard qui s'attarde sur une gorge.
-- **Le soulagement est un vrai plaisir** : des bottes sèches sont une victoire.
-- **Une ou deux gênes par scène**, pas plus.
-- **Trois ou quatre attaches importantes à la fois**, et toujours au moins une prise à trouver.
-- **La marge se dit en mots** dans le récit ; ce n'est pas une jauge à surveiller.
+## 3. Le départ : une vie complète
 
-## 6. Les quatre vies d'épreuve
+1. Le joueur écrit une phrase (« je suis Maurice, marin pêcheur breton »), courte ou longue.
+2. Des questions facultatives, chacune avec « surprends-moi ».
+3. La vie est générée en entier, voisinage compris, et se visite dans les menus.
+4. Il garde, recommence, ou verrouille ce qui lui plaît et change le reste.
 
-**Un modèle de données est bon s'il représente ces quatre vies sans cas particulier.**
+- **Le joueur sait tout ce que le personnage sait de lui-même.** Ce que le personnage croit à tort est affiché comme vrai.
+  Ce qu'il ignore est fixé dès le départ, absent des menus, et se devine à un prix anormal.
+- **Une vie bien générée tient, mais tout juste** : les difficultés sont les collisions entre exigences, faute de temps,
+  de forces, d'argent ou de pantalons.
+- **Un détail contre le cliché**, toujours.
+- Le banal (a-t-il un tournevis ?) se juge en jeu, puis il est noté.
 
-| | Marc, 41 ans | Perrin, 23 ans | Irène | Sœur Agnès, 34 ans |
-|---|---|---|---|---|
-| **Condition** | 128 kg, sédentaire | serf | vampire | religieuse cloîtrée |
-| **Cap** | courir avec sa fille | faire fortune | rester humaine | devenir sainte |
-| **Nécessités** | manger, dormir, travailler | manger, corvées, moisson | sang, fuir le jour | offices, manger, dormir |
-| **Gênes** | chemise serrée, bus bondé, genoux | laine mouillée, sabots fendus | gencives, métro bondé, horaires | pieds glacés, bure, bruits de sœur Berthe |
-| **Attaches (service rendu)** | la nourriture (console), son rôle de drôle (protège) | le seigneur (protège), la terre (nourrit), sa mère (l'aime) | la soif cédée (rend forte), le secret (protège) | la règle (porte), l'orgueil, caché (donne la force de tenir) |
-| **Prises** | la piscine | un colporteur | un collègue attentif | l'abbesse |
-| **Nouveau problème** | la nourriture ne fait plus taire les problèmes de son couple | en ville, personne ne répond de lui ; sa mère paie | son seul ami est devenu sa réserve | son cap était en partie de la vanité |
+**Le voisinage** est tout ce qui peut m'atteindre, ou que je peux atteindre, avant de dormir à nouveau. On peut en changer
+sans bouger (prison, veuvage, nouvelle école).
+- La précision suit la distance : une rumeur, une humeur, cinq ou six êtres et lieux, puis des êtres complets.
+- On part de fonctions : qui tient la porte, possède, a besoin, menace, sait, n'est pas à sa place.
+- **Tout est fixé à l'entrée**, avant la première action. **On réemploie avant d'inventer.**
+- En partant, certaines choses suivent, d'autres cassent, d'autres attendent et continuent sans le héros.
 
-## 7. Écart avec la 2.25.0
+## 4. Le tour : qui décide
 
-| Sujet | Aujourd'hui | Visé |
+**Le dehors appartient au monde. Au-dedans, ce qui vient échappe au joueur ; ce qu'il en fait lui appartient.**
+
+| Au joueur | Au monde |
+|---|---|
+| ce qu'il veut, tente et dit | la réaction des autres, le résultat |
+| l'intensité qu'il y met | ce que le corps subit : douleur, chaud, souffle |
+| ce qu'il fait de ce qui lui vient : l'admettre, le cacher, bouder | ce qui lui vient malgré lui, selon ses traits et son état |
+
+- **Facile** : pas de dé. **Limite** : le joueur essaie, le dé tranche ; moins il reste de marge, plus c'est dur et cher.
+  **Impossible** (jambes dans le plâtre) : pas de dé, le récit bloque et l'essai a des suites.
+- Un résultat écrit par le joueur (« il se marre ») est une intention, pas un fait.
+- **Une tentation** : le joueur reste maître, mais résister ou l'ignorer use la marge. **Une nécessité extrême**, annoncée
+  plusieurs fois, peut l'emporter sur lui aux dés.
+- **Un échec déplace, il ne bloque jamais**, et n'est jamais raconté comme un renoncement. Essayer compte, même raté.
+- Aucune fenêtre ne demande au joueur s'il est sûr.
+
+**Le hasard fixe la gravité, jamais l'IA.** Elle est tirée avant que l'IA raconte. Chiffres de départ, à régler : rien
+60 %, gêne 25 %, problème 12 %, grave 3 %. Les faits, le type de vie et le goût du joueur (paisible, normale, tourmentée) les décalent.
+
+| Défaut de l'IA | Remède |
+|---|---|
+| elle dramatise | la gravité lui est donnée ; « il ne se passe rien » est une réponse valable |
+| elle cède au joueur | elle ne décide ni des réussites ni des faits établis |
+| elle fait du cliché | on lui demande plusieurs idées et on en tire une |
+| elle relance toujours | un tour peut finir sans menace ni question |
+
+L'application se souvient, tire et choisit ; l'IA propose et raconte.
+
+## 5. La mise en scène
+
+**Le monde propose, le metteur en scène choisit. Il décide du moment et de l'angle, jamais de l'issue.**
+
+- **Le dû** arrive à son heure. **Le mûr** arrive dans une fenêtre, et c'est là qu'il choisit.
+- **Il y a scène quand il y a quelque chose à vivre**, pas seulement à résoudre. Sans calme, on n'a rien à perdre.
+- **Quatre plans**, un seul élément chacun au plus : devant (ce qui demande une réponse), contre (ce qui la complique), dessous
+  (ce que le corps sent), au loin (ce qui s'annonce).
+- **Rien de grave sans annonce, mais la plupart des annonces ne mènent à rien.**
+- **On coupe le temps** jusqu'au prochain moment où une décision du joueur changerait la suite. Un résumé exécute une
+  intention déclarée, il n'en fournit jamais : si l'on ignore *comment* il joue le match, on s'arrête au coup de sifflet.
+- **Le hasard peut mettre le héros dans l'ennui, jamais l'en sortir.** Une porte s'ouvre par quelqu'un qui veut quelque chose.
+- **Trois ou quatre fils ouverts** ; on rappelle un fil ancien avant d'en ouvrir un.
+
+## 6. L'incarnation
+
+**On sent ce qui change**, puis on s'habitue. Quatre occasions : le contraste (ôter son manteau dans un vestiaire
+surchauffé), l'évolution (les muscles qui se délient), l'entrave (le téléphone qui tape la cuisse), le calme.
+
+**Une tenue n'est jamais parfaite.** Tient-elle chaud, laisse-t-elle bouger, que porte-t-elle, que montre-t-elle, que
+fait-elle à la peau ? Un détail de tenue n'existe que s'il se sent ou pèse sur un choix.
+
+**Le corps et l'esprit se répondent** : douleur et honte, crampons trop serrés et rôle trop étroit, soulagement de se
+déchausser et d'avouer. Ils se contaminent, et ils mentent parfois : à chaud, la cheville se tait. Le corps ne fait pas que freiner, il tente.
+
+**Trois couches** : ce qui me vient (ce spectacle me plaît), ce que j'en fais (je boude), ce que les autres en voient
+(j'ai souri). Le jeu est dans leur écart : la honte, la mauvaise foi et le désir en naissent, et les traits cachés s'y montrent.
+Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf nécessité extrême.
+
+## 7. Les vies d'épreuve
+
+**Un modèle de données est bon s'il les représente toutes sans cas particulier.**
+
+| Qui | Ce qu'il éprouve |
+|---|---|
+| **Éric**, footballeur recruté à l'étranger | l'argent abonde ; manquent le temps, la confiance, la langue |
+| **Nadia**, aide-soignante de nuit, un fils de 9 ans | routine serrée ; un dos et une voisine qui déclinent |
+| **Anselme**, déserteur, 1917 | aucune routine ; tout repose sur ce qu'on croit de lui ; il change sans cesse de voisinage |
+| **Ysolde**, guérisseuse, chaque sort coûte un souvenir | lois d'un autre monde ; un moyen qui est un morceau de soi |
+| **Perrin**, serf | des attaches qui protègent autant qu'elles retiennent |
+| **Marc**, 128 kg, veut courir avec sa fille | une condition que le corps et l'esprit ramènent |
+| **Irène**, vampire | une nécessité extrême et un secret |
+| **Sœur Agnès**, veut devenir sainte | un défaut caché qui donne la force de tenir |
+| **Un chat** | des exigences qui ne sont pas humaines |
+
+## 8. Ce qui est sûr, ce qui ne l'est pas
+
+| Éprouvé en jouant (quelques tours) | Seulement pensé | Encore ouvert |
 |---|---|---|
-| Effort dur | une fenêtre montre le prix, « Le faire / Renoncer » (`askSimChoice`) | pas de fenêtre, un dé |
-| Moral trop bas | seul « Renoncer » est proposé | un dé plus dur, un échec plus cher |
-| Action impossible | bloquée, sans aucun coût | bloquée, avec des suites |
-| Quand lancer le dé | surtout si l'IA juge l'action risquée | aussi quand l'effort approche de la marge |
-| Attaches | seul le combat contre un trait y ressemble ; le trait vaincu ne laisse pas de manque | toute attache, avec son service |
-| Moral | porte à la fois l'humeur et la capacité d'agir | deux choses distinctes : on peut être heureux et épuisé |
-
-## 8. À trancher
-
-1. **D'où viennent les attaches ?** Piste : l'IA en propose trois ou quatre au début, dont une cachée, d'après le
-   personnage décrit ; l'application les suit ensuite.
-2. **Comment calculer la marge** sans recréer une jauge à surveiller ?
-3. **Que deviennent les traits ?** Piste : un défaut combattu est une attache de source « esprit ».
+| l'essai et les dés | la tenue qui pèse sur les choix | comment un trait naît ou meurt |
+| le tirage de la gravité | le changement de voisinage | comment un cap se dévoile |
+| la frontière entre joueur et monde | le trait caché qui se montre | la mort et la fin d'une histoire |
+| le calme entre deux tensions | les trois couches | ce que voit le joueur à l'écran |
+| | la durée, sur des semaines | |
