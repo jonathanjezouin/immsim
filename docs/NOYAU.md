@@ -152,8 +152,17 @@ vérifie, applique et fait passer le temps. Si le récit contredit un fait étab
 **Le sommeil range** : chaque nuit, ce qui est périmé s'efface, les petits faits répétés se fondent en un seul, et un peu de
 trait se dépose là où des décisions se sont répétées. Une promesse, une blessure ou un secret ne s'efface pas.
 
-**Un trait ignoré se paie sans explication.** Le malaise vient, au mauvais moment, sans que le récit en dise la cause. Quand
-la même circonstance le ramène, le joueur peut la nommer, et se tromper en la nommant.
+**Le moral est ce que la conscience ressent, additionné.** Une jauge, faite de lignes : mal au dos, faim, envie de fumer,
+fierté. Tout ce qui pèse ou porte y arrive. On lit surtout les lignes : le total seul cacherait une trahison derrière un bon repas.
+
+**Un trait ignoré y laisse une ligne sans nom.** Des phrases ne suffiraient pas : le joueur doit voir que quelque chose agit.
+1. « Quelque chose te pèse : −10, depuis 9 h 30. »
+2. La même circonstance la ramène, et la ligne la montre : « quand tu es avec Priya ou Hale ».
+3. Le joueur la nomme, et peut se tromper : une fausse cause ne fait pas partir la ligne.
+4. Nommée juste, elle s'affiche en clair (« j'ai menti à mon club ») et le trait entre dans ce que le héros sait de lui.
+
+**L'IA ne reçoit pas la cause cachée.** L'application lui demande un comportement (« il évite le regard de Priya »), jamais sa
+raison. Elle ne peut pas trahir ce qu'elle ignore.
 
 ## 6. La mise en scène
 
@@ -211,3 +220,4 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 | les huit questions, sur trois moments calmes | une scène à fort enjeu ; la nuit qui range | |
 | | le trait qui naît de décisions répétées, le cap qui se nomme | |
 | | la durée, sur des semaines | |
+| | la ligne sans nom dans le moral | |
