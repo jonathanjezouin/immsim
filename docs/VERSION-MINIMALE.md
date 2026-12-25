@@ -228,3 +228,13 @@ Le but restait à zéro : l'IA collait « , vers le but » au nom de l'attente, 
 
 Demande du joueur : c'est le héros qui raconte, « je ». Cela vaut pour le récit, les débuts, les lignes du moral, les attentes et les réponses du jeu. Les boutons et les messages de l'interface continuent de dire « tu ».
 « Je » dit ce qu'il fait, perçoit et sent ; il n'ajoute ni décision ni pensée, et ne sait pas ce que les autres cachent. Une phrase du joueur recopiée en tête du récit est retirée.
+
+**Deuxième test de quatre jours (23 tours, 20 s par tour) : le « je » tient, le but est resté à zéro et le moral est tombé à 18.** Corrigé :
+
+- **But** : la compréhension ne voyait que les attentes des vingt prochaines heures, donc jamais un pas à trois jours. Il est maintenant toujours montré, et reconnu à ses mots dans l'enjeu.
+- **Céder** : sept fois sur sept, c'est le conteur qui avait fait craquer l'héroïne. Seuls le joueur (ligne CÈDE, avec ses mots) ou un dé de volonté raté font céder. Résister avec succès fait redescendre l'envie d'un degré.
+- **Repos imposé** : la ligne pèse moins, la blessure elle-même pesant déjà.
+- **Annoncé pour après** : le conteur ne reçoit plus cette partie du texte ; il la racontait, puis elle était rejouée.
+- **Nuit** : se coucher moins de quatre heures avant l'heure habituelle, c'est commencer sa nuit.
+- **Mémoire** : chaque nuit ajoute deux ou trois phrases datées, au lieu de tout réécrire (3 500 signes au plus, les plus vieilles partent).
+- **Suite** : la conséquence part d'un angle tiré au sort, et ce qui vient d'être fait n'est pas redemandé.

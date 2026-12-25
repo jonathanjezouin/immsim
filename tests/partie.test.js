@@ -331,10 +331,10 @@ test("a follow is read from a line, whatever is missing, and written back the sa
 });
 test("a need climbs with the hours, giving in soothes it; without a struggle there is no shame", () => {
   const [g, f] = withF(); step(g, { min: 60 * 9 }); assert.equal(f.level, 2); assert.equal(P.getLine(g, "f:" + f.id).w, -7);
-  step(g, {}, fq(f, "act")); assert.equal(f.level, 0); assert.ok(P.getLine(g, "relief:" + f.id)); assert.ok(!P.getLine(g, "shame:" + f.id) && !P.getLine(g, "f:" + f.id));
+  step(g, { given: f.id }); assert.equal(f.level, 0); assert.ok(P.getLine(g, "relief:" + f.id)); assert.ok(!P.getLine(g, "shame:" + f.id) && !P.getLine(g, "f:" + f.id));
 });
 test("struggling: pride when holding, shame when falling, heavier with time held and when someone knows; half the way is kept", () => {
-  const fall = (d, told) => { const [g, f] = withF({ stance: "fight" }); f.told = told || ""; const t0 = g.t; for (let i = 0; i < d; i++) { g.follows[0].level = 0; step(g, { min: 1440, sleep: true, timed: true }); } if (d) assert.ok(P.getLine(g, "proud:" + f.id)); else step(g, { min: 120 }); step(g, {}, fq(f, "act")); if (d) assert.ok(f.since < g.t && f.since > t0); return P.getLine(g, "shame:" + f.id).w; };
+  const fall = (d, told) => { const [g, f] = withF({ stance: "fight" }); f.told = told || ""; const t0 = g.t; for (let i = 0; i < d; i++) { g.follows[0].level = 0; step(g, { min: 1440, sleep: true, timed: true }); } if (d) assert.ok(P.getLine(g, "proud:" + f.id)); else step(g, { min: 120 }); step(g, { given: f.id }); if (d) assert.ok(f.since < g.t && f.since > t0); return P.getLine(g, "shame:" + f.id).w; };
   assert.deepEqual([fall(0), fall(2), fall(4), fall(2, "Moore")], [-3, -7, -12, -12]);
 });
 test("a struggle that lasts ends the need", () => {
@@ -415,7 +415,7 @@ const lived = () => { const { life } = P.readLife("y", SHEET, "x"); P.LIVES.push
 test("after a night, what was lived brings what comes next, dated from today", () => {
   const [g, end] = lived(); assert.ok(P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true })); const x = P.readRenewal(g, NEXT); P.applyRenewal(g, x);
   assert.deepEqual([...g.duties.filter(d => !d.body).map(d => P.when(d.at || d.due) + (d.goal ? " but" : ""))], ["jour 3, 18 h 00", "jour 3, 9 h 00", "jour 5, 12 h 00 but"]); assert.equal(P.when(g.news[0].at), "jour 3, 15 h 00");
-  assert.ok(!P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true }), "not twice"); const p = quiet(P.decide(g, plan(g, { min: 1 }))); const told = P.tellPrompt(g, "x", p); assert.match(told, /DEPUIS LE DÉBUT : Ysolde a pris/); assert.match(told, /Maintenant : il te trouve distraite/); assert.doesNotMatch(P.understandPrompt(g, "x"), /te trouve distraite/, "the hero does not read minds");
+  assert.ok(!P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true }), "not twice"); const p = quiet(P.decide(g, plan(g, { min: 1 }))); const told = P.tellPrompt(g, "x", p); assert.match(told, /DEPUIS LE DÉBUT : jour 2 : Ysolde a pris/); assert.match(told, /Maintenant : il te trouve distraite/); assert.doesNotMatch(P.understandPrompt(g, "x"), /te trouve distraite/, "the hero does not read minds");
   g.duties = g.duties.filter(d => d.body); g.t = g.news[0].at - H; const e = P.decide(g, plan(g, { min: 180 })); assert.equal(e.to, g.news[0].at); assert.ok(e.event); P.apply(g, "x", quiet(e), []); assert.ok(g.events.includes(g.news[0].id));
   assert.doesNotMatch(P.renewPrompt(g), /undefined|NaN|[@~{}]/); assert.doesNotMatch(P.renewPrompt(g), /main tendue/); P.addLine(g, { key: "z", what: "z", w: -40, life: "hold" }); assert.match(P.renewPrompt(g), /main tendue/); end();
 });
@@ -459,4 +459,29 @@ test("the world waits for the sleeper; sleep is no habit; a look is no gesture",
   const g = start(); g.duties = []; g.t = at(17, 8); const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : dormir\nDIFFICULTÉ : facile\nDURÉE : 480\nHABITUDE : sommeil", "Je dors jusqu'au lendemain matin."); P.decide(g, p); assert.equal(p.to, at(18, 7)); assert.ok(p.event);
   P.apply(g, "x", p, []); assert.equal(g.habits.length, 0);
   const q = [{ key: "kind", q: "?", other: true }], see = s => P.judge(g, q, P.parseReading("1 | oui | Priya | " + s), s)[0].ok; assert.equal(see("Priya esquisse un sourire timide"), ""); assert.equal(see("Priya pose une main sur mon épaule, le regard doux"), "oui");
+});
+
+// From the second four-day test.
+test("only the player or the die gives in, never the narrator", () => {
+  const [g, f] = withF({ stance: "fight", level: 1 }), p = quiet(P.decide(g, plan(g))); assert.match(P.tellPrompt(g, "x", p), /n'arrive pas dans cette scène[^\n]*zuber/);
+  P.apply(g, "Je trie le poisson.", p, [{ key: "f:" + f.id + ":act", ok: "oui", who: "Éric", quote: "je me mets à zuber" }]); assert.ok(!P.getLine(g, "shame:" + f.id));
+  const said = "Je craque et je vais zuber.", r = P.parseUnderstanding(g, "TYPE : action\nENJEU : zuber\nDIFFICULTÉ : facile\nCÈDE : 1 | je craque", said); assert.equal(r.given, f.id); const d = quiet(P.decide(g, r)); assert.equal(d.yields, f.id); assert.match(P.tellPrompt(g, said, d), /choisit de céder/); P.apply(g, said, d, []); assert.equal(f.level, 0);
+  assert.equal(P.parseUnderstanding(g, "TYPE : action\nDIFFICULTÉ : facile\nCÈDE : 1 | je craque", "Je travaille.").given, "");
+  f.level = 3; const q = quiet(P.decide(g, plan(g, { resist: f.id }))); q.yields = ""; P.apply(g, "x", q, []); assert.equal(f.level, 2, "an urge resisted goes down");
+});
+test("a far step towards the goal is always offered, and read in the stake", () => {
+  const { life } = P.readLife("fl", "PRÉNOM : Flora\nHEURE : 5:15\nCOUCHER : 21:00\nBUT : devenir institutrice\nATTENTE : lire un chapitre de botanique | avant J+3 19:00, vers le but | x | nettement", "x"); P.LIVES.push(life); const g = P.newGame("fl"), goal = g.duties.find(d => d.goal);
+  assert.match(P.understandPrompt(g, "x"), /ATTENTES :\n1\. lire un chapitre/); const u = (a, m) => P.parseUnderstanding(g, "TYPE : action\nDIFFICULTÉ : facile\nATTENTE : 0\nENJEU : " + a + "\nDURÉE : " + m, "x").duty; assert.deepEqual([u("lire un livre de botanique", 420), u("ranger la botanique", 2), u("trier le poisson", 120)], [goal.id, "", ""]);
+  g.t += 12 * H; g.duties = g.duties.filter(d => d.goal); const p = P.decide(g, P.parseUnderstanding(g, "TYPE : action\nENJEU : dormir\nDIFFICULTÉ : facile\nDURÉE : 480", "Je m'endors aussitôt.")); assert.equal(new Date(p.to).getUTCHours(), 5, "17 h 15 is almost bedtime for who sleeps at 21 h");
+  P.LIVES.splice(P.LIVES.indexOf(life), 1);
+});
+test("the narrator does not see what comes afterwards", () => {
+  assert.equal(P.nowOnly("Je m'active à tirer les filets pour finir plus vite. Dès que je suis libre, je file vers le phare pour demander un livre.", "file vers le phare pour demander un livre"), "Je m'active à tirer les filets pour finir plus vite.");
+  assert.equal(P.nowOnly("Je rentre manger la soupe en silence et je m'enferme ensuite dans ma chambre pour lire jusqu'au dodo.", "s'enfermer dans sa chambre pour lire jusqu'au dodo"), "Je rentre manger la soupe en silence");
+  assert.equal(P.nowOnly("Je porte le lait.", ""), "Je porte le lait."); assert.equal(P.nowOnly("Je porte le lait au phare.", "le lait au phare"), "Je porte le lait au phare.");
+});
+test("memory grows day by day; what is done is not asked again; an act of the hero is no gesture", () => {
+  const [g, end] = lived(); g.done = ["balayer la grande officine"]; P.applyRenewal(g, P.readRenewal(g, NEXT + " | nettement")); assert.ok(!g.duties.some(d => /balayer/.test(d.what))); g.t += 24 * H; P.applyRenewal(g, P.readRenewal(g, "MÉMOIRE : J'ai rendu la cape."));
+  assert.equal(g.memory.split("\n").length, 2); assert.match(g.memory, /^jour 2 : [^|]+\njour 3 : J'ai rendu/); assert.match(P.renewPrompt(g), /DÉJÀ FAIT[^\n]*balayer/); end();
+  assert.equal(P.judge(start(), [{ key: "kind", q: "?", other: true }], P.parseReading("1 | oui | Jules | Je repousse la main de Jules"), "Je repousse la main de Jules")[0].ok, "");
 });
