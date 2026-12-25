@@ -30,6 +30,9 @@
   .jeu .line .ask:focus-visible { outline: 2px solid #2450b5; }
   .jeu .guess { padding: 8px; background: #f3f5f9; border-radius: 8px; margin: 6px 0; }
   .jeu .guess button { display: block; width: 100%; text-align: left; margin: 4px 0; }
+  .jeu .follow { padding: 8px 0; border-bottom: 1px solid #edf0f5; font-size: .95rem; line-height: 1.35; }
+  .jeu .follow .row { margin: 6px 0 0; font-size: .85rem; } .jeu .follow select { font: inherit; } .jeu .follow button { padding: 2px 8px; font-size: .8rem; }
+  .jeu #pFollowNew { margin-top: 10px; } .jeu #pFollowLine { font-size: .85rem; margin-top: 6px; }
   .jeu details { margin-top: 14px; } .jeu summary { cursor: pointer; font-weight: 600; }
   .jeu ul { margin: 0; padding-left: 20px; font-size: .93rem; }
   .jeu pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f7fa; padding: 10px; border-radius: 8px; font-size: .78rem; max-height: 50vh; overflow-y: auto; }
@@ -58,6 +61,16 @@
       <h2 id="pMood"></h2>
       <div class="bar"><i id="pBar"></i></div>
       <div id="pLines"></div>
+      <div id="pFollows"></div>
+      <button id="pFollowNew">+ Suivre quelque chose</button>
+      <div id="pFollowBox" class="guess" hidden>
+        <textarea id="pWant" rows="2" aria-label="Ce que tu veux suivre, ou un trait à ajouter" placeholder="Avec tes mots : une habitude, un besoin, une humeur, un regard sur toi, un trait…"></textarea>
+        <button id="pPropose">Proposer</button>
+        <textarea id="pFollowLine" rows="8" aria-label="Le suivi, à corriger" hidden></textarea>
+        <button id="pFollowOk" hidden>Suivre</button>
+        <button id="pFollowNo">Fermer</button>
+        <div class="note" id="pFollowNote" role="status"></div>
+      </div>
       <details id="pLife"><summary>Ma vie</summary><div id="pLifeIn"></div></details>
       <details id="pSheet" hidden>
         <summary>Corriger la fiche</summary>
@@ -77,10 +90,11 @@
       <label><input type="checkbox" id="pDebug"> Tout montrer (révèle le trait caché)</label>
     </div>
     <h3>Test automatique</h3>
-    <p class="note">Une IA joue à ta place : soit Éric puis Anselme, 20 tours chacun ; soit quatre vies tirées d'une phrase, 5 tours chacune. Garde la page ouverte. Tes propres parties ne changent pas.</p>
+    <p class="note">Une IA joue à ta place : soit Éric puis Anselme, 20 tours chacun ; soit quatre vies tirées d'une phrase, 5 tours chacune ; soit trois vies avec un suivi, 7 à 9 tours chacune. Garde la page ouverte. Tes propres parties ne changent pas.</p>
     <div class="row">
       <button id="pAuto">Lancer le test automatique</button>
       <button id="pAutoLives">Tester la création de vies</button>
+      <button id="pAutoFollows">Tester les suivis</button>
       <button id="pAutoCopy" hidden>Copier le rapport du test</button>
       <span class="note" id="pAutoNote" role="status"></span>
     </div>
@@ -278,13 +292,14 @@ var game = null, busy = false, reading = false, queued = false, openGuess = fals
 function newGame(id) {
   var life = LIVES.find(function(x) { return x.id === id; }) || LIVES[0], T = function(x) { return clock(life, x); };
   var g = {v: 6, life: life.id, t: T(life.start), place: life.place, story: [{text: life.opening}], n: 0, turns: [], past: [], unread: "", asked: {}, intent: null, airAt: T(life.start) - DAY, marks: {}, met: [], events: [],
-    body: life.body ? {g: drawLevel(life.body), known: false, cared: false} : null, things: life.things.slice(), hidden: Object.assign({}, life.hidden), lines: [], last: null,
-    trait: {id: pick(TRAITS.filter(function(x) { return life.never.indexOf(x.id) < 0; })).id, known: false, hits: [], sum: 0, locked: false, choices: null, act: ""},
+    body: life.body ? {g: drawLevel(life.body), known: false, cared: false} : null, things: life.things.slice(), hidden: Object.assign({}, life.hidden), lines: [], last: null, follows: [], habits: [], crave: null, traits: [],
+    trait: {id: life.own ? life.own.id : pick(TRAITS.filter(function(x) { return life.never.indexOf(x.id) < 0; })).id, known: false, hits: [], sum: 0, locked: false, choices: null, act: ""},
     duties: life.duties.map(function(d) { var at = d.at ? T(d.at) : null; // null, pas 0 : avant 1970, les heures sont des nombres négatifs
       return Object.assign({}, d, {at: at, due: d.due ? T(d.due) : at + 20 * M, lead: d.lead || 20}); }).concat([
       {id: "eat", what: "manger", body: true, due: T(life.eat), q: "@ a-t-~il mangé ?", miss: ["Tu as faim", -3]},
       {id: "sleep", what: "dormir", body: true, due: T(life.sleep), q: "@ a-t-~il dormi ?", miss: ["Tu es fatigué~e", -3]}])};
   effect(g, {add: life.lines});
+  (life.follows || []).forEach(function(f) { startFollow(g, f); });
   return g;
 }
 // Ce qu'un fait entraîne, tel que la vie le décrit.
@@ -315,12 +330,14 @@ function addLine(g, l) {
   g.lines.push(l);
   return l;
 }
-function traitOf(g) { return TRAITS.find(function(x) { return x.id === g.trait.id; }); }
+function traitBy(g, id) { return TRAITS.concat(L(g).own || []).find(function(x) { return x.id === id; }); }
+function traitOf(g) { return traitBy(g, g.trait.id); }
 
 // ───── 1. Comprendre ─────
 function sheet(g, teller) {
   var life = L(g);
-  return "HÉROS : " + life.full + ", " + life.who + ". " + life.about + " But : " + life.aim + ". Traits : " + life.traits.concat(g.trait.known ? [traitName(g)] : []).join(", ") + ". " + life.odd
+  return "HÉROS : " + life.full + ", " + life.who + ". " + life.about + " But : " + life.aim + ". Traits : " + life.traits.concat(g.traits, g.trait.known ? [traitName(g)] : []).join(", ") + ". " + life.odd
+    + (g.follows.length ? "\nCE QUI TRAVAILLE LE HÉROS : " + g.follows.map(function(f, i) { return (i + 1) + ". " + followNote(f); }).join(" ; ") + "." : "")
     + "\nOBJETS : " + g.things.join(" ; ") + ".\nRÈGLES DU LIEU : " + life.laws.join(" ")
     + "\nPERSONNES :\n" + life.people.map(function(p) { return "- " + p.name + " : " + p.about + "." + (teller && p.truth ? " Le héros l'ignore, ne le dis pas à sa place : " + p.truth + "." : ""); }).join("\n");
 }
@@ -349,9 +366,16 @@ function understandPrompt(g, text) {
     + "SUITE : ce que le joueur veut faire ensuite, une fois cette action finie, dans ses mots, sinon rien. Les autres lignes ne parlent que de la première action\n"
     + (body ? "ÉPREUVE : ce que l'action fait subir à " + body.of + " : " + body.scale + "\n"
     + "EXAMEN : oui seulement si " + body.expert + " va sans doute examiner " + body.of + ", sinon non\n" : "")
-    + "AIDE : aide, gêne ou rien, selon qu'un trait ou un objet de @ sert ou dessert cette action\n"
+    + "AIDE : aide, gêne ou rien, selon qu'un trait, un objet ou ce qui travaille @ sert ou dessert cette action\n"
     + "ATTENTE : numéro de l'attente à laquelle @ prend vraiment part dans cette action, même si elle commence plus tard. S'y préparer ou s'y rendre ne compte pas : 0\n"
+    + (g.follows.length ? "RÉSISTE : numéro de ce qui travaille @ si le joueur veut s'en retenir ou y résister dans cette action, sinon 0\n"
+    + "POSITION : seulement si le joueur l'annonce lui-même : le numéro de ce qui travaille @, puis lutte (décide d'arrêter ou de changer), assume (l'accepte), ignore (renonce à lutter) ou cache ; sinon rien\n" : "")
+    + "HABITUDE : si cette action est un plaisir ou un soulagement immédiat dont on peut prendre l'habitude jusqu'à en avoir besoin, son nom en 1 à 3 mots, sinon rien" + (g.habits.length ? ". Déjà vus, à reprendre mot pour mot : " + g.habits.map(function(h) { return h.name; }).join(", ") : "") + "\n"
     + "LIEU : où est @ à la fin, en 1 à 5 mots");
+}
+function readStance(g, said) {
+  var n = norm(said), f = g.follows[Number((n.match(/\d/) || [0])[0]) - 1], to = /lutt/.test(n) ? "fight" : /assum/.test(n) ? "assume" : /ignor/.test(n) ? "ignore" : "";
+  return f && (to || /cach/.test(n)) ? Object.assign({id: f.id, to: to}, /cach/.test(n) ? {hide: true} : {}) : null;
 }
 function parseUnderstanding(g, raw, text) {
   var v = {}, list = soon(g).concat(g.duties.filter(function(d) { return d.body; }));
@@ -368,7 +392,7 @@ function parseUnderstanding(g, raw, text) {
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
     min: num(v.duree, 1, 4320, 10), sleep: (duty && duty.id === "sleep") || /\b(dormir|endormir|coucher)\b/.test(norm(v.enjeu)), timed: /\d|heure|minute|sieste|matin|midi|soir/.test(norm(text)), effort: effort, exam: /^oui/.test(norm(v.examen)),
-    help: /^aide/.test(norm(v.aide)) ? 1 : /^gene/.test(norm(v.aide)) ? -1 : 0, duty: duty ? duty.id : "", place: short((v.lieu || "").replace(/\.$/, ""), 50),
+    help: /^aide/.test(norm(v.aide)) ? 1 : /^gene/.test(norm(v.aide)) ? -1 : 0, duty: duty ? duty.id : "", resist: (g.follows[num(v.resiste, 0, 9, 0) - 1] || {}).id || "", stance: readStance(g, v.position), habit: none(v.habitude) ? "" : short(norm(v.habitude).replace(/\.$/, ""), 30), place: short((v.lieu || "").replace(/\.$/, ""), 50),
   };
 }
 
@@ -381,8 +405,12 @@ function decide(g, p) {
   if(!L(g).body) { p.exam = false; p.effort = 0; }
   var needs = L(g).body && L(g).body.needs;
   while(needs && p.effort > 0 && p.min < needs[p.effort]) p.effort--;
+  // Vouloir ne suffit pas : résister à ce qui te tient demande un dé, d'autant plus dur que c'est fort.
+  var tug = g.follows.find(function(f) { return f.id === p.resist; }), HARD = ["facile", "limite", "dur", "très dur", "impossible"];
+  if(tug && tug.level > 1) p.hard = HARD[Math.max(HARD.indexOf(p.hard), tug.level - 1)];
+  p.yields = ""; p.shrug = rnd() < 0.5; p.need = force || (rnd() < 0.4 ? 99 : 2 + die(4)); // quatre personnes sur dix ne prennent pas cette habitude
   p.wait = !!(duty && duty.big && !p.manner && !g.asked[duty.id]);
-  if(p.wait) { p.hard = "facile"; p.min = 1; p.effort = 0; p.next = ""; }
+  if(p.wait) { tug = null; p.hard = "facile"; p.min = 1; p.effort = 0; p.next = ""; }
   var m = mood(g), base = {limite: 8, dur: 12, "très dur": 16}[p.hard];
   // La nuit va jusqu'au matin ; en plein jour, sans fatigue, on ne fait qu'une sieste.
   if(p.sleep && !p.timed) {
@@ -391,12 +419,16 @@ function decide(g, p) {
   }
   p.from = g.t; p.start = start; p.to = p.wait ? Math.max(start, g.t + M) : start + p.min * M; p.result = p.hard === "impossible" ? "impossible" : "facile"; p.event = null; p.cut = "";
   if(base) {
-    var extra = (m < 30 ? 2 : m > 70 ? -2 : 0) - 2 * p.help;
+    var extra = (m < 30 ? 2 : m > 70 ? -2 : 0) - 2 * p.help - (tug && tug.told ? 2 : 0);
     if(p.effort > 0 && g.lines.some(function(l) { return /^(body|eat|sleep|rest)$/.test(l.key) && lineValue(l, g.t) <= -7; })) extra += 2;
     p.goal = base + Math.min(2, extra); // les gênes ne s'empilent pas : sinon un mauvais jour devient sans issue
     p.roll = die(20);
     p.result = p.roll === 1 ? "désastre" : p.roll < p.goal ? "raté" : p.roll < p.goal + 3 ? "réussi de justesse" : "réussi";
   }
+  if(tug && tug.level > 1 && /^(raté|désastre)$/.test(p.result)) p.yields = tug.id;
+  // Au plus fort, de longues heures sans y penser peuvent finir par céder toutes seules.
+  if(!p.wait && !p.sleep && !p.resist && p.min >= 120) { var worst = g.follows.find(function(f) { return f.stance === "fight" && f.act && f.level === 3; }); if(worst && rnd() < 0.35) p.yields = worst.id; }
+  var loud = g.follows.filter(function(f) { return f.level > 1; }); p.sign = !p.yields && loud.length && rnd() < 0.4 ? pick(loud).id : "";
   // Le temps s'arrête avant un rendez-vous que l'action ne concerne pas, ou quand le monde agit.
   var life = L(g), stops = g.duties.filter(function(d) { return d.at && d.id !== p.duty; }).map(function(d) {
     var lead = d.at - d.lead * M;
@@ -453,6 +485,9 @@ function tellPrompt(g, text, p) {
     if(p.worse) facts.push("Pendant ce temps, " + body.worse + ". Montre-le.");
     else if(p.effort >= 2 && body.warm) facts.push(body.warm);
   }
+  var tug = g.follows.find(function(f) { return f.id === (p.yields || p.resist); }), sign = g.follows.find(function(f) { return f.id === p.sign; });
+  if(tug) facts.push(p.yields ? "C'est plus fort que @ : " + (tug.act ? "~il finit par céder, malgré sa volonté, et on le voit faire ceci : " + tug.act : "ceci prend le dessus : " + tug.name) + "." : tug.level > 1 ? "@ résiste vraiment à ceci : " + tug.name + ". Montre ce que cela lui coûte." : "@ s'en retient sans trop de peine : " + tug.name + ".");
+  if(sign) facts.push("Un signe discret, du corps ou des gestes, montre que ceci travaille @, sans le nommer : " + sign.name + ".");
   if(p.event) facts.push("À " + hour(p.to) + ", à la fin de la scène : " + eventOf(g, p).text + " Arrête-toi là.");
   if(p.cut) facts.push("Arrête le récit à " + hour(p.to) + " : " + p.cut + ".");
   if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.air === "occasion" ? "Au cours de la scène, si c'est crédible : " + p.occasion + "." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
@@ -474,6 +509,7 @@ function tellPrompt(g, text, p) {
     + "- Il se passe quelque chose de concret : un geste, une phrase, un résultat. Ne répète pas ce qui a déjà été montré.\n"
     + "- Nomme toujours qui agit ou parle quand il y a plusieurs personnes.\n"
     + "- Les gens ont leurs raisons. Ils ne savent que ce qu'ils ont vu ou entendu, et ne devinent pas le reste. Ils ne pardonnent pas vite. " + life.talk + "\n"
+    + (g.follows.length ? "- Ce qui travaille @ n'est ni une faute ni une leçon : montre-le sans juger. Aucun chiffre sur le corps, aucun conseil.\n" : "")
     + "- N'invente aucun drame. Une scène calme est une bonne scène.\n"
     + "- Longueur : " + (p.wait || span <= 5 ? "40 à 80" : span <= 30 ? "60 à 120" : "100 à 180") + " mots.\n"
     + "- Finis simplement, sans question au joueur, sans choix proposé, sans morale. Écris seulement le récit.");
@@ -634,6 +670,9 @@ function apply(g, text, p, answers, things) {
     tr.act = def.acts.find(function(x) { return x !== lastAct; }); say("trait touché");
   }
 
+  applyFollows(g, text, p, got, say);
+  applyHabits(g, p, say);
+
   // Le temps passe
   g.lines = g.lines.filter(function(l) {
     if(l.until && g.t >= l.until) return false;
@@ -694,6 +733,149 @@ function traitHint(g) {
   return a.who && a.who === b.who ? "encore avec " + a.who : norm(a.place) === norm(b.place) ? "encore ici : " + a.place : "comme " + (new Date(b.t).getUTCDate() === new Date(a.t).getUTCDate() ? "" : DAYS[new Date(b.t).getUTCDay()] + " ") + "à " + hour(b.t);
 }
 
+// ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
+// Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
+// name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
+// stance : ignore, assume ou fight ; hidden : le héros le cache. En jeu : level, t (dernier degré), last (dernier acte), since (début de la lutte), told (qui le sait).
+var STANCES = {ignore: "je n'y pense pas", assume: "je l'assume", fight: "je lutte contre"}, MAXF = 3;
+var FOLLOW = "nom en 1 à 5 mots, vu par le héros | degrés : quatre mots ou groupes de mots, du plus calme au plus fort | acte : ce que fait le héros quand il cède, à l'infinitif, ou rien | monte : une ou deux choses courantes qui l'aggravent | baisse : une ou deux choses courantes, autres que l'acte, qui l'apaisent | rythme : nombre d'heures pour monter seul d'un degré si c'est un besoin qui revient, sinon jamais | position : ignore, assume ou lutte, et cache si le héros le cache";
+var FOLLOWRULES = "Un suivi change d'un jour à l'autre et se voit dans une scène. S'il touche à l'apparence ou au corps, les degrés disent le regard du héros sur lui-même, l'acte est rien, et rien ne parle de chiffres, de poids à perdre ou de nourriture.";
+function readFollow(text) {
+  var f = {}, none = function(x) { return !x || /^(rien|aucune?|jamais|non)\b/.test(norm(x)); };
+  (text || "").replace(/^\s*suivi\s*:\s*/i, "").replace(/[*#@~{}[\]]/g, "").split(/[|\n]/).filter(function(c) { return c.trim(); }).forEach(function(c, i) {
+    c = c.trim().replace(/\s*\.$/, "");
+    var m = c.match(/^([A-Za-zÀ-ÿ]+)\s*:\s*(.*)$/), k = m ? norm(m[1]) : "";
+    if(/^(degres?|acte|monte|baisse|rythme|position|depart)$/.test(k)) f[k.replace(/^degre$/, "degres")] = m[2].trim(); else if(i === 0) f.name = c.replace(/^nom\s*:\s*/i, "");
+  });
+  if(none(f.name)) return null;
+  var levels = (f.degres || "").split(/\s*[,;/]\s*/).filter(Boolean), n = Number(((f.rythme || "").match(/\d+/) || [0])[0]), where = norm(f.position);
+  if(/jour/.test(norm(f.rythme))) n *= 24;
+  return {name: short(f.name.charAt(0).toLowerCase() + f.name.slice(1), 50), levels: levels.length === 4 ? levels.map(function(x) { return short(x, 40); }) : ["tranquille", "présent", "pressant", "envahissant"],
+    act: none(f.acte) ? "" : short(f.acte, 80), up: none(f.monte) ? "" : short(f.monte, 140), down: none(f.baisse) ? "" : short(f.baisse, 140), pace: n ? Math.max(1, Math.min(240, n)) : 0,
+    stance: /lutt/.test(where) ? "fight" : /assum/.test(where) ? "assume" : "ignore", hidden: /cach/.test(where), level: Math.min(3, Number(((f.depart || "").match(/\d/) || [1])[0]))};
+}
+function followText(f) {
+  return f.name + " | degrés : " + f.levels.join(", ") + " | acte : " + (f.act || "rien") + " | monte : " + (f.up || "rien") + " | baisse : " + (f.down || "rien") + " | rythme : " + (f.pace ? f.pace + " heures" : "jamais") + " | position : " + {ignore: "ignore", assume: "assume", fight: "lutte"}[f.stance] + (f.hidden ? ", cache" : "");
+}
+function startFollow(g, f) {
+  if(g.follows.length >= MAXF) return null;
+  g.ids = (g.ids || 0) + 1;
+  f = Object.assign({}, f, {id: "s" + g.ids, t: g.t, last: g.t, since: g.t, proud: 0, told: ""});
+  g.follows.push(f); showFollow(g, f);
+  return f;
+}
+function stopFollow(g, f) { ["f:", "hide:", "shame:", "proud:", "relief:"].forEach(function(k) { dropLine(g, k + f.id); }); delete g.hidden["f:" + f.id]; g.follows = g.follows.filter(function(x) { return x.id !== f.id; }); }
+// Les mots changent, le vécu reste.
+function changeFollow(g, f, next) { ["name", "levels", "act", "up", "down", "pace"].forEach(function(k) { f[k] = next[k]; }); setStance(g, f, next.stance, next.hidden); }
+function showFollow(g, f) {
+  var w = (f.stance === "assume" ? [0, 3, 3, 7] : [0, 3, 7, 12])[f.level];
+  if(w) addLine(g, {key: "f:" + f.id, what: f.name + " : " + f.levels[f.level], w: -w, life: "hold"}); else dropLine(g, "f:" + f.id);
+  if(f.hidden) { g.hidden["f:" + f.id] = "personne ne sait ceci de " + L(g).name + " : " + f.name; if(!getLine(g, "hide:" + f.id)) addLine(g, {key: "hide:" + f.id, what: "Tu le caches : " + f.name, w: -3, life: "hold", fixed: true}); }
+  else { delete g.hidden["f:" + f.id]; dropLine(g, "hide:" + f.id); }
+}
+function setStance(g, f, to, hidden) {
+  if(to === "fight" && f.stance !== "fight") { f.since = f.last = g.t; f.proud = 0; f.told = ""; }
+  if(to === "assume" && f.stance === "fight") {
+    // S'accepter soulage, mais pas au plus fort de la crise, et pas à répétition.
+    var shame = getLine(g, "shame:" + f.id);
+    if(f.level < 2 && !(f.peace && g.t - f.peace < 7 * DAY)) { f.peace = g.t; dropLine(g, "shame:" + f.id); addLine(g, {key: "relief:" + f.id, what: "Tu cesses de lutter contre toi : " + f.name, w: 7, life: "fade"}); }
+    else if(shame) shame.w = notch(shame.w, -1);
+  }
+  f.stance = to; if(hidden !== undefined) f.hidden = hidden;
+  showFollow(g, f);
+}
+// La lutte est plus dure les trois premiers jours, puis l'envie revient de moins en moins vite.
+function paceOf(f, t) { var d = (t - f.since) / DAY; return f.pace * H * (f.stance !== "fight" ? 1 : d < 3 ? 0.7 : d < 7 ? 1.5 : 3); }
+function followNote(f) { return f.name + " (" + f.levels[f.level] + (f.stance === "fight" ? " ; lutte contre" : f.stance === "assume" ? " ; l'assume" : "") + (f.hidden ? " ; le cache" : "") + ")"; }
+function followQuestions(g) {
+  var out = [];
+  g.follows.forEach(function(f) {
+    var k = "f:" + f.id + ":";
+    if(f.act) out.push({key: k + "act", q: "@ a-t-~il vraiment fait ceci : " + f.act + " ?", mine: true});
+    if(f.up && f.level < 3) out.push({key: k + "up", q: "S'est-il passé, pour @, quelque chose de ce genre : " + f.up + " ?"});
+    if(f.down && f.level > 0) out.push({key: k + "down", q: "S'est-il passé, pour @, quelque chose de ce genre : " + f.down + " ?"});
+    if(f.hidden) out.push({key: k + "seen", sure: true, q: "Quelqu'un d'autre que @ a-t-il appris ou clairement compris ceci de @ : " + f.name + " ?"});
+    else if(f.stance === "fight" && !f.told) out.push({key: k + "told", mine: true, q: "@ a-t-~il dit à quelqu'un qu'~il lutte contre ceci : " + f.name + " ?"});
+  });
+  return out.map(function(x) { x.q = fill(L(g), x.q); return x; });
+}
+function days(ms) { var d = Math.floor(ms / DAY); return d < 1 ? "" : d === 1 ? "un jour" : d + " jours"; }
+function applyFollows(g, text, p, got, say) {
+  var yes = function(k) { return !!got[k] && got[k].ok === "oui"; };
+  if(p.stance) { var aim = g.follows.find(function(f) { return f.id === p.stance.id; }); if(aim) { setStance(g, aim, p.stance.to || aim.stance, p.stance.hide === undefined ? aim.hidden : p.stance.hide); say("position : " + followNote(aim)); } }
+  g.follows.slice().forEach(function(f) {
+    var k = "f:" + f.id + ":", was = f.level, fell = p.yields === f.id, acted = !!f.act && (fell || yes(k + "act"));
+    if(acted) {
+      var held = g.t - f.last;
+      if(f.level > 0) addLine(g, {key: "relief:" + f.id, what: "Un soulagement : " + f.act, w: 3, life: "fade"});
+      if(f.stance === "fight" && held >= H) {
+        var w = held < DAY ? -3 : held < 3 * DAY ? -7 : -12;
+        addLine(g, {key: "shame:" + f.id, what: "Tu as honte d'avoir cédé" + (days(held) ? " après " + days(held) : "") + " : " + f.act, w: f.told ? notch(w, 1) : w, life: "fade"});
+        f.since = g.t - (g.t - f.since) / 2; // une rechute n'efface que la moitié du chemin
+      }
+      dropLine(g, "proud:" + f.id); f.proud = 0; f.level = 0; f.t = f.last = g.t; say("cédé : " + f.act);
+    } else {
+      var up = yes(k + "up") && !(f.upAt && g.t - f.upAt < H) && !(f.stance === "assume" && p.shrug), move = (up || fell ? 1 : 0) - (yes(k + "down") ? 1 : 0);
+      if(up) f.upAt = g.t;
+      // Sans acte où céder, c'est le regard des autres ou le sien qui fait honte, et seulement à qui lutte ou se cache.
+      if(up && !f.act && (f.stance === "fight" || f.hidden)) addLine(g, {key: "shame:" + f.id, what: "Tu as honte : " + f.name, w: f.stance === "fight" && f.hidden ? -7 : -3, life: "fade"});
+      if(f.pace) {
+        var pace = paceOf(f, g.t), top = p.sleep ? Math.max(2, f.level) : 3;
+        while(g.t - f.t >= pace) { f.t += pace; if(f.level < top) f.level++; }
+        if(move < 0) f.t = g.t;
+      } else if(p.sleep && p.to - p.from >= 3 * H && p.shrug) move--;
+      f.level = Math.max(0, Math.min(3, f.level + move));
+      var n = Math.floor((g.t - f.last) / DAY);
+      if(f.act && f.stance === "fight" && n > f.proud) { f.proud = n; addLine(g, {key: "proud:" + f.id, what: "Tu tiens depuis " + days(n * DAY) + " : " + f.name, w: n < 3 ? 3 : 7, life: "fade"}); say("tient depuis " + days(n * DAY)); }
+    }
+    if(yes(k + "seen")) {
+      var a = got[k + "seen"], own = quoteFound(a.quote, text); f.hidden = false; f.told = personName(g, a.who) || "quelqu'un";
+      addLine(g, {key: "seen:" + f.id, what: (own ? "Tu l'as dit : " : "On l'a découvert : ") + f.name, w: own ? 3 : -7, life: "fade"}); say((own ? "avoué : " : "découvert : ") + f.name);
+    }
+    if(yes(k + "told")) { f.told = "quelqu'un"; addLine(g, {key: "seen:" + f.id, what: "Tu as dit que tu luttais : " + f.name, w: 3, life: "fade"}); say("dit : lutte contre " + f.name); }
+    if(f.act && f.stance === "fight" && g.t - f.since >= 14 * DAY) { stopFollow(g, f); addLine(g, {key: "free:" + f.id, what: "Tu n'y penses plus : " + f.name, w: 7, life: "fade"}); say("passé : " + f.name); return; }
+    if(f.level !== was) say(f.name + " : " + f.levels[f.level]);
+    showFollow(g, f);
+  });
+}
+
+// Une habitude naît sans prévenir : le jeu compte en silence, puis quelque chose manque, sans nom.
+function sameHabit(a, b) { var w = norm(b).match(/[a-z]{4,}/g) || []; return norm(a) === norm(b) || (norm(a).match(/[a-z]{4,}/g) || []).some(function(x) { return w.indexOf(x) >= 0; }); }
+var DECOYS = ["voir quelqu'un", "dormir", "bouger", "être seul~e", "manger", "qu'on te remarque"];
+function applyHabits(g, p, say) {
+  var c = g.crave;
+  if(p.habit && !/^(raté|désastre|impossible)$/.test(p.result) && !g.follows.some(function(f) { return sameHabit(p.habit, f.name + " " + f.act); })) {
+    var h = g.habits.find(function(x) { return sameHabit(x.name, p.habit); });
+    if(!h) g.habits.push(h = {name: p.habit, n: 0, last: g.t - DAY, need: p.need});
+    if(g.t - h.last >= 3 * H) h.n++;
+    h.last = g.t;
+    if(c && c.name === h.name) { dropLine(g, "crave"); c.locked = false; }
+  }
+  g.habits.forEach(function(h) { while(g.t - h.last >= 3 * DAY && h.n > 0) { h.n--; h.last += 3 * DAY; } });
+  g.habits = g.habits.filter(function(h) { return h.n > 0; });
+  if(c && !g.habits.some(function(h) { return h.name === c.name; })) { g.crave = null; dropLine(g, "crave"); }
+  var ripe = !getLine(g, "crave") && g.follows.length < MAXF && g.habits.find(function(h) { return h.n >= h.need && g.t - h.last >= 8 * H; });
+  if(!ripe) return;
+  if(!g.crave || g.crave.name !== ripe.name) { var list = few(DECOYS, 3); list.splice(Math.floor(rnd() * 4), 0, ripe.name); g.crave = {name: ripe.name, choices: list, locked: false}; }
+  addLine(g, {key: "crave", unnamed: true, what: "Quelque chose te manque", w: -3, life: "hold"}); say("manque sans nom");
+}
+function guessCrave(g, name) {
+  if(!g.crave || g.crave.locked) return false;
+  if(name !== g.crave.name) { g.crave.locked = true; return false; }
+  return true;
+}
+function followPrompt(g, want) {
+  return "Dans un récit de vie, le joueur est la conscience du héros. Il veut que le jeu tienne compte de ceci, chez le héros : « " + want + " ».\n\n" + sheet(g) + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 3000)
+    + "\n\nRéponds par une seule de ces trois lignes, en français, sans rien d'autre :\nSUIVI : " + FOLLOW + " | départ : degré actuel d'après le récit, de 0 à 3\nTRAIT : un ou deux mots, si c'est seulement une façon d'être, qui ne monte ni ne baisse d'un jour à l'autre\nPRÉCISER : une question courte au joueur, seulement si c'est trop vague pour se voir dans une scène\n\n"
+    + FOLLOWRULES + " Garde les mots du joueur et ce qu'il précise. Un trait qui entraîne un besoin est un suivi.";
+}
+function parseProposal(raw) {
+  var m = dropOwn(raw || "").replace(/\*/g, "").match(/^\s*(SUIVI|TRAIT|PR[ÉE]CISER)\s*:\s*(.+)$/im), kind = m ? norm(m[1]) : "";
+  if(kind === "suivi") { var f = readFollow(m[2]); return f ? {follow: f} : {}; }
+  return kind === "trait" ? {trait: short(m[2].replace(/\.$/, "").toLowerCase(), 40)} : kind === "preciser" ? {question: short(m[2], 200)} : {};
+}
+async function proposeFollow(g, want) { for(var i = 0; i < 2; i++) { var x = parseProposal(await ask(followPrompt(g, want))); if(x.follow || x.trait || x.question) return x; } throw new Error("l'IA n'a pas su le décrire"); }
+
 // ───── L'IA ─────
 function getAi() { return (window.root && window.root.ai) || window.ai; }
 async function ask(prompt, onText) {
@@ -743,13 +925,16 @@ async function readScene(g, scene, p, said) {
   // L'IA s'arrête parfois en route : on ne repose que les questions restées sans réponse, une seule fois.
   if(answers.some(lost)) {
     var left = answers.filter(lost).map(function(a) { return a.key; });
-    try { var more = await read(qs.filter(function(x) { return left.indexOf(x.key) >= 0; })); answers = answers.map(function(a) { return lost(a) ? more.find(function(b) { return b.key === a.key; }) : a; }); }
+    try { var rest = await read(qs.filter(function(x) { return left.indexOf(x.key) >= 0; })); answers = answers.map(function(a) { return lost(a) ? rest.find(function(b) { return b.key === a.key; }) : a; }); }
     catch(e) { console.error(e); }
   }
   // L'action visait une attente et la lecture dit non : on repose cette seule question.
   var aim = answers.find(function(a) { return a.key === "duty:" + p.duty && a.ok !== "oui"; });
   if(aim && !p.wait && !p.cut && !/^(raté|désastre|impossible)$/.test(p.result)) try { var sure = (await read([qs.find(function(x) { return x.key === aim.key; })]))[0]; if(sure.ok === "oui") answers[answers.indexOf(aim)] = sure; } catch(e) { console.error(e); }
   if(answers.every(lost)) throw new Error("relevé illisible");
+  // Les suivis ont leur propre lecture : trop de questions à la fois font se tromper l'IA.
+  var more = followQuestions(g);
+  if(more.length) try { answers = answers.concat(await read(more)); qs = qs.concat(more); } catch(e) { console.error(e); }
   // Un secret ne tombe que si deux lectures le disent.
   for(var a of answers) if(a.sure && a.ok === "oui") {
     try { var again = (await read([qs.find(function(x) { return x.key === a.key; })]))[0]; if(again.ok !== "oui") { a.ok = ""; a.why = "deux lectures en désaccord"; } }
@@ -841,16 +1026,17 @@ var PARTS = [
         return "PERSONNE : nom court commençant par {A} | âge, lien avec le héros, caractère, ce que cette personne veut, ce qu'elle pense du héros ; ici, " + who + " | " + (i === 1 || i === 2 ? "ce que le héros ignore d'elle" : "rien"); })
       .concat(["OBJET : son argent, avec le montant exact | où il le garde", "OBJET : un vêtement | ce qui gêne quand on le porte", "OBJET : un objet abîmé | son défaut", "OBJET : un outil de son métier | son état", "OBJET : un souvenir | son état"],
         Array(6).fill("GÊNE : un petit désagrément du quotidien dans ce monde, sans suite"), Array(6).fill("PLAISIR : une petite chose agréable dans ce monde, sans suite"), ["DURÉES : deux activités habituelles et leurs minutes, comme « Laver le linge : 60. Aller en ville : 40. »"])},
-  {name: "ce qui t'attend", need: ["attente", "attente", "joie"], ask: "Invente ce qui attend le héros dans les cinq jours qui viennent. Des ennuis ordinaires, qui se gênent entre eux ; aucun drame spectaculaire. J+0 est le jour de départ. Remplace HH:MM par une heure qui convient à ses journées.",
+  {name: "ce qui t'attend", need: ["attente", "attente", "joie"], ask: "Invente ce qui attend le héros dans les cinq jours qui viennent. Des ennuis ordinaires, qui se gênent entre eux ; aucun drame spectaculaire. " + FOLLOWRULES + " J+0 est le jour de départ. Remplace HH:MM par une heure qui convient à ses journées.",
     lines: [["son travail, ou sa tâche du jour, à l'heure où elle commence", "à J+0 HH:MM exactement", "nettement"], ["une chose à faire pour un proche", "avant J+0 HH:MM", "un peu"], ["un long effort, dont la manière compte", "à J+1 HH:MM exactement, effort", "beaucoup"],
         ["une corvée qui tombe mal", "avant J+2 HH:MM", "un peu"], ["un premier petit pas vers son but", "avant J+3 HH:MM", "nettement"], ["un moment qu'il redoute, avec une de ces personnes", "à J+4 HH:MM exactement", "beaucoup"]].map(function(x) {
         return "ATTENTE : " + x[0] + ", en peu de mots, à l'infinitif | " + x[1] + " | ce que le héros se dira s'il le manque, comme « Tu as oublié sa lettre » | " + x[2]; })
       .concat(["CORPS : la partie du corps ou le besoin qui le gêne, comme « son dos » | qui, parmi ces personnes ou dans ce monde, peut en juger | ce qui l'aggrave", "CONSTATS : ce que dirait celui qui en juge si c'est léger | si c'est net | si c'est grave, trois jours de repos | si c'est très grave, deux semaines de repos",
         "DOULEUR : ce que le héros sent à cet endroit, à la deuxième personne | la même chose en pire | la même chose guérie", "SECRET : ce que le héros cache, à la deuxième personne, en peu de mots | le même fait à la troisième personne, avec son prénom | le nom de la personne à qui il le cache",
         "JOIE : ce qui le porte ces jours-ci, à la deuxième personne, en peu de mots", "SOUCI : ce qui le gêne en ce moment, à la deuxième personne, en peu de mots",
+        "SUIVI : seulement si la phrase du joueur ou un trait du héros contient une habitude, un besoin, une lutte ou un regard sur soi qui pèse au quotidien ; sinon écris SUIVI : rien. " + FOLLOW,
         "ÉVÈNEMENT : {E1} | ce que quelqu'un d'autre fait à cette heure, si la chance sourit au héros | ce que cette personne fait sinon | ce qui pèsera alors au héros, à la deuxième personne", "ÉVÈNEMENT : {E2} | ce qu'une autre personne fait à cette heure, si la chance sourit au héros | ce qu'elle fait sinon | ce qui pèsera alors au héros, à la deuxième personne"])},
 ];
-var KEYS = ["constat"].concat(PARTS.reduce(function(all, part) { return all.concat(part.lines.map(function(l) { return norm(l.split(" :")[0]); })); }, []));
+var KEYS = ["constat", "cache"].concat(PARTS.reduce(function(all, part) { return all.concat(part.lines.map(function(l) { return norm(l.split(" :")[0]); })); }, []));
 
 function lifePrompts(phrase, source, part) {
   var letters = few("ABCDEFGHIJLMNOPRSTV".split(""), 12), list = TRAITS.map(function(t, i) { return (i + 1) + " " + t.name.replace(/~e/g, ""); }).join(", ");
@@ -870,6 +1056,12 @@ function openingText(life, g) {
 // « J+1 15:00 », « J + 1, 15 h » → [1, 15, 0]
 function readMoment(text) { var m = norm(text).match(/(?:j\s*\+?\s*)?(\d{1,2})\s*[,a]*\s+(\d{1,2})\s*[h:]\s*(\d{2})?/); return m && Number(m[1]) < 30 && Number(m[2]) < 24 ? [Number(m[1]), Number(m[2]), Math.min(59, Number(m[3] || 0))] : null; }
 
+// CACHÉ : nom | la cause, dite par le héros | ce qui le touche | ce qui l'apaise. Ligne facultative, que seul le joueur écrit ; sinon le trait est tiré parmi TRAITS.
+function ownTrait(c) {
+  if(c.length < 4 || !c[0] || !c[3]) return null;
+  var q = function(x) { return "S'est-il passé ceci, pour @ : " + x + " ?"; };
+  return {id: "own", name: c[0].toLowerCase(), cause: c[1], hit: {q: q(c[2])}, ease: {q: q(c[3])}, occasion: "il arrive à @ quelque chose de ce genre : " + c[2], acts: ["son geste s'arrête un instant", "sa respiration se fait plus courte"]};
+}
 // La fiche devient une vie. missing dit ce qui manque pour jouer ; le reste a une valeur de repli.
 function readLife(id, source, opening) {
   var v = {}, kept = [];
@@ -933,7 +1125,7 @@ function readLife(id, source, opening) {
     traits: one("traits").split(/[,;|]| et /).map(function(x) { return dot(x.trim()).toLowerCase(); }).filter(Boolean).slice(0, 4), never: skip, laws: all("regle").slice(0, 4), things: all("objet").map(function(x) { var c = cells(x), state = c.slice(1).filter(function(y) { return !none(y); }).join(", ").replace(/[()]/g, ""); return c[0] + (state ? " (" + state.charAt(0).toLowerCase() + state.slice(1) + ")" : ""); }).slice(0, 8),
     people: all("personne").map(function(x) { var c = cells(x), p = {name: c[0].split(/[,(]/)[0].trim(), about: c[1] || "une connaissance"}; if(!none(c[2])) p.truth = c[2]; return p; }).filter(function(p) { return p.name && norm(p.name) !== norm(name); }).slice(0, 7),
     lengths: one("durees"), nuisances: all("gene").map(dot).slice(0, 10), pleasures: all("plaisir").map(dot).slice(0, 10), lines: lines, hidden: hidden, duties: duties,
-    eat: meal ? stamp(day, meal, 0) : stamp(day + 1, 8, 0), sleep: bed ? stamp(day + (bed[0] * 60 + bed[1] > h0 * 60 + m0 + 60 ? 0 : 1), bed[0], bed[1]) : late ? stamp(day + 1, 9, 0) : stamp(day, 23, 0), bed: bed, marks: [], body: body, events: events, opening: opening || "", source: kept.join("\n")};
+    eat: meal ? stamp(day, meal, 0) : stamp(day + 1, 8, 0), sleep: bed ? stamp(day + (bed[0] * 60 + bed[1] > h0 * 60 + m0 + 60 ? 0 : 1), bed[0], bed[1]) : late ? stamp(day + 1, 9, 0) : stamp(day, 23, 0), bed: bed, marks: [], body: body, events: events, follows: all("suivi").map(readFollow).filter(Boolean).slice(0, MAXF), own: ownTrait(cells(one("cache"))), opening: opening || "", source: kept.join("\n")};
   if(!life.nuisances.length) life.nuisances = ["un petit bruit agaçant"];
   if(!life.pleasures.length) life.pleasures = ["un moment de silence"];
   var missing = [];
@@ -967,7 +1159,7 @@ async function makeLife(phrase, id, say) {
 
 // ───── Sauvegarde et rapport ─────
 function save() { if(auto) return; try { localStorage.setItem(SAVE + game.life, JSON.stringify(game)); localStorage.setItem(SAVE, game.life); } catch(e) { console.error(e); } }
-function load(id) { try { var g = JSON.parse(localStorage.getItem(SAVE + (id || localStorage.getItem(SAVE)))); return g && g.v === 6 && L(g) && g.trait && Array.isArray(g.lines) ? (L(g).body && !g.body ? Object.assign(g, {body: {g: 0, known: false, cared: false}}) : g) : null; } catch(e) { console.error(e); return null; } }
+function load(id) { try { var g = JSON.parse(localStorage.getItem(SAVE + (id || localStorage.getItem(SAVE)))); if(g) { g.follows = g.follows || []; g.habits = g.habits || []; g.traits = g.traits || []; } return g && g.v === 6 && L(g) && g.trait && Array.isArray(g.lines) ? (L(g).body && !g.body ? Object.assign(g, {body: {g: 0, known: false, cared: false}}) : g) : null; } catch(e) { console.error(e); return null; } }
 // Les chiffres d'une partie, d'un coup d'œil.
 function tally(g) {
   var count = function(f) { var c = {}; g.turns.forEach(function(x) { [].concat(f(x)).forEach(function(k) { if(k) c[k] = (c[k] || 0) + 1; }); }); return Object.keys(c).map(function(k) { return k + " " + c[k]; }).join(", ") || "aucun"; };
@@ -986,13 +1178,16 @@ function report(g, all) {
   if(g.turns.length) out.push(tally(g));
   var said = function(n) { (g.asides || []).forEach(function(a) { if(a.after === n) out.push("", "(sans tour) > " + a.text, "Le jeu répond : " + a.answer); }); };
   if(all && g.body) out.push("Gravité réelle, " + L(g).body.of + " : " + g.body.g + " sur " + (L(g).body.levels.length - 1) + ".");
+  if(g.follows.length) out.push("Suivis : " + g.follows.map(function(f) { return followText(f) + " | degré " + f.level + (f.told ? " | su" : ""); }).join(" ;; "));
+  if(g.traits.length) out.push("Traits ajoutés : " + g.traits.join(", ") + ".");
+  if(all && g.habits.length) out.push("Habitudes en germe : " + g.habits.map(function(h) { return h.name + " " + h.n + " fois, seuil " + h.need; }).join(" ; ") + ".");
   if((g.flags || []).length) out.push("Lignes signalées fausses : " + g.flags.join(" ; "));
   said(0);
   g.turns.forEach(function(x) {
     var p = x.plan;
     if(p.air === "nuisance" || p.air === "pleasant") p.shown = p.small.join(" / ");
     out.push("", "## " + x.n + ". " + when(x.at) + (x.redone ? " (refait)" : ""), "> " + x.text,
-      "Compris : " + p.stake + " | " + p.hard + " | " + p.min + " min, arrivée " + hour(p.to) + " | effort " + p.effort + (p.manner ? " | manière : " + p.manner : "") + (p.next ? " | ensuite : " + p.next : "") + (p.wait ? " | arrêt au seuil" : "") + (p.read ? "" : " | LECTURE RATÉE") + (p.roll ? " | dé " + p.roll + " contre " + p.goal : "") + " | " + p.result + " | air : " + (p.shown || p.air),
+      "Compris : " + p.stake + " | " + p.hard + " | " + p.min + " min, arrivée " + hour(p.to) + " | effort " + p.effort + (p.manner ? " | manière : " + p.manner : "") + (p.next ? " | ensuite : " + p.next : "") + (p.wait ? " | arrêt au seuil" : "") + (p.resist ? " | résiste" : "") + (p.yields ? " | CÈDE" : "") + (p.habit ? " | habitude : " + p.habit : "") + (p.read ? "" : " | LECTURE RATÉE") + (p.roll ? " | dé " + p.roll + " contre " + p.goal : "") + " | " + p.result + " | air : " + (p.shown || p.air),
       x.told);
     if(x.error) out.push("Relevé manqué : " + x.error);
     (x.answers || []).forEach(function(a) {
@@ -1007,7 +1202,7 @@ function report(g, all) {
 }
 
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
-var auto = null, AUTO = SAVE + "test";
+var auto = null, force = 0, AUTO = SAVE + "test";
 var ORDERS = [
   "Réagis naturellement à ce qui vient d'arriver, avec une parole et un geste.",
   "Lance une occupation longue, une heure ou plus, en une phrase, en disant comment tu t'y prends.",
@@ -1035,13 +1230,29 @@ function playerPrompt(g, order) {
     + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ".\nCE QUE TU RESSENS : " + g.lines.filter(function(l) { return Math.round(lineValue(l, g.t)); }).map(function(l) { return l.what; }).join(" ; ") + ".\nATTENTES : " + g.duties.filter(function(d) { return !d.body; }).map(dutyText).join(" ; ")
     + ".\n\nRÉCIT :\n" + storyTail(g, 3500) + "\n\nCONSIGNE POUR CE TOUR : " + order + "\n\nÉcris seulement ce que tu tapes : une à trois phrases courtes, sans raconter ce que font les autres sauf si la consigne le demande.";
 }
+// Le manque a un nom : il devient un suivi, décrit par l'IA d'après l'histoire.
+async function nameCrave(g, name) {
+  var made = (await proposeFollow(g, "une habitude prise peu à peu, dont le besoin se fait maintenant sentir : " + name)).follow;
+  if(!made) throw new Error("l'IA n'a pas décrit cette habitude");
+  made.level = Math.max(1, made.level); made.stance = "ignore"; made.hidden = false;
+  g.habits = g.habits.filter(function(h) { return h.name !== name; }); g.crave = null; dropLine(g, "crave");
+  return startFollow(g, made);
+}
 async function autoGuess() {
   var g = game;
+  if(getLine(g, "crave") && g.crave) { var x = await nameCrave(g, g.crave.name); aside("Ce qui me manque : " + g.habits.map(function(h) { return h.name; }).join(", "), x ? "suivi créé : " + followText(x) : "échec"); }
   if(!getLine(g, "trait") || g.trait.known || g.trait.locked || g.trait.hits.length < 2) return;
-  var list = guessChoices(g), said = await ask("Voici un récit dont tu es la conscience du héros. Quelque chose lui pèse" + (traitHint(g) ? " (" + traitHint(g) + ")" : "") + ".\n\n" + storyTail(g, 6000) + "\n\nQu'est-ce qui lui pèse ?\n" + list.map(function(id, i) { return (i + 1) + ". " + fill(L(g), TRAITS.find(function(x) { return x.id === id; }).cause); }).join("\n") + "\n\nRéponds par un seul numéro.");
+  var list = guessChoices(g), said = await ask("Voici un récit dont tu es la conscience du héros. Quelque chose lui pèse" + (traitHint(g) ? " (" + traitHint(g) + ")" : "") + ".\n\n" + storyTail(g, 6000) + "\n\nQu'est-ce qui lui pèse ?\n" + list.map(function(id, i) { return (i + 1) + ". " + fill(L(g), traitBy(g, id).cause); }).join("\n") + "\n\nRéponds par un seul numéro.");
   var m = said.match(/[1-4]/);
   if(m) aside("Ce qui me pèse : réponse " + m[0], guess(g, list[m[0] - 1]) ? "juste" : "faux");
 }
+var FORCED = " (seuil d'habitude forcé à 3 pour ce test)";
+// Trois situations du moteur : lutter, prendre une habitude, un regard sur soi. Les phrases ne servent qu'ici.
+var CASES = [
+  {phrase: "Je suis serveur, je fume depuis dix ans et j'ai décidé d'arrêter ce matin.", orders: ["Réagis naturellement à ce qui vient d'arriver, avec une parole et un geste.", "Fais passer trois heures avec ton travail, en une phrase.", "Tu as très envie de céder à ce contre quoi tu luttes : résiste, en disant comment.", "Dis à quelqu'un que tu luttes contre cela.", "Fais passer quatre heures avec une occupation, en une phrase.", "Cède, en cachette.", "Réagis à ce que tu ressens maintenant.", "Va dormir jusqu'au matin, rien d'autre.", "Résiste de nouveau, en une phrase."]},
+  {phrase: "Je suis étudiante en droit et je passe un concours dans une semaine.", need: 3, orders: ["Accepte la cigarette de quelqu'un et fume-la, en une phrase.", "Fais passer quatre heures à réviser, en une phrase.", "Fume une cigarette, en une phrase.", "Fais passer quatre heures avec une occupation, en une phrase.", "Fume une cigarette, en une phrase.", "Va dormir jusqu'au matin, rien d'autre.", "Fais passer deux heures avec une occupation, en une phrase.", "Réagis à ce que tu ressens maintenant.", "Décide que tu ne veux pas de cette habitude, et dis-le."]},
+  {phrase: "Je suis professeure de piano, je n'aime pas mon corps et j'évite qu'on me regarde.", orders: ["Réagis naturellement à ce qui vient d'arriver, avec une parole et un geste.", "Va quelque part où l'on te regarde.", "Cache ce que tu ressens à quelqu'un qui te pose une question.", "Décide de lutter contre ce que tu ressens, et dis comment.", "Va faire la prochaine chose qu'on attend de toi.", "Parle à quelqu'un de ce que tu ressens vraiment.", "Décide de t'accepter comme tu es, et fais un geste qui le montre."]},
+];
 // list : des vies, ou des phrases dont on tire une vie.
 async function autoRun(list, orders) {
   var mine = game, input = el("pInput"), typed = input.value, done = [], say = function(s) { el("pAutoNote").textContent = s; };
@@ -1049,32 +1260,34 @@ async function autoRun(list, orders) {
   var keep = function(end) { var text = done.concat(game === mine ? [] : [report(game, true)]).join("\n\n==========\n\n") + "\n\n" + end; try { localStorage.setItem(AUTO, text); } catch(e) { console.error(e); } autoText = text; };
   try {
     for(var life of list) {
+      var plan = orders, need = life.need;
+      if(life.phrase) { plan = life.orders; life = life.phrase; }
       if(typeof life === "string") {
         var phrase = life, from = Date.now(), at = done.length;
         try { life = await makeLife(phrase, "essai", function(x) { say("« " + short(phrase, 40) + " » : " + x); }); done.push("PHRASE : " + phrase + "\nFiche créée en " + Math.round((Date.now() - from) / 1000) + " s."); LIVES.push(life); }
         catch(e) { console.error(e); done.push("PHRASE : " + phrase + "\nÉCHEC : " + (e.message || e) + (e.source ? "\n" + e.source : "")); keep("(test en cours)"); if(auto.stop) break; continue; }
       }
       game = newGame(life.id); input.value = ""; render();
-      for(var i = 0, bad = 0; i < orders.length && !auto.stop && bad < 3; i++) {
-        say(life.name + ", tour " + (i + 1) + " sur " + orders.length + "…");
+      for(var i = 0, bad = 0; i < plan.length && !auto.stop && bad < 3; i++) {
+        say(life.name + ", tour " + (i + 1) + " sur " + plan.length + "…");
         var before = game.n + (game.asides || []).length;
         try {
           // La suite rendue par le jeu est envoyée telle quelle une fois sur deux, comme le ferait un joueur.
-          if(!(input.value.trim() && rnd() < 0.3)) input.value = (await ask(playerPrompt(game, orders[i]))).replace(/^\s*>\s*/, "").trim().slice(0, 500);
-          await play();
-          if(game.n + (game.asides || []).length === before) { bad++; aside(orders[i], "ÉCHEC : " + el("pNote").textContent); } else { bad = 0; await autoGuess(); }
-        } catch(e) { console.error(e); bad++; aside(orders[i], "ÉCHEC : " + (e.message || e)); }
+          if(!(input.value.trim() && rnd() < 0.3)) input.value = (await ask(playerPrompt(game, plan[i]))).replace(/^\s*>\s*/, "").trim().slice(0, 500);
+          force = need || 0; await play();
+          if(game.n + (game.asides || []).length === before) { bad++; aside(plan[i], "ÉCHEC : " + el("pNote").textContent); } else { bad = 0; await autoGuess(); }
+        } catch(e) { console.error(e); bad++; aside(plan[i], "ÉCHEC : " + (e.message || e)); }
         if(el("pNote").textContent.indexOf("pas compris") >= 0) input.value = "";
         keep("(test en cours)");
       }
-      done.push(report(game, true)); game = mine;
+      done.push(report(game, true) + (need ? "\n" + FORCED.trim() : "")); game = mine; force = 0;
       LIVES = LIVES.filter(function(x) { return x.id !== "essai"; });
       if(auto.stop) break;
     }
   } finally {
     keep(auto.stop ? "Test arrêté avant la fin." : "Test terminé.");
     say(auto.stop ? "Test arrêté. Le rapport est prêt." : "Test terminé. Le rapport est prêt.");
-    auto = null; game = mine; LIVES = LIVES.filter(function(x) { return x.id !== "essai"; }); input.value = typed; note(""); render();
+    auto = null; force = 0; game = mine; LIVES = LIVES.filter(function(x) { return x.id !== "essai"; }); input.value = typed; note(""); render();
   }
 }
 var autoText = "";
@@ -1091,44 +1304,53 @@ function renderStory(down) {
 }
 function lineHtml(l) {
   var v = Math.round(lineValue(l, game.t)), name = esc(l.what);
-  if(l.unnamed) name = "<button class='ask' data-guess='1'>" + name + "</button><small>depuis " + hour(l.t) + (traitHint(game) ? ", " + esc(traitHint(game)) : "") + (game.trait.locked ? ". Ce n'était pas ça." : "") + "</small>";
+  if(l.unnamed) name = "<button class='ask' data-guess='" + esc(l.key) + "'>" + name + "</button><small>depuis " + hour(l.t) + (l.key === "crave" ? (game.crave && game.crave.locked ? ". Ce n'était pas ça." : "") + "</small>" : (traitHint(game) ? ", " + esc(traitHint(game)) : "") + (game.trait.locked ? ". Ce n'était pas ça." : "") + "</small>");
   return "<div class='line'><div>" + name + "</div><b class='" + (v < 0 ? "down" : "up") + "'>" + (v > 0 ? "+" : "−") + Math.abs(v) + "</b>" + (l.unnamed || l.fixed ? "<span></span>" : "<button data-flag='" + esc(l.key) + "' title='Cette ligne se trompe' aria-label='Signaler que cette ligne se trompe'>✕</button>") + "</div>";
 }
 function render() {
-  var g = game, m = mood(g), lines = g.lines.filter(function(l) { return Math.round(lineValue(l, g.t)); }).sort(function(a, b) { return Math.abs(lineValue(b, g.t)) - Math.abs(lineValue(a, g.t)); });
+  var g = game, m = mood(g), lines = g.lines.filter(function(l) { return Math.round(lineValue(l, g.t)) && l.key.slice(0, 2) !== "f:"; }).sort(function(a, b) { return Math.abs(lineValue(b, g.t)) - Math.abs(lineValue(a, g.t)); });
   // La ligne sans nom ne doit jamais se perdre dans le repli.
   lines.sort(function(a, b) { return !!b.unnamed - !!a.unnamed; });
   el("pWhen").textContent = when(g.t); el("pPlace").textContent = g.place;
   el("pMood").textContent = "Moral : " + m + ", " + fill(L(g), moodWord(m)); el("pBar").style.width = m + "%";
   var html = lines.slice(0, 5).map(lineHtml).join("");
-  if(openGuess && getLine(g, "trait") && !g.trait.known) html = "<div class='guess'>" + (g.trait.locked ? "Tu t'es trompé de cause. Attends que cela revienne." : "Qu'est-ce qui te pèse ?" + guessChoices(g).map(function(id) { return "<button data-cause='" + id + "'>" + esc(fill(L(g), TRAITS.find(function(x) { return x.id === id; }).cause)) + "</button>"; }).join("")) + "</div>" + html;
+  if(openGuess === "crave" && g.crave) html = "<div class='guess'>" + (g.crave.locked ? "Ce n'était pas ça. Attends que cela revienne." : "Qu'est-ce qui te manque ?" + g.crave.choices.map(function(x) { return "<button data-crave='" + esc(x) + "'>" + esc(fill(L(g), x)) + "</button>"; }).join("")) + "</div>" + html;
+  if(openGuess === "trait" && getLine(g, "trait") && !g.trait.known) html = "<div class='guess'>" + (g.trait.locked ? "Tu t'es trompé de cause. Attends que cela revienne." : "Qu'est-ce qui te pèse ?" + guessChoices(g).map(function(id) { return "<button data-cause='" + id + "'>" + esc(fill(L(g), traitBy(g, id).cause)) + "</button>"; }).join("")) + "</div>" + html;
   if(lines.length > 5) html += "<details><summary>" + (lines.length - 5) + " de plus</summary>" + lines.slice(5).map(lineHtml).join("") + "</details>";
   el("pLines").innerHTML = html;
+  el("pFollows").innerHTML = g.follows.map(function(f) {
+    var l = getLine(g, "f:" + f.id), held = f.act && f.stance === "fight" ? days(g.t - f.last) : "", off = auto || busy ? " disabled" : "";
+    return "<div class='follow'><div class='line' style='border:0;padding:0'><div><strong>" + esc(f.name) + "</strong> : " + esc(f.levels[f.level]) + (held ? "<small>tu tiens depuis " + held + "</small>" : "") + "</div><b class='down'>" + (l ? "−" + Math.abs(l.w) : "") + "</b><span></span></div>"
+      + "<div class='row'><select data-stance='" + f.id + "' aria-label='Ma position : " + esc(f.name) + "'" + off + ">" + Object.keys(STANCES).map(function(k) { return "<option value='" + k + "'" + (k === f.stance ? " selected" : "") + ">" + STANCES[k] + "</option>"; }).join("") + "</select>"
+      + "<label><input type='checkbox' data-hide='" + f.id + "'" + (f.hidden ? " checked" : "") + off + "> je le cache</label><button data-edit='" + f.id + "'" + off + ">Modifier</button><button data-stop='" + f.id + "'" + off + ">Retirer</button></div></div>";
+  }).join("");
+  el("pFollowNew").disabled = el("pPropose").disabled = el("pFollowOk").disabled = auto || busy;
   var ul = function(list) { return "<ul>" + list.map(function(x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>"; };
   var life = L(g);
-  el("pLifeIn").innerHTML = "<h3>Qui je suis</h3><ul><li>" + esc(life.full + ", " + life.about) + "</li><li>Mon but : " + esc(life.aim) + "</li><li>Je suis " + esc(life.traits.concat(g.trait.known ? [traitName(g)] : []).join(", ")) + "</li><li>" + esc(life.odd) + "</li></ul>"
+  el("pLifeIn").innerHTML = "<h3>Qui je suis</h3><ul><li>" + esc(life.full + ", " + life.about) + "</li><li>Mon but : " + esc(life.aim) + "</li><li>Je suis " + esc(life.traits.concat(g.trait.known ? [traitName(g)] : []).join(", ")) + g.traits.map(function(x, i) { return ", " + esc(x) + " <button data-untrait='" + i + "' aria-label='Retirer le trait " + esc(x) + "'>✕</button>"; }).join("") + "</li><li>" + esc(life.odd) + "</li></ul>"
     + "<h3>Ce qu'on attend de moi</h3>" + ul(g.duties.filter(function(d) { return !d.body; }).sort(function(a, b) { return (a.at || a.due) - (b.at || b.due); }).map(dutyText)) + "<h3>Ce que j'ai</h3>" + ul(g.things)
     + "<h3>Les gens</h3>" + ul(life.people.map(function(x) { return x.name + " : " + x.about; })) + "<h3>Les règles ici</h3>" + ul(life.laws);
   renderStory(true);
   el("pGo").disabled = auto || busy && !reading; el("pRedo").disabled = auto || busy || !g.last; el("pNew").disabled = el("pHero").disabled = auto || busy;
-  el("pInput").readOnly = !!auto; el("pAuto").disabled = !auto && busy; el("pAutoLives").disabled = auto || busy; el("pAuto").textContent = auto ? "Arrêter le test" : "Lancer le test automatique"; el("pAutoCopy").hidden = !!auto || !autoText; if(el("pMake").hidden) el("pHero").value = g.life; el("pSheet").hidden = !life.source;
+  el("pInput").readOnly = !!auto; el("pAuto").disabled = !auto && busy; el("pAutoLives").disabled = el("pAutoFollows").disabled = auto || busy; el("pAuto").textContent = auto ? "Arrêter le test" : "Lancer le test automatique"; el("pAutoCopy").hidden = !!auto || !autoText; if(el("pMake").hidden) el("pHero").value = g.life; el("pSheet").hidden = !life.source;
   el("pReport").hidden = !el("pDebug").checked;
   if(el("pDebug").checked) el("pReport").textContent = "LIGNES\n" + JSON.stringify(g.lines, null, 1) + "\n\nTRAIT\n" + JSON.stringify(g.trait, null, 1) + "\n\n" + report(g, true);
 }
 
-window.Partie = {LIVES: LIVES, TRAITS: TRAITS, fill: fill, sheet: sheet, newGame: newGame, mood: mood, lineValue: lineValue, getLine: getLine, addLine: addLine, parseUnderstanding: parseUnderstanding, understandPrompt: understandPrompt, decide: decide, tellPrompt: tellPrompt, cleanStory: cleanStory, questionsFor: questionsFor, worn: worn, parseReading: parseReading, judge: judge, apply: apply, guess: guess, guessChoices: guessChoices, traitHint: traitHint, playerPrompt: playerPrompt, readLife: readLife, lifePrompts: lifePrompts, PARTS: PARTS, SEEDS: SEEDS, wholeStory: wholeStory, when: when, parseThings: parseThings, thingsPrompt: thingsPrompt, ORDERS: ORDERS, tally: tally, report: report, game: function() { return game; }};
+window.Partie = {LIVES: LIVES, TRAITS: TRAITS, fill: fill, sheet: sheet, newGame: newGame, mood: mood, lineValue: lineValue, getLine: getLine, addLine: addLine, parseUnderstanding: parseUnderstanding, understandPrompt: understandPrompt, decide: decide, tellPrompt: tellPrompt, cleanStory: cleanStory, questionsFor: questionsFor, worn: worn, parseReading: parseReading, judge: judge, apply: apply, guess: guess, guessChoices: guessChoices, traitHint: traitHint, readFollow: readFollow, followText: followText, startFollow: startFollow, setStance: setStance, followQuestions: followQuestions, followPrompt: followPrompt, parseProposal: parseProposal, guessCrave: guessCrave, openingPrompt: openingPrompt, CASES: CASES, playerPrompt: playerPrompt, readLife: readLife, lifePrompts: lifePrompts, PARTS: PARTS, SEEDS: SEEDS, wholeStory: wholeStory, when: when, parseThings: parseThings, thingsPrompt: thingsPrompt, ORDERS: ORDERS, tally: tally, report: report, game: function() { return game; }};
 if(!document.getElementById("pGo")) return; // tests sans page
 
 el("pGo").addEventListener("click", play);
 el("pAuto").addEventListener("click", function() { if(auto) { auto.stop = true; el("pAutoNote").textContent = "Arrêt après ce tour…"; } else autoRun(LIVES.filter(function(x) { return !x.source; }), ORDERS); });
 el("pAutoLives").addEventListener("click", function() { if(!auto && !busy) autoRun(SEEDS, [ORDERS[0], ORDERS[2], ORDERS[1], ORDERS[5], ORDERS[10]]); });
+el("pAutoFollows").addEventListener("click", function() { if(!auto && !busy) autoRun(CASES); });
 el("pInput").addEventListener("keydown", function(e) { if(e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if(!auto) play(); } });
 el("pRedo").addEventListener("click", redo);
 el("pDebug").addEventListener("change", render);
 el("pNew").addEventListener("click", function() { if(!confirm("Recommencer ? La partie en cours sera perdue.")) return; game = newGame(game.life); save(); note(""); render(); });
 function heroes() { el("pHero").innerHTML = LIVES.map(function(x) { return "<option value='" + esc(x.id) + "'>" + esc(x.full) + "</option>"; }).join("") + "<option value='+'>+ Nouvelle vie…</option>"; }
 function choose(id) {
-  game = load(id) || newGame(id); save(); openGuess = false; el("pInput").value = ""; note("");
+  game = load(id) || newGame(id); save(); openGuess = false; followBox(false); el("pInput").value = ""; note("");
   el("pSource").value = L(game).source || ""; el("pOpening").value = L(game).source ? L(game).opening : ""; el("pSheetNote").textContent = "";
   heroes(); render();
 }
@@ -1161,12 +1383,61 @@ function forget(id) { try { localStorage.removeItem(SAVE + id); } catch(e) { con
 el("pLines").addEventListener("click", function(e) {
   var d = e.target.dataset || {};
   if(busy || auto) return;
-  if(d.guess) openGuess = !openGuess;
+  if(d.guess) openGuess = openGuess === d.guess ? false : d.guess;
+  else if(d.crave) {
+    if(!guessCrave(game, d.crave)) { openGuess = false; save(); note("Non. Ce n'est pas ça qui te manque."); render(); return; }
+    return run(async function() { note("Tu commences à comprendre…"); var f = await nameCrave(game, d.crave); game.last = null; save(); note("Oui. C'est devenu un besoin : " + f.name + ". À toi de choisir ta position."); }, function() {});
+  }
   else if(d.cause) { var ok = guess(game, d.cause); note(ok ? "Oui. C'est ça. Tu te connais un peu mieux." : "Non. Ce n'est pas ça : le poids reste."); openGuess = false; save(); }
   else if(d.flag) { var l = getLine(game, d.flag); game.flags = (game.flags || []).concat(l.what); dropSelf(d.flag); save(); note("Ligne retirée : « " + l.what + " »."); }
   else return;
   render();
 });
+// Ce que le joueur change ici ne doit pas être défait par « Refaire le texte ».
+function touched() { game.last = null; save(); render(); }
+var editing = "";
+function followBox(on, f) {
+  el("pFollowBox").hidden = !on; el("pFollowNote").textContent = ""; editing = f ? f.id : "";
+  el("pWant").hidden = el("pPropose").hidden = !!f; el("pFollowLine").hidden = el("pFollowOk").hidden = !f; el("pFollowOk").textContent = f ? "Changer" : "Suivre";
+  el("pWant").value = ""; el("pFollowLine").value = f ? onLines(followText(f)) : "";
+  if(on) el(f ? "pFollowLine" : "pWant").focus();
+}
+function onLines(s) { return s.split(" | ").join("\n"); }
+function followOf(id) { return game.follows.find(function(f) { return f.id === id; }); }
+el("pFollows").addEventListener("change", function(e) {
+  var d = e.target.dataset || {}, f = followOf(d.stance || d.hide);
+  if(busy || auto || !f) return;
+  setStance(game, f, d.stance ? e.target.value : f.stance, d.hide ? e.target.checked : f.hidden); touched();
+});
+el("pFollows").addEventListener("click", function(e) {
+  var d = e.target.dataset || {}, f = followOf(d.edit || d.stop);
+  if(busy || auto || !f) return;
+  if(d.edit) return followBox(true, f);
+  if(!confirm("Ne plus suivre « " + f.name + " » ?")) return;
+  stopFollow(game, f); followBox(false); touched();
+});
+el("pFollowNew").addEventListener("click", function() { if(busy || auto) return; if(game.follows.length >= MAXF) { note("Trois suivis au plus à la fois. Retire-en un d'abord."); return; } followBox(true); });
+el("pFollowNo").addEventListener("click", function() { followBox(false); });
+el("pPropose").addEventListener("click", async function() {
+  var want = el("pWant").value.trim(), say = function(x) { el("pFollowNote").textContent = x; };
+  if(!want || busy || auto) return;
+  busy = true; render(); say("Je cherche comment le suivre…");
+  try {
+    var x = await proposeFollow(game, want);
+    if(x.follow) { el("pFollowLine").value = onLines(followText(x.follow) + " | départ : " + x.follow.level); el("pFollowLine").hidden = el("pFollowOk").hidden = false; say("Corrige ce que tu veux, puis « Suivre »."); }
+    else if(x.trait) { if(game.traits.indexOf(x.trait) < 0) game.traits = game.traits.concat(x.trait).slice(-4); game.last = null; save(); say("Trait ajouté : " + x.trait + ". Il colore le récit, sans rien à mesurer."); }
+    else say(x.question);
+  } catch(e) { console.error(e); say("Rien n'a été ajouté : " + (e.message || e) + "."); }
+  busy = false; render();
+});
+el("pFollowOk").addEventListener("click", function() {
+  var f = readFollow(el("pFollowLine").value), old = followOf(editing);
+  if(busy || auto) return;
+  if(!f) { el("pFollowNote").textContent = "Il manque le nom, au début de la ligne."; return; }
+  if(old) changeFollow(game, old, f); else startFollow(game, f);
+  followBox(false); touched();
+});
+el("pLifeIn").addEventListener("click", function(e) { var i = (e.target.dataset || {}).untrait; if(i === undefined || busy || auto) return; game.traits.splice(Number(i), 1); touched(); });
 function dropSelf(key) { game.lines = game.lines.filter(function(l) { return l.key !== key; }); }
 async function copy(b, text) {
   var done = false, label = b.textContent;

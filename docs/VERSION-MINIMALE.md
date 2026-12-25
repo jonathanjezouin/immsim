@@ -168,3 +168,22 @@ Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), u
 | L'attente entre deux tours gêne-t-elle ? | non |
 
 Si la première réponse est non, on revient au noyau avant d'ajouter quoi que ce soit.
+
+## Les suivis (construits, à essayer sur Perchance)
+
+Un **trait** dit qui est le héros, un **suivi** dit où il en est, une **position** dit comment il le vit. Les règles ne connaissent aucun exemple :
+un suivi est une ligne de données, écrite par le joueur ou proposée par l'IA, toujours corrigeable.
+
+`nom | degrés : quatre | acte : … ou rien | monte : … | baisse : … | rythme : heures ou jamais | position : ignore, assume ou lutte, et cache`
+
+- **Trois au plus.** Ajoutés dans la fiche (`SUIVI :`) ou en cours de partie. Si l'IA juge que ce n'est qu'une façon d'être, cela devient un trait ; si c'est trop vague, elle pose une question.
+- **Le degré** monte avec les heures (rythme) ou avec ce qui l'aggrave, baisse avec ce qui l'apaise ; l'acte le ramène à zéro. Il pèse sur le moral.
+- **Résister** au degré 2 demande un dé « limite », au degré 3 « dur ». Raté : le héros cède. En lutte, au degré 3, deux heures ou plus sans y penser font céder une fois sur trois.
+- **Lutter** : plus dur trois jours, puis de moins en moins. Fierté chaque jour tenu ; honte à la rechute, selon la durée tenue et si quelqu'un le sait ;
+  la moitié du chemin reste. Au bout de quatorze jours, le suivi disparaît.
+- **La honte vient de la position, pas du fait** : sans acte où céder, ce qui aggrave ne fait honte qu'à qui lutte ou se cache. S'accepter soulage.
+- **Une habitude naît en silence** : après 3 à 6 fois (jamais pour quatre personnes sur dix), huit heures sans elle font apparaître « Quelque chose te manque ». Trouver quoi en fait un suivi.
+- **Apparence et corps** : jamais de chiffre, de poids à perdre ni de conseil.
+- **Trait caché écrit par le joueur** : ligne facultative de la fiche, `CACHÉ : nom | cause | ce qui le touche | ce qui l'apaise`.
+
+Après chaque scène, une lecture de plus par l'IA quand il y a un suivi. Test : « Tester les suivis », trois vies, 7 à 9 tours chacune.
