@@ -860,3 +860,52 @@ test("a save keeps money and job, and a damaged purse is refused", () => {
 });
 test("understanding stays short: people far from the scene are only named", () => { const g = souled(); P.meet(g, "Zoé", "voisine"); g.story = [{ text: "Rien." }]; const s = P.understandPrompt(g, "Je parle à Priya."); assert.match(s, /menton/); assert.ok(!/voyante/.test(s)); assert.match(s, /- Inès : /); });
 test("pounds or books: the money leaves the things, the books stay", () => { const g = start(); g.things = ["60 livres", "3 livres de cuisine", "une clé"]; P.setPurse(g, P.readPurse("ARGENT : £ | sur lui : 60 | de côté : 100, à la banque")); assert.deepEqual([...g.things], ["3 livres de cuisine", "une clé"]); });
+
+// ── 3.7.0 : several hidden traits, drawn from the player's list
+test("the player's list is read in the box and in the sentence", () => {
+  assert.deepEqual([...P.traitList("La jalousie, peur du noir et du vide\n- Goût du risque ou jalousie.")], ["jalousie", "peur du noir et du vide", "goût du risque"]);
+  const a = P.askedTraits("Je suis marin, et je veux deux traits cachés parmi : jalousie, rancune et peur du vide. Mon bateau part demain."); assert.equal(a.n, 2); assert.deepEqual([...a.names], ["jalousie", "rancune", "peur du vide"]); assert.equal(a.rest, "Je suis marin Mon bateau part demain.");
+  assert.equal(P.askedTraits("Je vis parmi les loups, avec deux amis."), null);
+});
+const LISTED = "\nTIRAGE : 2\nCACHÉ : jalousie\nCACHÉ : rancune | Je n'oublie pas ce qu'on m'a fait | quelqu'un manque de respect au héros | quelqu'un s'excuse auprès du héros | sa bouche se pince / ses yeux restent fixes\nCACHÉ : peur du vide | Le vide m'appelle | le héros est en hauteur | le héros est en bas, au sol";
+const listed = () => { const { life, missing } = P.readLife("z1", SHEET + LISTED, "x"); assert.equal(missing.length, 0); P.LIVES.push(life); return P.newGame("z1"); };
+const unlist = () => P.LIVES.splice(P.LIVES.findIndex(x => x.id === "z1"), 1);
+test("two hidden traits drawn from the list: secret, felt apart, guessed within the list", () => {
+  const seen = new Set(); for (let i = 0; i < 40; i++) { const g = listed(), ids = P.traitsOf(g).map(t => t.id); assert.equal(new Set(ids).size, 2); ids.forEach(x => seen.add(x)); unlist(); } assert.deepEqual([...seen].sort(), ["jaloux", "own1", "own2"]);
+  const g = listed(); Object.assign(g.trait, { id: "own1" }); Object.assign(g.more[0], { id: "own2" }); const key = g.more[0].key, p = quiet(P.decide(g, plan(g)));
+  for (const x of [P.sheet(g, true), P.understandPrompt(g, "x"), P.tellPrompt(g, "x", p)]) assert.doesNotMatch(x, /rancune|peur du vide/);
+  assert.match(P.questionsFor(g, p).map(q => q.q).join(), /manque de respect/); assert.match(P.secretQuestions(g).map(q => q.q).join(), /en hauteur/); assert.doesNotMatch(P.secretQuestions(g).map(q => q.q).join(), /[@~]|le héros/);
+  P.apply(g, "x", p, yes(["hit", "Marthe"], ["hit:" + key, "Marthe"])); assert.equal(P.getLine(g, "trait").w, -7); assert.equal(P.getLine(g, key).w, -3); assert.ok(P.getLine(g, key).unnamed);
+  const list = P.guessChoices(g, g.more[0]); assert.deepEqual([...list].sort(), ["jaloux", "own1", "own2"]);
+  assert.equal(P.guess(g, "own1", g.more[0]), false, "true elsewhere, but not what weighs here"); assert.ok(g.more[0].locked); assert.ok(P.guess(g, "own1", g.trait)); assert.match(P.sheet(g), /rancune/); assert.doesNotMatch(P.sheet(g), /peur du vide/);
+  assert.match(P.report(g, false), /pas encore trouvé/); assert.doesNotMatch(P.report(g, false), /peur du vide/); unlist();
+});
+const withAi = async (reply, work) => { const was = box.ai; box.ai = o => Promise.resolve({ generatedText: reply(o.instruction) }); try { return await work(); } finally { box.ai = was; } };
+test("a trait added while playing is drawn from the list, saved in the file, and can be removed", async () => {
+  const g = start(); let asked = 0;
+  await withAi(() => { asked++; return "1 | Je veux toujours plus | quelqu'un montre au héros une chose neuve | le héros gagne une chose | ses doigts tapotent / son regard revient"; }, async () => { assert.equal(await P.addSecrets(g, 1, ["loyauté", "avidité"]), 1); });
+  assert.equal(asked, 1); const t = g.more[0]; assert.equal(P.traitsOf(g).length, 2); assert.equal(t.added, "loyauté, avidité", "the list never tells what was already there"); assert.ok(t.pool.includes("loyal")); assert.equal(g.own[0].name, "avidité"); assert.equal(t.id, g.own[0].id, "what the hero already has is not drawn");
+  const back = P.fromFile(P.toFile(g)).game; assert.equal(back.more[0].id, t.id);
+  const bad = JSON.parse(P.toFile(g)); bad.partie.more[0].key = "x'>"; assert.throws(() => P.fromFile(JSON.stringify(bad)), /abîmée/);
+  await assert.rejects(P.addSecrets(g, 1, ["loyauté"]), /déjà/);
+  P.dropSecret(g, t.key); assert.equal(P.traitsOf(g).length, 1);
+});
+test("the AI fails to describe a trait: the player's words are kept", async () => { await withAi(() => "je ne sais pas", async () => { const x = await P.describeTraits(["jalousie", "vertige"], "HÉROS : x"); assert.equal(x[0], "CACHÉ : jalousie"); assert.match(x[1], /^CACHÉ : vertige \|.+\|.+\|/); }); });
+test("an older save still has its one hidden trait", () => { const g = start("fier"); delete g.more; delete g.own; delete g.trait.key; const back = P.fromFile(P.toFile(g)).game; assert.equal(P.traitsOf(back).length, 1); assert.ok(P.secretQuestions(back).length === 0); });
+
+// ── The report on Lucas
+test("a place's name goes before a wrong number", () => {
+  const g = placed(); g.map.here = g.map.places[2].name; const m = g.map.places, home = m.findIndex(x => x.home) + 1, far = m.findIndex(x => !x.home && x.name !== g.map.here), name = m[far].name;
+  assert.equal(P.readDest(g, home + " | " + name, "", "Je file vers " + name + ".").name, name);
+  assert.equal(P.readDest(g, String(home), "", "Je file vers " + name + ".").name, name);
+  const x = P.readDest(g, (far + 1) + " | le notaire", "", "Je cours chez le notaire."); assert.ok(x.fresh); assert.equal(x.name, "notaire");
+  assert.equal(P.readDest(g, home + " | chez lui", "", "Je rentre dormir.").name, m[home - 1].name);
+});
+test("what hurts and what touches is read without labels", () => { const x = P.readSouls("CARACTÈRE : Paul | connaissance | exigence, loyauté | cache : timidité | ignorer ses consignes | reconnaître son talent").Paul; assert.deepEqual([x.shame, x.hurt, x.ease, x.traits.length], ["timidité", "ignorer ses consignes", "reconnaître son talent", 2]); });
+test("a cruel word hurts even when the story laughs it off", () => { const g = start(), p = quiet(P.decide(g, plan(g, { harsh: "Moore" }))); assert.equal(p.show, null); assert.match(P.tellPrompt(g, "x", p), /visent Moore et lui font mal/); P.apply(g, "x", p, []); assert.equal(g.ties.Moore.w, -1); });
+test("where a thing is put is not its state", () => { assert.ok(P.justPut("plan de travail", "Je plaque mon plateau contre le plan de travail.")); assert.ok(!P.justPut("fêlé", "Le verre est fêlé.")); assert.ok(!P.justPut("fissuré", "Il tombe dans la cour, fissuré.")); });
+test("only the player pays the bills", () => { assert.ok(!P.pays({ price: 0, said: "Je file vers l'agence, curieux.", stake: "se rendre à l'agence" })); assert.ok(P.pays({ price: 0, said: "Je règle mon loyer.", stake: "" })); });
+test("already there when the hour comes: the shift starts without cutting what one does", () => {
+  const g = placed(15, 9, 46), here = g.map.here; g.duties = [{ id: "r1", round: true, work: true, what: "travail", at: at(15, 10), due: at(15, 10, 20), lead: 20, long: 480, where: here, q: "?", miss: ["x", -7] }];
+  const p = quiet(P.decide(g, plan(g, { min: 30 }))); assert.equal(p.cut, ""); assert.equal(p.to, at(15, 10, 16)); assert.match(P.tellPrompt(g, "x", p), /sans quitter les lieux/); P.apply(g, "x", p, []); assert.ok(g.duties[0].spent >= 16);
+});

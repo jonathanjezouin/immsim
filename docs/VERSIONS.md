@@ -8,6 +8,19 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.7.0 — 25 décembre 2026 : plusieurs traits cachés, tirés d'une liste
+
+- **À la création** : combien de traits cachés (un à trois), et parmi lesquels. Les mots du joueur, des traits du jeu, ou les deux ; une liste vide laisse le jeu choisir. La demande peut aussi être dans la phrase : « deux traits cachés parmi jalousie, rancune et peur du vide ».
+- **En jeu** : « + Trait caché » en ajoute parmi une liste, quatre au plus. « Ma vie » dit combien il en reste à découvrir, sans dire lesquels, et permet de retirer ceux qu'on a ajoutés.
+- Chaque trait pèse ou fait du bien à sa façon, et se devine à part ; les réponses proposées viennent de la liste.
+- « Recommencer » retire au sort dans la même liste.
+- Corrections (test de Lucas) :
+  - l'endroit que nomme le joueur passe avant le numéro choisi par l'IA ;
+  - une facture n'est payée que si le joueur le veut ; une avance est retenue sur la prochaine paie ;
+  - une parole blessante blesse toujours, et ce qui blesse ou touche chacun est lu même sans étiquette ;
+  - un vêtement n'existe plus en double, une chose posée sur un comptoir n'en prend plus le nom, un outil pris au travail n'est pas à soi ;
+  - déjà sur place, le service commence sans couper l'action ; la nuit s'arrête au réveil ; les commerces ferment la nuit.
+
 ## 3.6.0 — 25 décembre 2026 : l'argent et le métier
 
 - **L'argent** : ce qu'on a sur soi et de côté, ce qui rentre, ce qui sort, ce qu'on doit et à qui, dans la monnaie du monde. Le récit dit ce qui est payé, l'app tient les comptes. On ne paie pas avec ce qu'on n'a pas.
