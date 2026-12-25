@@ -248,3 +248,7 @@ moral entre 26 et 57. Une vraie chaîne : le frère rapporte un objet trouvé, l
 - **Répliques** du joueur redites plus loin dans le récit : retirées.
 - **Liens** : l'avis qui change n'est pas deux fois de suite celui de la même personne.
 - **Relevé** : les suivis sont lus en même temps que le reste, sinon l'un après l'autre.
+
+**Quatrième test de quatre jours (26 tours, 16 s par tour) : quatre vraies journées**, deux pas vers le but, moral entre 24 et 61. Une cousine rabrouée au réveil devient le lendemain une attente
+(« justifier mon arrogance »), et les excuses, ratées au dé, ne l'adoucissent pas. Le trait « besoin d'être utile » n'a jamais été touché : l'héroïne aidait tout le monde. Ce qui nourrit le trait se remarque donc aussi.
+La suite des corrections est dans `docs/VERSIONS.md`.

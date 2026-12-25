@@ -502,3 +502,24 @@ test("a line of the player is not said again further down; English adverbs go", 
   assert.equal(P.dropEcho("Je referme mon grimoire et je me redresse, le cœur battant.\n\n— Qu'est-ce que tu fais là, Fauste ?\n\nL'homme ne répond pas.", "— Qu'est-ce que tu fais là, Fauste ? Je range."), "Je referme mon grimoire et je me redresse, le cœur battant.\n\nL'homme ne répond pas.");
   assert.equal(P.cleanStory("Théo trottine, synchronously avec Lilly."), "Théo trottine, avec Lilly.");
 });
+
+test("the version is shown, kept in the save and explained at the top of the journal", () => {
+  assert.match(P.VERSION, /^\d+\.\d+\.\d+$/); assert.equal(read("docs/VERSIONS.md").match(/^## (\S+)/m)[1], P.VERSION);
+  const g = start(); assert.equal(g.app, P.VERSION); assert.ok(P.report(g).startsWith("VERSION : " + P.VERSION + ".")); delete g.app; assert.match(P.report(g), /^VERSION : [\d.]+, partie commencée en version sans numéro/);
+});
+// From the fourth four-day test.
+test("what feeds the hidden trait shows too, without its name", () => {
+  const g = start("utile"), help = () => step(g, {}, yes("ease")); g.lines = []; help(); const l = P.getLine(g, "trait"); assert.ok(l.unnamed && l.w === 3); assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /me fait du bien/);
+  help(); assert.equal(g.trait.goods, 1, "once a day"); assert.ok(P.getLine(g, "trait")); assert.ok(P.guess(g, "utile")); assert.equal(P.getLine(g, "trait").w, 3); assert.equal(P.getLine(g, "trait").what, "Je me sens de trop quand je ne sers à rien.");
+  const h = start("utile"); h.lines = []; step(h, {}, yes("ease")); step(h, {}, yes("hit")); assert.equal(P.getLine(h, "trait").w, -7); step(h, {}, yes("ease")); assert.ok(P.getLine(h, "eased") && !P.getLine(h, "trait"));
+});
+test("a night counts even when the story does not reach the morning; a neglected wound calls for care", () => {
+  const g = start("loyal", 2); g.duties = g.duties.filter(d => d.body); g.events = P.LIVES[0].events.map(e => e.id); g.t = at(14, 23); step(g, { min: 480, sleep: true }, []); assert.ok(P.getLine(g, "night")); assert.ok(!P.getLine(g, "sleep"));
+  g.body.g = 2; g.body.known = false; assert.match(P.renewPrompt(g), /montrer sa cheville à quelqu'un qui sait soigner/); g.body.known = true; assert.doesNotMatch(P.renewPrompt(g), /qui sait soigner/);
+  assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /On connaît déjà sa douleur, pour sa cheville/);
+});
+test("another's secret is for the narrator only", () => {
+  const { life } = P.readLife("y", "PRÉNOM : Z\nHEURE : 6:15\nPERSONNE : Alize | 19, cousine, envieuse ; elle a secrètement brûlé une de ses lettres | ce que le héros ignore d'elle\nPERSONNE : Pierre | 42, père, bourru ; lui prête ses vieux livres | rien", "x");
+  assert.deepEqual(life.people.map(p => [p.about, p.truth || ""].join("/")), ["19, cousine, envieuse/elle a secrètement brûlé une de ses lettres", "42, père, bourru ; lui prête ses vieux livres/"]);
+  const q = [{ key: "kind", q: "?", other: true }], see = s => P.judge(start(), q, P.parseReading("1 | oui | Pierre | " + s), s)[0].ok; assert.deepEqual([see("Pierre retire sa main de mon épaule"), see("Rose s'accroche à mon bras en souriant"), see("Rose retire mes bottes une à une")], ["", "oui", "oui"]);
+});
