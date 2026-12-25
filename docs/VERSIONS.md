@@ -8,6 +8,14 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.3.2 — 25 décembre 2026 : corrections du test de la garde-robe (Julian)
+
+- « Confortable » était lu comme « table » : les habits confortables partaient sur la table de nuit et perdaient leur confort. Poids, durées et présence écrits sans leur étiquette sont maintenant lus.
+- Le même costume ne compte plus deux fois. Au départ, le héros est toujours habillé, et le début du récit montre ce qu'il porte vraiment.
+- L'allure est jugée par la personne qui est là, plus par une absente. Sans être habillé, on ne fait pas bonne impression, et être vu ainsi gêne.
+- Se rendre à un rendez-vous et arriver après l'heure : le récit fait sentir le retard.
+- Dormir ne change plus la position face à un suivi. Les secrets des proches et les bouts de modèle (« sans suite ») ne s'affichent plus.
+
 ## 3.3.1 — 25 décembre 2026 : le corps n'attend pas la permission
 
 - Un suivi peut avoir un acte que le corps fait **malgré soi** (pleurer, rougir, trembler). Il arrive alors sans décision, au dé, d'autant plus souvent que le degré est haut. Il soulage, et ne pèse que si le héros lutte ou se cache. Fumer ou mentir reste une décision, ou une volonté vaincue.

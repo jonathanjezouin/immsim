@@ -604,7 +604,7 @@ test("clothes hinder, hands get full, the right outfit opens doors", () => {
   const g = dressed(), dec = more => P.decide(g, plan(g, more)); let p = dec({ gesture: "courir" }); assert.deepEqual([p.hinder, p.hard], ["rangers coquées", "limite"]); assert.match(P.tellPrompt(g, "x", quiet(p)), /gêne Éric pour courir/);
   let slips = 0; for (let i = 0; i < 60; i++) if (dec({ gesture: "se pencher" }).slip) slips++; assert.ok(slips > 15); P.moveThing(g, "sac à dos", "hand"); assert.equal(dec({ hands: 2 }).full, "sac à dos"); assert.equal(dec({ hands: 1 }).full, "");
   const base = dec({ hard: "limite", stake: "agir" }).goal; assert.equal(dec({ hard: "limite", stake: "agir", fit: 1 }).goal, base - 2); assert.equal(P.charm(g, "Priya"), -1); assert.equal(P.charm(g, "Moore"), 1); assert.equal(dec({ hard: "limite", stake: "convaincre Priya" }).goal, base + 2);
-  g.please = ["Moore"]; p = quiet(dec({})); assert.match(P.tellPrompt(g, "x", p), /lui fait bonne impression/); P.apply(g, "x", p, [], [], null, "— Bien, dit Moore."); assert.equal(P.getLine(g, "please:Moore").w, 7); assert.match(g.clues.Moore[0], /sensible à une allure rebelle/); assert.doesNotMatch(P.understandPrompt(g, "x"), /GOÛT|sensible à/);
+  g.please = ["Moore"]; p = quiet(dec({})); assert.doesNotMatch(P.tellPrompt(g, "Je parle à Hale.", p), /Moore est là, l'allure/); assert.match(P.tellPrompt(g, "Je rejoins Moore.", p), /lui fait bonne impression/); P.apply(g, "x", p, [], [], null, "— Bien, dit Moore."); assert.equal(P.getLine(g, "please:Moore").w, 7); assert.match(g.clues.Moore[0], /sensible à une allure rebelle/); assert.doesNotMatch(P.understandPrompt(g, "x"), /GOÛT|sensible à/);
 });
 test("what stays at home cannot be used, and too much weighs", () => {
   const g = dressed(), away = () => { const p = quiet(P.decide(g, plan(g, { home: false, place: "quai" }))); P.apply(g, "x", p, [], [], null, "Seul."); }; away(); assert.match(P.kitPrompt(g), /RESTÉ AILLEURS[^\n]*ampli de basse/); g.atHome = true; P.moveThing(g, "ampli de basse", "hand"); away(); assert.equal(P.getLine(g, "load").w, -3);
@@ -634,4 +634,42 @@ test("the body acts on its own, by the dice; a deliberate act never does", () =>
   const g = start(), x = P.startFollow(g, { ...f, level: 3 }); let p; do p = P.decide(g, plan(g)); while (!p.burst); assert.match(P.tellPrompt(g, "x", quiet(p)), /tout seul, sans prévenir.*pleurer en silence/); assert.doesNotMatch(P.tellPrompt(g, "x", p), /Ceci n'arrive pas[^\n]*pleurer|choisit de céder/);
   P.apply(g, "x", p, []); assert.equal(P.getLine(g, "shame:" + x.id).w, -3); assert.equal(x.level, 0); x.level = 3; for (let i = 0; i < 50; i++) assert.ok(!P.decide(g, plan(g)).burst, "not twice in a row");
   let b = 0; for (let i = 0; i < 200; i++) { const h = start(); P.addLine(h, { key: "z", what: "z", w: -40, life: "hold" }); const q = P.decide(h, plan(h)); if (q.body) { b++; assert.match(P.tellPrompt(h, "x", quiet(q)), /réagit de lui-même/); } } assert.ok(b > 30 && b < 100, String(b));
+});
+
+// 3.3.2: the sheet the real AI wrote for Julian: bare numbers, a garment told twice, « confortable » beside a « table de nuit ».
+const JULIAN = `MEUBLES : commode en pin, table de nuitbranlée, étagère à vinyles | chez lui
+SILHOUETTE : 1m82, mince | ordinaire | cernes marqués | effacée
+MARQUE : petit cartilage manquant à l'oreille gauche | oreille | neutre
+SOIN : cheveux longs et bouclés | discipliné | emmêlé | 12 | 10
+SOIN : rasage de joue | net | broussailles | 24 | 15 | rien
+VÊTEMENT : caleçon en coton blanc | couvre : bassin | dessous | confortable, doux | sobre | porté | 0.1 | rien | rien
+VÊTEMENT : t-shirt gris délavé | couvre : torse, bras | dessus | très confortable, léger | négligé | porté | 0.2 | rien | rien
+VÊTEMENT : jean bleu foncé | couvre : bassin, jambes | dessus | neutre, rigide | décontracté | porté | 0.7 | rien | glisse, poche droite découvre 42,50 euros
+VÊTEMENT : baskets en cuir usées | couvre : pieds | dessus | confortable, souple | négligé | porté | 0.9 | rien | rien
+VÊTEMENT : montre à quartz noire | couvre : poignet | accessoire | neutre, légère | sobre | porté | 0.1 | rien | rien
+VÊTEMENT : veste en jean | couvre : torse, bras | manteau | confortable, lourde | rebelle | porté | 1.2 | lever les bras | rien
+VÊTEMENT : sweat multiplyé | couvre : torse, bras | dessus | très confortable, chaud | décontracté | étagère à vinyles | 0.5 | rien | rien
+VÊTEMENT : costume noir vintage | couvre : torse, bras, bassin, jambes | dessus | pénible, serre les épaules | chic | commode en pin | 1.5 | lever les bras | rien
+VÊTEMENT : chaussures de ville en cuir | couvre : pieds | dessus | pénible, comprime les orteils | chic | commode en pin | 1.1 | rien | rien
+RANGÉ : sac à dos en toile noire | 0.8 | sert à porter des choses | en main
+RANGÉ : 42,50 euros | en poche | 0.01 | petit
+RANGÉ : costume noir vintage | commode en pin | 1.5 | moyen
+RANGÉ : table de mixage analogique | table de nuitbranlée | 4.0 | encombrant
+RANGÉ : casque audio professionnel | table de nuitbranlée | 0.6 | moyen
+RANGÉ : vieux vinyle de jazz | étagère à vinyles | 0.3 | moyen`;
+test("the wardrobe as the real AI writes it: comfort is no table, bare numbers count, nothing is owned twice", () => {
+  const g = P.newGame("eric"); g.things = ["42,50 euros (dans la poche droite de son jean)", "costume noir vintage (trop étroit)", "vieux vinyle de jazz (cornée)"]; P.setKit(g, P.readKit(JULIAN)); const it = l => g.kit.find(x => x.label.startsWith(l));
+  assert.deepEqual([it("caleçon").at, it("t-shirt").at, it("baskets").at, it("veste").at, it("sweat").spot], ["worn", "worn", "worn", "worn", "étagère à vinyles"]); assert.deepEqual([it("t-shirt").feel, it("caleçon").feel, it("t-shirt").kg, it("sac").kg], [2, 1, 0.2, 0.8]);
+  assert.equal(g.kit.filter(x => /costume/.test(x.label)).length, 1); assert.equal(g.look.body.presence, "effacée"); assert.deepEqual([g.look.cares[1].hours, g.look.cares[1].min], [24, 15]);
+  const again = P.kitText(g); P.setKit(g, P.readKit(again)); assert.equal(P.kitText(g), again);
+});
+test("nobody is impressed by someone undressed, and an absent person judges nothing", () => {
+  const life = P.LIVES.find(l => l.id === "eric"), g = dressed(); g.please = ["Moore"]; g.tastes.Moore = { likes: ["rebelle"], no: [] }; ["jean troué", "débardeur déchiré"].forEach(l => P.moveThing(g, l, "home", "par terre")); const p = quiet(P.decide(g, plan(g)));
+  assert.match(P.tellPrompt(g, "Je parle à Moore.", p), /n'est pas habillé/); P.apply(g, "x", p, [], [], null, "— Salut, dit Moore."); assert.equal(P.getLine(g, "please:Moore"), undefined); assert.equal(P.getLine(g, "wear:bare").w, -3);
+  const was = life.about; life.about = "17 ans."; try { const k = dressed(); P.moveThing(k, "jean troué", "home", "par terre"); const q = quiet(P.decide(k, plan(k))); assert.doesNotMatch(P.tellPrompt(k, "Je parle à Moore.", q), /habillé/); P.apply(k, "x", q, [], [], null, "— Salut, dit Moore."); assert.equal(P.getLine(k, "wear:bare"), undefined); } finally { life.about = was; }
+});
+test("late on the way is late; sleeping changes no stance; template scraps and secrets stay out", () => {
+  const g = start(), d = g.duties.find(x => x.at); g.t = d.at - 2 * M; let p = P.decide(g, plan(g, { min: 20, next: d.what })); assert.equal(p.tardy.min, 18); assert.match(P.tellPrompt(g, "x", quiet(p)), /18 minutes de retard/); P.apply(g, "x", p, []); assert.equal(P.getLine(g, "tardy").w, -3); const h = start(); h.t = d.at - 40 * M; assert.equal(P.decide(h, plan(h, { min: 20, next: d.what })).tardy, null);
+  const k = start(); P.startFollow(k, P.readFollow("le tabac | acte : fumer | position : lutte")); const said = (t, q) => P.parseUnderstanding(k, "TYPE : action\nDIFFICULTÉ : facile\nPOSITION : 1 | renonce | " + q, t).stance; assert.equal(said("Je vais me coucher et je dors.", "je dors"), null); assert.equal(said("J'arrête de lutter.", "J'arrête de lutter").to, "ignore");
+  const life = P.readLife("z", "PRÉNOM : Julian\nPERSONNE : Odette | 68 ans, proprio ; elle lui cache qu'elle a perdu sa caution | elle a perdu sa caution\nGÊNE : Le radiateur qui claque | sans suite\nPLAISIR : Le café, sans suite", "").life; assert.equal(life.people[0].about, "68 ans, proprio"); assert.equal(life.people[0].truth, "elle a perdu sa caution"); assert.deepEqual([life.nuisances[0], life.pleasures[0]], ["Le radiateur qui claque", "Le café"]);
 });
