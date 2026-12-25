@@ -341,8 +341,8 @@ test("a struggle that lasts ends the need", () => {
   const [g, f] = withF({ stance: "fight" }); for (let i = 0; i < 15 && g.follows.length; i++) { f.level = 0; step(g, { min: 1440, sleep: true, timed: true }); } assert.equal(g.follows.length, 0); assert.ok(P.getLine(g, "free:" + f.id)); assert.ok(!g.lines.some(l => l.key === "f:" + f.id));
 });
 test("wanting is not enough: to resist takes a die, and failing gives in", () => {
-  const seen = new Set(); for (let i = 0; i < 200; i++) { const [g, f] = withF({ stance: "fight", level: 3 }); const p = P.decide(g, plan(g, { resist: f.id })); assert.equal(p.hard, "dur"); assert.equal(!!p.yields, /^(raté|désastre)$/.test(p.result)); seen.add(!!p.yields); if (p.yields) { assert.match(P.tellPrompt(g, "x", p), /finit par céder[^\n]*zuber/); P.apply(g, "x", p, []); assert.equal(f.level, 0); assert.ok(P.getLine(g, "relief:" + f.id)); } }
-  assert.equal(seen.size, 2); const [g, f] = withF({ level: 1 }); assert.equal(P.decide(g, plan(g, { resist: f.id })).hard, "facile");
+  const seen = new Set(); for (let i = 0; i < 200; i++) { const [g, f] = withF({ stance: "fight", level: 3 }); const p = P.decide(g, plan(g, { resist: f.id })); assert.equal(p.result, "facile", "the rest of the action does not fail with it"); assert.equal(!!p.yields, p.will.roll < p.will.goal); seen.add(!!p.yields); if (p.yields) { assert.match(P.tellPrompt(g, "x", p), /finit par céder[^\n]*zuber/); P.apply(g, "x", p, []); assert.equal(f.level, 0); assert.ok(P.getLine(g, "relief:" + f.id)); } }
+  assert.equal(seen.size, 2); const [g, f] = withF({ level: 1 }); assert.equal(P.decide(g, plan(g, { resist: f.id })).will, null);
 });
 test("a look on oneself: shame comes from the stance, not from the fact", () => {
   const go = more => { const [g, f] = withF({ act: "", pace: 0, level: 1, ...more }), p = quiet(P.decide(g, plan(g))); p.shrug = false; P.apply(g, "x", p, fq(f, "up")); assert.equal(f.level, 2); return !!P.getLine(g, "shame:" + f.id); };
@@ -353,10 +353,11 @@ test("hidden: the narrator knows nobody knows; said or found out, it is over", (
   const [g, f] = withF({ hidden: true }); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /personne ne sait ceci d[^:]*: envie de zub/); assert.ok(P.followQuestions(g).some(q => q.sure));
   step(g, {}, [{ key: "f:" + f.id + ":seen", ok: "oui", who: "Moore", quote: "Moore comprend" }]); assert.equal(P.getLine(g, "seen:" + f.id).w, -7); assert.ok(!f.hidden && !Object.keys(g.hidden).some(k => k[0] === "f" && k[1] === ":") && !P.getLine(g, "hide:" + f.id));
 });
-test("the player announces a position in words", () => {
-  const [g, f] = withF(), read = t => P.parseUnderstanding(g, "TYPE : action\nDIFFICULTÉ : facile\n" + t, "x"); assert.match(P.understandPrompt(g, "x"), /RÉSISTE[\s\S]*POSITION/);
-  const p = read("POSITION : 1, lutte\nRÉSISTE : 1"); assert.equal(p.resist, f.id); P.apply(g, "x", quiet(P.decide(g, p)), []); assert.equal(f.stance, "fight"); P.apply(g, "x", quiet(P.decide(g, read("POSITION : 1 cache"))), []); assert.ok(f.hidden && f.stance === "fight"); assert.equal(read("POSITION : rien\nRÉSISTE : 0").stance, null);
-  assert.doesNotMatch(P.understandPrompt(start(), "x"), /RÉSISTE/);
+test("the player announces a position in words, proved by those words", () => {
+  const [g, f] = withF(), read = (t, said) => P.parseUnderstanding(g, "TYPE : action\nDIFFICULTÉ : facile\n" + t, said); assert.match(P.understandPrompt(g, "x"), /RÉSISTE[\s\S]*POSITION/);
+  const p = read("POSITION : 1 | lutte | j'arrête\nRÉSISTE : 1 | je me retiens", "J'arrête. Je me retiens."); assert.equal(p.resist, f.id); P.apply(g, "x", quiet(P.decide(g, p)), []); assert.equal(f.stance, "fight");
+  const none = read("POSITION : 1 | renonce | je m'en moque\nRÉSISTE : 1", "Je travaille en ignorant l'envie."); assert.ok(!none.stance && !none.resist); assert.equal(read("POSITION : 1 | lutte | j'arrête", "J'arrête.").stance, null, "already so");
+  P.apply(g, "x", quiet(P.decide(g, read("POSITION : 1 | cache | personne ne doit savoir", "Personne ne doit savoir."))), []); assert.ok(f.hidden && f.stance === "fight"); assert.doesNotMatch(P.understandPrompt(start(), "x"), /RÉSISTE/);
 });
 test("a habit is born in silence, then something is missing, without a name", () => {
   const [g] = withF(); g.follows = []; g.lines = []; const zub = () => { const p = quiet(P.decide(g, plan(g, { habit: "zuber" }))); p.need = 3; P.apply(g, "x", p, []); };
@@ -373,4 +374,21 @@ test("a sheet may hold follows and a hidden trait written by the player", () => 
 });
 test("a week with a need stays liveable, whatever the position", () => {
   for (const stance of ["ignore", "assume", "fight"]) { const m = []; for (let r = 0; r < 60; r++) { const [g, f] = withF({ stance }); for (let i = 0; i < 7 * 8 && g.follows.length; i++) { const night = i % 8 === 7, p = quiet(P.decide(g, plan(g, { min: night ? 480 : 137, sleep: night, timed: true, resist: stance === "fight" && f.level > 1 && !night ? f.id : "" }))); P.apply(g, "x", p, stance !== "fight" && f.level > 1 ? fq(f, "act") : []); m.push(P.mood(g)); } } m.sort((a, b) => a - b); const mid = m[m.length >> 1]; console.log(stance, "median", mid, "10%", m[m.length / 10 | 0]); assert.ok(mid > 30 && mid < 70, stance + " " + mid); }
+});
+
+// From the test of follows: lines the real AI wrote, without labels or with commas for bars.
+test("a follow without labels, on one line or on seven, keeps everything", () => {
+  const a = P.readFollow("sevrage tabac | envie légère, manque net, irritabilité forte, crise de manque | fumer une cigarette | lire un livre, boire un verre d'eau | 4 heures | lutte et cache");
+  assert.deepEqual([a.levels[1], a.act, a.down, a.pace, a.stance, a.hidden, a.whole], ["manque net", "fumer une cigarette", "lire un livre, boire un verre d'eau", 4, "fight", true, true]);
+  const lines = "SUIVI : envie de zub\nDEGRÉS : a, b, c, d\nCÈDE : zuber\nAGGRAVE : un gloup\nAPAISE : un flap\nRYTHME : 3\nPOSITION : lutte\nDÉPART : 2", b = P.parseProposal("Voici :\n" + lines).follow; assert.deepEqual([b.act, b.up, b.down, b.pace, b.stance, b.level], ["zuber", "un gloup", "un flap", 3, "fight", 2]);
+  const { life } = P.readLife("y", SHEET + "\n" + lines + "\nSUIVI : autre\nCÈDE : rien", "x"); assert.deepEqual([life.follows.length, life.follows[0].act, life.follows[1].act], [2, "zuber", ""]); assert.equal(P.readLife("y", life.source, "x").life.follows[0].up, "un gloup"); assert.equal(P.readLife("y", SHEET + "\nSUIVI : rien\nDEGRÉS : rien", "x").life.follows.length, 0);
+});
+test("people and expectations survive commas instead of bars", () => {
+  const { life } = P.readLife("y", "PRÉNOM : Z\nHEURE : 6:15\nPERSONNE : Noël, 54 ans, collègue, protecteur ; rien\nPERSONNE : Adrien, 24 ans, cousin ; il a perdu son emploi\nPERSONNE : Paul, 45 ans, ingénieur du son | rien\nPERSONNE : Marc | 60 ans, bienveillant ; il aide | il ment\nATTENTE : porter les caisses, sans renverser un verre, en peu de mots, à J+1 06:30 exactement, effort | Tu as tout cassé | beaucoup\nATTENTE : laver les rideaux, en peu de mots, avant J+2 20:00 | Tu vis dans la saleté | un peu", "x");
+  assert.deepEqual(life.people.map(x => [x.name, x.about, x.truth || ""].join("/")).join("\n"), "Noël/54 ans, collègue, protecteur/\nAdrien/24 ans, cousin/il a perdu son emploi\nPaul/45 ans, ingénieur du son/\nMarc/60 ans, bienveillant ; il aide/il ment");
+  assert.deepEqual(life.duties.map(d => [d.what, d.at || d.due, !!d.big, d.miss[0]].join("/")).join("\n"), "porter les caisses, sans renverser un verre/2 6:30/true/Tu as tout cassé\nlaver les rideaux/3 20:00/false/Tu vis dans la saleté");
+});
+test("preparing for tomorrow's appointment does not jump to it, and sleep does not strain the body", () => {
+  const g = start(); g.events = P.LIVES[0].events.map(e => e.id); g.duties = g.duties.filter(d => d.id === "opp"); g.duties[0].at = at(15, 9); g.t = at(14, 16); assert.equal(P.decide(g, plan(g, { min: 120, duty: "opp" })).to, at(14, 18));
+  assert.equal(P.decide(g, plan(g, { min: 60, sleep: true, effort: 3 })).effort, 0);
 });

@@ -174,11 +174,11 @@ Si la première réponse est non, on revient au noyau avant d'ajouter quoi que c
 Un **trait** dit qui est le héros, un **suivi** dit où il en est, une **position** dit comment il le vit. Les règles ne connaissent aucun exemple :
 un suivi est une ligne de données, écrite par le joueur ou proposée par l'IA, toujours corrigeable.
 
-`nom | degrés : quatre | acte : … ou rien | monte : … | baisse : … | rythme : heures ou jamais | position : ignore, assume ou lutte, et cache`
+`SUIVI`, `DEGRÉS` (quatre), `CÈDE`, `AGGRAVE`, `APAISE`, `RYTHME` (heures ou jamais), `POSITION` (ignore, assume ou lutte, et cache) : une ligne chacun.
 
 - **Trois au plus.** Ajoutés dans la fiche (`SUIVI :`) ou en cours de partie. Si l'IA juge que ce n'est qu'une façon d'être, cela devient un trait ; si c'est trop vague, elle pose une question.
 - **Le degré** monte avec les heures (rythme) ou avec ce qui l'aggrave, baisse avec ce qui l'apaise ; l'acte le ramène à zéro. Il pèse sur le moral.
-- **Résister** au degré 2 demande un dé « limite », au degré 3 « dur ». Raté : le héros cède. En lutte, au degré 3, deux heures ou plus sans y penser font céder une fois sur trois.
+- **Résister** au degré 2 ou 3 demande un dé de volonté (8, puis 12), à part de l'action en cours. Raté : le héros cède. En lutte, au degré 3, deux heures ou plus sans y penser font céder une fois sur trois.
 - **Lutter** : plus dur trois jours, puis de moins en moins. Fierté chaque jour tenu ; honte à la rechute, selon la durée tenue et si quelqu'un le sait ;
   la moitié du chemin reste. Au bout de quatorze jours, le suivi disparaît.
 - **La honte vient de la position, pas du fait** : sans acte où céder, ce qui aggrave ne fait honte qu'à qui lutte ou se cache. S'accepter soulage.
@@ -187,3 +187,9 @@ un suivi est une ligne de données, écrite par le joueur ou proposée par l'IA,
 - **Trait caché écrit par le joueur** : ligne facultative de la fiche, `CACHÉ : nom | cause | ce qui le touche | ce qui l'apaise`.
 
 Après chaque scène, une lecture de plus par l'IA quand il y a un suivi. Test : « Tester les suivis », trois vies, 7 à 9 tours chacune.
+
+**Premier test des suivis (25 tours) : raté, à refaire.** L'IA écrivait les cases d'un suivi sans leurs étiquettes et l'app les jetait : aucun suivi n'a tourné.
+Seule l'habitude naissante a marché (« Quelque chose te manque » après trois cigarettes, bien nommé). Corrigé : une ligne par champ, lecture à
+défaut d'étiquettes, nouvelle demande si le suivi est incomplet ; proches et attentes lus même avec des virgules ; position et résistance prouvées par les mots
+du joueur ; volonté séparée du résultat de l'action ; relire ses fiches n'emmène plus au rendez-vous du lendemain ; dormir n'use plus le corps ;
+le souci de corps n'est jamais une question d'apparence.
