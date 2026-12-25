@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.4.1 — 25 décembre 2026 : corrections du test des trajets (Pauline)
+
+- Une réplique ou un geste bref n'emmène plus à un rendez-vous. « Y aller » s'arrête à l'arrivée : rien n'y est fait à ta place.
+- Un service de huit heures n'est plus « fait » en deux minutes : il commence, dure, et partir avant la fin se sent.
+- Un trajet interrompu reprend où il en était, et on n'est plus « chez soi » en chemin. Une petite habitude n'arrête plus une sortie.
+- Demander à quelle heure partir donne la vraie réponse.
+- Le même sac n'existe plus en trois exemplaires, et une chose rangée garde son nom.
+- À la création, ce que la phrase annonce devient une attente, et aucun proche ne porte le prénom du héros.
+
 ## 3.4.0 — 25 décembre 2026 : le temps et les lieux
 
 - **Une carte** : chaque vie a ses endroits, à tant de minutes de chez soi, avec le moyen d'y aller, ce que le trajet fait au corps et les heures d'ouverture. Un endroit découvert en jouant s'y ajoute.

@@ -727,3 +727,26 @@ test("the timetable chains places, and the same activity shares its place", () =
   const e = start(), pair = e.duties.filter(d => d.what === "l'entraînement"); assert.ok(pair.length > 1); P.setMap(e, P.readMap(MAP), [pair[0]]); assert.ok(pair.every(d => d.where === "Centre d'entraînement")); assert.equal(P.mapAsk(P.LIVES.find(l => l.id === "eric"), pair).match(/là où se passe ceci/g).length, 1);
   assert.equal(P.parseUnderstanding(g, "ENJEU : avancer\nDURÉE : 40", "Je me rends ici : Épicerie Khan.").only, true); assert.equal(P.parseUnderstanding(g, "ENJEU : acheter du pain\nDURÉE : 10", "Je me rends ici : Épicerie Khan. J'achète du pain.").only, false);
 });
+
+// 3.4.1: what Pauline's test showed.
+test("a remark takes nobody anywhere; arriving is not doing", () => {
+  const g = placed(15, 10); g.duties = []; meetAt(g, 11, 0, "Centre d'entraînement", { what: "soigner les patients du service" }); const u = (t, min, more) => P.parseUnderstanding(g, "ENJEU : écarter Julien\nDIFFICULTÉ : limite\nATTENTE : 1\nDURÉE : " + min + "\n" + (more || ""), t);
+  let x = u("Je recule d'un pas. « Pousse-toi, Julien. »", 2, "ENDROIT : 2"); assert.deepEqual([x.duty, x.dest], ["", null]); x = u("Je pars soigner mes patients.", 2, "ENDROIT : 2"); assert.equal(x.duty, "x110"); x = u("Je m'occupe de tout jusqu'à midi.", 60, "ENDROIT : 2"); assert.equal(x.duty, "x110");
+  x = u("Je me rends ici : Centre d'entraînement.", 30); assert.deepEqual([x.duty, x.only, x.hard], ["", true, "facile"]); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, { ...x, min: 1 })))), /arrête-toi à l'arrivée/);
+});
+test("a long shift is begun, lasts, and is left too early", () => {
+  const g = placed(15, 10); g.duties = []; const d = meetAt(g, 11, 0, "Studio de Salford", { long: 240 }), yes1 = yes("duty:x110"); let p = quiet(P.decide(g, plan(g, { duty: "x110", min: 5 }))); assert.match(P.tellPrompt(g, "x", p), /n'est pas terminé/); let c = P.apply(g, "x", p, yes1); assert.match(c.join(), /commencé/); assert.ok(g.duties.includes(d)); const early = JSON.parse(JSON.stringify(g));
+  p = quiet(P.decide(g, plan(g, { duty: "x110", min: 60 }))); c = P.apply(g, "x", p, yes1); assert.equal(g.t, at(15, 15)); assert.match(c.join(), /fait/);
+  early.t = at(15, 15, 5); c = P.apply(early, "x", quiet(P.decide(early, plan(early))), []); assert.match(c.join(), /avant la fin/); assert.equal(P.getLine(early, "miss:x110").w, -3);
+  const k = start(); k.duties = []; k.t = at(15, 13); meetAt(k, 14, 0, "Centre d'entraînement"); P.setMap(k, P.readMap(MAP), []); assert.equal(k.duties[0].long, 90);
+});
+test("a journey cut short goes on from there; a small habit stops nobody", () => {
+  const g = placed(15, 19, 40); let p = quiet(P.decide(g, plan(g, { dest: { name: "la gare Piccadilly" }, only: true }))); assert.equal(p.trip.cut, false, "a small habit at 20:00"); g.duties = []; g.t = at(15, 11); meetAt(g, 11, 20, "Épicerie Khan"); p = quiet(P.decide(g, plan(g, { dest: { name: "la gare Piccadilly" }, only: true }))); P.apply(g, "x", p, []); const done = g.map.road.done; assert.ok(done > 0 && done + g.map.road.left === 40); assert.match(P.understandPrompt(g, "x"), /en chemin vers la gare/);
+  g.duties = []; const back = P.decide(g, plan(g, { dest: { name: "la gare Piccadilly" }, only: true })); assert.equal(back.trip.min, 40 - done); P.apply(g, "x", quiet(back), []); assert.equal(g.map.here, "la gare Piccadilly"); assert.equal(g.map.road, undefined);
+});
+test("every evening is every day, open all day is open, one bag is one bag, a dish keeps its name", () => {
+  const m = P.readMap("ENDROIT : Appartement | chez lui\nENDROIT : Hôpital | 45 min | métro | ouvert de 00:00 à 23:59\nHABITUEL : ranger | tous les soirs | de 22:30 à 22:40 | Appartement | zut | un peu"); assert.equal(m.places[1].open, null); assert.equal(m.rounds[0].where, "Appartement");
+  const g = start(); g.things = ["sac à main en cuir (la fermeture accroche)", "photo (jaunie)"]; P.setKit(g, P.readKit("MEUBLES : commode | commence : chez lui\nOBJET : sac à main cuir marron | 1.5 kg | sert à porter des choses | en main\nRANGÉ : sac à main cuir marron | en main | 1.5 kg\nRANGÉ : photo | commode")); assert.deepEqual(g.kit.map(x => x.label), ["sac à main en cuir (la fermeture accroche)", "photo (jaunie)"]); assert.equal(g.kit[0].holds, true);
+  P.setMap(g, m, []); g.map.here = "Appartement"; g.atHome = true; assert.equal(P.parseThings(g, "nouveau | plat au four | four")[0].to, "plat au four"); assert.equal(P.parseThings(g, "2 | Appartement").length, 0); P.moveThing(g, "photo (jaunie)", "away", "Appartement"); assert.equal(g.kit[1].at, "home");
+  assert.equal(P.cleanStory("Il ne dit嗓 dit rien."), "Il ne dit rien."); const l = P.readLife("z", "PRÉNOM : Pauline\nPERSONNE : Pauline (Sœur) | 30 ans, sœur, impulsive | rien", "").life; assert.equal(l.people[0].name, "Sœur"); assert.match(l.people[0].about, /30 ans/);
+});
