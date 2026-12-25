@@ -8,6 +8,16 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.3.0 — 25 décembre 2026 : le corps habillé
+
+- **Garde-robe** : chaque vêtement, bijou ou accessoire dit ce qu'il couvre, sous quoi il se met, ce qu'on sent dedans, son allure, son poids, ce qu'il empêche et ce qu'il découvre quand on bouge. Aucune liste dans l'app : l'IA ou le joueur écrit chaque chose.
+- **Ce qu'on voit, ce qu'on cache** : tatouage, cicatrice ou piercing sous un vêtement n'existe pour personne. Une marque dont on a honte pèse dès qu'on peut la voir.
+- **Confort** : une gêne grandit tant qu'on garde la pièce, et l'enlever soulage.
+- **Se préparer prend du temps** : on choisit dans « Ce que je porte », l'app compte les minutes. Tenues gardées, coiffure et autres soins qui tiennent quelques heures.
+- **Une raison de s'habiller** : tenue idéale ou déplacée selon le lieu, et goûts cachés de chacun ; les deux comptent au dé. On peut choisir à qui faire bonne impression.
+- **Affaires** : sur soi, en main, en poche, dans le sac, dans un meuble, par terre, oubliées ailleurs. Ce qui est resté ailleurs ne sert pas. Poids, mains prises, désordre.
+- Corrigé d'après le test de la 3.2.0 : personne ne cède sur un mot mal lu, une scène ne se répète plus mot pour mot, se mettre au lit n'est plus une nuit de sommeil, « le capitaine » n'est plus une rencontre, un élan raté vers quelqu'un blesse moins, le secret d'un proche recopié au mauvais endroit reste caché.
+
 ## 3.2.0 — 25 décembre 2026 : le confort
 
 - **Ma partie** : enregistrer sa partie dans un fichier, l'ouvrir ailleurs. Le fichier est vérifié en entier avant de remplacer quoi que ce soit.

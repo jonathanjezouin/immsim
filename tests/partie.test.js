@@ -560,3 +560,71 @@ test("a game goes to a file and back; a damaged or foreign file changes nothing"
   for (const [t, why] of [["{", /pas un fichier/], ["[]", /pas un fichier/], [bend(x => { x.partie.lines[0].w = "9"; }), /abîmée/], [bend(x => { x.partie.trait.id = "<img>"; }), /abîmée/], [bend(x => { x.partie.follows = [{ id: "s1'>", level: 1, levels: [] }]; }), /abîmée/], [bend(x => { x.vie.id = "zzz"; }), /n'existe pas/], [bend(x => { x.partie.v = 5; }), /trop différente/]]) assert.throws(() => P.fromFile(t), e => why.test(e.message), String(why));
   const old = JSON.parse(text); delete old.partie.folk; delete old.partie.ties; assert.equal(P.fromFile(JSON.stringify(old)).game.folk.length, 0, "older saves are completed");
 });
+
+// 3.3: what one wears, shows and carries.
+const KIT = `MEUBLES : armoire en pin, commode, étagère de l'entrée | commence : chez lui
+SILHOUETTE : grand et sec | force : ordinaire | un nez cassé qui lui va bien | présence : forte
+**MARQUE** : un corbeau tatoué | avant-bras | honte
+MARQUE : anneau au sourcil | visage | fierté
+SOIN : crête | dressée et laquée | aplatie d'un côté | 14 heures | 20 minutes
+SOIN : khôl | regard noir et net | traces sous les yeux | 10 heures | 6 min | à enlever avant de dormir
+VÊTEMENT : caleçon noir | couvre : bassin | dessous | confortable, coton usé | allure : sobre | porté | 0.1 kg | empêche : rien | glisse : rien
+VÊTEMENT : débardeur déchiré | couvre : torse, dos | dessus | neutre | allure : rebelle, négligé | porté | 0.2 kg | empêche : rien | glisse : lever les bras, on voit son ventre
+VÊTEMENT : jean troué | bassin, jambes | dessus | gênant, la ceinture scie la taille | rebelle | porté | 0,8 kg | rien | se pencher, le jean descend trop bas
+VÊTEMENT : rangers coquées | couvre : pieds | dessus | gênant, ça tape aux talons | allure : rude | porté | 2 kg | empêche : courir
+VÊTEMENT : chaîne au cou | couvre : cou | accessoire | neutre | allure : voyant | porté | 200 g | empêche : rien
+VÊTEMENT : jogging molletonné | couvre : bassin, jambes | dessus | très confortable, comme une couette | allure : décontracté | commode | 0.5 kg | empêche : rien
+VÊTEMENT : chemise blanche | couvre : torse, dos, bras | dessus | pénible, le col étrangle | allure : chic, soigné | armoire en pin | 0.3 kg | empêche : lever les bras
+VÊTEMENT : pantalon de costume | couvre : bassin, jambes | dessus | gênant, trop serré | allure : chic, sobre | armoire | 0.5 kg
+OBJET : sac à dos | 1 kg | sert à porter des choses | étagère
+RANGÉ : téléphone fêlé | en poche | 0.2 kg | petit
+RANGÉ : ampli de basse | par terre | 14 kg | encombrant
+GOÛT : Priya | soigné, sobre | négligé
+GOÛT : Moore | rebelle | sage`;
+const dressed = () => { const g = start(); g.duties = []; g.things = ["téléphone fêlé (vieux)", "ampli de basse"]; P.setKit(g, P.readKit(KIT)); return g; }, item = (g, n) => g.kit.find(x => x.label.startsWith(n));
+test("a wardrobe is read by what its cells say, written back, and read the same", () => {
+  const g = dressed(), j = item(g, "jean"), c = item(g, "chemise"); assert.deepEqual([[...j.zones], j.layer, j.feel, j.says, j.kg, j.slip.on, j.at], [["bassin", "jambes"], 2, -1, "la ceinture scie la taille", 0.8, "se pencher", "worn"]);
+  assert.deepEqual([c.feel, [...c.looks].join(), c.spot, [...c.stops].join()], [-2, "soigné,chic", "armoire en pin", "lever les bras"]); assert.equal(item(g, "chaîne").layer, 0); assert.equal(item(g, "chaîne").kg, 0.2); assert.deepEqual([...item(g, "rangers").stops], ["courir"]); assert.equal(item(g, "sac").holds, true);
+  assert.equal(item(g, "téléphone").label, "téléphone fêlé (vieux)", "keeps its state"); assert.equal(g.kit.length, 11); assert.equal(g.things.length, 11); const text = P.kitText(g), h = dressed(); P.setKit(h, P.readKit(text)); assert.equal(P.kitText(h), text); assert.doesNotMatch(text, /undefined|NaN/);
+});
+test("what is covered is hidden, what is bare shows, and shame follows the eyes of others", () => {
+  const g = dressed(); let l = P.lookText(g); assert.ok(l.seen.includes("un corbeau tatoué")); assert.ok(l.hidden.includes("caleçon noir")); assert.ok(P.allure(g).includes("rebelle"));
+  const go = (told, more) => { const p = quiet(P.decide(g, plan(g, more))); g.n++; return P.apply(g, "x", p, [], [], null, told); }; go("Je suis seul."); assert.ok(!P.getLine(g, "wear:mark")); go("— Salut, dit Priya."); assert.equal(P.getLine(g, "wear:mark").w, -7);
+  P.moveThing(g, "débardeur déchiré", "home", "commode"); P.moveThing(g, "chemise blanche", "worn"); l = P.lookText(g); assert.ok(l.hidden.includes("un corbeau tatoué")); go("— Salut, dit Priya."); assert.ok(!P.getLine(g, "wear:mark") || P.getLine(g, "wear:mark").w > 0); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /CACHÉ SOUS SES VÊTEMENTS, personne ne le voit : [^\n]*corbeau/);
+});
+test("discomfort grows while worn, taking it off is a relief", () => {
+  const g = dressed(); P.moveThing(g, "chemise blanche", "worn"); const wait = min => { const p = quiet(P.decide(g, plan(g, { min }))); P.apply(g, "x", p, [], [], null, "Seul."); }; wait(10); assert.equal(P.getLine(g, "wear:bad").w, -3); wait(200); assert.equal(P.getLine(g, "wear:bad").w, -7); assert.match(P.getLine(g, "wear:bad").what, /col étrangle/);
+  g.prep = { moves: { "chemise blanche": { at: "home", spot: "commode" }, "jean troué": { at: "home", spot: "commode" }, "jogging molletonné": { at: "worn", spot: "" } }, cares: [] }; wait(1); assert.equal(P.getLine(g, "wear:relief").w, 3); assert.equal(P.getLine(g, "wear:good").w, 3); assert.equal(item(g, "jogging").at, "worn"); assert.equal(g.prep, null);
+});
+test("dressing takes time, and an interrupted one stops where it is", () => {
+  const g = dressed(); g.prep = { moves: { "chemise blanche": { at: "worn", spot: "" }, "débardeur déchiré": { at: "home", spot: "commode" }, "sac à dos": { at: "hand", spot: "" } }, cares: ["crête"] }; const s = P.prepSteps(g, g.prep); assert.equal(P.prepMinutes(s), 25); assert.match(P.prepSentence(s, g), /^J'enlève : débardeur déchiré ; j'enfile : chemise blanche ; je m'occupe de : crête ; je prends en main : sac à dos\.$/);
+  const p = quiet(P.decide(g, plan(g, { min: 2 }))); assert.equal(p.to - p.from, 25 * M); p.to = p.from + 5 * M; const c = P.apply(g, "x", p, [], [], null, "Seul."); assert.equal(item(g, "chemise").at, "worn"); assert.equal(item(g, "sac").at, "home"); assert.match(c.join(), /pas eu le temps : crête, sac à dos/);
+});
+test("clothes hinder, hands get full, the right outfit opens doors", () => {
+  const g = dressed(), dec = more => P.decide(g, plan(g, more)); let p = dec({ gesture: "courir" }); assert.deepEqual([p.hinder, p.hard], ["rangers coquées", "limite"]); assert.match(P.tellPrompt(g, "x", quiet(p)), /gêne Éric pour courir/);
+  let slips = 0; for (let i = 0; i < 60; i++) if (dec({ gesture: "se pencher" }).slip) slips++; assert.ok(slips > 15); P.moveThing(g, "sac à dos", "hand"); assert.equal(dec({ hands: 2 }).full, "sac à dos"); assert.equal(dec({ hands: 1 }).full, "");
+  const base = dec({ hard: "limite", stake: "agir" }).goal; assert.equal(dec({ hard: "limite", stake: "agir", fit: 1 }).goal, base - 2); assert.equal(P.charm(g, "Priya"), -1); assert.equal(P.charm(g, "Moore"), 1); assert.equal(dec({ hard: "limite", stake: "convaincre Priya" }).goal, base + 2);
+  g.please = ["Moore"]; p = quiet(dec({})); assert.match(P.tellPrompt(g, "x", p), /lui fait bonne impression/); P.apply(g, "x", p, [], [], null, "— Bien, dit Moore."); assert.equal(P.getLine(g, "please:Moore").w, 7); assert.match(g.clues.Moore[0], /sensible à une allure rebelle/); assert.doesNotMatch(P.understandPrompt(g, "x"), /GOÛT|sensible à/);
+});
+test("what stays at home cannot be used, and too much weighs", () => {
+  const g = dressed(), away = () => { const p = quiet(P.decide(g, plan(g, { home: false, place: "quai" }))); P.apply(g, "x", p, [], [], null, "Seul."); }; away(); assert.match(P.kitPrompt(g), /RESTÉ AILLEURS[^\n]*ampli de basse/); g.atHome = true; P.moveThing(g, "ampli de basse", "hand"); away(); assert.equal(P.getLine(g, "load").w, -3);
+  P.moveThing(g, "ampli de basse", "home", "par terre"); assert.deepEqual([item(g, "ampli").at, item(g, "ampli").spot], ["away", "quai"]);
+});
+test("a night dulls care and dirties clothes", () => {
+  const g = dressed(); for (let i = 0; i < 2; i++) { g.t = at(15 + i, 23); const p = quiet(P.decide(g, plan(g, { min: 480, sleep: true }))); P.apply(g, "x", p, [], [], null, ""); } { const p = quiet(P.decide(g, plan(g, { min: 90 }))); P.apply(g, "x", p, [], [], null, ""); } assert.ok(P.lookText(g).seen.includes("crête : aplatie d'un côté")); assert.match(P.getLine(g, "wear:bad").what, /jean|caleçon|rangers/); assert.equal(item(g, "caleçon").days, 2); assert.match(P.kitPrompt(g), /khôl : traces/);
+});
+test("the scene moves things; new ones arrive where they are put", () => {
+  const g = dressed(), i = n => g.things.findIndex(x => x.startsWith(n)) + 1, raw = `${i("rangers")} | par terre\n${i("téléphone")} | dans le sac\n${i("jean")} | déchiré au genou\n${i("caleçon")} | lavé\nnouveau | foulard rouge | porté`, things = P.parseThings(g, raw); things.moves = P.movesFrom(g, raw);
+  assert.deepEqual([...things.map(x => x.to)], ["jean troué (déchiré au genou)", "foulard rouge"]); P.apply(g, "x", quiet(P.decide(g, plan(g))), [], things, null, "Seul."); assert.deepEqual([item(g, "rangers").spot, item(g, "téléphone").at, item(g, "foulard").at, item(g, "jean").label], ["par terre", "bag", "worn", "jean troué (déchiré au genou)"]); assert.equal(g.kit.length, g.things.length);
+  assert.doesNotMatch(P.thingsPrompt(g, "x") + P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))) + P.understandPrompt(g, "x") + P.questionsFor(g, plan(g)).map(q => q.q).join(), /undefined|NaN|[@~{}]|null/);
+});
+test("no body talk about the young, and older saves live without a wardrobe", () => {
+  const g = start(); assert.equal(g.kit, null); assert.doesNotMatch(P.understandPrompt(g, "x"), /GESTE :/); const life = P.LIVES.find(l => l.id === "eric"), was = life.about, k = dressed(); life.about = "17 ans."; try { assert.ok(!P.lookText(k).seen.includes("caleçon noir")); for (let i = 0; i < 30; i++) assert.equal(P.decide(k, plan(k, { gesture: "se pencher" })).slip, ""); assert.match(P.kitAsk({ ...life, source: "" }, []), /Le héros est mineur/); } finally { life.about = was; }
+  assert.match(P.tellPrompt(k, "x", quiet(P.decide(k, plan(k)))), /moins de dix-huit ans : ni séduction/); assert.equal(P.fromFile(P.toFile(k)).game.kit.length, 11);
+});
+// From the test of 3.2.0.
+test("a scene already told is not told again; a night in name only is no sleep; a role is no name", () => {
+  const same = "Barnabé entre et tape du poing sur la table, furieux des acheteurs."; assert.equal(P.dropRepeat(same + "\n\nPuis Clara arrive avec un livre serré contre elle, le visage illuminé.", [{ text: "Avant.\n\n" + same }]), "Puis Clara arrive avec un livre serré contre elle, le visage illuminé.");
+  const g = start(); assert.ok(!P.questionsFor(g, { ...plan(g), from: g.t, to: g.t + 9 * H }).some(q => q.key === "duty:sleep")); assert.equal(P.newName(g, "Le capitaine", "Le capitaine passe."), "");
+  const { life } = P.readLife("y", "PRÉNOM : Z\nHEURE : 6:15\nPERSONNE : Hugues | 40 ans, voisin, pense qu'elle rêve ; il a cassé un de ses pots | un fait précis que cette personne lui cache\nPERSONNE : Rosalie | 6 ans, cousine, pense qu'elle est une fée ; rien", "x"); assert.deepEqual([...life.people.map(p => p.about + "/" + (p.truth || ""))], ["40 ans, voisin, pense qu'elle rêve/il a cassé un de ses pots", "6 ans, cousine, pense qu'elle est une fée/"]);
+});
