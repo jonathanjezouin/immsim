@@ -673,3 +673,57 @@ test("late on the way is late; sleeping changes no stance; template scraps and s
   const k = start(); P.startFollow(k, P.readFollow("le tabac | acte : fumer | position : lutte")); const said = (t, q) => P.parseUnderstanding(k, "TYPE : action\nDIFFICULTÉ : facile\nPOSITION : 1 | renonce | " + q, t).stance; assert.equal(said("Je vais me coucher et je dors.", "je dors"), null); assert.equal(said("J'arrête de lutter.", "J'arrête de lutter").to, "ignore");
   const life = P.readLife("z", "PRÉNOM : Julian\nPERSONNE : Odette | 68 ans, proprio ; elle lui cache qu'elle a perdu sa caution | elle a perdu sa caution\nGÊNE : Le radiateur qui claque | sans suite\nPLAISIR : Le café, sans suite", "").life; assert.equal(life.people[0].about, "68 ans, proprio"); assert.equal(life.people[0].truth, "elle a perdu sa caution"); assert.deepEqual([life.nuisances[0], life.pleasures[0]], ["Le radiateur qui claque", "Le café"]);
 });
+
+// 3.4: places, journeys, opening hours, a timetable.
+const MAP = `ENDROIT : Studio de Salford | chez lui | départ, seulement si le récit commence là | pour : rien
+ENDROIT : Centre d'entraînement | départ | 25 min de chez lui | en tram | pénible, debout contre des dos mouillés | ouvert de 7:00 à 20:00 | pour : 1
+ENDROIT : la gare Piccadilly | 40 min | en tram | neutre, le carrelage est froid | toujours ouvert | pour : 3
+ENDROIT : Épicerie Khan | 5 | à pied | agréable, l'air sent le pain | ouvert de 9 h à 19 h | rien
+ENDROIT : L'endroit où il se sent bien | 10 min | à pied | neutre | toujours
+FOULE : 7:30 à 9:00, 17:00 à 19:00 | wagons bondés, on tient debout | rien
+HABITUEL : Soigner sa cheville au centre | lundi, mercredi, vendredi | de 14:00 à 15:30 | Centre d'entraînement | j'ai encore sauté mes soins | nettement
+HABITUEL : Appeler sa mère | tous les jours | de 20:00 à 20:20 | Studio de Salford | je n'ai pas appelé maman | un peu
+HABITUEL : rien`;
+const placed = (d, h, m) => { const g = start(); g.duties = []; g.t = at(d || 15, h || 10, m || 0); P.setMap(g, P.readMap(MAP), []); g.map.here = g.map.places[0].name; return g; };
+const meetAt = (g, h, m, where, more) => { const d = { id: "x" + h + m, what: "accueillir Inès", at: at(15, h, m), due: at(15, h, m) + 20 * M, lead: 20, q: "@ a-t-~il pris part à ceci ?", miss: ["Je l'ai ratée", -7], where, ...more }; g.duties.push(d); return d; };
+test("the map is read from what the AI writes, and survives a round trip", () => {
+  const m = P.readMap(MAP); assert.deepEqual(m.places.map(x => x.name), ["Studio de Salford", "Centre d'entraînement", "la gare Piccadilly", "Épicerie Khan"]); assert.equal(m.start, "Centre d'entraînement"); assert.deepEqual({ ...m.serves }, { 1: "Centre d'entraînement", 3: "la gare Piccadilly" });
+  assert.deepEqual([m.places[1].min, m.places[1].way, m.places[1].ease, m.places[1].trip], [25, "en tram", -1, "debout contre des dos mouillés"]); assert.deepEqual([...m.places[3].open], [540, 1140]); assert.equal(m.places[2].open, null); assert.deepEqual(m.rush.spans.map(x => [...x]), [[450, 540], [1020, 1140]]);
+  assert.deepEqual([...m.rounds[0].days], [1, 3, 5]); assert.deepEqual([m.rounds[0].from, m.rounds[0].to, m.rounds[0].w, m.rounds.length], [840, 930, -7, 2]); const g = placed(), t = P.mapText(g); P.setMap(g, P.readMap(t)); assert.equal(P.mapText(g), t); assert.equal(P.fromFile(P.toFile(g)).game.map.places.length, 4);
+  assert.deepEqual(P.readMap("HABITUEL : garder le phare | un jour sur 3 | de 22:00 à 4:00").rounds.map(r => [r.every, r.from, r.to]), [[3, 1320, 240]]); assert.deepEqual([...P.readMap("HABITUEL : ouvrir la boutique | du mardi au samedi | 9:00 à 12:00").rounds[0].days], [2, 3, 4, 5, 6]);
+});
+test("a journey takes time, more in the crowd, and is felt", () => {
+  const g = placed(15, 10), go = (g, more) => quiet(P.decide(g, plan(g, more))), c = "Centre d'entraînement"; let p = go(g, { dest: { name: c }, only: true }); assert.equal(p.trip.min, 25); assert.equal((p.to - p.from) / M, 26); assert.match(P.tellPrompt(g, "x", p), /jusqu'ici : Centre d'entraînement. Le trajet dure 25 minutes, en tram/);
+  P.apply(g, "x", p, []); assert.equal(g.map.here, c); assert.match(P.getLine(g, "trip").what, /dos mouillés/);
+  const r = placed(15, 8); p = go(r, { dest: { name: c }, only: true }); assert.equal(p.trip.min, 32); assert.match(P.tellPrompt(r, "x", p), /wagons bondés/); P.apply(r, "x", p, []); assert.match(P.getLine(r, "trip").what, /wagons bondés/);
+  const w = placed(15, 8); assert.equal(go(w, { dest: { name: "Épicerie Khan" }, only: true }).trip.crowd, ""); assert.equal(go(w, { dest: { name: "Épicerie Khan" }, only: true, hurry: true }).trip.min, 4);
+});
+test("closed is closed, an unknown place is learned, staying is no journey", () => {
+  const g = placed(15, 8); let p = quiet(P.decide(g, plan(g, { dest: { name: "Épicerie Khan" }, min: 20 }))); assert.equal(p.result, "impossible"); assert.match(P.tellPrompt(g, "x", p), /qui ouvre à 9 h 00/);
+  p = quiet(P.decide(g, plan(g, { dest: { name: "jardin des roses", fresh: true, min: 8 } }))); P.apply(g, "x", p, []); assert.equal(g.map.here, "jardin des roses"); assert.equal(g.map.places.find(x => x.name === "jardin des roses").min, 8); assert.equal(P.decide(g, plan(g)).trip, null);
+  const read = (t, s) => P.parseUnderstanding(g, "ENJEU : se rendre à la gare\nDIFFICULTÉ : facile\nDURÉE : 0\nENDROIT : " + s, t); assert.deepEqual({ ...read("Je vais à la gare.", "3").dest }, { name: "la gare Piccadilly" }); assert.equal(read("x", "3").only, true); assert.equal(read("x", "0 | rien").dest, null); assert.equal(read("x", "nouveau | le marché couvert | à pied 12 min").dest.name, "marché couvert"); assert.equal(read("Je me rends ici : Épicerie Khan. Vite.", "0").dest.name, "Épicerie Khan"); assert.equal(read("Je prends un taxi, en taxi donc.", "3 | en taxi, 15 min").dest.min, 15);
+});
+test("time stops when it is time to leave; leaving too late shows; the appointment waits a little", () => {
+  const g = placed(15, 10), d = meetAt(g, 12, 0, "la gare Piccadilly"); let p = quiet(P.decide(g, plan(g, { min: 300 }))); assert.equal(p.to, at(15, 11, 10)); assert.match(p.cut, /il faut bientôt partir/); assert.match(P.nextText(g), /^Partir à 11 h 20/); assert.match(P.playerPrompt(g, "x"), /partir à 11 h 20/);
+  p = quiet(P.decide(g, plan(g, { dest: { name: d.where }, only: true }))); assert.equal(p.cut, ""); assert.equal(p.tardy, null);
+  g.t = at(15, 11, 45); assert.match(P.nextText(g), /retard d'au moins 25 min/); p = quiet(P.decide(g, plan(g, { dest: { name: d.where }, only: true }))); assert.equal(p.tardy.min, 25); P.apply(g, "x", p, []); assert.equal(P.getLine(g, "tardy").w, -3); assert.ok(g.duties.includes(d)); assert.equal(P.decide(g, plan(g, { duty: d.id })).tardy, null);
+  const h = placed(15, 11, 0); meetAt(h, 12, 0, "la gare Piccadilly"); p = quiet(P.decide(h, plan(h, { duty: "x120", min: 15 }))); assert.deepEqual([p.trip.to, p.start], ["la gare Piccadilly", at(15, 12)]);
+  const k = placed(15, 11, 0); meetAt(k, 11, 20, "Épicerie Khan"); p = quiet(P.decide(k, plan(k, { dest: { name: "la gare Piccadilly" }, only: true }))); assert.equal(p.trip.cut, true); P.apply(k, "x", p, []); assert.equal(k.map.here, "Studio de Salford"); assert.match(k.place, /en chemin/);
+});
+test("what comes back comes back on its days, lasts, and never lands on an appointment", () => {
+  const g = placed(15, 10); assert.deepEqual(g.duties.map(d => [d.what, d.at]), [["soigner sa cheville au centre", at(15, 14)], ["appeler sa mère", at(15, 20)]]); const d = g.duties[0]; let p = P.decide(g, plan(g, { duty: d.id, min: 60 })); assert.equal((p.to - p.start) / M, 90); assert.equal(P.decide(g, plan(g, { duty: d.id, min: 40, timed: true })).to - p.start, 40 * M);
+  P.keepRounds(g); assert.equal(g.duties.length, 2); g.t = at(16, 9); g.duties = []; P.keepRounds(g); assert.deepEqual(g.duties.map(x => x.at).sort(), [at(16, 20), at(17, 14)]); const k = start(); k.duties = []; k.t = at(15, 10); meetAt(k, 14, 30); P.setMap(k, P.readMap(MAP), []); assert.ok(!k.duties.some(x => x.at === at(15, 14)));
+  assert.equal(P.needsMore(Object.assign(g, { renewed: at(15, 9) }), {}), true, "routine alone is not a life");
+});
+test("home follows the map, things stay where they were left, a life sheet carries its map", () => {
+  const g = placed(15, 10); g.things = []; P.setKit(g, P.readKit(KIT)); let p = quiet(P.decide(g, plan(g, { dest: { name: "la gare Piccadilly" }, only: true }))); assert.equal(p.gesture, undefined); P.apply(g, "x", p, []); assert.equal(g.atHome, false); P.moveThing(g, "sac à dos", "home", "x"); assert.equal(g.kit.find(x => x.label === "sac à dos").spot, "la gare Piccadilly");
+  p = quiet(P.decide(g, plan(g, { dest: { name: "Studio de Salford" }, only: true }))); P.apply(g, "x", p, []); assert.equal(g.atHome, true); assert.doesNotMatch(P.kitPrompt(g), /À PORTÉE[^\n]*sac à dos/);
+  const life = P.readLife("z", "PRÉNOM : Ana\nÉPOQUE : 2020-03-02\nHEURE : 9:00\nLIEU : Centre d'entraînement\nATTENTE : voir le chef | à J+0 11:00 exactement | raté | un peu\n" + MAP, "").life; assert.match(life.map, /^ENDROIT/); assert.match(P.mapAsk(life, life.duties), /1\. voir le chef/); assert.doesNotMatch(P.mapAsk(life, life.duties), /[\[\]{}]/);
+  P.LIVES.push(life); try { const n = P.newGame("z"); assert.equal(n.map.here, "Centre d'entraînement"); assert.equal(n.duties[0].where, "Centre d'entraînement"); } finally { P.LIVES.splice(P.LIVES.indexOf(life), 1); }
+  const x = P.readRenewal(placed(), "ATTENTE : acheter un cadeau | avant J+1 18:00 | trop tard | un peu | où : marché couvert, 15 min"); assert.equal(x.duties[0].what, "acheter un cadeau"); const k = placed(); P.applyRenewal(k, x); assert.equal(k.duties.at(-1).where, "marché couvert"); assert.equal(k.map.places.at(-1).min, 15);
+});
+test("the timetable chains places, and the same activity shares its place", () => {
+  const g = placed(15, 10); g.duties = []; meetAt(g, 12, 0, "la gare Piccadilly"); meetAt(g, 12, 30, "Centre d'entraînement"); const a = P.agenda(g); assert.deepEqual(a.map(x => [x.far, x.late > 0]), [[40, false], [45, true]]);
+  const e = start(), pair = e.duties.filter(d => d.what === "l'entraînement"); assert.ok(pair.length > 1); P.setMap(e, P.readMap(MAP), [pair[0]]); assert.ok(pair.every(d => d.where === "Centre d'entraînement")); assert.equal(P.mapAsk(P.LIVES.find(l => l.id === "eric"), pair).match(/là où se passe ceci/g).length, 1);
+  assert.equal(P.parseUnderstanding(g, "ENJEU : avancer\nDURÉE : 40", "Je me rends ici : Épicerie Khan.").only, true); assert.equal(P.parseUnderstanding(g, "ENJEU : acheter du pain\nDURÉE : 10", "Je me rends ici : Épicerie Khan. J'achète du pain.").only, false);
+});

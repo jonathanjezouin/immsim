@@ -43,16 +43,17 @@
   .jeu #pWear p { margin: 4px 0; font-size: .9rem; line-height: 1.4; } .jeu .prep { padding: 8px; background: #f3f5f9; border-radius: 8px; margin: 8px 0; font-size: .9rem; }
   .jeu ul { margin: 0; padding-left: 20px; font-size: .93rem; }
   .jeu pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f7fa; padding: 10px; border-radius: 8px; font-size: .78rem; max-height: 50vh; overflow-y: auto; }
+  .jeu #pNext { flex: 1 1 100%; font-size: .9rem; color: #7a4b00; } .jeu #pNext:empty { display: none; }
   @media (max-width: 760px) { .jeu .cols { grid-template-columns: minmax(0, 1fr); } .jeu .story { max-height: 56vh; }
     .jeu #pTopMood { display: inline; margin-left: auto; font-weight: 600; } .jeu .top { position: sticky; top: 0; background: #fff; z-index: 1; padding: 6px 0; gap: 2px 10px; align-items: center; line-height: 1.35; font-size: .92rem; }
-    .jeu #pWhen { order: 1; flex: 1 1 60%; } .jeu #pTopMood { order: 2; } .jeu #pPlace { order: 3; flex: 1 1 40%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .jeu .top select { order: 4; max-width: 50%; }
+    .jeu #pWhen { order: 1; flex: 1 1 60%; } .jeu #pTopMood { order: 2; } .jeu #pPlace { order: 3; flex: 1 1 40%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .jeu .top select { order: 4; max-width: 50%; } .jeu #pNext { order: 5; }
     .jeu textarea, .jeu select, .jeu input:not([type]) { font-size: 16px !important; } /* sinon l'iPhone zoome à chaque saisie */
     .jeu button, .jeu select, .jeu .line button, .jeu .who button, .jeu .follow button { min-height: 40px; min-width: 40px; } .jeu .line .ask { min-height: 0; }
     .jeu #pGo { flex: 1 1 auto; } .jeu summary { padding: 6px 0; } }
 </style>
 
 <div class="jeu">
-  <div class="top"><div id="pWhen"></div><span id="pPlace"></span><span id="pTopMood"></span><select id="pHero" aria-label="Vie jouée"></select></div>
+  <div class="top"><div id="pWhen"></div><span id="pPlace"></span><span id="pTopMood"></span><select id="pHero" aria-label="Vie jouée"></select><span id="pNext"></span></div>
   <div id="pMake" hidden>
     <h2>Une nouvelle vie</h2>
     <textarea id="pSeed" rows="2" aria-label="La phrase de départ" placeholder="Je suis… (qui, où, quand, ce que tu veux : une phrase suffit)"></textarea>
@@ -83,6 +84,12 @@
         <button id="pFollowNo">Fermer</button>
         <div class="note" id="pFollowNote" role="status"></div>
       </div>
+      <details id="pTime"><summary>Mon temps et mes lieux</summary><div id="pTimeIn"></div>
+        <details id="pMapEdit"><summary>Modifier mes lieux et mes habitudes</summary>
+          <p class="note">Une ligne par endroit (ENDROIT), pour les heures de foule (FOULE) et pour chaque obligation qui revient (HABITUEL). Les minutes se comptent depuis chez moi.</p>
+          <textarea id="pMapText" rows="10" aria-label="Mes lieux et mes habitudes"></textarea>
+          <div class="row"><button id="pMapOk">Appliquer</button></div></details>
+        <div class="note" id="pTimeNote" role="status"></div></details>
       <details id="pWear"><summary>Ce que je porte</summary><div id="pWearIn"></div>
         <details id="pWearEdit"><summary>Modifier la fiche de mes affaires</summary>
           <p class="note">Une chose par ligne. Ajoute, corrige ou retire ce que tu veux : vêtement, bijou, tatouage, soin, objet. Vider les cases inutiles ne gêne pas.</p>
@@ -121,12 +128,13 @@
       <label><input type="checkbox" id="pDebug"> Tout montrer (révèle le trait caché)</label>
     </div>
     <h3>Test automatique</h3>
-    <p class="note">Une IA joue à ta place : soit Éric puis Anselme, 20 tours chacun ; soit quatre vies tirées d'une phrase, 5 tours chacune ; soit trois vies avec un suivi, 7 à 9 tours chacune ; soit une vie pendant quatre jours, 20 à 35 tours ; soit une garde-robe et un sac à préparer, 12 tours. Garde la page ouverte. Tes propres parties ne changent pas.</p>
+    <p class="note">Une IA joue à ta place : soit Éric puis Anselme, 20 tours chacun ; soit quatre vies tirées d'une phrase, 5 tours chacune ; soit trois vies avec un suivi, 7 à 9 tours chacune ; soit une vie pendant quatre jours, 20 à 35 tours ; soit une garde-robe et un sac à préparer, 12 tours ; soit des trajets et des horaires, 12 tours. Garde la page ouverte. Tes propres parties ne changent pas.</p>
     <div class="row">
       <button id="pAuto">Lancer le test automatique</button>
       <button id="pAutoLives">Tester la création de vies</button>
       <button id="pAutoFollows">Tester les suivis</button>
       <button id="pAutoWear">Tester la garde-robe</button>
+      <button id="pAutoMap">Tester le temps et les lieux</button>
       <button id="pAutoWeek">Tester quatre jours de vie</button>
       <button id="pAutoCopy" hidden>Copier le rapport du test</button>
       <span class="note" id="pAutoNote" role="status"></span>
@@ -140,7 +148,7 @@
 (function() {
 "use strict";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.3.2";
+var VERSION = "3.4.0";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -328,7 +336,7 @@ var game = null, busy = false, reading = false, queued = false, openGuess = fals
 function newGame(id) {
   var life = LIVES.find(function(x) { return x.id === id; }) || LIVES[0], T = function(x) { return clock(life, x); };
   var g = {v: 6, app: VERSION, life: life.id, t: T(life.start), place: life.place, story: [{text: life.opening}], n: 0, turns: [], past: [], unread: "", asked: {}, intent: null, airAt: T(life.start) - DAY, marks: {}, met: [], events: [],
-    body: life.body ? {g: drawLevel(life.body), known: false, cared: false} : null, things: life.things.slice(), hidden: Object.assign({}, life.hidden), lines: [], last: null, follows: [], habits: [], crave: null, traits: [], goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, folk: [], ties: {}, metAt: T(life.start) - DAY, news: [], kit: null, prep: null, renewed: T(life.start), woke: T(life.start), late: false,
+    body: life.body ? {g: drawLevel(life.body), known: false, cared: false} : null, things: life.things.slice(), hidden: Object.assign({}, life.hidden), lines: [], last: null, follows: [], habits: [], crave: null, traits: [], goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, folk: [], ties: {}, metAt: T(life.start) - DAY, news: [], kit: null, map: null, prep: null, renewed: T(life.start), woke: T(life.start), late: false,
     trait: {id: life.own ? life.own.id : pick(TRAITS.filter(function(x) { return life.never.indexOf(x.id) < 0; })).id, known: false, hits: [], sum: 0, locked: false, choices: null, act: ""},
     duties: life.duties.map(function(d) { var at = d.at ? T(d.at) : null; // null, pas 0 : avant 1970, les heures sont des nombres négatifs
       return Object.assign({}, d, {at: at, due: d.due ? T(d.due) : at + 20 * M, lead: d.lead || 20}); }).concat([
@@ -337,6 +345,7 @@ function newGame(id) {
   effect(g, {add: life.lines});
   (life.follows || []).forEach(function(f) { startFollow(g, f); });
   if(life.kit) setKit(g, readKit(life.kit));
+  if(life.map) { var made = readMap(life.map), byId = []; g.duties.forEach(function(d) { var i = d.id.match(/^d(\d+)$/); if(i) byId[i[1]] = d; }); setMap(g, made, byId); }
   return g;
 }
 // Ce qu'un fait entraîne, tel que la vie le décrit.
@@ -544,7 +553,7 @@ function setKit(g, made) {
   // Au départ, si la fiche n'habille pas le héros, il met ce qu'il a de plus simple.
   if(!old.length && undressed(g)) g.kit.filter(function(x) { return x.wear && x.layer >= 2 && x.at === "home"; }).sort(function(a, b) { return b.feel - a.feel; }).forEach(function(x) { if(x.zones.some(function(z) { return /^(torse|bassin|jambes|pieds)$/.test(z) && !covered(g, z, 1); })) { x.at = "worn"; x.spot = ""; } });
   if(g.atHome === undefined) g.atHome = made.home;
-  if(!g.atHome) g.kit.forEach(function(x) { if(x.at === "home" && FLOOR.test(norm(x.spot))) { x.at = "away"; x.spot = g.place; } });
+  if(!g.atHome) g.kit.forEach(function(x) { if(x.at === "home" && FLOOR.test(norm(x.spot))) { x.at = "away"; x.spot = spotName(g); } });
   feelKit(g, function() {});
 }
 // La liste des choses change aussi ailleurs (reçu, parti, abîmé) : le sac suit.
@@ -553,7 +562,7 @@ function adult(g) { var m = (L(g).about || "").match(/(\d{1,3}) ans/); return !!
 function wornNow(g) { return (g.kit || []).filter(function(x) { return x.at === "worn"; }); }
 function bagOf(g) { return (g.kit || []).find(function(x) { return x.holds; }); }
 function withMe(g, x) { var bag = bagOf(g); return x.at === "worn" || x.at === "hand" || x.at === "pocket" || x.at === "bag" && (!bag || bag !== x && withMe(g, bag)); }
-function reach(g, x) { return withMe(g, x) || (x.at === "home" || x.at === "bag") && g.atHome || x.at === "away" && norm(x.spot) === norm(g.place); }
+function reach(g, x) { return withMe(g, x) || (x.at === "home" || x.at === "bag") && g.atHome || x.at === "away" && (norm(x.spot) === norm(g.place) || norm(x.spot) === norm(spotName(g))); }
 function covered(g, zone, above) { return wornNow(g).some(function(x) { return x.layer > above && x.zones.indexOf(zone) >= 0; }); }
 // Pas habillé : le bassin n'est pas couvert, alors qu'il a de quoi. Dans un monde où l'on vit ainsi, rien ne le relève.
 function undressed(g) { return !!g.kit && !covered(g, "bassin", 1) && g.kit.some(function(x) { return x.wear && x.layer >= 2 && x.zones.indexOf("bassin") >= 0; }); }
@@ -608,7 +617,7 @@ function prepSentence(steps, g) {
 function moveThing(g, label, at, spot) {
   var x = g.kit.find(function(y) { return y.label === label; });
   if(!x || at === "worn" && !x.wear || at === "bag" && x.holds) return false;
-  if(at === "home" && !g.atHome) { at = "away"; spot = g.place; }
+  if(at === "home" && !g.atHome) { at = "away"; spot = spotName(g); }
   if(x.at === at && (x.spot || "") === (spot || "")) return false;
   var was = x.at; x.at = at; x.spot = at === "home" || at === "away" ? spot || g.look.spots[0] : "";
   if(at === "worn") x.since = g.t;
@@ -722,6 +731,191 @@ async function makeKit(life, things, about) {
 var KITKEYS = /^(meubles|silhouette|marque|soin|vetement|range|gout)$/;
 function keepKit(raw) { return raw.replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/), k = m && norm(m[1]); return m && (KITKEYS.test(k) || k === "objet") ? (k === "objet" ? "RANGÉ" : m[1].toUpperCase()) + " : " + m[2].trim() + (k === "objet" && !/sert à porter/i.test(m[2]) ? " | sert à porter des choses" : "") : ""; }).filter(Boolean).join("\n"); }
 
+// ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
+// g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
+// g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
+var MAPKEYS = /^(endroit|foule|habituel)$/, WEEKDAYS = DAYS.map(function(d) { return d.slice(0, 3); }), FULL = 14;
+function minsIn(text) {
+  var n = norm(text), m = n.match(/(\d+)\s*(?:h|heures?)\b\s*(\d{1,2})?/), d = n.match(/(\d+)\s*jours?\b/), x = n.match(/(\d+)\s*(?:min|minutes?|mn)\b/);
+  return d ? Number(d[1]) * 1440 : m ? Number(m[1]) * 60 + Number(m[2] || (x && x[1]) || 0) : x ? Number(x[1]) : /^\d{1,3}$/.test(n) ? Number(n) : null;
+}
+function spansIn(text) {
+  var out = [], re = /(\d{1,2})\s*(?:[h:]\s*(\d{2})?)?\s*(?:a|-|–|et|jusqu'a)\s*(\d{1,2})\s*[h:]\s*(\d{2})?/g, n = norm(text), m;
+  while((m = re.exec(n))) if(Number(m[1]) <= 24 && Number(m[3]) <= 24) out.push([Number(m[1]) * 60 + Number(m[2] || 0), Number(m[3]) * 60 + Number(m[4] || 0)]);
+  return out;
+}
+function inSpan(s, t) { var d = new Date(t), x = d.getUTCHours() * 60 + d.getUTCMinutes(); return s[0] <= s[1] ? x >= s[0] && x < s[1] : x >= s[0] || x < s[1]; }
+function clockText(m) { m = m % 1440; return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); }
+function clockSay(m) { return clockText(m).replace(":", " h "); }
+function placeWords(s) { return (norm(s).match(/[a-z0-9]+/g) || []).filter(function(w) { return !/^(le|la|les|l|un|une|des|de|du|d|a|au|aux|en|dans|chez|sur|son|sa|ses|mon|ma|mes|et)$/.test(w); }); }
+function placeNamed(g, text) {
+  var list = g.map ? g.map.places : [], w = placeWords(text), has = function(a, b) { return a.length && a.every(function(x) { return b.indexOf(x) >= 0; }); };
+  if(/^(chez (moi|lui|elle|soi)|(a )?(la |ma |sa )?maison)$/.test(norm(text).replace(/\.$/, ""))) return list.find(function(p) { return p.home; }) || null;
+  return list.find(function(p) { return norm(p.name) === norm(text); }) || list.find(function(p) { var v = placeWords(p.name); return has(w, v) && has(v, w); }) || list.find(function(p) { return has(w, placeWords(p.name)); }) || list.find(function(p) { return !p.home && has(placeWords(p.name), w); }) || null;
+}
+function herePlace(g) { return g.map ? g.map.places.find(function(p) { return p.name === g.map.here; }) || g.map.places[0] : null; }
+function spotName(g) { return g.map ? g.map.here : g.place; }
+function onFoot(way) { return /\bpied|march|cour(s|ant|ir)/.test(norm(way)); }
+function crowdAt(g, t, way) { return !!(g.map && g.map.rush && !onFoot(way) && g.map.rush.spans.some(function(s) { return inSpan(s, t); })); }
+// Sans vraie carte : deux endroits sont en général dans deux directions différentes.
+function apart(a, b) { if(!a || !b || a === b || a.name === b.name) return 0; if(a.home || b.home) return Math.max(1, a.home ? b.min : a.min); var x = Math.sqrt(a.min * a.min + b.min * b.min); return Math.max(2, x < 10 ? Math.round(x) : 5 * Math.round(x / 5)); }
+function wayTo(a, b) { return b.home ? a.way : b.way; }
+function travel(g, a, b, t) { var m = apart(a, b); return m && crowdAt(g, t, wayTo(a, b)) ? Math.ceil(m * 1.25) : m; }
+function openAt(p, t) { return !p.open || inSpan(p.open, t); }
+function leaveAt(g, d, from) { var to = d.where && placeNamed(g, d.where); return to ? d.at - travel(g, from || herePlace(g), to, d.at) * M : d.at; }
+
+function readMap(text) {
+  var out = {places: [], rush: null, rounds: [], start: "", serves: {}};
+  dropOwn(text || "").replace(/[*#@~{}[\]<>]/g, "").split("\n").forEach(function(l) {
+    var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/), k = m && norm(m[1]); if(!m || !MAPKEYS.test(k)) return;
+    var c = m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }).filter(Boolean), none = function(x) { return !x || /^(rien|aucune?|neant)\b/.test(norm(x)); };
+    if(!c.length || none(c[0])) return;
+    if(k === "foule") { var spans = spansIn(c[0]); if(!spans.length) spans = spansIn(c.join(" ")); if(spans.length) out.rush = {spans: spans.slice(0, 3), what: short(c.slice(1).filter(function(x) { return !none(x) && !spansIn(x).length; })[0] || "tout le monde se déplace en même temps", 90)}; return; }
+    if(k === "habituel") {
+      var r = {what: short(c[0].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(x) { return x.toLowerCase(); }), 80), days: null, every: 1, from: null, to: null, where: "", miss: "", w: -3};
+      c.slice(1).forEach(function(x) {
+        var n = norm(x), s = spansIn(x)[0], days = WEEKDAYS.map(function(d, i) { return new RegExp("\\b" + d).test(n) ? i : -1; }).filter(function(i) { return i >= 0; }), every = n.match(/(?:un jour sur|tous les) (\d+|deux|trois|quatre|cinq)/);
+        if(s && r.from === null) { r.from = s[0]; r.to = s[1]; if(!days.length && !every) return; }
+        if(/^(un peu|nettement|beaucoup)$/.test(n)) r.w = /beaucoup/.test(n) ? -12 : /nettement/.test(n) ? -7 : -3;
+        else if(/^du .+ au /.test(n) && days.length === 2) { var a = n.indexOf(WEEKDAYS[days[0]]) < n.indexOf(WEEKDAYS[days[1]]) ? days : days.reverse(); r.days = []; for(var i = a[0]; ; i = (i + 1) % 7) { r.days.push(i); if(i === a[1]) break; } }
+        else if(days.length) r.days = days;
+        else if(every) r.every = Math.max(1, Number(every[1]) || {deux: 2, trois: 3, quatre: 4, cinq: 5}[every[1]]);
+        else if(/en semaine|jours ouvr/.test(n)) r.days = [1, 2, 3, 4, 5]; else if(/week-?end|fin de semaine/.test(n)) r.days = [6, 0];
+        else if(/^(tous les jours|chaque jour|chaque matin|chaque soir)/.test(n)) r.days = null;
+        else if(/^(je|j'|me|mon|ma|on)\b/.test(n) && !r.miss) r.miss = short(x, 90);
+        else if(!r.where && !none(x) && x.length < 60) r.where = x.replace(/^(?:où|endroit|lieu)\s*:\s*/i, "");
+      });
+      if(r.from !== null && out.rounds.length < 4 && !/^(une obligation|obligation) qui revient/.test(norm(r.what))) out.rounds.push(r);
+      return;
+    }
+    var home = c.some(function(x, i) { return i && /^chez (lui|elle|moi|soi)$/.test(norm(x)); }) || /^chez (lui|elle|moi|soi)$/.test(norm(c[0])), p = {name: short(c[0].replace(/\s*\([^()]*\)/g, ""), 45), min: null, way: "", ease: 0, trip: "", open: null, home: home}, serves = [], start = false;
+    if(/^(l'endroit|le lieu|un endroit|son chez-soi|l'endroit ou)\b/.test(norm(p.name))) { if(!home) return; p.name = "chez moi"; }
+    if(/^chez (lui|elle|soi)$/.test(norm(p.name))) p.name = "chez moi";
+    c.slice(1).forEach(function(x) {
+      var n = norm(x), bare = x.replace(/^(?:trajet|moyen|en route|on y va)\s*:\s*/i, ""), b = norm(bare);
+      if(/^chez (lui|elle|moi|soi)$/.test(n) || none(x)) return;
+      if(/^depart\b|^c'est la que/.test(n)) { start = !/\bsi\b/.test(n); return; }
+      if(/^(pour|attentes?)\b/.test(n) || p.min !== null && /^\d( ?[,;] ?\d)*$/.test(n)) { serves = (n.match(/\d+/g) || []).map(Number); return; }
+      if(/^(ouvert|toujours|ferme|horaires?)/.test(n) || spansIn(x).length) { p.open = spansIn(x)[0] || null; return; }
+      if(p.min === null && minsIn(x) !== null) { p.min = minsIn(x); var by = x.replace(/^.*?\d+\s*(?:min\w*|h\w*|jours?)?\s*(?:de chez (?:lui|elle|moi|soi))?[\s,]*/i, ""); if(by.length > 3 && !p.way) p.way = short(by, 40); return; }
+      if(/^(penible|neutre|agreable)/.test(b)) { p.ease = /^p/.test(b) ? -1 : /^a/.test(b) ? 1 : 0; p.trip = short(bare.replace(/^[^,:;]*[,:;]?\s*/, ""), 90); return; }
+      if(!p.way && bare.length < 45) p.way = short(bare, 40); else if(!p.trip) p.trip = short(bare, 90);
+    });
+    var same = out.places.find(function(q) { return norm(q.name) === norm(p.name) || p.home && q.home; });
+    if(same) p = same; else { p.min = p.home ? 0 : Math.max(1, Math.min(4320, p.min === null ? 15 : p.min)); if(!p.way && !p.home) p.way = p.min <= 30 ? "à pied" : ""; if(out.places.length < FULL) out.places.push(p); }
+    if(start) out.start = p.name; serves.forEach(function(i) { if(!out.serves[i]) out.serves[i] = p.name; });
+  });
+  if(out.places.length && !out.places.some(function(p) { return p.home; })) out.places.unshift({name: "chez moi", min: 0, way: "", ease: 0, trip: "", open: null, home: true});
+  return out;
+}
+function daysText(r) { return r.days ? r.days.map(function(i) { return DAYS[i]; }).join(", ") : r.every > 1 ? "un jour sur " + r.every : "tous les jours"; }
+function mapText(g) {
+  return g.map.places.map(function(p) { return "ENDROIT : " + (p.home ? [p.name, "chez moi"] : [p.name, p.min + " min", p.way, (p.ease < 0 ? "pénible" : p.ease ? "agréable" : "neutre") + (p.trip ? ", " + p.trip : ""), p.open ? "ouvert de " + clockText(p.open[0]) + " à " + clockText(p.open[1]) : "toujours ouvert"]).filter(Boolean).join(" | "); })
+    .concat(g.map.rush ? "FOULE : " + g.map.rush.spans.map(function(s) { return clockText(s[0]) + " à " + clockText(s[1]); }).join(", ") + " | " + g.map.rush.what : [], g.map.rounds.map(function(r) { return "HABITUEL : " + [r.what, daysText(r), clockText(r.from) + " à " + clockText(r.to), r.where, r.miss, r.w <= -12 ? "beaucoup" : r.w <= -7 ? "nettement" : "un peu"].filter(Boolean).join(" | "); })).join("\n");
+}
+// list : les attentes, dans l'ordre où l'IA les a numérotées.
+function setMap(g, made, list) {
+  var old = g.map; if(!made.places.length) return false;
+  g.map = {places: made.places, rush: made.rush, rounds: made.rounds, here: "", trips: old ? old.trips : 0};
+  var here = old ? placeNamed(g, old.here) : made.start ? placeNamed(g, made.start) : placeNamed(g, g.place), home = made.places.find(function(p) { return p.home; });
+  if(!here && !old && g.kit && g.atHome) here = home;
+  if(!here && !old && g.place && made.places.length < FULL + 1) g.map.places.push(here = {name: short(g.place, 45), min: 15, way: "à pied", ease: 0, trip: "", open: null, home: false});
+  g.map.here = (here || home).name; if(g.kit) g.atHome = !!(here || home).home;
+  Object.keys(made.serves).forEach(function(i) { var d = (list || [])[i - 1]; if(d) g.duties.concat(d).forEach(function(x) { if(x === d || !x.where && x.what === d.what) x.where = made.serves[i]; }); });
+  g.duties.forEach(function(d) { if(d.where && !placeNamed(g, d.where)) delete d.where; });
+  g.map.rounds.forEach(function(r) { var p = r.where && placeNamed(g, r.where); r.where = p ? p.name : ""; });
+  g.duties = g.duties.filter(function(d) { return !(d.round && d.at > g.t); });
+  keepRounds(g); return true;
+}
+// Une obligation qui revient devient une attente la veille ; elle ne se met pas en travers d'un rendez-vous déjà pris.
+function keepRounds(g) {
+  if(!g.map) return;
+  var midnight = g.t - ((g.t % DAY) + DAY) % DAY;
+  g.map.rounds.forEach(function(r, i) {
+    for(var k = 0; k < 2; k++) {
+      var day = midnight + k * DAY, at = day + r.from * M;
+      if(at <= g.t || at > g.t + 30 * H || r.last !== undefined && at <= r.last || r.days && r.days.indexOf(new Date(day).getUTCDay()) < 0 || r.every > 1 && Math.round(day / DAY) % r.every) continue;
+      r.last = at;
+      if(g.duties.some(function(d) { return d.at && Math.abs(d.at - at) < H; })) continue;
+      var long = (r.to - r.from + 1440) % 1440 || 60; g.ids = (g.ids || 0) + 1;
+      g.duties.push({id: "r" + g.ids, round: true, what: r.what, at: at, due: at + 20 * M, lead: 20, long: long, where: r.where, q: "@ a-t-~il pris part à ceci : " + r.what + " ?", miss: [r.miss || "J'ai manqué ceci : " + r.what, r.w]});
+    }
+  });
+}
+function addPlace(g, p) {
+  if(g.map.places.length >= FULL + 4) { var i = g.map.places.findIndex(function(x) { return x.found && x.name !== g.map.here && !g.duties.some(function(d) { return d.where === x.name; }); }); if(i >= 0) g.map.places.splice(i, 1); }
+  g.map.places.push(p); return p;
+}
+function placeList(g) { return g.map.places.map(function(p, i) { return (i + 1) + ". " + p.name + (p.name === g.map.here ? " (ici)" : ", à " + travel(g, herePlace(g), p, g.t) + " min" + (wayTo(herePlace(g), p) ? " " + wayTo(herePlace(g), p) : "") + (openAt(p, g.t) ? "" : ", fermé")); }).join(" ; "); }
+// Où l'action se termine, d'après Comprendre. Rien n'est inventé : dans le doute, on ne bouge pas.
+function readDest(g, said, place, text) {
+  if(!g.map) return null;
+  var go = text.match(/je me rends ici : ([^.\n]+)/i), sure = go && placeNamed(g, go[1]), c = (said || "").split("|").map(function(x) { return x.trim().replace(/\.$/, ""); }), n = norm(c[0]), i = n.match(/^\D{0,12}(\d+)/), to = null, rest = c.slice(1).join(" ");
+  var mins = minsIn((c.slice(1).filter(function(x) { return /\d/.test(x); })[0] || "")), way = (rest.match(/\b(?:en|à|au|par)\s+[A-Za-zÀ-ÿ]+/i) || [""])[0], chosen = way && placeWords(way).length && placeWords(way).every(function(w) { return norm(text).indexOf(w.slice(0, 5)) >= 0; });
+  if(sure) return {name: sure.name};
+  if(i && Number(i[1]) === 0 || /^(meme|rien|ici)\b/.test(n)) return null;
+  if(i) to = g.map.places[i[1] - 1];
+  else if(n) to = placeNamed(g, /^nouveau/.test(n) ? c[1] || "" : c[0]);
+  else to = placeNamed(g, place || "");
+  if(to) return to.name === g.map.here ? null : Object.assign({name: to.name}, chosen ? {way: way, min: mins} : {});
+  var name = short((/^nouveau/.test(n) ? c[1] || "" : "").replace(/^(?:le |la |les |l'|un |une )/i, ""), 45);
+  return name && !/^\d+$/.test(name) && !/^(nom|rien|si nouveau)\b/.test(norm(name)) ? {name: name, fresh: true, min: mins, way: chosen ? way : ""} : null;
+}
+// Le trajet de ce tour : combien de temps, comment, et ce qu'il fait subir.
+function planTrip(g, p) {
+  p.trip = p.shut = null; if(!g.map) return;
+  var d = g.duties.find(function(x) { return x.id === p.duty; }), from = herePlace(g), want = d && d.where ? {name: d.where} : p.dest;
+  if(d && d.where && p.dest && p.dest.name === d.where) want = p.dest;
+  if(!want || want.name === from.name) return;
+  var to = placeNamed(g, want.name), min;
+  if(!to || want.fresh && norm(to.name) !== norm(want.name)) { min = Math.max(1, Math.min(600, want.min || 10)); to = {name: want.name, min: from.home ? min : Math.max(1, Math.round(Math.sqrt(from.min * from.min + min * min))), way: want.way || (min <= 30 ? "à pied" : ""), ease: 0, trip: "", open: null, home: false, found: true}; }
+  if(to.name === from.name) return;
+  var way = want.way || wayTo(from, to), usual = min || apart(from, to), crowd = crowdAt(g, g.t, way);
+  min = want.way && want.min ? Math.max(1, Math.min(3 * usual, Math.max(0.2 * usual, want.min))) : crowd ? usual * 1.25 : usual;
+  if(p.hurry && onFoot(way)) min *= 0.65;
+  var side = to.home ? from : to;
+  p.trip = {from: from.name, to: to.name, min: Math.max(1, Math.ceil(min)), way: way, crowd: crowd ? g.map.rush.what : "", ease: want.way ? 0 : side.ease, note: want.way ? "" : side.trip, home: to.home, add: g.map.places.indexOf(to) < 0 ? to : null, cut: false};
+  if(onFoot(way) && !p.gesture && g.kit) p.gesture = p.hurry ? "courir" : p.trip.min >= 20 ? "marcher longtemps" : "";
+  var there = g.t + p.trip.min * M;
+  if(p.only) p.min = 1;
+  if(!openAt(to, there) && !g.duties.some(function(x) { return x.at && x.where === to.name && Math.abs(x.at - there) < 2 * H; })) { p.shut = {name: to.name, opens: clockSay(to.open[0])}; if(!p.only) { p.hard = "impossible"; p.min = Math.min(p.min, 5); } }
+}
+function tripFacts(g, p) {
+  var t = p.trip, out = []; if(!t) return out;
+  if(t.cut) return ["@ est encore en chemin vers ceci : " + t.to + ". ~il n'est pas arrivé~e : arrête-toi en route."];
+  out.push("@ va d'abord jusqu'ici : " + t.to + ". Le trajet dure " + t.min + " minutes" + (t.way ? ", " + t.way : "") + (p.hurry ? ", en se pressant" : "") + " : une ou deux phrases, puis la suite se passe là-bas.");
+  if(t.crowd) out.push("C'est l'heure où tout le monde se déplace : " + t.crowd + ". Montre ce que son corps en subit" + (g.kit && (held(g) || weight(g) > room(g) / 2) ? ", encombré~e par ce qu'~il porte" : "") + ".");
+  else if(t.note && t.ease) out.push("En route, son corps sent ceci : " + t.note + ".");
+  if(p.shut) out.push("C'est fermé à cette heure, montre-le : " + p.shut.name + ", qui ouvre à " + p.shut.opens + ". Personne n'est là pour ~lui ouvrir.");
+  return out;
+}
+function applyTrip(g, p, say) {
+  var t = p.trip; if(!g.map || !t) return;
+  if(t.cut) { g.place = "en chemin, " + t.to; say("en chemin vers " + t.to); return; }
+  if(t.add && !placeNamed(g, t.add.name)) { addPlace(g, t.add); say("endroit découvert : " + t.add.name); }
+  g.map.here = (placeNamed(g, t.to) || herePlace(g)).name; g.map.trips = (g.map.trips || 0) + 1; if(!p.place) g.place = g.map.here;
+  say("trajet : " + t.from + " → " + t.to + ", " + t.min + " min" + (t.crowd ? ", dans la foule" : ""));
+  if(t.crowd) addLine(g, {key: "trip", what: "En route : " + t.crowd, w: -3, life: "fade"});
+  else if(t.ease < 0 && t.min >= 15) addLine(g, {key: "trip", what: "En route : " + (t.note || "le chemin est pénible"), w: -3, life: "fade"});
+  else if(t.ease > 0 && t.min >= 5 && !(g.map.calm && g.t - g.map.calm < 12 * H)) { g.map.calm = g.t; addLine(g, {key: "trip", what: "En route : " + (t.note || "le chemin me fait du bien"), w: 3, life: "fade"}); }
+}
+function mapAsk(life, duties, about) {
+  var trip = " | minutes depuis chez lui, comme 20 min | comment il y va d'habitude, comme à pied | pénible, neutre ou agréable, et ce que son corps sent pendant ce trajet | ouvert de HH:MM à HH:MM, ou toujours ouvert", named = life.year < NOWHERE;
+  return "Tu prépares un récit de vie. Décris les endroits où va le héros, et ce qui revient dans ses journées : les distances et les trajets comptent, ils prennent du temps et fatiguent.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|ÉVÈNEMENT|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES)/.test(l); }).join("\n")
+    + "\n\nATTENTES, avec leur numéro :\n" + duties.map(function(d, i) { return (i + 1) + ". " + d.what; }).join("\n")
+    + "\n\nRespecte l'époque, le monde et l'argent de cette vie : les distances et les moyens de se déplacer en dépendent. Chaque endroit a un nom court et précis, en 1 à 4 mots. Les distances varient : certains endroits sont tout près, un ou deux sont loin. Si deux attentes ont lieu au même endroit, écris une seule ligne pour les deux, avec leurs numéros. Si une attente a lieu chez le héros, mets son numéro sur la ligne de chez lui. Une attente sans endroit n'a pas de ligne.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
+    + ["ENDROIT : là où il vit, en 1 à 4 mots | chez lui | départ, seulement si le récit commence là | pour : numéros, ou rien", "ENDROIT : là où le récit commence, seulement si ce n'est pas chez lui, sinon rien | départ" + trip + " | pour : numéros, ou rien"]
+      .concat(duties.map(function(d, i) { return duties.findIndex(function(x) { return x.what === d.what; }) === i && d.what !== "rien" ? "ENDROIT : là où se passe ceci : " + d.what + trip + " | pour : " + (i + 1) : ""; }).filter(Boolean).slice(0, 6), ["ENDROIT : là où il trouve de quoi manger ou ce qui lui manque" + trip, "ENDROIT : un endroit où il se sent bien" + trip,
+        "FOULE : les heures où tout le monde se déplace dans ce monde, comme 7:30 à 9:00, 17:00 à 19:00 | ce qu'on subit alors en route, en peu de mots. Si cela n'existe pas dans ce monde, rien",
+        "HABITUEL : une obligation qui revient (travail, cours, soin, service), si cette vie en a une, sinon rien | " + (named ? "les jours, comme lundi, mardi, jeudi" : "tous les jours, ou un jour sur 2") + " | de HH:MM à HH:MM | le nom de l'endroit, pris plus haut | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup",
+        "HABITUEL : une autre chose qui revient, avec un proche ou pour lui-même, sinon rien | " + (named ? "les jours" : "tous les jours, ou un jour sur 3") + " | de HH:MM à HH:MM | le nom de l'endroit | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup"]).join("\n");
+}
+async function makeMap(life, duties, about) {
+  for(var i = 0; i < 2; i++) { var raw = keepMap(await ask(mapAsk(life, duties, about))); if(readMap(raw).places.length >= 3) return raw; }
+  throw new Error("aucun endroit lisible");
+}
+function keepMap(raw) { return raw.replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/); return m && MAPKEYS.test(norm(m[1])) ? m[1].toUpperCase() + " : " + m[2].trim() : ""; }).filter(Boolean).join("\n"); }
+
 // ───── 1. Comprendre ─────
 function sheet(g, teller) {
   var life = L(g);
@@ -746,14 +940,14 @@ function understandPrompt(g, text) {
   var life = L(g), body = life.body;
   var list = soon(g).concat(g.duties.filter(function(d) { return d.body; }));
   return fill(life, "Tu prépares un tour de jeu de rôle, sans rien raconter. Le joueur est la conscience de @ : il écrit ce que @ veut faire ou dire.\n\n") + sheet(g)
-    + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + ".\nATTENTES :\n" + list.map(function(d, i) { return (i + 1) + ". " + d.what + (d.at ? ", " + when(d.at) : ""); }).join("\n")
-    + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 1800) + (g.intent ? "\n\nDÉJÀ ANNONCÉ PAR LE JOUEUR : " + g.intent.text : "") + "\n\nLE JOUEUR ÉCRIT :\n" + text
+    + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + ".\nATTENTES :\n" + list.map(function(d, i) { return (i + 1) + ". " + d.what + (d.at ? ", " + when(d.at) + (d.long ? " à " + hour(d.at + d.long * M) : "") : "") + (d.where && g.map ? ", ici : " + d.where : ""); }).join("\n")
+    + (g.map ? "\nENDROITS : " + placeList(g) + "." : "") + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 1800) + (g.intent ? "\n\nDÉJÀ ANNONCÉ PAR LE JOUEUR : " + g.intent.text : "") + "\n\nLE JOUEUR ÉCRIT :\n" + text
     + fill(life, "\n\nRéponds par ces lignes, sans rien d'autre :\n"
     + "TYPE : action, question (le joueur demande un renseignement au jeu, pas à un personnage) ou incompréhensible (seulement si rien dans le texte ne peut être tenté). Un geste absurde mais faisable est une action : retiens ce qui est faisable, ignore les objets que @ n'a pas\n"
     + "DEMANDE : si le texte contient aussi une question posée au jeu lui-même, recopie-la, sinon rien\n"
     + "ENJEU : ce que @ tente, en 3 à 10 mots, à l'infinitif, sans le résultat. Un résultat écrit par le joueur n'est qu'un espoir\n"
     + "DIFFICULTÉ : facile (geste courant, dire quelque chose, avouer, s'excuser, marcher, porter, s'habiller, se soigner, manger, dormir, attendre, se retenir ou résister à une envie, même quand le corps souffre), limite (il faut de l'adresse, ou obtenir quelque chose de quelqu'un : convaincre, plaire, faire rire, cacher, mentir à qui se méfie, ou quand le joueur écrit d'avance la réaction de quelqu'un), dur (un adversaire résiste, ou il y a danger), très dur, ou impossible (le corps, le lieu ou le monde l'interdit)\n"
-    + "DURÉE : minutes que cela prend dans l'histoire. Une phrase : 2. Une conversation : 15. " + life.lengths + " Une nuit : 480. Si le joueur donne une durée, la suivre\n"
+    + "DURÉE : minutes que cela prend dans l'histoire. Une phrase : 2. Une conversation : 15. " + life.lengths + " Une nuit : 480. Si le joueur donne une durée, la suivre" + (g.map ? ". Ne compte pas le trajet vers un autre endroit, le jeu l'ajoute : s'il ne fait que s'y rendre, 0" : "") + "\n"
     + "MANIÈRE : les mots du joueur qui disent comment @ s'y prend (à fond, prudemment, pour se montrer…), sinon rien\n"
     + "SUITE : ce que le joueur veut faire ensuite, une fois cette action finie, dans ses mots, sinon rien. Les autres lignes ne parlent que de la première action. Mais une parole ou un geste bref suivi d'une occupation ne font qu'une action : ENJEU et DURÉE parlent de l'occupation, SUITE dit rien\n"
     + (body ? "ÉPREUVE : ce que l'action fait subir à " + body.of + " : " + body.scale + "\n"
@@ -767,7 +961,8 @@ function understandPrompt(g, text) {
     + (g.kit ? "GESTE : le geste qui demande le plus au corps dans cette action, un seul de cette liste : " + GESTURES.join(", ") + ", ou rien\n"
     + "MAINS : combien de mains libres il faut pour cette action, sans compter ce que @ tient déjà : 0, 1 ou 2\n"
     + "TENUE : ce que les gens d'ici penseraient de sa tenue et de son allure, à l'endroit et au moment de cette action : déplacée, correcte ou idéale. Presque toujours correcte ; idéale ou déplacée seulement si le lieu ou l'occasion exige quelque chose | si ce n'est pas correcte, pourquoi, en moins de huit mots\n"
-    + "MAISON : oui si @ est chez ~lui à la fin, sinon non. Une chose RESTÉE AILLEURS ne peut pas servir\n" : "")
+    + (g.map ? "" : "MAISON : oui si @ est chez ~lui à la fin, sinon non. Une chose RESTÉE AILLEURS ne peut pas servir\n") : "")
+    + (g.map ? "ENDROIT : où est @ à la fin : 0 si c'est le même endroit que maintenant (une autre pièce, la rue devant, un couloir), sinon le numéro d'un des ENDROITS, ou le mot nouveau | si c'est nouveau, son nom en 1 à 4 mots | si c'est nouveau, ou si le joueur choisit un autre moyen que d'habitude, le moyen et les minutes\n" : "")
     + "LIEU : où est @ à la fin, en 1 à 5 mots").replace(/~lui/g, life.she ? "elle" : "lui");
 }
 function readStance(g, said, text) {
@@ -788,7 +983,9 @@ function parseUnderstanding(g, raw, text) {
   // De même pour un pas vers le but, dont l'enjeu reprend les mots.
   if(!duty && num(v.duree, 1, 4320, 10) >= 15) duty = g.duties.find(function(d) { return d.goal && names(d, v.enjeu); });
   if(!duty && effort >= 2) duty = g.duties.find(function(d) { return d.big && d.at - g.t < 3 * H && names(d, text); });
+  var dest = readDest(g, v.endroit, v.lieu, text || ""), stake = norm(v.enjeu);
   return {
+    dest: dest, only: !!dest && !duty && (/^je me rends ici : [^.]+\.?$/i.test((text || "").trim()) || num(v.duree, 0, 4320, 10) <= 0 || /^(se rendre|s'y rendre|rentrer|retourner|revenir|partir|marcher|courir|aller (a|au|aux|chez|vers|en|jusqu)\b)/.test(stake) && !/\b(et|pour|puis)\b/.test(stake)), hurry: /\b(cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
     manner: !none(v.maniere) ? short(v.maniere, 80) : "", ask: none(v.demande) ? "" : short(v.demande, 200), next: none(v.suite) ? "" : short(v.suite, 160),
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
@@ -804,7 +1001,10 @@ function decide(g, p) {
   var far = g.duties.find(function(d) { return d.id === p.duty; });
   p.ahead = "";
   if(far && far.at !== null && far.at - g.t > 6 * H) { p.ahead = p.min >= 30 ? far.id : ""; p.duty = ""; } // relire ses fiches n'emmène pas au rendez-vous du lendemain
-  var duty = g.duties.find(function(d) { return d.id === p.duty; }), start = duty && duty.at !== null && duty.at > g.t ? duty.at : g.t;
+  planTrip(g, p);
+  var duty = g.duties.find(function(d) { return d.id === p.duty; }), arrive = g.t + (p.trip ? p.trip.min * M : 0), start = Math.max(arrive, duty && duty.at !== null && duty.at > g.t ? duty.at : g.t);
+  // Un service ou un cours dure ce qu'il dure, sauf si le joueur dit autre chose.
+  if(duty && duty.long && p.min >= 30 && !p.timed && start < duty.at + duty.long * M) p.min = Math.max(p.min, Math.round((duty.at + duty.long * M - start) / M));
   // On ne s'arrête au seuil qu'une fois par rendez-vous, et seulement si le joueur n'a jamais dit comment il s'y prend.
   if(!p.manner && g.intent && g.intent.duty === p.duty) p.manner = g.intent.text;
   if(!L(g).body) p.exam = false;
@@ -863,10 +1063,13 @@ function decide(g, p) {
   if(p.body) p.sign = "";
   // Le temps s'arrête avant un rendez-vous que l'action ne concerne pas, ou quand le monde agit.
   // S'y rendre trop tard se sait : la suite annoncée nomme un rendez-vous que le trajet dépasse.
-  var due = !p.wait && p.next && g.duties.find(function(d) { return d.at && d.at > g.t - 5 * M && p.to > d.at + 5 * M && p.to < d.at + 4 * H && names(d, p.next); });
-  p.tardy = due ? {what: due.what, min: Math.round((p.to - due.at) / M)} : null;
+  var lateBy = function(d) { return d.id === p.duty || p.trip && d.where === p.trip.to ? p.start - d.at : p.next && names(d, p.next) ? p.to - d.at : 0; };
+  var due = g.duties.find(function(d) { return d.at && d.id !== g.lateFor && d.at > g.t - 25 * M && lateBy(d) > 5 * M && lateBy(d) < 4 * H; });
+  p.tardy = due ? {id: due.id, what: due.what, min: Math.round(lateBy(due) / M)} : null;
   var life = L(g), stops = g.duties.filter(function(d) { return d.at && d.id !== p.duty; }).map(function(d) {
-    var lead = d.at - d.lead * M;
+    var after = p.trip ? placeNamed(g, p.trip.to) || p.trip.add : herePlace(g), far = g.map && d.where && after ? travel(g, after, placeNamed(g, d.where) || after, d.at) : 0, lead = d.at - Math.max(d.lead, far ? far + 10 : 0) * M;
+    if(p.trip && d.where === p.trip.to) return {t: Math.max(arrive + M, d.at - 5 * M), why: d.at > arrive ? "c'est l'heure pour " + d.what : ""};
+    if(far) return {t: [lead, d.at - far * M, d.at - 5 * M].find(function(t, i) { return t > g.t + (i ? M : 5 * M); }) || 0, why: "il faut bientôt partir pour " + d.what + ", à " + hour(d.at) + " (" + far + " min de trajet)"};
     return {t: lead > g.t + 5 * M ? lead : d.at - 10 * M, why: "l'heure approche pour " + d.what + ", à " + hour(d.at)};
   }).filter(function(x) { return x.t > g.t && x.t < p.to; });
   eventsOf(g).forEach(function(e) { var t = typeof e.at === "number" ? e.at : clock(life, e.at); if(g.events.indexOf(e.id) < 0 && t <= p.to) stops.push({t: p.sleep ? p.to : t, event: e, why: ""}); });
@@ -874,11 +1077,13 @@ function decide(g, p) {
   if(stops[0]) {
     var e = stops[0].event;
     p.to = Math.max(stops[0].t, g.t + M); p.cut = stops[0].why;
+    if(p.trip && p.to < arrive) { p.trip.cut = true; p.tardy = p.shut = null; p.duty = ""; p.start = p.from; }
     if(e) {
       var luck = die(20) + Object.keys(e.plus || {}).reduce(function(n, k) { return n + e.plus[k] * (g.marks[k] || 0); }, 0);
       p.event = {id: e.id, out: e.unless && getLine(g, e.unless) ? "out" : !e.need || luck >= e.need ? "yes" : "no"};
     }
   }
+  if(g.map && g.kit) p.home = p.trip && !p.trip.cut ? !!p.trip.home : !!herePlace(g).home;
   if(life.body && p.effort > 0 && p.result !== "impossible") p.worse = rnd() * 100 < life.body.risk[g.body.g][p.effort - 1];
   // L'air du temps : le plus souvent rien. L'occasion ne vise le trait caché qu'une fois sur deux, l'IA ne sait jamais laquelle.
   var r = rnd() * 100, free = !p.wait && !p.event && p.to - g.airAt >= 30 * M;
@@ -921,7 +1126,8 @@ function tellPrompt(g, text, p) {
   var old = worn(g), tired = old.people.filter(function(n) { return norm(text).indexOf(norm(n)) < 0; }), span = (p.to - p.start) / M;
   if(p.wait) facts.push("Arrête-toi à l'instant où cela va commencer : l'effort lui-même n'a pas commencé.");
   else if(p.manner) facts.push("Comment @ s'y prend : " + p.manner + ".");
-  if(p.start > p.from) facts.push("Passe vite sur l'attente : l'action commence à " + hour(p.start) + ".");
+  facts = facts.concat(tripFacts(g, p));
+  if(p.start > p.from + (p.trip ? p.trip.min + 3 : 0) * M) facts.push("Passe vite sur l'attente : l'action commence à " + hour(p.start) + ".");
   var task = p.duty && !p.wait && !p.cut && g.duties.find(function(d) { return d.id === p.duty && !d.body; });
   if(task && /^(facile|réussi)/.test(p.result)) facts.push("Sauf si le joueur n'en fait volontairement qu'un morceau ou s'y prépare seulement, ceci est fait et terminé à la fin de la scène, montre-le : " + task.what + ".");
   if(task && span >= 30) facts.push("Raconte l'action jusqu'au bout, avec un ou deux moments précis et ce qu'elle a donné.");
@@ -943,7 +1149,7 @@ function tellPrompt(g, text, p) {
   if(p.rested) facts.push("Le corps n'a plus sommeil : @ se réveille à " + hour(p.to) + ", bien avant le lendemain, sans pouvoir se rendormir.");
   else if((p.cut || p.event) && (p.to - p.start) / M < p.min * 0.7) facts.push("Le temps a manqué : seulement " + Math.max(1, Math.round((p.to - p.start) / M)) + " minutes ont passé, sur ce que le joueur voulait. N'en raconte pas plus" + (p.sleep ? ", le sommeil a été interrompu, ce n'est pas le lendemain" : ", la journée n'est pas finie") + ".");
   facts = facts.concat(kitFacts(g, p, text));
-  if(p.tardy && !p.cut) facts.push("@ arrive avec " + p.tardy.min + " minutes de retard pour ceci : " + p.tardy.what + ". On le lui fait sentir.");
+  if(p.tardy) facts.push("@ arrive avec " + p.tardy.min + " minutes de retard pour ceci : " + p.tardy.what + ". On le lui fait sentir.");
   if(p.event) facts.push("À " + hour(p.to) + ", à la fin de la scène : " + eventOf(g, p).text + " Si cette personne ne peut pas se trouver là, @ en voit seulement la trace ou l'apprend. Arrête-toi là.");
   if(p.cut) facts.push("Arrête le récit à " + hour(p.to) + " : " + p.cut + ".");
   if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.air === "occasion" ? "Au cours de la scène, si c'est crédible : " + p.occasion + "." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
@@ -1088,8 +1294,10 @@ function apply(g, text, p, answers, things, met, told) {
   (answers || []).forEach(function(a) { got[a.key] = a; });
   var yes = function(k) { return !!got[k] && got[k].ok === "oui"; }, some = function(k) { return !!got[k] && (got[k].ok === "oui" || got[k].ok === "en partie"); };
   if(p.body) { g.bodyAt = p.to; say("réaction du corps"); }
-  if(p.tardy && !p.cut) addLine(g, {key: "tardy", what: "Je suis arrivé~e en retard : " + p.tardy.what, w: -3, life: "fade"}) && say("en retard de " + p.tardy.min + " min : " + p.tardy.what);
-  g.t = p.to; if(p.place) g.place = p.place; g.sense = p.sense; if(p.wait) g.asked[p.duty] = true; if(p.air !== "calm") g.airAt = g.t;
+  var tardyOne = p.tardy && g.duties.find(function(d) { return d.id === p.tardy.id; });
+  if(tardyOne) { g.lateFor = tardyOne.id; if(p.tardy.min <= 60) tardyOne.due = Math.max(tardyOne.due, p.to + 20 * M); } // on n'est pas encore refusé, mais cela se voit
+  if(p.tardy) addLine(g, {key: "tardy", what: "Je suis arrivé~e en retard : " + p.tardy.what, w: -3, life: "fade"}) && say("en retard de " + p.tardy.min + " min : " + p.tardy.what);
+  g.t = p.to; if(p.place) g.place = p.place; applyTrip(g, p, say); g.sense = p.sense; if(p.wait) g.asked[p.duty] = true; if(p.air !== "calm") g.airAt = g.t;
 
   (things || []).forEach(function(x) {
     var i = x.from ? g.things.indexOf(x.from) : -1;
@@ -1196,6 +1404,7 @@ function apply(g, text, p, answers, things, met, told) {
     addLine(g, {key: "miss:" + d.id, what: d.miss[0], w: d.miss[1], life: "fade"}); lost.push(d); say("manqué : " + d.what); return false;
   });
   applyPeople(g, p, got, say, kept, lost, born, met);
+  keepRounds(g);
   if(p.stake) g.past.push(hour(p.from) + " " + p.stake + (p.roll ? " (" + p.result + ")" : p.result === "impossible" ? " (impossible)" : ""));
   g.past = g.past.slice(-30);
   // Une manière annoncée vaut jusqu'à ce que le rendez-vous soit passé.
@@ -1416,7 +1625,7 @@ function aimOf(g) { return g.aim || L(g).aim; }
 function pending(g) { return g.duties.filter(function(d) { return !d.body && !d.promise && d.id !== "care"; }); }
 function needsMore(g, p) {
   if(g.t - g.renewed < 10 * H) return false;
-  return g.late || p.sleep && p.to - p.from >= 3 * H || pending(g).length < 2;
+  return g.late || p.sleep && p.to - p.from >= 3 * H || pending(g).filter(function(d) { return !d.round; }).length < 2;
 }
 function goalReady(g) { return !g.won && g.goal >= g.need; }
 function renewPrompt(g) {
@@ -1429,9 +1638,9 @@ function renewPrompt(g) {
   var someone = g.t - g.metAt > 40 * H && rnd() < 0.5 ? "quelqu'un que le héros ne connaît pas encore, avec son prénom et ce qu'il est," : "quelqu'un d'autre";
   return "Tu prépares la suite d'un récit de vie dont le joueur est la conscience du héros. Lis ce qui a été vécu, puis écris ce qui l'attend maintenant.\n\n" + sheet(g, true)
     + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ". J+0 est aujourd'hui.\nCE QUI PÈSE OU PORTE : " + openLines(g).join(" ; ") + ".\nDERNIERS ÉVÈNEMENTS : " + g.past.join(" ; ") + ".\nDÉJÀ PRÉVU, à ne pas répéter : " + (pending(g).map(dutyText).join(" ; ") || "rien")
-    + ".\nDÉJÀ FAIT, à ne pas redemander : " + ((g.done || []).join(" ; ") || "rien") + ".\nPAS DÉJÀ FAITS VERS LE BUT : " + (g.steps.join(" ; ") || "aucun") + ".\n\nFIN DU RÉCIT :\n" + storyTail(g, 6000)
+    + (g.map ? ".\nENDROITS : " + placeList(g) : "") + ".\nDÉJÀ FAIT, à ne pas redemander : " + ((g.done || []).join(" ; ") || "rien") + ".\nPAS DÉJÀ FAITS VERS LE BUT : " + (g.steps.join(" ; ") || "aucun") + ".\n\nFIN DU RÉCIT :\n" + storyTail(g, 6000)
     + "\n\nPars toujours de ce qui a vraiment été vécu : quelqu'un de blessé, une promesse, de l'argent dépensé, une chose manquée, une bonté reçue. Des ennuis ordinaires ; aucun drame spectaculaire. Ne décide rien à la place du héros. " + (mood(g) < 35 ? "Le héros est à bout : une de ces attentes est une main tendue ou un moment qui peut le relever, et rien ne l'accable davantage. " : "") + "Chaque attente commence par un verbe à l'infinitif et tient en quelques mots. Remplace HH:MM par une heure qui convient à ses journées.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
-    + wants.map(function(x) { return "ATTENTE : " + x[0] + " | " + x[1] + " | ce que le héros se dira s'il le manque, à la première personne, comme « J'ai oublié sa lettre » | " + x[2]; }).join("\n")
+    + wants.map(function(x) { return "ATTENTE : " + x[0] + " | " + x[1] + " | ce que le héros se dira s'il le manque, à la première personne, comme « J'ai oublié sa lettre » | " + x[2] + (g.map ? " | où : le nom d'un de ces endroits, ou un nouveau avec ses minutes de chez lui, comme marché, 15 min ; rien si l'endroit ne compte pas" : ""); }).join("\n")
     + "\nÉVÈNEMENT : J+" + (rnd() < 0.5 ? 0 : 1) + " " + (10 + die(9)) + ":00 | ce que " + someone + " fait à cette heure, à cause de ce qui a été vécu, si la chance sourit au héros | ce que cette personne fait sinon | ce qui pèsera alors au héros, à la première personne\n" + links.join("\n") + "\nMÉMOIRE : ce qui s'est passé d'important depuis " + when(g.renewed) + ", en deux ou trois phrases courtes, à la première personne et au passé : qui a fait quoi à qui, ce qui a changé. Rien qui soit déjà dit dans DEPUIS LE DÉBUT ou dans la fiche";
 }
 // Une fiche provisoire, datée d'aujourd'hui, lit les mêmes lignes que la création d'une vie.
@@ -1446,8 +1655,10 @@ function alike(a, b) { var w = norm(b).match(/[a-z]{5,}/g) || [], v = norm(a).ma
 function applyRenewal(g, x) {
   var out = [], last = goalReady(g);
   x.duties.forEach(function(d) {
-    if(!d.goal && g.duties.filter(function(y) { return !y.body; }).length >= 9 || g.duties.some(function(y) { return alike(y.what, d.what); }) || !d.goal && (g.done || []).slice(-3).some(function(y) { return alike(y, d.what); }) || d.goal && g.duties.some(function(y) { return y.goal; })) return;
-    g.ids = (g.ids || 0) + 1; d.id = "n" + g.ids; d.last = !!d.goal && last; g.duties.push(d); out.push("nouvelle attente : " + dutyText(d));
+    if(!d.goal && g.duties.filter(function(y) { return !y.body && !y.round; }).length >= 9 || g.duties.some(function(y) { return alike(y.what, d.what); }) || !d.goal && (g.done || []).slice(-3).some(function(y) { return alike(y, d.what); }) || d.goal && g.duties.some(function(y) { return y.goal; })) return;
+    g.ids = (g.ids || 0) + 1; d.id = "n" + g.ids; d.last = !!d.goal && last;
+    if(d.where) { var spot = g.map && placeNamed(g, d.where.replace(/,.*$/, "")), far = minsIn((d.where.match(/,\s*(.+)$/) || [])[1] || ""); if(!spot && g.map && far) spot = addPlace(g, {name: short(d.where.replace(/,.*$/, ""), 45), min: Math.max(1, Math.min(600, far)), way: far <= 30 ? "à pied" : "", ease: 0, trip: "", open: null, home: false, found: true}); if(spot) d.where = spot.name; else delete d.where; }
+    g.duties.push(d); out.push("nouvelle attente : " + dutyText(d));
   });
   x.events.slice(0, 1).forEach(function(e) { if(e.at <= g.t) return; g.ids = (g.ids || 0) + 1; e.id = "n" + g.ids; if(e.no && e.no.add) e.no.add[0].key = e.id; g.news = g.news.filter(function(y) { return g.events.indexOf(y.id) < 0; }).concat(e); out.push("à venir, caché : " + e.yes.text); });
   x.bonds.forEach(function(b) { g.bonds[b.name] = b.text; g.bonded = b.name; out.push("lien, " + b.name + " : " + b.text); });
@@ -1612,7 +1823,7 @@ function play() {
   }, function() { game = JSON.parse(snap); game.last = last; input.value = text; });
 }
 function answerPlayer(g, question) {
-  return ask("Réponds en une ou deux phrases, à la première personne, à la place du héros, à la question du joueur sur sa partie. Dis seulement ce que le héros sait lui-même. S'il ne le sait pas, réponds : je ne le sais pas encore. N'invente rien.\n\n" + sheet(g) + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + ".\nATTENTES : " + g.duties.map(dutyText).join(" ; ") + ".\n\nFIN DU RÉCIT :\n" + storyTail(g, 3000) + "\n\nQUESTION : " + question);
+  return ask("Réponds en une ou deux phrases, à la première personne, à la place du héros, à la question du joueur sur sa partie. Dis seulement ce que le héros sait lui-même. S'il ne le sait pas, réponds : je ne le sais pas encore. N'invente rien.\n\n" + sheet(g) + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + "." + (g.map ? "\nENDROITS : " + placeList(g) + "." : "") + "\nATTENTES : " + g.duties.map(departText.bind(null, g)).join(" ; ") + ".\n\nFIN DU RÉCIT :\n" + storyTail(g, 3000) + "\n\nQUESTION : " + question);
 }
 function aside(text, answer) { game.asides = (game.asides || []).concat({after: game.n, text: text, answer: answer}); save(); }
 // Ce que le héros sent des autres après ce tour, en une phrase.
@@ -1658,7 +1869,7 @@ var PARTS = [
         "ÉVÈNEMENT : {E1} | ce que quelqu'un d'autre fait à cette heure, si la chance sourit au héros | ce que cette personne fait sinon | ce qui pèsera alors au héros, à la première personne", "ÉVÈNEMENT : {E2} | ce qu'une autre personne fait à cette heure, si la chance sourit au héros | ce qu'elle fait sinon | ce qui pèsera alors au héros, à la première personne"]))},
 ];
 var INFOLLOW = FOLLOW.map(function(l) { return norm(l.split(" :")[0]); }).concat("depart");
-var KEYS = ["constat", "cache", "depart", "meubles", "silhouette", "marque", "soin", "vetement", "range", "gout"].concat(PARTS.reduce(function(all, part) { return all.concat(part.lines.map(function(l) { return norm(l.split(" :")[0]); })); }, []));
+var KEYS = ["constat", "cache", "depart", "meubles", "silhouette", "marque", "soin", "vetement", "range", "gout", "endroit", "foule", "habituel"].concat(PARTS.reduce(function(all, part) { return all.concat(part.lines.map(function(l) { return norm(l.split(" :")[0]); })); }, []));
 
 function lifePrompts(phrase, source, part) {
   var letters = few("ABCDEFGHIJLMNOPRSTV".split(""), 12), list = TRAITS.map(function(t, i) { return (i + 1) + " " + t.name.replace(/~e/g, ""); }).join(", ");
@@ -1711,12 +1922,13 @@ function readLife(id, source, opening) {
   var TAIL = /,?\s*(?:vers (?:le|son|mon) but|effort|exactement)\s*$/i, mixed = all("attente").some(function(x) { return /\|\s*avant J/i.test(x); });
   var duties = all("attente").map(function(x, i) {
     x = x.replace(/,? (?:en peu de mots|à l'infinitif)(?=[,|\s])/g, "").replace(/^([^|]*?),?\s+((?:à |avant )?J ?\+ ?\d)/, "$1 | $2");
-    var c = cells(x), rest = c.slice(1), tail = ""; while(TAIL.test(c[0])) c[0] = c[0].replace(TAIL, function(w) { tail += " |" + w.replace(/^,/, ""); return ""; });
+    var c = cells(x), site = c.findIndex(function(y, i) { return i && /^(?:où|ou|endroit)\s*:/i.test(y); }), where = site > 0 ? c.splice(site, 1)[0].replace(/^[^:]*:\s*/, "") : "", rest = c.slice(1), tail = ""; while(TAIL.test(c[0])) c[0] = c[0].replace(TAIL, function(w) { tail += " |" + w.replace(/^,/, ""); return ""; });
     var day = rest.find(readMoment), t = day && moment(day), kinds = norm(rest.filter(function(y) { return y === day || y.length < 45; }).join(" | ") + tail);
     if(!c[0] || !t) return null;
     var says = rest.filter(function(y) { return y !== day && !/^(un peu|nettement|beaucoup|avant|rendez|simple|effort|\d|$)/.test(norm(y)) && !none(y); });
     var miss = says.find(function(y) { return /^(je|me|mon|ma|mes|tu|te|ton|ta|tes|[jmt]'\w+)\b/.test(norm(y)); }) || says[says.length - 1], fixed = !/avant/.test(norm(day)) && (/rendez|exactement/.test(kinds) || mixed && !/avant/.test(kinds)); // une heure nue, parmi des « avant », est un rendez-vous
     var d = {id: "d" + i, what: c[0], q: "@ a-t-~il " + (fixed ? "pris part à ceci : " : "fait ceci en entier, pas seulement un petit morceau : ") + c[0] + " ?", miss: [miss ? you(miss) : "Manqué : " + c[0], -weight(rest.filter(function(y) { return /^(un peu|nettement|beaucoup)/.test(norm(y)); })[0])]};
+    if(where && !none(where)) d.where = where;
     if(/vers (?:le|son|mon) but/.test(kinds)) d.goal = true;
     if(fixed) { d.at = t; d.lead = 30; if(/(^|[|,] ?)effort/.test(kinds)) { d.big = true; d.mark = "effort"; } } else d.due = t;
     return d;
@@ -1760,7 +1972,7 @@ function readLife(id, source, opening) {
       if(dark.length) { p.about = own.filter(function(y) { return dark.indexOf(y) < 0; }).join(" ; "); p.truth = [p.truth].concat(dark.filter(function(y) { return !p.truth || norm(y).indexOf(norm(p.truth)) < 0; })).filter(Boolean).join(" ; "); }
       return p; }).filter(function(p) { return p.name && norm(p.name) !== norm(name); }).slice(0, 7),
     lengths: one("durees"), nuisances: all("gene").map(dot).slice(0, 10), pleasures: all("plaisir").map(dot).slice(0, 10), lines: lines, hidden: hidden, duties: duties,
-    eat: meal ? stamp(day, meal, 0) : stamp(day + 1, 8, 0), sleep: bed ? stamp(day + (bed[0] * 60 + bed[1] > h0 * 60 + m0 + 60 ? 0 : 1), bed[0], bed[1]) : late ? stamp(day + 1, 9, 0) : stamp(day, 23, 0), bed: bed, marks: [], body: body, events: events, follows: follows.map(function(x) { return readFollow(x, full); }).filter(Boolean).slice(0, MAXF), own: ownTrait(cells(one("cache"))), kit: kept.filter(function(l) { return KITKEYS.test(norm(l.split(" :")[0])); }).join("\n"), opening: opening || "", source: kept.join("\n")};
+    eat: meal ? stamp(day, meal, 0) : stamp(day + 1, 8, 0), sleep: bed ? stamp(day + (bed[0] * 60 + bed[1] > h0 * 60 + m0 + 60 ? 0 : 1), bed[0], bed[1]) : late ? stamp(day + 1, 9, 0) : stamp(day, 23, 0), bed: bed, marks: [], body: body, events: events, follows: follows.map(function(x) { return readFollow(x, full); }).filter(Boolean).slice(0, MAXF), own: ownTrait(cells(one("cache"))), kit: kept.filter(function(l) { return KITKEYS.test(norm(l.split(" :")[0])); }).join("\n"), map: kept.filter(function(l) { return MAPKEYS.test(norm(l.split(" :")[0])); }).join("\n"), opening: opening || "", source: kept.join("\n")};
   if(!life.nuisances.length) life.nuisances = ["un petit bruit agaçant"];
   if(!life.pleasures.length) life.pleasures = ["un moment de silence"];
   var missing = [];
@@ -1786,9 +1998,11 @@ async function makeLife(phrase, id, say) {
     if(!good) { var e = new Error("l'IA n'a pas rempli la partie « " + part.name + " »"); e.source = source; throw e; }
   }
   made = readLife(id, source, "").life;
-  say("J'ouvre ton armoire… (4 sur 5)");
-  // Sans garde-robe, la vie se joue quand même : le bouton permet de la demander plus tard.
-  try { source += "\n" + await makeKit(made, made.things); made = readLife(id, source, "").life; } catch(e) { console.error(e); }
+  say("J'ouvre ton armoire et ta carte… (4 sur 5)");
+  // Sans garde-robe ou sans carte, la vie se joue quand même : un bouton permet de les demander plus tard.
+  var numbered = []; made.duties.forEach(function(d) { numbered[d.id.slice(1)] = d; }); numbered = Array.from(numbered, function(d) { return d || {what: "rien"}; });
+  var extra = await Promise.all([makeKit(made, made.things), makeMap(made, numbered)].map(function(x) { return x.catch(function(e) { console.error(e); return ""; }); }));
+  if(extra.some(Boolean)) { source += "\n" + extra.filter(Boolean).join("\n"); made = readLife(id, source, "").life; }
   say("J'écris le début… (5 sur 5)");
   made = readLife(id, source, wholeStory(cleanStory(await ask(openingPrompt(made)))));
   if(made.missing.length) { var err = new Error("il manque " + made.missing.join(", ")); err.source = source; throw err; }
@@ -1800,7 +2014,7 @@ function save() { if(auto) return; try { localStorage.setItem(SAVE + game.life, 
 // Une partie commencée avant une nouveauté reçoit ce qui lui manque.
 function upgrade(g) {
   if(!g.bonds) Object.assign(g, {goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, news: [], renewed: g.t - DAY, late: false});
-  ["follows", "habits", "traits", "folk"].forEach(function(k) { g[k] = g[k] || []; }); g.ties = g.ties || {}; if(g.metAt === undefined) g.metAt = g.t - DAY;
+  ["follows", "habits", "traits", "folk"].forEach(function(k) { g[k] = g[k] || []; }); g.ties = g.ties || {}; if(g.metAt === undefined) g.metAt = g.t - DAY; if(g.map === undefined) g.map = null;
   return g;
 }
 function load(id) {
@@ -1830,6 +2044,7 @@ function fromFile(text) {
     || !Object.keys(g.ties).every(function(n) { return num(g.ties[n].w) && Array.isArray(g.ties[n].log); })) no("la partie du fichier est abîmée");
   g.trait.choices = null; g.last = null;
   if(g.kit && !(Array.isArray(g.kit) && g.look && Array.isArray(g.look.spots) && Array.isArray(g.look.marks) && Array.isArray(g.look.cares) && g.look.body && Array.isArray(g.outfits) && Array.isArray(g.please) && g.tastes && g.clues && g.kit.every(function(x) { return x && typeof x.label === "string" && /^(worn|hand|pocket|bag|home|away)$/.test(x.at) && num(x.kg) && (!x.wear || num(x.layer) && num(x.feel) && num(x.since) && [x.zones, x.looks, x.stops].every(Array.isArray)); }))) no("les affaires du fichier sont abîmées");
+  if(g.map && !(Array.isArray(g.map.places) && g.map.places.length && Array.isArray(g.map.rounds) && typeof g.map.here === "string" && g.map.places.every(function(y) { return y && typeof y.name === "string" && num(y.min) && (!y.open || Array.isArray(y.open) && y.open.every(num)); }) && g.map.rounds.every(function(y) { return y && typeof y.what === "string" && num(y.from) && num(y.to) && (!y.days || Array.isArray(y.days)); }) && (!g.map.rush || Array.isArray(g.map.rush.spans) && g.map.rush.spans.every(Array.isArray)))) no("la carte du fichier est abîmée");
   return {life: life, game: g};
 }
 // Les chiffres d'une partie, d'un coup d'œil.
@@ -1853,6 +2068,7 @@ function report(g, all) {
   if(g.follows.length) out.push("Suivis : " + g.follows.map(function(f) { return followText(f) + " | degré " + f.level + (f.told ? " | su" : ""); }).join(" ;; "));
   out.push("But : " + aimOf(g) + ". Pas faits : " + g.goal + (all ? " sur " + g.need + ", puis le dernier" : "") + (g.won ? ". ACCOMPLI" : "") + ".");
   if(g.kit) { var see = lookText(g); out.push("On voit : " + see.seen.join(" ; ") + ". Allure : " + (see.words.join(", ") || "neutre") + ".", "Caché : " + (see.hidden.join(" ; ") || "rien") + ".", "Charge : " + weight(g).toFixed(1) + " kg sur " + room(g) + ". " + (g.atHome ? "Chez soi." : "Dehors.")); if(all) out.push("GARDE-ROBE", kitText(g), "GOÛTS : " + Object.keys(g.tastes).map(function(n) { return n + " " + g.tastes[n].likes.join("+") + " / pas " + g.tastes[n].no.join(); }).join(" ; ")); }
+  if(g.map) { out.push("Ici : " + g.map.here + ". Trajets : " + (g.map.trips || 0) + ". À venir : " + (g.duties.filter(function(d) { return !d.body; }).map(departText.bind(null, g)).join(" ; ") || "rien") + "."); if(all) out.push("LIEUX ET EMPLOI DU TEMPS", mapText(g)); }
   if(g.folk.length) out.push("Rencontres : " + g.folk.map(function(x) { return x.name + ", " + x.about; }).join(" ;; ") + ".");
   if(Object.keys(g.ties).length) out.push("Liens : " + Object.keys(g.ties).map(function(n) { var x = g.ties[n]; return n + " " + x.w + " (" + x.log.map(function(y) { return y.what; }).join(" ; ") + ")"; }).join(" ;; ") + ".");
   if(g.traits.length) out.push("Traits ajoutés : " + g.traits.join(", ") + ".");
@@ -1863,7 +2079,7 @@ function report(g, all) {
     var p = x.plan;
     if(p.air === "nuisance" || p.air === "pleasant") p.shown = p.small.join(" / ");
     out.push("", "## " + x.n + ". " + when(x.at) + (x.redone ? " (refait)" : ""), "> " + x.text,
-      "Compris : " + p.stake + " | " + p.hard + " | " + p.min + " min, arrivée " + hour(p.to) + " | effort " + p.effort + (p.manner ? " | manière : " + p.manner : "") + (p.next ? " | ensuite : " + p.next : "") + (p.wait ? " | arrêt au seuil" : "") + (p.will ? " | volonté " + p.will.roll + " contre " + p.will.goal : p.resist ? " | résiste" : "") + (p.burst ? " | LE CORPS LÂCHE" : p.yields ? " | CÈDE" : "") + (p.body ? " | réaction du corps" : "") + (p.habit ? " | habitude : " + p.habit : "") + (p.gesture ? " | geste : " + p.gesture : "") + (p.hinder ? " | gêné par " + fill(L(g), p.hinder) : "") + (p.full ? " | mains prises : " + p.full : "") + (p.slip ? " | glisse : " + p.slip : "") + (p.fit ? " | tenue " + (p.fit > 0 ? "idéale" : "déplacée") + (p.fitWhy ? " (" + p.fitWhy + ")" : "") : "") + (p.look ? " | regard de " + p.look : "") + (p.prep ? " | préparation : " + prepMinutes(p.prep) + " min" : "") + (p.home === undefined ? "" : p.home ? " | chez soi" : " | dehors") + (p.read ? "" : " | LECTURE RATÉE") + (p.roll ? " | dé " + p.roll + " contre " + p.goal : "") + " | " + p.result + " | air : " + (p.shown || p.air),
+      "Compris : " + p.stake + " | " + p.hard + " | " + p.min + " min, arrivée " + hour(p.to) + " | effort " + p.effort + (p.manner ? " | manière : " + p.manner : "") + (p.next ? " | ensuite : " + p.next : "") + (p.wait ? " | arrêt au seuil" : "") + (p.will ? " | volonté " + p.will.roll + " contre " + p.will.goal : p.resist ? " | résiste" : "") + (p.burst ? " | LE CORPS LÂCHE" : p.yields ? " | CÈDE" : "") + (p.body ? " | réaction du corps" : "") + (p.habit ? " | habitude : " + p.habit : "") + (p.gesture ? " | geste : " + p.gesture : "") + (p.hinder ? " | gêné par " + fill(L(g), p.hinder) : "") + (p.full ? " | mains prises : " + p.full : "") + (p.slip ? " | glisse : " + p.slip : "") + (p.fit ? " | tenue " + (p.fit > 0 ? "idéale" : "déplacée") + (p.fitWhy ? " (" + p.fitWhy + ")" : "") : "") + (p.look ? " | regard de " + p.look : "") + (p.prep ? " | préparation : " + prepMinutes(p.prep) + " min" : "") + (p.trip ? " | trajet : " + p.trip.to + ", " + p.trip.min + " min" + (p.trip.way ? " " + p.trip.way : "") + (p.trip.crowd ? ", foule" : "") + (p.trip.cut ? ", interrompu" : "") : "") + (p.shut ? " | fermé" : "") + (p.tardy ? " | retard " + p.tardy.min + " min" : "") + (p.home === undefined ? "" : p.home ? " | chez soi" : " | dehors") + (p.read ? "" : " | LECTURE RATÉE") + (p.roll ? " | dé " + p.roll + " contre " + p.goal : "") + " | " + p.result + " | air : " + (p.shown || p.air),
       x.told);
     if(x.error) out.push("Relevé manqué : " + x.error);
     (x.answers || []).forEach(function(a) {
@@ -1903,7 +2119,7 @@ var ORDERS = [
 ];
 function playerPrompt(g, order) {
   return "Tu joues à un jeu de rôle écrit. Tu incarnes la conscience du héros : tu décides de ce qu'il fait et dit, en français, à la première personne, comme un joueur ordinaire qui tape vite.\n\n" + sheet(g)
-    + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ".\nCE QUE TU RESSENS : " + g.lines.filter(function(l) { return Math.round(lineValue(l, g.t)); }).map(function(l) { return l.what; }).join(" ; ") + ".\nATTENTES : " + g.duties.filter(function(d) { return !d.body; }).map(dutyText).join(" ; ")
+    + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ".\nCE QUE TU RESSENS : " + g.lines.filter(function(l) { return Math.round(lineValue(l, g.t)); }).map(function(l) { return l.what; }).join(" ; ") + "." + (g.map ? "\nENDROITS : " + placeList(g) + "." : "") + "\nATTENTES : " + g.duties.filter(function(d) { return !d.body; }).map(departText.bind(null, g)).join(" ; ")
     + ".\n\nRÉCIT :\n" + storyTail(g, 3500) + "\n\nCONSIGNE POUR CE TOUR : " + order + "\n\nÉcris seulement ce que tu tapes : une à trois phrases courtes, sans raconter ce que font les autres sauf si la consigne le demande.";
 }
 // Le manque a un nom : il devient un suivi, décrit par l'IA d'après l'histoire.
@@ -1936,6 +2152,14 @@ var WEEK = {phrase: "Je suis fille de pêcheurs sur une île sans pont, et je ve
   ["=Je passe le reste de la journée à travailler, et je mange avec les autres.", "=Je m'occupe de la maison jusqu'au soir, et je mange.", "=Je travaille toute la journée, avec une pause pour manger.", "=Je passe le reste de la journée à travailler, et je mange."][i], "=Je vais me coucher et je dors jusqu'au matin."]); }, [])}; // « = » : envoyé tel quel
 // Tout ce que la garde-robe doit savoir faire. « # » : l'app prépare elle-même, comme depuis le panneau.
 var DRESS = {phrase: "J'ai trente ans, je suis punk et tatoué, je suis sans emploi, et je passe demain un entretien dans une banque.", orders: ["Réagis naturellement à ce qui vient d'arriver, avec une parole et un geste.", "Penche-toi pour ramasser quelque chose devant quelqu'un.", "Cours pour attraper quelque chose ou quelqu'un, en une phrase.", "#please", "#dress", "Va voir quelqu'un qui compte pour toi, et essaie d'obtenir quelque chose de cette personne.", "Montre ou cache une marque de ton corps, ou un détail de ton apparence, à quelqu'un.", "=Je rentre chez moi, j'enlève ce qui me gêne et je le laisse par terre.", "Mange, puis rien d'autre.", "=Je vais me coucher et je dors jusqu'au matin.", "#dress", "Va faire la prochaine chose qu'on attend de toi, en disant comment tu t'y prends."]};
+// Trajets, foule, retard, porte close, endroit inconnu. « # » : l'app choisit l'endroit et envoie la phrase du bouton « Y aller ».
+var ROADS = {phrase: "Je suis aide-soignante en banlieue, je prends le métro à l'heure de pointe, et ma sœur m'attend ce soir à l'autre bout de la ville.", orders: ["Réagis naturellement à ce qui vient d'arriver, avec une parole et un geste.", "#next", "Va faire la prochaine chose qu'on attend de toi, en disant comment tu t'y prends.", "Pose une question au jeu, pas à un personnage : à quelle heure dois-tu partir pour ton prochain rendez-vous ?", "Va dans un endroit tout près où tu n'es jamais allé, en une phrase.", "#far", "=Je reste ici à ne rien faire pendant trois heures.", "Cours jusqu'à l'endroit de ton prochain rendez-vous, en une phrase.", "Va faire la prochaine chose qu'on attend de toi, en disant comment tu t'y prends.", "#home", "Mange, puis rien d'autre.", "=Je vais me coucher et je dors jusqu'au matin.", "#next"]};
+function autoGo(g, kind) {
+  if(!g.map) return "sans carte";
+  var here = herePlace(g), x = agenda(g).find(function(y) { return y.to && y.to !== here && y.d.at > g.t; }), to = kind === "#home" ? g.map.places.find(function(p) { return p.home; }) : kind === "#next" ? x && x.to : g.map.places.slice().sort(function(a, b) { return apart(here, b) - apart(here, a); })[0];
+  if(!to || to === here) return "pas de trajet à faire";
+  el("pInput").value = goTo(to.name); return "";
+}
 function autoPrep(g, kind) {
   if(!g.kit) return "sans garde-robe";
   if(kind === "#please") { var who = folkOf(g).find(function(x) { return g.tastes[x.name]; }); if(who) g.please = [who.name]; return "veut faire bonne impression à " + (who ? who.name : "personne"); }
@@ -1967,7 +2191,7 @@ async function autoRun(list, orders) {
           // La suite rendue par le jeu est envoyée telle quelle une fois sur deux, comme le ferait un joueur.
           if(input.value.trim() && week && extra < 12) { extra++; i--; }
           else if(plan[i].charAt(0) === "=") input.value = plan[i].slice(1);
-          else if(plan[i].charAt(0) === "#") { input.value = ""; var told = autoPrep(game, plan[i]); if(told || !prepSteps(game, game.prep).length) { aside("(réglage du test)", told || "rien à préparer"); continue; } }
+          else if(plan[i].charAt(0) === "#") { input.value = ""; var road = /^#(next|far|home)$/.test(plan[i]), told = road ? autoGo(game, plan[i]) : autoPrep(game, plan[i]); if(told || !road && !prepSteps(game, game.prep).length) { aside("(réglage du test)", told || "rien à préparer"); continue; } }
           else if(!(input.value.trim() && rnd() < 0.3)) input.value = dropEnglish(await ask(playerPrompt(game, plan[i].replace("quelqu'un qui compte pour toi", (game.please || [])[0] || "quelqu'un qui compte pour toi")))).replace(/^\s*>\s*/gm, "").trim().slice(0, 500);
           force = need || 0; await play();
           if(game.n + (game.asides || []).length === before) { bad++; aside(plan[i], "ÉCHEC : " + el("pNote").textContent); } else {
@@ -1996,7 +2220,8 @@ try { autoText = localStorage.getItem(AUTO) || ""; } catch(e) { console.error(e)
 // ───── L'écran ─────
 function el(id) { return document.getElementById(id); }
 function note(s, bad) { el("pNote").textContent = s; el("pNote").className = "note" + (bad ? " bad" : ""); }
-function dutyText(d) { return d.what + (d.goal ? " (vers mon but)" : "") + (d.at ? ", " + when(d.at) : d.body ? "" : ", avant " + when(d.due)); }
+function departText(g, d) { var to = g.map && d.at && d.at - g.t < 12 * H && d.where && placeNamed(g, d.where), out = to && to !== herePlace(g) ? leaveAt(g, d) : null; return dutyText(d) + (out ? ", partir à " + hour(out) : ""); }
+function dutyText(d) { return d.what + (d.goal ? " (vers mon but)" : "") + (d.at ? ", " + when(d.at) : d.body ? "" : ", avant " + when(d.due)) + (d.where ? ", à cet endroit : " + d.where : ""); }
 function renderStory(down) {
   var box = el("pStory");
   box.innerHTML = game.story.map(function(s) { return s.text.split(/\n\n+/).map(function(t) { return "<p" + (s.me ? " class='me'" : "") + ">" + esc(t) + "</p>"; }).join(""); }).join("");
@@ -2016,7 +2241,7 @@ function renderKit(g) {
   var row = function(x) {
     var now = prep.moves[x.label] || x, val = function(a) { return a.at + "|" + (a.spot || ""); }, bag = bagOf(g), opts = [];
     if(x.wear) opts.push(["worn|", "sur moi"]); opts.push(["hand|", "en main"], ["pocket|", "en poche"]); if(bag && bag !== x && reach(g, bag)) opts.push(["bag|", "dans le sac"]);
-    if(g.atHome) g.look.spots.concat("par terre").forEach(function(s) { opts.push(["home|" + s, s]); }); else opts.push(["away|" + g.place, "posé ici"]);
+    if(g.atHome) g.look.spots.concat("par terre").forEach(function(s) { opts.push(["home|" + s, s]); }); else opts.push(["away|" + spotName(g), "posé ici"]);
     if(x.size > 0 && now.at !== "pocket") opts = opts.filter(function(o) { return o[0] !== "pocket|"; });
     if(!opts.some(function(o) { return o[0] === val(now); })) opts.push([val(now), now.spot || PLACES[now.at]]);
     var says = [dirty(x) ? "à laver" : "", x.wear && x.feel ? FEELS[x.feel + 2] : "", x.style, x.wear && x.at === "worn" && !seenItem(g, x) ? "caché" : "", x.stops && x.stops.length ? "gêne pour " + x.stops.join(", ") : "", x.kg >= 2 ? x.kg + " kg" : "", x.note].filter(Boolean).join(" · ");
@@ -2042,6 +2267,41 @@ function planOutfit(g, labels) {
   wornNow(g).forEach(function(y) { if(labels.indexOf(y.label) < 0) planMove(g, y.label, g.atHome ? {at: "home", spot: g.look.spots[0]} : {at: "bag", spot: ""}); });
   labels.forEach(function(l) { var x = g.kit.find(function(y) { return y.label === l; }); if(x && reach(g, x)) { g.prep = g.prep || {moves: {}, cares: []}; if(x.at !== "worn") g.prep.moves[l] = {at: "worn", spot: ""}; } });
 }
+// L'emploi du temps : ce qui a une heure, jour par jour, avec l'heure où partir ; puis ce qui a seulement une limite.
+function dayName(g, t) { var a = Math.floor(g.t / DAY), b = Math.floor(t / DAY); return b === a ? "Aujourd'hui" : b === a + 1 ? "Demain" : when(t).replace(/, [^,]*$/, "").replace(/^./, function(c) { return c.toUpperCase(); }); }
+function agenda(g) {
+  // On part d'ici pour le premier, puis de l'endroit d'avant ; un autre jour, de chez soi.
+  var from = herePlace(g), free = g.t, day = Math.floor(g.t / DAY), first = true;
+  return g.duties.filter(function(d) { return !d.body && d.at; }).sort(function(a, b) { return a.at - b.at; }).map(function(d) {
+    var today = Math.floor(d.at / DAY); if(today !== day) { if(!first || today > day + 1) from = g.map && g.map.places.find(function(p) { return p.home; }); day = today; }
+    var to = g.map && d.where && placeNamed(g, d.where), far = to ? travel(g, from, to, d.at) : 0, late = Math.round((free + far * M - d.at) / M), x = {d: d, to: to, far: far, out: d.at - far * M, late: far && late > 0 || first && late > 0 ? late : 0, tight: !first};
+    if(d.at >= g.t) { if(to) from = to; free = d.at + (d.long || 0) * M; first = false; }
+    return x;
+  });
+}
+function nextText(g) {
+  var x = agenda(g).find(function(y) { return y.d.at > g.t - 20 * M && y.d.id !== g.lateFor; }); if(!x || x.out - g.t > 4 * H) return "";
+  return x.late ? "En retard d'au moins " + x.late + " min : " + x.d.what : x.far ? "Partir à " + hour(x.out) + " : " + x.d.what : hour(x.d.at) + " : " + x.d.what;
+}
+function renderTime(g) {
+  var off = auto || busy ? " disabled" : "", day = "", html = "", list = agenda(g), due = g.duties.filter(function(d) { return !d.body && !d.at; }).sort(function(a, b) { return a.due - b.due; });
+  var site = function(d) { return g.map ? "<select data-where='" + esc(d.id) + "' aria-label='Endroit : " + esc(d.what) + "'" + off + "><option value=''>sans endroit</option>" + g.map.places.map(function(p) { return "<option" + (d.where === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select>" : "<span></span>"; };
+  list.forEach(function(x) {
+    var name = dayName(g, x.d.at); if(name !== day) { day = name; html += "<h3>" + esc(name) + "</h3>"; }
+    html += "<div class='piece'><div><strong>" + hour(x.d.at) + (x.d.long ? " à " + hour(x.d.at + x.d.long * M) : "") + "</strong> " + esc(x.d.what) + (x.d.round ? "<small>revient " + esc(daysText((g.map ? g.map.rounds : []).find(function(r) { return r.what === x.d.what; }) || {every: 1})) + "</small>" : "") + (x.far ? "<small" + (x.late ? " class='down'" : "") + ">" + (x.late ? (x.tight ? "trop juste après ce qui précède : " + x.far + " min de trajet" : "en retard d'au moins " + x.late + " min") : "partir à " + hour(x.out) + ", " + x.far + " min de trajet") + "</small>" : "") + "</div>" + site(x.d) + "</div>";
+  });
+  if(!list.length) html += "<p class='note'>Aucun rendez-vous.</p>";
+  if(due.length) html += "<h3>Sans heure, mais avec une limite</h3>" + due.map(function(d) { return "<div class='piece'><div>" + esc(d.what) + (d.goal ? " (vers mon but)" : "") + "<small>avant " + esc(when(d.due)) + "</small></div>" + site(d) + "</div>"; }).join("");
+  el("pMapEdit").hidden = !g.map; el("pMapOk").disabled = auto || busy;
+  if(!g.map) html += "<p class='note'>Cette vie n'a pas encore de carte : les trajets ne comptent pas.</p><button id='pMapMake'" + off + ">Décrire mes lieux et mes habitudes</button>";
+  else html += "<h3>Où je vais</h3>" + g.map.places.slice().sort(function(a, b) { return travel(g, herePlace(g), a, g.t) - travel(g, herePlace(g), b, g.t); }).map(function(p) {
+    var here = p.name === g.map.here, far = travel(g, herePlace(g), p, g.t), way = wayTo(herePlace(g), p), side = p.home ? herePlace(g) : p;
+    return "<div class='piece'><div>" + esc(p.name) + "<small>" + esc([here ? "je suis ici" : far + " min" + (way ? " " + way : ""), here || !side.trip || !side.ease ? "" : side.trip, p.open ? (openAt(p, g.t) ? "ouvert jusqu'à " + clockSay(p.open[1]) : "fermé, ouvre à " + clockSay(p.open[0])) : ""].filter(Boolean).join(" · ")) + "</small></div>" + (here ? "<span></span>" : "<button data-go='" + esc(p.name) + "'" + off + ">Y aller</button>") + "</div>";
+  }).join("") + (g.map.rush ? "<p class='note'>Tout le monde se déplace de " + esc(g.map.rush.spans.map(function(s) { return clockSay(s[0]) + " à " + clockSay(s[1]); }).join(" et de ")) + " : " + esc(g.map.rush.what) + ".</p>" : "");
+  el("pTimeIn").innerHTML = html;
+  if(g.map && !el("pMapEdit").open) el("pMapText").value = mapText(g);
+}
+function goTo(name) { return "Je me rends ici : " + name + "."; }
 function render() {
   var g = game, m = mood(g), lines = g.lines.filter(function(l) { return Math.round(lineValue(l, g.t)) && l.key.slice(0, 2) !== "f:"; }).sort(function(a, b) { return Math.abs(lineValue(b, g.t)) - Math.abs(lineValue(a, g.t)); });
   // La ligne sans nom ne doit jamais se perdre dans le repli.
@@ -2063,9 +2323,9 @@ function render() {
   var ul = function(list) { return "<ul>" + list.map(function(x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>"; };
   var life = L(g);
   el("pLifeIn").innerHTML = "<h3>Qui je suis</h3><ul><li>" + esc(life.full + ", " + life.about) + "</li><li>Mon but : " + esc(aimOf(g)) + (g.won ? ". C'est fait." : g.goal ? ". Pas faits : " + esc(g.steps.join(", ")) + "." : "") + "</li><li>Je suis " + esc(life.traits.concat(g.trait.known ? [traitName(g)] : []).join(", ")) + g.traits.map(function(x, i) { return ", " + esc(x) + " <button data-untrait='" + i + "' aria-label='Retirer le trait " + esc(x) + "'>✕</button>"; }).join("") + "</li><li>" + esc(life.odd) + "</li></ul>"
-    + (g.memory ? "<h3>Ce que j'ai vécu</h3><p>" + esc(g.memory).split("\n").join("</p><p>") + "</p>" : "") + "<h3>Ce qu'on attend de moi</h3>" + ul(g.duties.filter(function(d) { return !d.body; }).sort(function(a, b) { return (a.at || a.due) - (b.at || b.due); }).map(dutyText)) + "<h3>Ce que j'ai</h3>" + ul(g.things)
+    + (g.memory ? "<h3>Ce que j'ai vécu</h3><p>" + esc(g.memory).split("\n").join("</p><p>") + "</p>" : "") + "<h3>Ce que j'ai</h3>" + ul(g.things)
     + "<h3>Les règles ici</h3>" + ul(life.laws);
-  renderKit(g);
+  renderKit(g); renderTime(g); el("pNext").textContent = nextText(g);
   el("pFolkIn").innerHTML = folkOf(g).slice().sort(function(a, b) { var at = function(x) { var y = (g.ties[x.name] || {log: []}).log; return y.length ? y[y.length - 1].t : x.met === undefined ? -Infinity : x.met; }, d = at(b) - at(a); return d > 0 ? 1 : d < 0 ? -1 : 0; }).map(function(x) {
     var y = g.ties[x.name] || {w: 0, log: []}, word = tieWord(g, x.name);
     return "<div class='who'><strong>" + esc(x.name) + "</strong>" + (x.met === undefined ? "" : " <button data-forget='" + esc(x.name) + "' aria-label='Retirer " + esc(x.name) + "'>✕</button>") + (word ? " <span class='" + (y.w < 0 ? "down" : "up") + "'>" + word + "</span>" : "") + "<div>" + esc(x.about) + "</div>"
@@ -2074,12 +2334,12 @@ function render() {
   }).join("");
   renderStory(true);
   el("pGo").disabled = auto || busy && !reading; el("pRedo").disabled = auto || busy || !g.last; el("pNew").disabled = el("pHero").disabled = auto || busy;
-  el("pInput").readOnly = !!auto; el("pAuto").disabled = !auto && busy; el("pAutoLives").disabled = el("pAutoFollows").disabled = el("pAutoWeek").disabled = el("pAutoWear").disabled = auto || busy; el("pAuto").textContent = auto ? "Arrêter le test" : "Lancer le test automatique"; el("pAutoCopy").hidden = !!auto || !autoText; if(el("pMake").hidden) el("pHero").value = g.life; el("pSheet").hidden = !life.source;
+  el("pInput").readOnly = !!auto; el("pAuto").disabled = !auto && busy; el("pAutoLives").disabled = el("pAutoFollows").disabled = el("pAutoWeek").disabled = el("pAutoWear").disabled = el("pAutoMap").disabled = auto || busy; el("pAuto").textContent = auto ? "Arrêter le test" : "Lancer le test automatique"; el("pAutoCopy").hidden = !!auto || !autoText; if(el("pMake").hidden) el("pHero").value = g.life; el("pSheet").hidden = !life.source;
   el("pReport").hidden = !el("pDebug").checked;
   if(el("pDebug").checked) el("pReport").textContent = "LIGNES\n" + JSON.stringify(g.lines, null, 1) + "\n\nTRAIT\n" + JSON.stringify(g.trait, null, 1) + "\n\n" + report(g, true);
 }
 
-window.Partie = {VERSION: VERSION, toFile: toFile, readKit: readKit, setKit: setKit, kitText: kitText, lookText: lookText, allure: allure, charm: charm, movesFrom: movesFrom, moveThing: moveThing, prepSteps: prepSteps, prepSentence: prepSentence, prepMinutes: prepMinutes, weight: weight, kitAsk: kitAsk, keepKit: keepKit, thingsPrompt: thingsPrompt, dropRepeat: dropRepeat, kitPrompt: kitPrompt,  fromFile: fromFile, tie: tie, tieWord: tieWord, meet: meet, newName: newName, readWho: readWho, peopleQuestions: peopleQuestions, folkOf: folkOf, LIVES: LIVES, TRAITS: TRAITS, fill: fill, sheet: sheet, newGame: newGame, mood: mood, lineValue: lineValue, getLine: getLine, addLine: addLine, parseUnderstanding: parseUnderstanding, understandPrompt: understandPrompt, decide: decide, tellPrompt: tellPrompt, cleanStory: cleanStory, questionsFor: questionsFor, worn: worn, parseReading: parseReading, judge: judge, apply: apply, guess: guess, guessChoices: guessChoices, traitHint: traitHint, readFollow: readFollow, followText: followText, startFollow: startFollow, setStance: setStance, followQuestions: followQuestions, followPrompt: followPrompt, parseProposal: parseProposal, guessCrave: guessCrave, openingPrompt: openingPrompt, CASES: CASES, WEEK: WEEK, dropEcho: dropEcho, nowOnly: nowOnly, renewPrompt: renewPrompt, readRenewal: readRenewal, applyRenewal: applyRenewal, needsMore: needsMore, playerPrompt: playerPrompt, readLife: readLife, lifePrompts: lifePrompts, PARTS: PARTS, SEEDS: SEEDS, wholeStory: wholeStory, when: when, parseThings: parseThings, thingsPrompt: thingsPrompt, ORDERS: ORDERS, tally: tally, report: report, game: function() { return game; }};
+window.Partie = {VERSION: VERSION, readMap: readMap, setMap: setMap, mapText: mapText, mapAsk: mapAsk, placeNamed: placeNamed, travel: travel, agenda: agenda, nextText: nextText, keepRounds: keepRounds, spansIn: spansIn, minsIn: minsIn, toFile: toFile, readKit: readKit, setKit: setKit, kitText: kitText, lookText: lookText, allure: allure, charm: charm, movesFrom: movesFrom, moveThing: moveThing, prepSteps: prepSteps, prepSentence: prepSentence, prepMinutes: prepMinutes, weight: weight, kitAsk: kitAsk, keepKit: keepKit, thingsPrompt: thingsPrompt, dropRepeat: dropRepeat, kitPrompt: kitPrompt,  fromFile: fromFile, tie: tie, tieWord: tieWord, meet: meet, newName: newName, readWho: readWho, peopleQuestions: peopleQuestions, folkOf: folkOf, LIVES: LIVES, TRAITS: TRAITS, fill: fill, sheet: sheet, newGame: newGame, mood: mood, lineValue: lineValue, getLine: getLine, addLine: addLine, parseUnderstanding: parseUnderstanding, understandPrompt: understandPrompt, decide: decide, tellPrompt: tellPrompt, cleanStory: cleanStory, questionsFor: questionsFor, worn: worn, parseReading: parseReading, judge: judge, apply: apply, guess: guess, guessChoices: guessChoices, traitHint: traitHint, readFollow: readFollow, followText: followText, startFollow: startFollow, setStance: setStance, followQuestions: followQuestions, followPrompt: followPrompt, parseProposal: parseProposal, guessCrave: guessCrave, openingPrompt: openingPrompt, CASES: CASES, WEEK: WEEK, dropEcho: dropEcho, nowOnly: nowOnly, renewPrompt: renewPrompt, readRenewal: readRenewal, applyRenewal: applyRenewal, needsMore: needsMore, playerPrompt: playerPrompt, readLife: readLife, lifePrompts: lifePrompts, PARTS: PARTS, SEEDS: SEEDS, wholeStory: wholeStory, when: when, parseThings: parseThings, thingsPrompt: thingsPrompt, ORDERS: ORDERS, tally: tally, report: report, game: function() { return game; }};
 if(!document.getElementById("pGo")) return; // tests sans page
 
 el("pVersion").textContent = "Version " + VERSION;
@@ -2088,6 +2348,7 @@ el("pAuto").addEventListener("click", function() { if(auto) { auto.stop = true; 
 el("pAutoLives").addEventListener("click", function() { if(!auto && !busy) autoRun(SEEDS, [ORDERS[0], ORDERS[2], ORDERS[1], ORDERS[5], ORDERS[10]]); });
 el("pAutoFollows").addEventListener("click", function() { if(!auto && !busy) autoRun(CASES); });
 el("pAutoWear").addEventListener("click", function() { if(!auto && !busy) autoRun([DRESS]); });
+el("pAutoMap").addEventListener("click", function() { if(!auto && !busy) autoRun([ROADS]); });
 el("pAutoWeek").addEventListener("click", function() { if(!auto && !busy) autoRun([WEEK]); });
 el("pInput").addEventListener("keydown", function(e) { if(e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if(!auto) play(); } });
 el("pRedo").addEventListener("click", redo);
@@ -2208,6 +2469,23 @@ el("pWearIn").addEventListener("click", function(e) {
   else if(d.unfit) { g.outfits.splice(Number(d.unfit), 1); g.last = null; }
   else return;
   save(); render();
+});
+el("pTimeIn").addEventListener("change", function(e) { var id = (e.target.dataset || {}).where, d = game.duties.find(function(x) { return x.id === id; }); if(!d || busy || auto) return; if(e.target.value) d.where = e.target.value; else delete d.where; touched(); });
+el("pTimeIn").addEventListener("click", async function(e) {
+  if(busy || auto) return;
+  var to = (e.target.dataset || {}).go;
+  if(to) { el("pInput").value = (goTo(to) + " " + el("pInput").value.replace(/Je me rends ici : [^.\n]+\.\s*/g, "")).trim(); el("pInput").focus(); note("Ajoute ce que tu veux y faire, ou envoie tel quel."); return; }
+  if(e.target.id !== "pMapMake") return;
+  var g = game, life = L(g), list = g.duties.filter(function(d) { return !d.body; }), say = function(x, bad) { el("pTimeNote").textContent = x; el("pTimeNote").className = "note" + (bad ? " bad" : ""); };
+  busy = true; render(); say("Je dessine ta carte…");
+  try { setMap(g, readMap(await makeMap(life, list, sheet(g) + "\nLIEU : " + g.place)), list); g.last = null; save(); say("Ta carte est prête. Corrige ce que tu veux."); }
+  catch(err) { console.error(err); say("La carte n'a pas pu être écrite : " + (err.message || err) + ". Tu peux réessayer.", true); }
+  busy = false; render();
+});
+el("pMapOk").addEventListener("click", function() {
+  if(busy || auto || !game.map) return;
+  if(!setMap(game, readMap(el("pMapText").value))) { el("pTimeNote").textContent = "Aucune ligne lisible : rien n'a changé."; return; }
+  el("pMapEdit").open = false; el("pTimeNote").textContent = "C'est à jour."; touched();
 });
 async function addKit() {
   var g = game, life = L(g), say = function(x, bad) { el("pWearNote").textContent = x; el("pWearNote").className = "note" + (bad ? " bad" : ""); };

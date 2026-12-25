@@ -8,6 +8,14 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.4.0 — 25 décembre 2026 : le temps et les lieux
+
+- **Une carte** : chaque vie a ses endroits, à tant de minutes de chez soi, avec le moyen d'y aller, ce que le trajet fait au corps et les heures d'ouverture. Un endroit découvert en jouant s'y ajoute.
+- **Les trajets comptent** : l'app ajoute leur durée, plus longue aux heures où tout le monde se déplace. Un trajet dans la foule ou pénible pèse, un chemin agréable fait du bien. Courir raccourcit, si les vêtements le permettent.
+- **Partir à l'heure** : le jeu affiche quand partir et s'arrête un peu avant. En retard, on est encore attendu un moment, mais cela se voit. Une porte fermée reste fermée.
+- **Un emploi du temps** : « Mon temps et mes lieux » range rendez-vous, limites et obligations qui reviennent (travail, cours, soins), jour par jour.
+- Tout se corrige dans la fiche, et un bouton dessine la carte d'une vie déjà commencée. Test : « Tester le temps et les lieux ».
+
 ## 3.3.2 — 25 décembre 2026 : corrections du test de la garde-robe (Julian)
 
 - « Confortable » était lu comme « table » : les habits confortables partaient sur la table de nuit et perdaient leur confort. Poids, durées et présence écrits sans leur étiquette sont maintenant lus.
