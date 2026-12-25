@@ -140,7 +140,7 @@
 (function() {
 "use strict";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.3.0";
+var VERSION = "3.3.1";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -833,8 +833,16 @@ function decide(g, p) {
   if(tug && tug.level > 1) { p.will = {goal: (tug.level === 2 ? 8 : 12) + (m < 30 ? 2 : m > 70 ? -2 : 0) - (tug.told ? 2 : 0), roll: die(20)}; if(p.will.roll < p.will.goal) p.yields = tug.id; }
   // Au plus fort, de longues heures sans y penser peuvent finir par céder toutes seules.
   if(!p.wait && !p.sleep && !p.resist && p.min >= 120) { var worst = g.follows.find(function(f) { return f.stance === "fight" && f.act && f.level === 3; }); if(worst && rnd() < 0.35) p.yields = worst.id; }
+  // Le corps n'attend pas la permission : plus c'est fort, plus il lâche tout seul. C'est le dé qui le dit, jamais une phrase mal lue.
+  p.burst = false; p.body = false;
+  if(!p.wait && !p.sleep && !p.yields && !p.given) {
+    var own = g.follows.find(function(f) { return f.reflex && f.act && f.level > 0 && f.id !== p.resist && !(f.burst && g.t - f.burst < 4 * H); });
+    if(own && rnd() < [0, 0.08, 0.2, 0.4][own.level] + (m < 30 ? 0.1 : 0)) { p.yields = own.id; p.burst = true; }
+    else if(!(g.bodyAt && g.t - g.bodyAt < 6 * H) && rnd() < (m < 25 ? 0.3 : g.lines.some(function(l) { return Math.abs(l.w) >= 7 && l.life === "fade" && g.t - l.t < H; }) ? 0.2 : 0)) p.body = true;
+  }
   var loud = g.follows.filter(function(f) { return f.level > 1; }); p.sign = !p.yields && loud.length && rnd() < 0.4 ? pick(loud).id : "";
   if(p.given && !p.wait) { p.yields = p.given; p.will = null; p.sign = ""; }
+  if(p.body) p.sign = "";
   // Le temps s'arrête avant un rendez-vous que l'action ne concerne pas, ou quand le monde agit.
   var life = L(g), stops = g.duties.filter(function(d) { return d.at && d.id !== p.duty; }).map(function(d) {
     var lead = d.at - d.lead * M;
@@ -906,9 +914,10 @@ function tellPrompt(g, text, p) {
     else if(getLine(g, "body") && !p.exam) facts.push("On connaît déjà sa douleur, pour " + body.of + " : une demi-phrase au plus, et seulement si l'action en dépend.");
   }
   var tug = g.follows.find(function(f) { return f.id === (p.yields || p.resist); }), sign = g.follows.find(function(f) { return f.id === p.sign; });
-  if(tug) facts.push(p.yields && p.yields === p.given ? "Le joueur choisit de céder, montre-le : " + (tug.act || tug.name) + "." : p.yields ? "C'est plus fort que @ : " + (tug.act ? "~il finit par céder, malgré sa volonté, et on le voit faire ceci : " + tug.act : "ceci prend le dessus : " + tug.name) + "." : tug.level > 1 ? "@ résiste vraiment à ceci : " + tug.name + ". Montre ce que cela lui coûte." : "Ceci est faible pour l'instant, n'en fais pas un évènement : " + tug.name + ".");
+  if(tug) facts.push(p.yields && p.yields === p.given ? "Le joueur choisit de céder, montre-le : " + (tug.act || tug.name) + "." : p.burst ? "Le corps de @ le fait tout seul, sans prévenir et sans décision, à un moment qui tombe mal ou qui surprend : " + tug.act + ". Montre-le, et ce que cela change pour ceux qui le voient." : p.yields ? "C'est plus fort que @ : " + (tug.act ? "~il finit par céder, malgré sa volonté, et on le voit faire ceci : " + tug.act : "ceci prend le dessus : " + tug.name) + "." : tug.level > 1 ? "@ résiste vraiment à ceci : " + tug.name + ". Montre ce que cela lui coûte." : "Ceci est faible pour l'instant, n'en fais pas un évènement : " + tug.name + ".");
   var not = g.follows.filter(function(f) { return f.act && f.id !== p.yields; }).map(function(f) { return f.act; });
   if(not.length) facts.push("Ceci n'arrive pas dans cette scène, même en passant, sauf si le joueur l'a écrit : " + not.join(" ; ") + ".");
+  if(p.body) facts.push("Le corps de @ réagit de lui-même à ce qui pèse ou porte en ce moment, d'une seule façon brève et crédible (larmes, fou rire, rougeur, tremblement, voix qui lâche, ventre noué…), sans que ce soit une décision et sans l'expliquer" + (not.length ? ". Pas ceci : " + not.join(" ; ") : "") + ".");
   if(sign) facts.push("Un signe discret, du corps ou des gestes, montre que ceci travaille @, sans le nommer : " + sign.name + ".");
   if(p.rested) facts.push("Le corps n'a plus sommeil : @ se réveille à " + hour(p.to) + ", bien avant le lendemain, sans pouvoir se rendormir.");
   else if((p.cut || p.event) && (p.to - p.start) / M < p.min * 0.7) facts.push("Le temps a manqué : seulement " + Math.max(1, Math.round((p.to - p.start) / M)) + " minutes ont passé, sur ce que le joueur voulait. N'en raconte pas plus" + (p.sleep ? ", le sommeil a été interrompu, ce n'est pas le lendemain" : ", la journée n'est pas finie") + ".");
@@ -1056,6 +1065,7 @@ function apply(g, text, p, answers, things, met, told) {
   var changes = [], say = function(s) { changes.push(s); }, got = {}, tr = g.trait, def = traitOf(g), startLines = g.lines.map(function(l) { return l.key; });
   (answers || []).forEach(function(a) { got[a.key] = a; });
   var yes = function(k) { return !!got[k] && got[k].ok === "oui"; }, some = function(k) { return !!got[k] && (got[k].ok === "oui" || got[k].ok === "en partie"); };
+  if(p.body) { g.bodyAt = p.to; say("réaction du corps"); }
   g.t = p.to; if(p.place) g.place = p.place; g.sense = p.sense; if(p.wait) g.asked[p.duty] = true; if(p.air !== "calm") g.airAt = g.t;
 
   (things || []).forEach(function(x) {
@@ -1218,10 +1228,11 @@ function traitHint(g) {
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
 // stance : ignore, assume ou fight ; hidden : le héros le cache. En jeu : level, t (dernier degré), last (dernier acte), since (début de la lutte), told (qui le sait).
 var STANCES = {ignore: "je n'y pense pas", assume: "je l'assume", fight: "je lutte contre"}, MAXF = 3;
-var FOLLOW = ["DEGRÉS : quatre mots ou groupes de mots séparés par des virgules, du plus calme au plus fort ; le premier est tranquille, sans gêne", "CÈDE : ce que fait le héros quand il cède, à l'infinitif, ou rien", "AGGRAVE : une ou deux choses courantes qui l'aggravent", "APAISE : une ou deux choses courantes qui l'apaisent, sans céder",
+var FOLLOW = ["DEGRÉS : quatre mots ou groupes de mots séparés par des virgules, du plus calme au plus fort ; le premier est tranquille, sans gêne", "CÈDE : ce que fait le héros quand il cède, à l'infinitif, ou rien ; ajoute « malgré soi » si c'est le corps qui le fait sans qu'on le décide, comme pleurer, rougir ou trembler", "AGGRAVE : une ou deux choses courantes qui l'aggravent", "APAISE : une ou deux choses courantes qui l'apaisent, sans céder",
   "RYTHME : nombre d'heures pour monter seul d'un degré si c'est un besoin qui revient, sinon jamais", "POSITION : ignore, assume ou lutte ; ajoute cache si le héros le cache"];
 var FIELDS = {degre: "degres", cede: "acte", aggrave: "monte", apaise: "baisse"};
 var FOLLOWRULES = "Un suivi change d'un jour à l'autre et se voit dans une scène. S'il touche à l'apparence ou au corps, les degrés disent le regard du héros sur lui-même, la ligne CÈDE dit rien, et rien ne parle de chiffres, de poids à perdre ou de nourriture.";
+var SELF = /[\s,;(«"]*malgr[ée] (?:soi|lui|elle|moi)(?:-même)?[\s»")]*/i;
 function readFollow(text, hero) {
   var f = {}, none = function(x) { return !x || /^(rien|aucune?|jamais|non)\b/.test(norm(x)); };
   var loose = [];
@@ -1246,12 +1257,12 @@ function readFollow(text, hero) {
   var levels = (f.degres || "").split(/\s*[,;/]\s*/).filter(Boolean), n = Number(((f.rythme || "").match(/\d+/) || [0])[0]), where = norm(f.position);
   if(/jour/.test(norm(f.rythme))) n *= 24;
   return {name: short(f.name.charAt(0).toLowerCase() + f.name.slice(1), 50), levels: levels.length === 4 ? levels.map(function(x) { return short(x, 40); }) : ["tranquille", "présent", "pressant", "envahissant"],
-    act: none(f.acte) ? "" : short(f.acte, 80), up: none(f.monte) ? "" : short(f.monte, 140), down: none(f.baisse) ? "" : short(f.baisse, 140), pace: n ? Math.max(1, Math.min(240, n)) : 0,
+    act: none(f.acte) ? "" : short(f.acte.replace(SELF, ""), 80), reflex: !none(f.acte) && SELF.test(f.acte), up: none(f.monte) ? "" : short(f.monte, 140), down: none(f.baisse) ? "" : short(f.baisse, 140), pace: n ? Math.max(1, Math.min(240, n)) : 0,
     stance: /lutt/.test(where) ? "fight" : /assum/.test(where) ? "assume" : "ignore", hidden: /cach/.test(where), level: Math.min(3, Number(((f.depart || "").match(/\d/) || [1])[0])),
     whole: !(isName && f.name === "ce que je ressens") && levels.length === 4 && !(none(f.acte) && none(f.monte))};
 }
 function followText(f) {
-  return f.name + " | degrés : " + f.levels.join(", ") + " | acte : " + (f.act || "rien") + " | monte : " + (f.up || "rien") + " | baisse : " + (f.down || "rien") + " | rythme : " + (f.pace ? f.pace + " heures" : "jamais") + " | position : " + {ignore: "ignore", assume: "assume", fight: "lutte"}[f.stance] + (f.hidden ? ", cache" : "");
+  return f.name + " | degrés : " + f.levels.join(", ") + " | acte : " + (f.act ? f.act + (f.reflex ? ", malgré soi" : "") : "rien") + " | monte : " + (f.up || "rien") + " | baisse : " + (f.down || "rien") + " | rythme : " + (f.pace ? f.pace + " heures" : "jamais") + " | position : " + {ignore: "ignore", assume: "assume", fight: "lutte"}[f.stance] + (f.hidden ? ", cache" : "");
 }
 function startFollow(g, f) {
   if(g.follows.length >= MAXF) return null;
@@ -1262,7 +1273,7 @@ function startFollow(g, f) {
 }
 function stopFollow(g, f) { ["f:", "hide:", "shame:", "proud:", "relief:", "will:"].forEach(function(k) { dropLine(g, k + f.id); }); delete g.hidden["f:" + f.id]; g.follows = g.follows.filter(function(x) { return x.id !== f.id; }); }
 // Les mots changent, le vécu reste.
-function changeFollow(g, f, next) { ["name", "levels", "act", "up", "down", "pace"].forEach(function(k) { f[k] = next[k]; }); setStance(g, f, next.stance, next.hidden); }
+function changeFollow(g, f, next) { ["name", "levels", "act", "reflex", "up", "down", "pace"].forEach(function(k) { f[k] = next[k]; }); setStance(g, f, next.stance, next.hidden); }
 function showFollow(g, f) {
   var w = (f.stance === "assume" ? [0, 3, 3, 7] : [0, 3, 7, 12])[f.level];
   if(w) addLine(g, {key: "f:" + f.id, what: f.name + " : " + f.levels[f.level], w: -w, life: "hold"}); else dropLine(g, "f:" + f.id);
@@ -1305,7 +1316,8 @@ function applyFollows(g, text, p, got, say) {
     if(acted) {
       var held = g.t - f.last;
       if(f.level > 0) addLine(g, {key: "relief:" + f.id, what: "Un soulagement : " + f.act, w: 3, life: "fade"});
-      if(f.stance === "fight" && held >= H) {
+      if(p.burst && fell) { f.burst = g.t; if(f.stance === "fight" || f.hidden) addLine(g, {key: "shame:" + f.id, what: "Mon corps m'a trahi~e : " + f.act, w: -3, life: "fade"}); say("le corps a lâché"); }
+      else if(f.stance === "fight" && held >= H) {
         var w = held < DAY ? -3 : held < 3 * DAY ? -7 : -12;
         addLine(g, {key: "shame:" + f.id, what: "J'ai honte d'avoir cédé" + (days(held) ? " après " + days(held) : "") + " : " + f.act, w: f.told ? notch(w, 1) : w, life: "fade"}); say("honte");
         f.since = g.t - (g.t - f.since) / 2; // une rechute n'efface que la moitié du chemin
@@ -1827,7 +1839,7 @@ function report(g, all) {
     var p = x.plan;
     if(p.air === "nuisance" || p.air === "pleasant") p.shown = p.small.join(" / ");
     out.push("", "## " + x.n + ". " + when(x.at) + (x.redone ? " (refait)" : ""), "> " + x.text,
-      "Compris : " + p.stake + " | " + p.hard + " | " + p.min + " min, arrivée " + hour(p.to) + " | effort " + p.effort + (p.manner ? " | manière : " + p.manner : "") + (p.next ? " | ensuite : " + p.next : "") + (p.wait ? " | arrêt au seuil" : "") + (p.will ? " | volonté " + p.will.roll + " contre " + p.will.goal : p.resist ? " | résiste" : "") + (p.yields ? " | CÈDE" : "") + (p.habit ? " | habitude : " + p.habit : "") + (p.gesture ? " | geste : " + p.gesture : "") + (p.hinder ? " | gêné par " + fill(L(g), p.hinder) : "") + (p.full ? " | mains prises : " + p.full : "") + (p.slip ? " | glisse : " + p.slip : "") + (p.fit ? " | tenue " + (p.fit > 0 ? "idéale" : "déplacée") + (p.fitWhy ? " (" + p.fitWhy + ")" : "") : "") + (p.look ? " | regard de " + p.look : "") + (p.prep ? " | préparation : " + prepMinutes(p.prep) + " min" : "") + (p.home === undefined ? "" : p.home ? " | chez soi" : " | dehors") + (p.read ? "" : " | LECTURE RATÉE") + (p.roll ? " | dé " + p.roll + " contre " + p.goal : "") + " | " + p.result + " | air : " + (p.shown || p.air),
+      "Compris : " + p.stake + " | " + p.hard + " | " + p.min + " min, arrivée " + hour(p.to) + " | effort " + p.effort + (p.manner ? " | manière : " + p.manner : "") + (p.next ? " | ensuite : " + p.next : "") + (p.wait ? " | arrêt au seuil" : "") + (p.will ? " | volonté " + p.will.roll + " contre " + p.will.goal : p.resist ? " | résiste" : "") + (p.burst ? " | LE CORPS LÂCHE" : p.yields ? " | CÈDE" : "") + (p.body ? " | réaction du corps" : "") + (p.habit ? " | habitude : " + p.habit : "") + (p.gesture ? " | geste : " + p.gesture : "") + (p.hinder ? " | gêné par " + fill(L(g), p.hinder) : "") + (p.full ? " | mains prises : " + p.full : "") + (p.slip ? " | glisse : " + p.slip : "") + (p.fit ? " | tenue " + (p.fit > 0 ? "idéale" : "déplacée") + (p.fitWhy ? " (" + p.fitWhy + ")" : "") : "") + (p.look ? " | regard de " + p.look : "") + (p.prep ? " | préparation : " + prepMinutes(p.prep) + " min" : "") + (p.home === undefined ? "" : p.home ? " | chez soi" : " | dehors") + (p.read ? "" : " | LECTURE RATÉE") + (p.roll ? " | dé " + p.roll + " contre " + p.goal : "") + " | " + p.result + " | air : " + (p.shown || p.air),
       x.told);
     if(x.error) out.push("Relevé manqué : " + x.error);
     (x.answers || []).forEach(function(a) {

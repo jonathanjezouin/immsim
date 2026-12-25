@@ -8,6 +8,11 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.3.1 — 25 décembre 2026 : le corps n'attend pas la permission
+
+- Un suivi peut avoir un acte que le corps fait **malgré soi** (pleurer, rougir, trembler). Il arrive alors sans décision, au dé, d'autant plus souvent que le degré est haut. Il soulage, et ne pèse que si le héros lutte ou se cache. Fumer ou mentir reste une décision, ou une volonté vaincue.
+- Sans suivi, une émotion forte ou un moral très bas provoque parfois une réaction du corps, brève et sans explication.
+
 ## 3.3.0 — 25 décembre 2026 : le corps habillé
 
 - **Garde-robe** : chaque vêtement, bijou ou accessoire dit ce qu'il couvre, sous quoi il se met, ce qu'on sent dedans, son allure, son poids, ce qu'il empêche et ce qu'il découvre quand on bouge. Aucune liste dans l'app : l'IA ou le joueur écrit chaque chose.
