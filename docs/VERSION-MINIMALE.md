@@ -193,3 +193,22 @@ Seule l'habitude naissante a marché (« Quelque chose te manque » après trois
 défaut d'étiquettes, nouvelle demande si le suivi est incomplet ; proches et attentes lus même avec des virgules ; position et résistance prouvées par les mots
 du joueur ; volonté séparée du résultat de l'action ; relire ses fiches n'emmène plus au rendez-vous du lendemain ; dormir n'use plus le corps ;
 le souci de corps n'est jamais une question d'apparence.
+
+**Deuxième test des suivis (25 tours) : réussi pour l'essentiel.** Manque qui monte pendant le service, volonté ratée (6 contre 12), cigarette, aveu à un collègue,
+volonté réussie au réveil ; un « je peux vivre avec » compris comme une acceptation. Corrigé : l'IA mettait le nom du héros à la place du suivi, un regard comptait
+comme un geste d'amitié, l'argent baissait sans achat, « jusqu'au lendemain matin » s'arrêtait à minuit, un travail fait la veille ne comptait pas.
+
+## La vie qui continue (construite, à essayer sur Perchance)
+
+Après une nuit (trois heures de sommeil ou plus), ou quand moins de deux choses attendent le héros, l'IA relit ce qui a été vécu et écrit la suite. Au plus une fois toutes les dix heures de jeu.
+
+- **Une conséquence** de ce qui a été fait, manqué ou promis, **une obligation** qui tombe mal, **un pas vers le but** s'il n'y en a plus de prévu.
+- **Un évènement caché**, avec une bonne et une mauvaise issue, tirée au dé le moment venu.
+- **Un lien** : ce qu'une personne pense maintenant du héros. Le conteur le sait, le joueur ne le voit pas.
+- **Une mémoire** : quatre à six phrases sur ce qui compte depuis le début, réécrites à chaque fois, données à toutes les demandes suivantes et visibles dans « Ma vie ».
+- **Le but** demande six à neuf pas, puis un dernier. Le joueur ne connaît pas ce nombre. Un pas n'est jamais facile (« limite » au moins), et ne compte que fait en entier.
+  Le joueur peut changer de but dans « Ma vie ».
+- **Moral sous 35** : une des nouvelles attentes doit être un appui.
+- **Si l'IA échoue**, la partie continue et une nouvelle demande part au tour suivant, une heure de jeu plus tard au moins.
+
+Test : « Tester quatre jours de vie », une vie, 20 tours.

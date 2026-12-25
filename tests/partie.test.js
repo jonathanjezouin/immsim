@@ -392,3 +392,40 @@ test("preparing for tomorrow's appointment does not jump to it, and sleep does n
   const g = start(); g.events = P.LIVES[0].events.map(e => e.id); g.duties = g.duties.filter(d => d.id === "opp"); g.duties[0].at = at(15, 9); g.t = at(14, 16); assert.equal(P.decide(g, plan(g, { min: 120, duty: "opp" })).to, at(14, 18));
   assert.equal(P.decide(g, plan(g, { min: 60, sleep: true, effort: 3 })).effort, 0);
 });
+
+// From the second test of follows.
+test("a follow never takes the hero's name; a sleep till morning reaches it", () => {
+  const read = l => P.readLife("y", SHEET + "\n" + l + "\nDEGRÉS : calme, tendue, angoissée, paniquée\nCÈDE : ronger ses fiches", "x").life.follows[0];
+  assert.equal(read("SUIVI : Ysolde | l'anxiété du sort").name, "l'anxiété du sort"); assert.equal(read("SUIVI : Ysolde Marr").whole, false); assert.equal(read("SUIVI : l'anxiété").whole, true);
+  const g = start(); g.duties = []; g.events = P.LIVES[0].events.map(e => e.id); g.t = at(14, 16, 56); const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : dormir\nDIFFICULTÉ : facile\nDURÉE : 480", "Je m'endors jusqu'au lendemain matin."); assert.equal(P.decide(g, p).to, at(15, 7));
+});
+test("a task done the day before counts, preparing it does not", () => {
+  const go = ok => { const g = start(); g.events = P.LIVES[0].events.map(e => e.id); g.duties = g.duties.filter(d => d.id === "opp"); g.duties[0].at = at(15, 15); g.duties[0].due = at(15, 15, 20); const p = quiet(P.decide(g, plan(g, { min: 120, duty: "opp" }))); assert.ok(P.questionsFor(g, p).some(q => q.key === "ahead")); P.apply(g, "x", p, [{ key: "ahead", ok, who: "Éric", quote: "x" }]); return g.duties.length; };
+  assert.deepEqual([go("oui"), go("en partie")], [0, 1]);
+});
+
+// Step 4: life goes on.
+const NEXT = `ATTENTE : rendre la cape à Oren | avant J+1 18:00 | Tu as gardé sa cape | nettement
+ATTENTE : balayer l'officine | à J+1 09:00 exactement | Tu as laissé la poussière | un peu
+ATTENTE : copier le nom gravé | avant J+3 12:00, vers le but | Tu n'as pas osé | nettement
+ÉVÈNEMENT : J+1 15:00 | Oren passe te remercier | Oren réclame sa cape | Oren t'en veut
+LIEN : Oren | il te trouve distraite depuis la cape
+MÉMOIRE : Ysolde a pris la cape d'Oren. Elle ne l'a pas dit.`;
+const lived = () => { const { life } = P.readLife("y", SHEET, "x"); P.LIVES.push(life); const g = P.newGame("y"); g.duties = g.duties.filter(d => d.body); g.events = life.events.map(e => e.id); g.t += 25 * H; return [g, () => P.LIVES.splice(P.LIVES.indexOf(life), 1)]; };
+test("after a night, what was lived brings what comes next, dated from today", () => {
+  const [g, end] = lived(); assert.ok(P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true })); const x = P.readRenewal(g, NEXT); P.applyRenewal(g, x);
+  assert.deepEqual([...g.duties.filter(d => !d.body).map(d => P.when(d.at || d.due) + (d.goal ? " but" : ""))], ["jour 3, 18 h 00", "jour 3, 9 h 00", "jour 5, 12 h 00 but"]); assert.equal(P.when(g.news[0].at), "jour 3, 15 h 00");
+  assert.ok(!P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true }), "not twice"); const p = quiet(P.decide(g, plan(g, { min: 1 }))); const told = P.tellPrompt(g, "x", p); assert.match(told, /DEPUIS LE DÉBUT : Ysolde a pris/); assert.match(told, /Maintenant : il te trouve distraite/); assert.doesNotMatch(P.understandPrompt(g, "x"), /te trouve distraite/, "the hero does not read minds");
+  g.duties = g.duties.filter(d => d.body); g.t = g.news[0].at - H; const e = P.decide(g, plan(g, { min: 180 })); assert.equal(e.to, g.news[0].at); assert.ok(e.event); P.apply(g, "x", quiet(e), []); assert.ok(g.events.includes(g.news[0].id));
+  assert.doesNotMatch(P.renewPrompt(g), /undefined|NaN|[@~{}]/); assert.doesNotMatch(P.renewPrompt(g), /main tendue/); P.addLine(g, { key: "z", what: "z", w: -40, life: "hold" }); assert.match(P.renewPrompt(g), /main tendue/); end();
+});
+test("the goal: small steps, never free, a last one when enough are done", () => {
+  const [g, end] = lived(); g.need = 2; let n = 0;
+  while (!g.won && n++ < 9) { g.t += 11 * H; P.applyRenewal(g, P.readRenewal(g, NEXT.replace("copier", "copier" + n))); const d = g.duties.find(x => x.goal); assert.equal(!!d.last, g.goal >= 2); assert.ok(!/copier/.test(P.renewPrompt(g).split("Écris seulement")[1])); if (n === 1) { const f = quiet(P.decide(g, plan(g, { duty: d.id }))); assert.equal(f.hard, "limite"); f.result = "raté"; P.apply(g, "x", f, [{ key: "duty:" + d.id, ok: "oui", who: "Ysolde", quote: "x" }]); assert.equal(g.goal, 0); }
+    const p = quiet(P.decide(g, plan(g, { duty: d.id }))); p.result = "réussi"; P.apply(g, "x", p, [{ key: "duty:" + d.id, ok: "oui", who: "Ysolde", quote: "x" }]); }
+  assert.equal(n, 3); assert.equal(P.getLine(g, "won").w, 12); assert.doesNotMatch(P.renewPrompt(g), /vers le but|dernier pas/); end();
+});
+test("older games and lives before 1970 go on too", () => {
+  const g = P.newGame("anselme"); g.t += 30 * H; P.applyRenewal(g, P.readRenewal(g, NEXT)); const d = g.duties.find(x => /balayer/.test(x.what)); assert.equal(P.when(d.at).split(", ")[1], "9 h 00"); assert.ok(d.at > g.t && d.at < g.t + 48 * H);
+  assert.equal(P.readRenewal(g, "désolé").duties.length, 0);
+});
