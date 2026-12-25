@@ -8,6 +8,18 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.6.0 — 25 décembre 2026 : l'argent et le métier
+
+- **L'argent** : ce qu'on a sur soi et de côté, ce qui rentre, ce qui sort, ce qu'on doit et à qui, dans la monnaie du monde. Le récit dit ce qui est payé, l'app tient les comptes. On ne paie pas avec ce qu'on n'a pas.
+- **Il se ressent** : une échéance qu'on ne sait pas payer pèse de plus en plus, une dette rendue soulage et touche la personne, une facture oubliée devient une dette.
+- **Le métier** : une place, quelqu'un qui en décide, et ce qu'on y pense du héros. Retards, absences, départs avant la fin et travail bien fait la font bouger, jusqu'à la perdre ou en obtenir une meilleure. Les absences se voient sur la paie.
+- Tout se modifie dans « Mon argent et mon métier » ; un bouton fait les comptes d'une vie déjà commencée.
+- **Les gens** (test de Léo) : une parole blessante compte à chaque fois, sans dé, et davantage si elle touche au point sensible. « Maman » ou « mon frère » désigne la bonne personne. Demander à quelqu'un ce qu'il cache en montre plus souvent un signe. Une demande n'est plus une promesse, des excuses ne sont plus un tort.
+- **Les lieux** (test de Clara) : une vie qui commence en plein service est au travail ; partir se sent tout de suite, et revenir reprend le service. Un texte qui agit et pose une question au jeu fait les deux.
+- **Les affaires** : une chose ne bouge que si la scène en parle ; les vêtements sont rangés dans une armoire plutôt que sur la table de nuit ; le sac est à l'épaule.
+- **Vitesse** : l'IA lit moins de texte pour comprendre, et les relevés se font en même temps.
+- Un seul test automatique, « Lancer le test », remplace les deux précédents.
+
 ## 3.5.0 — 25 décembre 2026 : le caractère et l'apparence des gens
 
 - **Un caractère** : chacun a trois traits, et souvent un quatrième dont il a honte et qu'il cache. Ce qui le blesse ou le touche compte plus que le reste dans le lien avec le héros.

@@ -737,7 +737,7 @@ test("a remark takes nobody anywhere; arriving is not doing", () => {
 test("a long shift is begun, lasts, and is left too early", () => {
   const g = placed(15, 10); g.duties = []; const d = meetAt(g, 11, 0, "Studio de Salford", { long: 240 }), yes1 = yes("duty:x110"); let p = quiet(P.decide(g, plan(g, { duty: "x110", min: 5 }))); assert.match(P.tellPrompt(g, "x", p), /n'est pas terminé/); let c = P.apply(g, "x", p, yes1); assert.match(c.join(), /commencé/); assert.ok(g.duties.includes(d)); const early = JSON.parse(JSON.stringify(g));
   p = quiet(P.decide(g, plan(g, { duty: "x110", min: 60 }))); c = P.apply(g, "x", p, yes1); assert.equal(g.t, at(15, 15)); assert.match(c.join(), /fait/);
-  early.t = at(15, 15, 5); c = P.apply(early, "x", quiet(P.decide(early, plan(early))), []); assert.match(c.join(), /avant la fin/); assert.equal(P.getLine(early, "miss:x110").w, -3);
+  early.t = at(15, 15, 5); c = P.apply(early, "x", quiet(P.decide(early, plan(early))), []); assert.match(c.join(), /fait en partie/); assert.equal(P.getLine(early, "miss:x110").w, -3);
   const k = start(); k.duties = []; k.t = at(15, 13); meetAt(k, 14, 0, "Centre d'entraînement"); P.setMap(k, P.readMap(MAP), []); assert.equal(k.duties[0].long, 90);
 });
 test("a journey cut short goes on from there; a small habit stops nobody", () => {
@@ -782,3 +782,81 @@ test("what Iris's test showed: named place first, long shifts, quiet evenings, n
 test("someone added by the player may be close, a chance meeting is not", () => {
   const g = start(); P.meet(g, "Léa", "ma sœur, 30 ans"); P.meet(g, "Tom", "une amie de passage"); g.folk[0].mine = true; P.setSouls(g, P.readSouls("CARACTÈRE : Léa | proche | humour\nCARACTÈRE : Tom | proche | orgueil")); assert.deepEqual([g.souls["Léa"].close, g.souls.Tom.close], [true, false]);
 });
+
+// Reports of Léo and Clara (3.5.0).
+test("kin words name the relative, and only the one who is alone in that link", () => {
+  const g = start(); P.meet(g, "Lucie", "58 ans, mère d'Éric, caissière"); P.meet(g, "Odile", "60 ans, mère de Kevin"); const l = P.folkOf(g).find(x => x.name === "Lucie"), o = P.folkOf(g).find(x => x.name === "Odile");
+  const own = P.folkOf(g).some(x => x !== l && /mère/i.test(x.name)); if (!own) assert.ok(P.called(g, l, "Maman, tu dors ?")); assert.ok(!P.called(g, o, "Je parle à ma mère")); assert.ok(!P.called(g, l, "Je parle à ma grand-mère"));
+});
+test("a cruel word needs no die, counts each time, and hits harder on the sore point", () => {
+  const g = souled(); const p = P.parseUnderstanding(g, "ENJEU : humilier Priya devant tous\nDIFFICULTÉ : limite\nDURÉE : 2\nBLESSE : Priya", "Tu ne vaux rien, Priya."); assert.deepEqual([p.harsh, p.hard], ["Priya", "facile"]);
+  assert.ok(P.peopleQuestions(g, "Priya recule.", p).some(q => q.key === "sore:Priya")); step(g, { harsh: "Priya", min: 2 }, yes(["bad:Priya"])); assert.equal(g.ties.Priya.w, -1); step(g, { harsh: "Priya", min: 2 }, yes(["bad:Priya"], ["sore:Priya"])); assert.equal(g.ties.Priya.w, -3);
+});
+test("a request is no promise, an apology is no harm", () => {
+  const g = start(), said = "Dis-moi ce que je peux faire. Je te rappelle demain. Je passe te voir ? Pardon, oublie mes paroles.", scene = "> " + said + "\n\nPriya hoche la tête.", ok = (key, q) => P.judge(g, [{ key, q: "?", mine: true }], P.parseReading("1 | oui | je | " + q), scene, "", said)[0];
+  assert.match(ok("promise", "Dis-moi ce que je peux faire").why, /demande/); assert.match(ok("promise", "Je passe te voir").why, /demande/); assert.equal(ok("promise", "Je te rappelle demain").ok, "oui"); assert.equal(ok("bad:Priya", "oublie mes paroles").why, "des excuses");
+});
+test("asking what is hidden brings out the hidden trait", () => {
+  const g = souled(); g.souls.Priya.clues = []; let shame = 0; for (let i = 0; i < 200; i++) { const x = P.pickShow(g, { said: "Priya, qu'est-ce que tu me caches ?", stake: "", duty: "" }); if (x) { assert.equal(x.name, "Priya"); if (x.shame) shame++; } } assert.ok(shame > 110, String(shame));
+});
+test("an action with a question to the game is still an action", () => {
+  const g = start(), p = P.parseUnderstanding(g, "TYPE : question\nENJEU : ranger le vestiaire\nDIFFICULTÉ : facile\nDURÉE : 10", "Je range le vestiaire. Quelle heure est-il ?"); assert.equal(p.type, "action"); assert.match(p.ask, /Quelle heure/);
+  assert.equal(P.parseUnderstanding(g, "TYPE : question\nENJEU : savoir l'heure", "Quelle heure est-il ?").type, "question");
+});
+test("a thing moves only if the scene speaks of it", () => { assert.ok(!P.inScene("Pyjama en flanelle bleue", "> Je sors.\n\nLe froid me saisit.")); assert.ok(P.inScene("Pyjama en flanelle bleue", "J'enfile mon pyjama.")); assert.ok(P.inScene("tunique blanche", "Je me change en vitesse.")); });
+test("a life that starts during a shift is at work; leaving is felt at once, coming back resumes", () => {
+  const map = MAP.replace(/^HABITUEL[^\n]*$/gm, "") + "\nHABITUEL : tenir le poste | tous les jours | de 8:00 à 18:00 | Centre d'entraînement | j'ai manqué | beaucoup", g = start(); g.duties = []; g.t = at(15, 10); g.place = "Centre d'entraînement"; P.setMap(g, P.readMap(map.replace(/départ, seulement[^|]*\|/, "|")), []); g.map.here = "Centre d'entraînement";
+  g.map.rounds[0].last = undefined; g.duties = []; P.keepRounds(g, true); const d = g.duties.find(x => x.at === at(15, 8)); assert.ok(d); assert.equal(d.spent, 120);
+  let c = P.apply(g, "x", quiet(P.decide(g, plan(g, { dest: { name: "Studio de Salford" }, only: true }))), []); assert.match(c.join(), /quitté avant la fin/); assert.equal(P.getLine(g, "left").w, -3);
+  const p = quiet(P.decide(g, plan(g, { dest: { name: "Centre d'entraînement" }, only: true }))); assert.match(P.tellPrompt(g, "x", p), /revient après être parti/); c = P.apply(g, "x", p, []); assert.match(c.join(), /revenu à/); assert.ok(!P.getLine(g, "left"));
+});
+
+const PURSE = "ARGENT : € | sur lui : 45 € | de côté : 1 320,50 €, sur un livret\nREVENU : sa paie | 1 500 € | tous les mois | J+10 | versé\nCHARGE : loyer | 640 € | tous les mois | J+2 | à payer soi-même | Agence Lune\nCHARGE : électricité | 60 € | tous les mois | J+1 | prélevé tout seul\nDETTE : Inès | 200 € | avant J+5 | la voiture\nCRÉANCE : rien\nEMPLOI : Milieu de terrain | Moore | capitaine | ordinaire";
+const rich = (text = PURSE) => { const g = placed(15, 10); g.duties = []; assert.ok(P.setPurse(g, P.readPurse(text))); return g; };
+const read1 = (g, p, raw) => Object.assign([], { money: P.parseMoney(raw, p) });
+const paid = (g, raw, more, ans = ["paid"]) => { const p = quiet(P.decide(g, plan(g, more))); g.n++; return P.apply(g, "x", p, yes(...ans), read1(g, p, raw)); };
+test("sums, dates and rhythms are read, and the sheet reads back the same", () => {
+  assert.deepEqual(["1 240,50 €", "1.200 sous", "45", "J+3", "12,5"].map(P.sumIn), [1240.5, 1200, 45, null, 12.5]);
+  const g = rich(), u = g.purse; assert.deepEqual([u.unit, u.cash, u.saved, u.where], ["€", 45, 1320.5, "sur un livret"]); assert.equal(u.costs[1].auto, true); assert.equal(u.costs[0].next, at(17, 9)); assert.deepEqual([u.debts[0].who, u.debts[0].due], ["Inès", at(20, 9)]); assert.deepEqual([g.job.boss, g.job.next, g.job.w], ["Moore", "capitaine", 0]);
+  const again = rich(P.purseText(g)); assert.equal(P.purseText(again), P.purseText(g)); const s = P.readPurse("ARGENT : sous de cuivre | sur elle : 12 | de côté : rien\nREVENU : ses ventes | 4 | chaque jour travaillé"); assert.deepEqual([s.unit, s.cash, s.saved, s.gains[0].every], ["sous de cuivre", 12, 0, "travail"]); assert.equal(P.readPurse("ARGENT : rien").seen, 0);
+});
+test("a bill to pay becomes a duty; paying it takes the money once and moves it a month on", () => {
+  const g = rich(), d = g.duties.find(x => x.cost === "loyer"); assert.ok(d); let c = paid(g, "dépensé | 640 | loyer, Agence Lune | compte", { duty: d.id }, ["paid", "duty:" + d.id]);
+  assert.equal(g.purse.saved, 680.5); assert.equal(g.purse.cash, 45); assert.ok(!g.duties.some(x => x.cost === "loyer")); assert.equal(new Date(g.purse.costs[0].next).getUTCMonth(), 1); assert.equal(c.filter(x => /argent/.test(x)).length, 1);
+  const h = rich(), e = h.duties.find(x => x.cost === "loyer"); step(h, { duty: e.id }, yes("duty:" + e.id)); assert.equal(h.purse.saved, 680.5, "the app knows the price");
+});
+test("a missed bill becomes a debt, a direct debit falls by itself or is refused", () => {
+  const g = rich(); g.t = at(16, 10); step(g, {}); assert.equal(g.purse.saved, 1260.5); g.t = at(18, 1); const c = P.apply(g, "x", quiet(P.decide(g, plan(g))), []); assert.match(c.join(), /impayé/); assert.ok(P.getLine(g, "miss:" + "c1") || g.lines.some(l => /pas payé/.test(l.what))); assert.ok(g.purse.debts.some(x => x.who === "Agence Lune" && x.sum === 640));
+  const h = rich(PURSE.replace("1 320,50", "10")); h.t = at(16, 10); step(h, {}); assert.ok(P.getLine(h, "unpaid")); assert.equal(h.purse.saved, 10);
+});
+test("nobody pays with what they do not have, and the worry is felt then lifted", () => {
+  const g = rich(PURSE.replace("1 320,50", "100")); assert.equal(P.getLine(g, "purse").w, -7); assert.match(P.getLine(g, "purse").what, /loyer/);
+  const p = quiet(P.decide(g, plan(g, { price: 900 }))); assert.equal(p.result, "impossible"); assert.match(P.tellPrompt(g, "x", p), /Il faudrait 900 €/);
+  let c = paid(g, "dépensé | 900 | un manteau"); assert.equal(g.purse.cash + g.purse.saved, 0); assert.ok(g.purse.cash >= 0); c = paid(g, "reçu | 1 200 € | un gain | compte"); assert.ok(!P.getLine(g, "purse")); assert.equal(P.getLine(g, "relief").w, 7);
+});
+test("debts: part, whole, late; loans go both ways", () => {
+  const g = rich(); paid(g, "remboursé | 50 € | Inès | en main"); assert.equal(g.purse.debts[0].sum, 150); assert.ok(!g.ties["Inès"]); paid(g, "remboursé | 150 € | Inès"); assert.equal(g.purse.debts.length, 0); assert.equal(g.ties["Inès"].w, 1);
+  paid(g, "prêté | 30 | Kevin"); assert.deepEqual([g.purse.debts[0].mine, g.purse.debts[0].sum], [false, 30]); paid(g, "récupéré | 30 | Kevin"); assert.equal(g.purse.debts.length, 0); paid(g, "emprunté | 80 | Kevin"); assert.equal(g.purse.debts[0].mine, true);
+  const h = rich(); h.t = at(21, 10); step(h, {}); assert.equal(h.ties["Inès"].w, -1); assert.ok(h.purse.debts[0].due > h.t);
+});
+test("pay falls on its day, cut by absences, and money is not an object any more", () => {
+  const g = rich(); g.job.missed = 7; g.t = at(25, 10); step(g, {}); assert.ok(g.purse.log.some(x => x.sum === 1000)); assert.equal(g.job.missed, 0);
+  const h = start(); h.things = ["un portefeuille (85 €)", "une clé"]; P.setPurse(h, P.readPurse(PURSE)); assert.deepEqual([...h.things], ["une clé"]); assert.match(P.thingsPrompt(h, "x"), /L'argent est noté ailleurs/); assert.ok(P.questionsFor(h, plan(h)).some(q => q.key === "paid"));
+});
+const worker = () => { const g = placed(15, 7); g.duties = []; g.map.rounds = []; P.setPurse(g, P.readPurse(PURSE)); g.map.rounds = [{ what: "tenir le poste", days: null, every: 1, from: 540, to: 1020, where: "Centre d'entraînement", miss: "j'ai manqué", w: -7 }]; P.keepRounds(g); return g; };
+test("the job: absence, warning, then the place is lost; good work brings an offer, then a better place", () => {
+  const g = worker(); assert.ok(g.duties.filter(d => d.round).every(d => d.work)); const said = [];
+  for (let k = 0; k < 6 && !g.job.out; k++) { g.t = at(15 + k, 10, 30); said.push(...step2(g)); } assert.ok(g.job.out); assert.match(said.join(), /place menacée[\s\S]*A PERDU SA PLACE/); assert.equal(P.getLine(g, "lostjob").w, -12); assert.ok(!g.duties.some(d => d.work)); assert.match(P.purseNote(g), /n'a plus de travail/);
+  const h = worker(); h.job.w = 4; step(h, {}); const d = h.duties.find(x => x.job === "rise"); assert.ok(d); let p; do { p = quiet(P.decide(JSON.parse(JSON.stringify(h)), plan(h, { duty: d.id }))); } while (!/^réussi/.test(p.result)); P.apply(h, "x", p, yes("duty:" + d.id)); assert.equal(h.job.what, "capitaine"); assert.equal(h.purse.gains[0].sum, 1680);
+});
+const step2 = g => P.apply(g, "x", quiet(P.decide(g, plan(g))), []);
+test("resigning needs the reading, and a new place is taken from the scene", () => {
+  const g = worker(); paid(g, "place | aucune", {}, ["paid"]); assert.ok(!g.job.out); paid(g, "place | aucune", {}, ["post"]); assert.ok(g.job.out); paid(g, "place | serveur au port | 900 €", {}, ["post"]); assert.deepEqual([g.job.what, g.job.out], ["serveur au port", false]); assert.ok(!P.getLine(g, "jobless"));
+  assert.ok(P.questionsFor(g, plan(g, { said: "Je démissionne." })).some(q => q.key === "post")); assert.ok(!P.questionsFor(g, plan(g, { said: "Je bois." })).some(q => q.key === "post"));
+});
+test("a save keeps money and job, and a damaged purse is refused", () => {
+  const g = rich(), x = P.fromFile(P.toFile(g)); assert.equal(x.game.purse.saved, 1320.5); const bad = JSON.parse(P.toFile(g)); bad.partie.purse.cash = "beaucoup"; assert.throws(() => P.fromFile(JSON.stringify(bad)), /argent/);
+  const old = JSON.parse(P.toFile(start())); delete old.partie.purse; delete old.partie.job; assert.equal(P.fromFile(JSON.stringify(old)).game.purse, null);
+});
+test("understanding stays short: people far from the scene are only named", () => { const g = souled(); P.meet(g, "Zoé", "voisine"); g.story = [{ text: "Rien." }]; const s = P.understandPrompt(g, "Je parle à Priya."); assert.match(s, /menton/); assert.ok(!/voyante/.test(s)); assert.match(s, /- Inès : /); });
+test("pounds or books: the money leaves the things, the books stay", () => { const g = start(); g.things = ["60 livres", "3 livres de cuisine", "une clé"]; P.setPurse(g, P.readPurse("ARGENT : £ | sur lui : 60 | de côté : 100, à la banque")); assert.deepEqual([...g.things], ["3 livres de cuisine", "une clé"]); });
