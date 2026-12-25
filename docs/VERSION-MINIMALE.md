@@ -262,7 +262,7 @@ La suite des corrections est dans `docs/VERSIONS.md`.
 Le fil commun de ce qui suit : **chaque système n'existe que s'il se ressent**, comme un besoin, une gêne, un empêchement ou une fierté, dans la psyché ou dans le corps. Un chiffre que le héros ne sentirait pas n'a pas sa place. Toujours générique : l'app connaît des règles, jamais une liste de vêtements, de métiers ou de lieux.
 
 1. **3.4, le temps et les lieux (fait)** : un emploi du temps lisible (rendez-vous, obligations qui reviennent, promesses, échéances), des lieux avec leurs distances, leurs horaires et ce que coûte le trajet (foule, froid, fatigue). Tout le reste s'appuie dessus : un salaire tombe un jour précis, un trajet use des talons.
-- **Idée du joueur, à placer : des traits pour les proches.** Connus d'emblée si le héros connaît bien la personne, sinon à découvrir. Même principe que le trait caché : une donnée écrite par l'IA ou le joueur, ce qui la touche et ce qui l'apaise. Il se devine dans ses gestes, se confirme en la fréquentant, et change ses réactions.
-2. **3.5, l'argent et le métier** : liquide, compte, revenus, charges, dettes et à qui ; une place dans un métier, qu'on peut perdre ou améliorer.
-3. **3.6, le corps qui change** : corpulence, musculature, forme, lentement et par ce qu'on vit. Des mots, pas des chiffres imposés ; aucun conseil, aucun objectif de poids proposé par le jeu, et rien de tel pour un héros mineur.
-4. **3.7, les compétences** : nées de ce qu'on fait, elles progressent par la pratique et rouillent ; le joueur peut créer les siennes.
+2. **3.5, le caractère et l'apparence des gens (fait)** : trois traits, un quatrième honteux et caché, connus chez les proches, à deviner chez les autres ; silhouette, tenue, présence, beauté.
+3. **3.6, l'argent et le métier** : liquide, compte, revenus, charges, dettes et à qui ; une place dans un métier, qu'on peut perdre ou améliorer.
+4. **3.7, le corps qui change** : corpulence, musculature, forme, lentement et par ce qu'on vit. Des mots, pas des chiffres imposés ; aucun conseil, aucun objectif de poids proposé par le jeu, et rien de tel pour un héros mineur.
+5. **3.8, les compétences** : nées de ce qu'on fait, elles progressent par la pratique et rouillent ; le joueur peut créer les siennes.

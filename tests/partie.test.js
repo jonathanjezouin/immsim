@@ -192,7 +192,7 @@ test("two minutes in the snow are not hours in the snow, a sprint is a sprint", 
 test("other stray English words", () => { assert.equal(P.cleanStory("Lucie te regarde un instant, lease expression indéchiffrable."), "Lucie te regarde un instant, expression indéchiffrable."); });
 
 test("the automatic player knows no more than a player", () => {
-  for (const life of P.LIVES) for (const t of P.TRAITS) { const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose me pèse", w: -7, life: "fade" }); const text = P.playerPrompt(g, P.ORDERS[0]);
+  for (const life of P.LIVES) for (const t of P.TRAITS) { const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose me pèse", w: -7, life: "fade" }); const text = P.playerPrompt(g, "Réagis.");
     assert.ok(text.includes("Quelque chose me pèse") && !text.includes(P.fill(life, t.cause)) && !life.people.some(p => p.truth && text.includes(p.truth))); assert.doesNotMatch(text, /[@~]|undefined/); }
 });
 test("the report counts, and keeps what the game answered without a turn", () => {
@@ -749,4 +749,36 @@ test("every evening is every day, open all day is open, one bag is one bag, a di
   const g = start(); g.things = ["sac à main en cuir (la fermeture accroche)", "photo (jaunie)"]; P.setKit(g, P.readKit("MEUBLES : commode | commence : chez lui\nOBJET : sac à main cuir marron | 1.5 kg | sert à porter des choses | en main\nRANGÉ : sac à main cuir marron | en main | 1.5 kg\nRANGÉ : photo | commode")); assert.deepEqual(g.kit.map(x => x.label), ["sac à main en cuir (la fermeture accroche)", "photo (jaunie)"]); assert.equal(g.kit[0].holds, true);
   P.setMap(g, m, []); g.map.here = "Appartement"; g.atHome = true; assert.equal(P.parseThings(g, "nouveau | plat au four | four")[0].to, "plat au four"); assert.equal(P.parseThings(g, "2 | Appartement").length, 0); P.moveThing(g, "photo (jaunie)", "away", "Appartement"); assert.equal(g.kit[1].at, "home");
   assert.equal(P.cleanStory("Il ne dit嗓 dit rien."), "Il ne dit rien."); const l = P.readLife("z", "PRÉNOM : Pauline\nPERSONNE : Pauline (Sœur) | 30 ans, sœur, impulsive | rien", "").life; assert.equal(l.people[0].name, "Sœur"); assert.match(l.people[0].about, /30 ans/);
+});
+
+// 3.5: character and looks of the people around.
+const SOULS = "CARACTÈRE : Priya | connaissance | patience, franchise, orgueil | cache : jalousie | blessé par : lui mentir sur une douleur | touché par : la remercier devant les autres\nAPPARENCE : Priya | petite, cicatrice au menton | blouse impeccable | présence forte | beauté ordinaire\nCARACTÈRE : Inès | proche | humour, impatience et tendresse | cache : rien | blessé par : oublier un appel | touché par : cuisiner pour elle\nAPPARENCE : Inès | grande | voyante | effacée | frappante";
+const souled = () => { const g = start(); P.setSouls(g, P.readSouls(SOULS)); return g; };
+test("people have traits: close ones are known, shame is not, the narrator alone knows the rest", () => {
+  const g = souled(), pr = g.souls.Priya, i = g.souls["Inès"]; assert.deepEqual([pr.traits.length, pr.traits.filter(t => t.known).length, pr.poise, pr.beauty], [4, 0, "forte", "ordinaire"]); assert.deepEqual([i.close, i.traits.every(t => t.known), i.traits.length, i.poise, i.beauty], [true, true, 3, "effacée", "frappante"]);
+  const hero = P.sheet(g), told = P.sheet(g, true); assert.ok(!/\bpatience|jalousie|remercier devant/.test(hero)); assert.match(hero, /cicatrice au menton/); assert.match(hero, /humour, impatience, tendresse/); assert.match(hero, /cuisiner pour elle/); assert.match(told, /jamais le nommer : patience, franchise, orgueil, jalousie \(en a honte/);
+  const kin = start(); P.setSouls(kin, P.readSouls(SOULS.replace("Inès | proche", "Inès | connaissance"))); assert.equal(typeof kin.souls["Inès"].close, "boolean"); assert.deepEqual(Object.keys(start().souls), []);
+});
+test("a trait shows in gestures, is guessed or understood in time", () => {
+  const g = souled(); let p; for (let k = 0; k < 60 && !(p && p.show); k++) p = quiet(P.decide(g, plan(g, { said: "Je parle à Priya.", stake: "parler à Priya" }))); assert.equal(p.show.name, "Priya"); assert.equal(p.show.shame, false);
+  assert.match(P.tellPrompt(g, "x", p), new RegExp("laisse deviner ceci de son caractère.*" + p.show.trait)); assert.ok(P.peopleQuestions(g, "Priya sourit.", p).some(q => q.key === "shown:Priya")); assert.match(P.peopleQuestions(g, "Priya sourit.", p).map(q => q.q).join(), /mentir sur une douleur/);
+  const see = [["shown:Priya", "Priya", "Priya attend sans un mot"]]; let c = P.apply(g, "x", p, yes(...see)); assert.match(c.join(), /indice, Priya/); const list = P.soulChoices(g, "Priya"); assert.equal(new Set(list).size, 4); assert.ok(list.includes(p.show.trait));
+  assert.equal(P.soulGuess(g, "Priya", list.find(x => x !== p.show.trait)), false); assert.equal(P.soulGuess(g, "Priya", p.show.trait), false, "locked after a mistake");
+  P.apply(g, "x", p, yes(...see)); assert.equal(P.soulGuess(g, "Priya", p.show.trait), true); assert.ok(g.souls.Priya.traits.find(t => t.name === p.show.trait).known); assert.match(P.sheet(g), /Blessé par ceci : lui mentir/);
+  const h = souled(); let q = quiet(P.decide(h, plan(h))); q.show = { name: "Priya", trait: "patience", shame: false }; for (let k = 0; k < 3; k++) c = P.apply(h, "x", q, yes(...see)); assert.match(c.join(), /compris, Priya : patience/);
+});
+test("editing people keeps what is unknown unknown", () => {
+  const g = souled(), t = P.soulText(g); assert.match(t, /Priya \| connaissance \| \?, \?, \? \| cache : \? \| blessé par : \?/); assert.ok(!/\bpatience|jalousie/.test(t)); P.setSouls(g, P.readSouls(t.replace("?, ?, ?", "?, ?, ?, humour noir")), true);
+  const pr = g.souls.Priya; assert.deepEqual(pr.traits.map(x => x.name + x.known), ["patiencefalse", "franchisefalse", "orgueilfalse", "humour noirtrue", "jalousiefalse"]); assert.equal(pr.hurt, "lui mentir sur une douleur"); assert.equal(P.fromFile(P.toFile(g)).game.souls.Priya.traits.length, 5);
+  const kid = P.readLife("z", "PRÉNOM : Ana\nPERSONNE : Léo | 12 ans, fils, rêveur | rien\nCARACTÈRE : Léo | proche | curiosité\nAPPARENCE : Léo | menu | pulls larges | ordinaire | frappante", "").life; P.LIVES.push(kid); const k = P.newGame("z"); P.LIVES.pop(); assert.equal(k.souls["Léo"].beauty, "ordinaire"); assert.equal(k.souls["Léo"].close, true);
+});
+test("what Iris's test showed: named place first, long shifts, quiet evenings, nothing slips", () => {
+  const g = placed(15, 10); g.duties = []; meetAt(g, 20, 0, "Studio de Salford", { what: "préparer un bouquet" }); const u = P.parseUnderstanding(g, "ENJEU : composer un bouquet\nATTENTE : 1\nDURÉE : 15\nENDROIT : la gare Piccadilly", "Je file à la gare Piccadilly pour le bouquet."); assert.equal(u.went, true); assert.equal(P.decide(g, plan(g, { ...u, duty: "x200" })).trip.to, "la gare Piccadilly");
+  const k = start(); k.duties = []; k.t = at(15, 13); meetAt(k, 14, 30, "Centre d'entraînement"); P.setMap(k, P.readMap(MAP), []); assert.equal(k.duties[0].long, 60);
+  const l = P.readLife("z", "PRÉNOM : Iris\nATTENTE : soigner les patients, 07:00 | à J+0 09:00 exactement | zut | nettement", "").life; assert.equal(l.duties[0].what, "soigner les patients");
+  const kit = P.readKit("VÊTEMENT : slip | bassin | dessous | confortable | porté | glisse : marcher longtemps, rien"); assert.equal(kit.items[0].slip, undefined);
+  const h = placed(15, 19); h.duties = []; Object.assign(meetAt(h, 21, 15, "Studio de Salford"), { round: true, miss: ["x", -7] }); assert.equal(P.decide(h, plan(h, { min: 200, timed: true })).cut, "");
+});
+test("someone added by the player may be close, a chance meeting is not", () => {
+  const g = start(); P.meet(g, "Léa", "ma sœur, 30 ans"); P.meet(g, "Tom", "une amie de passage"); g.folk[0].mine = true; P.setSouls(g, P.readSouls("CARACTÈRE : Léa | proche | humour\nCARACTÈRE : Tom | proche | orgueil")); assert.deepEqual([g.souls["Léa"].close, g.souls.Tom.close], [true, false]);
 });

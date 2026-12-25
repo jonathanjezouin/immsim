@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.5.0 — 25 décembre 2026 : le caractère et l'apparence des gens
+
+- **Un caractère** : chacun a trois traits, et souvent un quatrième dont il a honte et qu'il cache. Ce qui le blesse ou le touche compte plus que le reste dans le lien avec le héros.
+- **Connu ou à deviner** : d'un proche, on connaît tout sauf ce qu'il cache. Les autres se devinent à leurs gestes, dans « Les gens » ; après trois signes, on a compris.
+- **Une apparence simple** : silhouette, façon de s'habiller, présence, beauté. Quelqu'un qui en impose se laisse moins convaincre.
+- Tout se modifie dans « Les gens » ; un bouton décrit ceux d'une vie déjà commencée.
+- Corrections (test d'Iris) : l'endroit nommé par le joueur passe avant celui de l'attente ; un service commencé une demi-heure après l'horaire habituel garde sa durée ; une habitude à la maison ne coupe plus la nuit ; « rien » ne glisse plus.
+- Les anciens tests automatiques sont retirés. Restent « Tester les proches » et « Tester le temps et les lieux ».
+
 ## 3.4.1 — 25 décembre 2026 : corrections du test des trajets (Pauline)
 
 - Une réplique ou un geste bref n'emmène plus à un rendez-vous. « Y aller » s'arrête à l'arrivée : rien n'y est fait à ta place.
