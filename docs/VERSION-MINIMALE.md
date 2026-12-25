@@ -238,3 +238,13 @@ Demande du joueur : c'est le héros qui raconte, « je ». Cela vaut pour le ré
 - **Nuit** : se coucher moins de quatre heures avant l'heure habituelle, c'est commencer sa nuit.
 - **Mémoire** : chaque nuit ajoute deux ou trois phrases datées, au lieu de tout réécrire (3 500 signes au plus, les plus vieilles partent).
 - **Suite** : la conséquence part d'un angle tiré au sort, et ce qui vient d'être fait n'est pas redemandé.
+
+**Troisième test de quatre jours (25 tours, 15 s par tour) : réussi pour l'essentiel.** Deux pas vers le but (écrire la lettre, puis la poster), aucun « cédé » sans décision du joueur,
+moral entre 26 et 57. Une vraie chaîne : le frère rapporte un objet trouvé, l'héroïne le casse en le nettoyant (dé 1), il lui en veut. Corrigé :
+
+- **Sommeil** : l'héroïne dormait vingt heures dès 8 h du matin. Loin de l'heure du coucher, le corps se réveille : deux heures s'il est reposé, huit s'il est épuisé.
+- **« Le reste de la journée »** va jusqu'au soir, deux heures avant le coucher, au lieu d'une durée devinée.
+- **Coupures** : quand un rendez-vous ou un évènement arrête l'action, le conteur sait combien de temps a passé. Il racontait une journée ou une nuit entière pour vingt minutes.
+- **Répliques** du joueur redites plus loin dans le récit : retirées.
+- **Liens** : l'avis qui change n'est pas deux fois de suite celui de la même personne.
+- **Relevé** : les suivis sont lus en même temps que le reste, sinon l'un après l'autre.

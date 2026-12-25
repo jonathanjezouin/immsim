@@ -92,7 +92,7 @@
       <label><input type="checkbox" id="pDebug"> Tout montrer (révèle le trait caché)</label>
     </div>
     <h3>Test automatique</h3>
-    <p class="note">Une IA joue à ta place : soit Éric puis Anselme, 20 tours chacun ; soit quatre vies tirées d'une phrase, 5 tours chacune ; soit trois vies avec un suivi, 7 à 9 tours chacune ; soit une vie pendant quatre jours, 20 tours. Garde la page ouverte. Tes propres parties ne changent pas.</p>
+    <p class="note">Une IA joue à ta place : soit Éric puis Anselme, 20 tours chacun ; soit quatre vies tirées d'une phrase, 5 tours chacune ; soit trois vies avec un suivi, 7 à 9 tours chacune ; soit une vie pendant quatre jours, 20 à 35 tours. Garde la page ouverte. Tes propres parties ne changent pas.</p>
     <div class="row">
       <button id="pAuto">Lancer le test automatique</button>
       <button id="pAutoLives">Tester la création de vies</button>
@@ -295,7 +295,7 @@ var game = null, busy = false, reading = false, queued = false, openGuess = fals
 function newGame(id) {
   var life = LIVES.find(function(x) { return x.id === id; }) || LIVES[0], T = function(x) { return clock(life, x); };
   var g = {v: 6, life: life.id, t: T(life.start), place: life.place, story: [{text: life.opening}], n: 0, turns: [], past: [], unread: "", asked: {}, intent: null, airAt: T(life.start) - DAY, marks: {}, met: [], events: [],
-    body: life.body ? {g: drawLevel(life.body), known: false, cared: false} : null, things: life.things.slice(), hidden: Object.assign({}, life.hidden), lines: [], last: null, follows: [], habits: [], crave: null, traits: [], goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, news: [], renewed: T(life.start), late: false,
+    body: life.body ? {g: drawLevel(life.body), known: false, cared: false} : null, things: life.things.slice(), hidden: Object.assign({}, life.hidden), lines: [], last: null, follows: [], habits: [], crave: null, traits: [], goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, news: [], renewed: T(life.start), woke: T(life.start), late: false,
     trait: {id: life.own ? life.own.id : pick(TRAITS.filter(function(x) { return life.never.indexOf(x.id) < 0; })).id, known: false, hits: [], sum: 0, locked: false, choices: null, act: ""},
     duties: life.duties.map(function(d) { var at = d.at ? T(d.at) : null; // null, pas 0 : avant 1970, les heures sont des nombres négatifs
       return Object.assign({}, d, {at: at, due: d.due ? T(d.due) : at + 20 * M, lead: d.lead || 20}); }).concat([
@@ -398,7 +398,7 @@ function parseUnderstanding(g, raw, text) {
     manner: !none(v.maniere) ? short(v.maniere, 80) : "", ask: none(v.demande) ? "" : short(v.demande, 200), next: none(v.suite) ? "" : short(v.suite, 160),
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
-    min: num(v.duree, 1, 4320, 10), morning: /jusqu[^.!?]{0,25}(matin|demain)|lendemain|toute la nuit/.test(norm(text)), sleep: (duty && duty.id === "sleep") || /\b(dormir|endormir|coucher)\b/.test(norm(v.enjeu)), timed: /\d|heure|minute|sieste|matin|midi|soir/.test(norm(text)), effort: effort, exam: /^oui/.test(norm(v.examen)),
+    min: num(v.duree, 1, 4320, 10), morning: /jusqu[^.!?]{0,25}(matin|demain)|lendemain|toute la nuit/.test(norm(text)), evening: /reste de la journee|toute la journee|jusqu[^.!?]{0,12}soir/.test(norm(nowOnly(text, none(v.suite) ? "" : v.suite))), sleep: (duty && duty.id === "sleep") || /\b(dormir|endormir|coucher)\b/.test(norm(v.enjeu)), timed: /\d|heure|minute|sieste|matin|midi|soir/.test(norm(text)), effort: effort, exam: /^oui/.test(norm(v.examen)),
     help: /^aide/.test(norm(v.aide)) ? 1 : /^gene/.test(norm(v.aide)) ? -1 : 0, duty: duty ? duty.id : "", resist: quoteFound((v.resiste || "").split("|").slice(1).join(" "), text) && (g.follows[num(v.resiste, 0, 9, 0) - 1] || {}).id || "", given: quoteFound((v.cede || "").split("|").slice(1).join(" "), text) && (g.follows[num(v.cede, 0, 9, 0) - 1] || {}).id || "", stance: readStance(g, v.position, text), habit: none(v.habitude) ? "" : short(norm(v.habitude).replace(/\.$/, ""), 30), place: short((v.lieu || "").replace(/\.$/, ""), 50),
   };
 }
@@ -427,10 +427,17 @@ function decide(g, p) {
   if((startsAt >= 14 || startsAt < 3) && (wake[0] < 3 || wake[0] > 12)) wake = [7, 0]; // qui vit la nuit et se couche un soir se lève au matin
   // La nuit va jusqu'au matin ; en plein jour, sans fatigue, on ne fait qu'une sieste.
   if(p.sleep && p.morning) p.min = Math.round((nextAt(start - H / 2, wake[0], wake[1]) - start) / M); // le prochain matin, même s'il est tout proche
-  else if(p.sleep && !p.timed) {
+  p.rested = false;
+  if(p.sleep && p.morning && p.min > 11 * 60) {
+    var night0 = bedtime || [23, 30], day0 = new Date(start), toBed = ((night0[0] * 60 + night0[1] - day0.getUTCHours() * 60 - day0.getUTCMinutes()) % 1440 + 1440) % 1440, up = g.woke === undefined ? 24 : (start - g.woke) / H;
+    if(toBed > 8 * 60 || up < 6) { p.min = up < 8 ? 120 : 480; p.rested = true; }
+  }
+  if(p.sleep && !p.morning && !p.timed) {
     var h = new Date(start).getUTCHours(), bed = L(g).bed;
     if(h >= 18 || h < 3 || bed && bed[0] >= 18 && h >= bed[0] - 4) p.min = Math.max(p.min, Math.round((nextAt(start + 2 * H, wake[0], wake[1]) - start) / M)); else if(bed && bed[0] > 3 && bed[0] < 18 && Math.abs(h - bed[0]) <= 3) p.min = Math.max(p.min, 450); else if(!getLine(g, "sleep")) p.min = Math.min(p.min, 120);
   }
+  // « le reste de la journée » va jusqu'au soir, deux heures avant de se coucher.
+  if(p.evening && !p.sleep && !p.wait) { var e0 = bedtime && bedtime[0] >= 18 ? bedtime[0] - 2 : 20, left = Math.round((nextAt(start - H, e0) - start) / M); if(left > p.min && left < 16 * 60) p.min = left; }
   p.from = g.t; p.start = start; p.to = p.wait ? Math.max(start, g.t + M) : start + p.min * M; p.result = p.hard === "impossible" ? "impossible" : "facile"; p.event = null; p.cut = "";
   if(base) {
     var extra = (m < 30 ? 2 : m > 70 ? -2 : 0) - 2 * p.help;
@@ -516,6 +523,8 @@ function tellPrompt(g, text, p) {
   var not = g.follows.filter(function(f) { return f.act && f.id !== p.yields; }).map(function(f) { return f.act; });
   if(not.length) facts.push("Ceci n'arrive pas dans cette scène, même en passant, sauf si le joueur l'a écrit : " + not.join(" ; ") + ".");
   if(sign) facts.push("Un signe discret, du corps ou des gestes, montre que ceci travaille @, sans le nommer : " + sign.name + ".");
+  if(p.rested) facts.push("Le corps n'a plus sommeil : @ se réveille à " + hour(p.to) + ", bien avant le lendemain, sans pouvoir se rendormir.");
+  else if((p.cut || p.event) && (p.to - p.start) / M < p.min * 0.7) facts.push("Le temps a manqué : seulement " + Math.max(1, Math.round((p.to - p.start) / M)) + " minutes ont passé, sur ce que le joueur voulait. N'en raconte pas plus" + (p.sleep ? ", le sommeil a été interrompu, ce n'est pas le lendemain" : ", la journée n'est pas finie") + ".");
   if(p.event) facts.push("À " + hour(p.to) + ", à la fin de la scène : " + eventOf(g, p).text + " Si cette personne ne peut pas se trouver là, @ en voit seulement la trace ou l'apprend. Arrête-toi là.");
   if(p.cut) facts.push("Arrête le récit à " + hour(p.to) + " : " + p.cut + ".");
   if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.air === "occasion" ? "Au cours de la scène, si c'est crédible : " + p.occasion + "." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
@@ -545,7 +554,7 @@ function tellPrompt(g, text, p) {
 // Le modèle glisse parfois un mot anglais dans une phrase française ; entre guillemets, il est légitime.
 // « own » surgit partout, même dans un dialogue.
 function dropOwn(s) { return s.replace(/((?:my|your|our|his|her|its|their|on) own(?![A-Za-zÀ-ÿ]))| ?(?<![A-Za-zÀ-ÿ])own'?(?![A-Za-zÀ-ÿ])/gi, "$1"); }
-function dropEnglish(s) { return dropOwn(s).split(/(«[^»]*»?|"[^"]*"?|“[^”]*”?)/).map(function(x, i) { return i % 2 ? x : x.replace(/ ?(?<![A-Za-zÀ-ÿ])(?:own[a-zà-ÿ]*|leased?|the|and|with|while|his|her)(?![A-Za-zÀ-ÿ])/g, ""); }).join(""); }
+function dropEnglish(s) { return dropOwn(s).split(/(«[^»]*»?|"[^"]*"?|“[^”]*”?)/).map(function(x, i) { return i % 2 ? x : x.replace(/ ?(?<![A-Za-zÀ-ÿ])(?:own[a-zà-ÿ]*|leased?|the|and|with|while|his|her|[a-z]{4,}ly)(?![A-Za-zÀ-ÿ])/g, ""); }).join(""); }
 function cleanStory(s) {
   return dropEnglish(s || "").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/^\s*\(\s*(?:note|réponse|question)[^\n]*$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
 }
@@ -560,7 +569,8 @@ function dropEcho(told, text) {
     if(!m || first.length < 12 || said.indexOf(" " + first + " ") < 0 || told.length - m[0].length < 60) break;
     told = told.slice(m[0].length).trim();
   }
-  return told;
+  var left = told.split(/\n\n+/).filter(function(x) { var n = norm(x).replace(/[^a-z0-9]+/g, " ").trim(); return n.length < 12 || said.indexOf(" " + n + " ") < 0; }).join("\n\n");
+  return left.length < 60 ? told : left;
 }
 
 // ───── 4. Relever ─────
@@ -747,7 +757,7 @@ function nextAt(t, h, m) { var d = new Date(t), x = Date.UTC(d.getUTCFullYear(),
 
 // La nuit range : fatigue, petites lignes, corps.
 function night(g) {
-  dropLine(g, "sleep");
+  dropLine(g, "sleep"); g.woke = g.t;
   g.lines = g.lines.filter(function(l) { return l.life !== "fade" || Math.abs(lineValue(l, g.t)) >= 1; });
   var body = L(g).body, ache = getLine(g, "body");
   if(body && (g.body.g === 0 || rnd() < (g.body.cared ? 0.6 : 0.3))) {
@@ -963,7 +973,7 @@ function renewPrompt(g) {
     + ".\nDÉJÀ FAIT, à ne pas redemander : " + ((g.done || []).join(" ; ") || "rien") + ".\nPAS DÉJÀ FAITS VERS LE BUT : " + (g.steps.join(" ; ") || "aucun") + ".\n\nFIN DU RÉCIT :\n" + storyTail(g, 6000)
     + "\n\nPars toujours de ce qui a vraiment été vécu : quelqu'un de blessé, une promesse, de l'argent dépensé, une chose manquée, une bonté reçue. Des ennuis ordinaires ; aucun drame spectaculaire. Ne décide rien à la place du héros. " + (mood(g) < 35 ? "Le héros est à bout : une de ces attentes est une main tendue ou un moment qui peut le relever, et rien ne l'accable davantage. " : "") + "Chaque attente commence par un verbe à l'infinitif et tient en quelques mots. Remplace HH:MM par une heure qui convient à ses journées.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + wants.map(function(x) { return "ATTENTE : " + x[0] + " | " + x[1] + " | ce que le héros se dira s'il le manque, à la première personne, comme « J'ai oublié sa lettre » | " + x[2]; }).join("\n")
-    + "\nÉVÈNEMENT : J+" + (rnd() < 0.5 ? 0 : 1) + " " + (10 + die(9)) + ":00 | ce que quelqu'un d'autre fait à cette heure, à cause de ce qui a été vécu, si la chance sourit au héros | ce que cette personne fait sinon | ce qui pèsera alors au héros, à la première personne\nLIEN : le nom d'une de ces personnes, celle dont l'avis a le plus changé | ce qu'elle pense maintenant du héros, et pourquoi\nMÉMOIRE : ce qui s'est passé d'important depuis " + when(g.renewed) + ", en deux ou trois phrases courtes, à la première personne et au passé : qui a fait quoi à qui, ce qui a changé. Rien qui soit déjà dit dans DEPUIS LE DÉBUT ou dans la fiche";
+    + "\nÉVÈNEMENT : J+" + (rnd() < 0.5 ? 0 : 1) + " " + (10 + die(9)) + ":00 | ce que quelqu'un d'autre fait à cette heure, à cause de ce qui a été vécu, si la chance sourit au héros | ce que cette personne fait sinon | ce qui pèsera alors au héros, à la première personne\nLIEN : le nom d'une de ces personnes, celle dont l'avis a le plus changé" + (g.bonded ? ", mais pas " + g.bonded : "") + " | ce qu'elle pense maintenant du héros, et pourquoi\nMÉMOIRE : ce qui s'est passé d'important depuis " + when(g.renewed) + ", en deux ou trois phrases courtes, à la première personne et au passé : qui a fait quoi à qui, ce qui a changé. Rien qui soit déjà dit dans DEPUIS LE DÉBUT ou dans la fiche";
 }
 // Une fiche provisoire, datée d'aujourd'hui, lit les mêmes lignes que la création d'une vie.
 function readRenewal(g, raw) {
@@ -981,7 +991,7 @@ function applyRenewal(g, x) {
     g.ids = (g.ids || 0) + 1; d.id = "n" + g.ids; d.last = !!d.goal && last; g.duties.push(d); out.push("nouvelle attente : " + dutyText(d));
   });
   x.events.slice(0, 1).forEach(function(e) { if(e.at <= g.t) return; g.ids = (g.ids || 0) + 1; e.id = "n" + g.ids; if(e.no && e.no.add) e.no.add[0].key = e.id; g.news = g.news.filter(function(y) { return g.events.indexOf(y.id) < 0; }).concat(e); out.push("à venir, caché : " + e.yes.text); });
-  if(x.bond) { g.bonds[x.bond.name] = x.bond.text; out.push("lien, " + x.bond.name + " : " + x.bond.text); }
+  if(x.bond) { g.bonds[x.bond.name] = x.bond.text; g.bonded = x.bond.name; out.push("lien, " + x.bond.name + " : " + x.bond.text); }
   if(x.memory) {
     var days = (g.memory ? g.memory.split("\n") : []).concat(when(g.t).replace(/, [^,]*$/, "") + " : " + x.memory);
     while(days.length > 1 && days.join("\n").length > 3500) days.shift();
@@ -1017,7 +1027,7 @@ function snapshot(g) { return JSON.stringify(Object.assign({}, g, {last: null}))
 // Ce que le héros possède : on ne demande que les changements, et seulement quand la scène en montre un.
 function thingsPrompt(g, scene) {
   return "Lis la scène, puis mets à jour ce que possède " + L(g).name + " (« je » dans la scène).\n\nSCÈNE :\n" + scene + "\n\nOBJETS :\n" + g.things.map(function(x, i) { return (i + 1) + ". " + x; }).join("\n")
-    + "\n\nÉcris seulement les changements montrés par la scène, trois lignes au plus, sans rien d'autre :\nnuméro | parti (seulement si le héros ne l'a plus à la fin : donné à quelqu'un, perdu, consommé ou détruit)\nnuméro | nouvel état de l'objet, en quelques mots\nnouveau | objet reçu, trouvé ou fabriqué, qui lui appartient encore à la fin\nNe note ni un déchet, ni un morceau de corps, ni ce qui est mangé, bu ou fumé aussitôt. Un objet rangé, tenu, tendu au héros, porté, touché ou simplement utilisé ne change pas : n'en parle pas. Si de l'argent est reçu ou dépensé, écris le nouveau total à son numéro, sans ligne nouveau ; si la scène ne montre aucun paiement, l'argent ne change pas. Un objet posé ou jeté chez le héros lui appartient encore. S'il n'y a aucun changement, écris : rien";
+    + "\n\nÉcris seulement les changements montrés par la scène, trois lignes au plus, sans rien d'autre :\nnuméro | parti (seulement si le héros ne l'a plus à la fin : donné à quelqu'un, perdu, consommé ou détruit)\nnuméro | nouvel état de l'objet, en quelques mots\nnouveau | objet reçu, trouvé ou fabriqué, qui lui appartient encore à la fin\nNe note ni un déchet, ni un morceau de corps, ni un ustensile ou un vêtement seulement utilisé ou tendu un instant, ni ce qui est mangé, bu ou fumé aussitôt. Un objet rangé, tenu, tendu au héros, porté, touché ou simplement utilisé ne change pas : n'en parle pas. Si de l'argent est reçu ou dépensé, écris le nouveau total à son numéro, sans ligne nouveau ; si la scène ne montre aucun paiement, l'argent ne change pas. Un objet posé ou jeté chez le héros lui appartient encore. S'il n'y a aucun changement, écris : rien";
 }
 var SUM = /(\d+(?:[ .,]\d+)*)\s*([€$£]|[A-Za-zÀ-ÿ]{4,})/;
 function parseThings(g, raw) {
@@ -1041,7 +1051,9 @@ function parseThings(g, raw) {
 }
 async function readScene(g, scene, p, said) {
   var qs = questionsFor(g, p), read = async function(list) { return judge(g, list, parseReading(await ask(readPrompt(g, scene, list, p.next))), scene, p.next, said); };
-  var lost = function(a) { return a.why === "illisible"; }, answers = await read(qs);
+  var more = followQuestions(g), side = more.length ? read(more).catch(function(e) { console.error(e); return null; }) : null;
+  var lost = function(a) { return a.why === "illisible"; }, answers;
+  try { answers = await read(qs); } catch(e) { if(!side) throw e; await side; answers = await read(qs); }
   // L'IA s'arrête parfois en route : on ne repose que les questions restées sans réponse, une seule fois.
   if(answers.some(lost)) {
     var left = answers.filter(lost).map(function(a) { return a.key; });
@@ -1053,8 +1065,7 @@ async function readScene(g, scene, p, said) {
   if(aim && !p.wait && !p.cut && !/^(raté|désastre|impossible)$/.test(p.result)) try { var sure = (await read([qs.find(function(x) { return x.key === aim.key; })]))[0]; if(sure.ok === "oui") answers[answers.indexOf(aim)] = sure; } catch(e) { console.error(e); }
   if(answers.every(lost)) throw new Error("relevé illisible");
   // Les suivis ont leur propre lecture : trop de questions à la fois font se tromper l'IA.
-  var more = followQuestions(g);
-  if(more.length) try { answers = answers.concat(await read(more)); qs = qs.concat(more); } catch(e) { console.error(e); }
+  if(more.length) try { answers = answers.concat(await side || await read(more)); qs = qs.concat(more); } catch(e) { console.error(e); }
   // Un secret ne tombe que si deux lectures le disent.
   for(var a of answers) if(a.sure && a.ok === "oui") {
     try { var again = (await read([qs.find(function(x) { return x.key === a.key; })]))[0]; if(again.ok !== "oui") { a.ok = ""; a.why = "deux lectures en désaccord"; } }
@@ -1390,7 +1401,7 @@ var CASES = [
 var WEEK = {phrase: "Je suis fille de pêcheurs sur une île sans pont, et je veux devenir institutrice sur le continent.", orders: [0, 1, 2, 3].reduce(function(all, i) { return all.concat([
   ["Réagis naturellement à ce qui vient d'arriver, avec une parole et un geste.", "Réagis à ce qu'on te dit, sans être aimable.", "Occupe-toi de quelqu'un qui compte pour toi.", "Demande de l'aide à quelqu'un."][i],
   "Va faire la prochaine chose qu'on attend de toi, en disant comment tu t'y prends.", "Avance vers ton but : fais le prochain pas prévu, ou un pas à ta portée si rien n'est prévu, en disant comment tu t'y prends.",
-  "Fais passer les heures jusqu'au soir avec une seule occupation, repas compris, en une phrase.", "=Je vais me coucher et je dors jusqu'au matin."]); }, [])}; // « = » : envoyé tel quel
+  ["=Je passe le reste de la journée à travailler, et je mange avec les autres.", "=Je m'occupe de la maison jusqu'au soir, et je mange.", "=Je travaille toute la journée, avec une pause pour manger.", "=Je passe le reste de la journée à travailler, et je mange."][i], "=Je vais me coucher et je dors jusqu'au matin."]); }, [])}; // « = » : envoyé tel quel
 // list : des vies, ou des phrases dont on tire une vie.
 async function autoRun(list, orders) {
   var mine = game, input = el("pInput"), typed = input.value, done = [], say = function(s) { el("pAutoNote").textContent = s; };
@@ -1398,8 +1409,8 @@ async function autoRun(list, orders) {
   var keep = function(end) { var text = done.concat(game === mine ? [] : [report(game, true)]).join("\n\n==========\n\n") + "\n\n" + end; try { localStorage.setItem(AUTO, text); } catch(e) { console.error(e); } autoText = text; };
   try {
     for(var life of list) {
-      var plan = orders, need = life.need;
-      if(life.phrase) { plan = life.orders; life = life.phrase; }
+      var plan = orders, need = life.need, week = life === WEEK;
+      if(life.phrase) { plan = life.orders.slice(); life = life.phrase; }
       if(typeof life === "string") {
         var phrase = life, from = Date.now(), at = done.length;
         try { life = await makeLife(phrase, "essai", function(x) { say("« " + short(phrase, 40) + " » : " + x); }); done.push("PHRASE : " + phrase + "\nFiche créée en " + Math.round((Date.now() - from) / 1000) + " s."); LIVES.push(life); }
@@ -1411,11 +1422,16 @@ async function autoRun(list, orders) {
         var before = game.n + (game.asides || []).length;
         try {
           // La suite rendue par le jeu est envoyée telle quelle une fois sur deux, comme le ferait un joueur.
-          if(input.value.trim() && plan === WEEK.orders && extra < 5) { extra++; i--; }
+          if(input.value.trim() && week && extra < 12) { extra++; i--; }
           else if(plan[i].charAt(0) === "=") input.value = plan[i].slice(1);
-          else if(!(input.value.trim() && rnd() < 0.3)) input.value = dropEnglish(await ask(playerPrompt(game, plan[i]))).replace(/^\s*>\s*/, "").trim().slice(0, 500);
+          else if(!(input.value.trim() && rnd() < 0.3)) input.value = dropEnglish(await ask(playerPrompt(game, plan[i]))).replace(/^\s*>\s*/gm, "").trim().slice(0, 500);
           force = need || 0; await play();
-          if(game.n + (game.asides || []).length === before) { bad++; aside(plan[i], "ÉCHEC : " + el("pNote").textContent); } else { bad = 0; await autoGuess(); }
+          if(game.n + (game.asides || []).length === before) { bad++; aside(plan[i], "ÉCHEC : " + el("pNote").textContent); } else {
+            bad = 0; await autoGuess();
+            // Une journée ou une nuit coupée par un rendez-vous : on y va, puis on reprend.
+            var was = game.turns[game.turns.length - 1];
+            if(week && plan[i].charAt(0) === "=" && was && (was.plan.cut || was.plan.event) && (was.plan.to - was.plan.start) / M < was.plan.min * 0.7 && extra < 12) { extra += 2; if(was.plan.cut) plan.splice(i + 1, 0, "Va faire la prochaine chose qu'on attend de toi, en une phrase.", plan[i]); else plan.splice(i + 1, 0, plan[i]); }
+          }
         } catch(e) { console.error(e); bad++; aside(plan[i], "ÉCHEC : " + (e.message || e)); }
         if(el("pNote").textContent.indexOf("pas compris") >= 0) input.value = "";
         keep("(test en cours)");

@@ -456,7 +456,7 @@ test("the goal is seen even when glued to the name, and two halves make a step",
   P.LIVES.splice(P.LIVES.indexOf(life), 1);
 });
 test("the world waits for the sleeper; sleep is no habit; a look is no gesture", () => {
-  const g = start(); g.duties = []; g.t = at(17, 8); const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : dormir\nDIFFICULTÉ : facile\nDURÉE : 480\nHABITUDE : sommeil", "Je dors jusqu'au lendemain matin."); P.decide(g, p); assert.equal(p.to, at(18, 7)); assert.ok(p.event);
+  const g = start(); g.duties = []; g.t = at(17, 8); const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : dormir\nDIFFICULTÉ : facile\nDURÉE : 480\nHABITUDE : sommeil", "Je dors jusqu'au lendemain matin."); P.decide(g, p); assert.equal(p.to, at(17, 16)); assert.ok(p.event);
   P.apply(g, "x", p, []); assert.equal(g.habits.length, 0);
   const q = [{ key: "kind", q: "?", other: true }], see = s => P.judge(g, q, P.parseReading("1 | oui | Priya | " + s), s)[0].ok; assert.equal(see("Priya esquisse un sourire timide"), ""); assert.equal(see("Priya pose une main sur mon épaule, le regard doux"), "oui");
 });
@@ -488,5 +488,17 @@ test("memory grows day by day; what is done is not asked again; an act of the he
 
 test("till morning is the very next one", () => {
   const go = (h, m) => { const g = start(); g.duties = []; g.events = P.LIVES[0].events.map(e => e.id); g.t = at(15, h, m); const p = P.decide(g, P.parseUnderstanding(g, "TYPE : action\nENJEU : dormir\nDIFFICULTÉ : facile\nDURÉE : 480", "Je vais me coucher et je dors jusqu'au matin.")); return (p.to - g.t) / H; };
-  assert.deepEqual([go(5, 0), go(22, 0), go(15, 0), go(7, 0)], [2, 9, 16, 24]);
+  assert.deepEqual([go(5, 0), go(22, 0), go(16, 0), go(7, 0)], [2, 9, 15, 8]);
+});
+
+// From the third four-day test.
+test("the body does not sleep twenty hours; the rest of the day lasts till evening", () => {
+  const g = start(); g.duties = []; g.events = P.LIVES[0].events.map(e => e.id); g.woke = at(15, 4); g.t = at(15, 8); const read = (a, m, said, s) => P.parseUnderstanding(g, "TYPE : action\nENJEU : " + a + "\nDIFFICULTÉ : facile\nDURÉE : " + m + "\nSUITE : " + (s || "rien"), said);
+  const p = quiet(P.decide(g, read("dormir", 480, "Je vais me coucher et je dors jusqu'au matin."))); assert.equal(p.to, at(15, 10)); assert.match(P.tellPrompt(g, "x", p), /n'a plus sommeil/);
+  assert.equal(P.decide(g, read("aider Solan", 120, "Je passe le reste de la journée à aider Solan.")).to, at(15, 20)); assert.equal(P.decide(g, read("porter le lait", 15, "Je porte le lait au phare, puis je passe le reste de la journée à trier.", "je passe le reste de la journée à trier")).min, 15);
+  g.duties = [{ id: "z", what: "la réunion", at: at(15, 9), due: at(15, 9, 20), lead: 20, q: "?", miss: ["x", -3] }]; const c = quiet(P.decide(g, read("aider Solan", 120, "Je passe le reste de la journée à aider Solan."))); assert.match(P.tellPrompt(g, "x", c), /seulement 40 minutes ont passé[^\n]*n'est pas finie/);
+});
+test("a line of the player is not said again further down; English adverbs go", () => {
+  assert.equal(P.dropEcho("Je referme mon grimoire et je me redresse, le cœur battant.\n\n— Qu'est-ce que tu fais là, Fauste ?\n\nL'homme ne répond pas.", "— Qu'est-ce que tu fais là, Fauste ? Je range."), "Je referme mon grimoire et je me redresse, le cœur battant.\n\nL'homme ne répond pas.");
+  assert.equal(P.cleanStory("Théo trottine, synchronously avec Lilly."), "Théo trottine, avec Lilly.");
 });
