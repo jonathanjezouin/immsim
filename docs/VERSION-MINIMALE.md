@@ -149,6 +149,11 @@ Ni le dé, ni le seuil ne s'affichent. Un mode d'essai montre tout, pour nous.
    **Étape 3 construite, à essayer** : « + Nouvelle vie… ». L'IA remplit en trois fois une fiche de lignes « CLÉ : valeur », puis écrit
    le début ; l'app en fait une vie, avec une valeur de repli pour tout ce qui n'est pas indispensable. Le joueur peut relire et corriger la même fiche.
    Un monde sans notre calendrier compte ses jours. Test : « Tester la création de vies », quatre phrases, 5 tours chacune.
+   **Test de création (4 vies, 20 tours)** : 4 fiches sur 4, en 28 à 37 s, 0 relevé manqué. Défauts : l'IA écrit une seule ligne quand on lui en demande
+   « deux » entre parenthèses (corps suivi dans 1 vie sur 4, un évènement au lieu de deux) ; elle saute des cases ; elle recopie les heures
+   d'exemple. Corrigé : chaque ligne attendue est écrite dans la demande, les cases se lisent à leur contenu, l'app tire les heures des évènements
+   et les initiales. L'heure du coucher suit le métier. L'argent change sur place. Le récit ne recopie plus la phrase du joueur et change de sens à chaque scène.
+   Limite connue : passé les cinq jours de la fiche, plus rien de nouveau n'attend le héros, et le but n'a pas de règle.
 3. **La vie tirée d'une phrase.**
 
 Puis une heure de jeu avec trois vies : Éric, une vie sans routine (Anselme), une vie d'un autre monde (Ysolde).

@@ -289,11 +289,34 @@ test("a sheet of lines becomes a playable life", () => {
   assert.deepEqual([life.name, life.full, life.she, life.traits.length, life.people.length, life.never.join()], ["Ysolde", "Ysolde Marr", true, 3, 2, "fier,utile"]); assert.equal(life.duties.length, 3); assert.equal(life.duties[2].at, "2 6:00", "an hour already gone is for tomorrow"); assert.ok(!life.people[1].truth);
   P.LIVES.push(life); const g = P.newGame("y"); g.body.g = 1; assert.equal(P.when(g.t), "jour 1, 6 h 30"); assert.equal(P.when(g.duties[1].due), "jour 3, 12 h 00");
   let text = ""; for (let i = 0; i < 30; i++) { const p = P.decide(g, plan(g, { min: 200, exam: i === 1, effort: 2 })); assert.ok(p.to > g.t); text += P.understandPrompt(g, "z") + P.tellPrompt(g, "z", p) + P.questionsFor(g, p).map(q => q.q).join(" "); g.n++; P.apply(g, "z", p, yes(["line:secret", "Oren"], "exam", "hit")); }
-  assert.doesNotMatch(text, /undefined|NaN|[@~]|Ysolde a-t-il/); assert.match(text, /Ysolde a-t-elle fait ceci : payer la guilde/); assert.ok(g.events.length === 1 && !g.hidden.secret); P.LIVES.pop();
+  assert.doesNotMatch(text, /undefined|NaN|[@~]|Ysolde a-t-il/); assert.match(text, /Ysolde a-t-elle fait ceci en entier, [^:]*: payer la guilde/); assert.ok(g.events.length === 1 && !g.hidden.secret); P.LIVES.pop();
   const again = P.readLife("y", life.source, "Tu te lèves."); assert.deepEqual(JSON.stringify(again.life), JSON.stringify(life), "reading its own sheet again gives the same life");
 });
 test("any date holds: antiquity, end of year, no calendar; a poor sheet says what is missing", () => {
   const w = (d, h = "7:00") => { const { life } = P.readLife("y", SHEET.replace("ÉPOQUE : aucune", "ÉPOQUE : " + d).replace("6h30", h), "x"); P.LIVES.push(life); const g = P.newGame("y"), t = [P.when(g.t), P.when(g.duties[1].due), g.duties.every(x => x.due > g.t)]; P.LIVES.pop(); return t; };
   assert.match(w("0079-08-23")[0], /23 août, 7 h 00/); assert.match(w("1340-12-28")[1], /30 décembre/); assert.match(w("2024-12-30")[0], /30 décembre/); assert.ok(w("1340-12-28").pop() && w("0079-08-23").pop() && w("aucune", "23:50").pop());
   assert.deepEqual([...P.readLife("y", "PRÉNOM : Léo", "").missing].slice(0, 2), ["MÉTIER", "BUT"]); assert.ok(P.readLife("y", "", "").missing.length > 5);
+});
+
+// From the test of four lives: what the real AI wrote, columns missing or added.
+test("expectations are read by content, whatever columns the AI skips", () => {
+  const read = (...l) => P.readLife("y", "PRÉNOM : Z\nHEURE : 6:15\n" + l.map(x => "ATTENTE : " + x).join("\n"), "x").life.duties;
+  const [a, b, c, d, e] = read("préparer le sac | J+0 18:00 | simple | tu vas encore courir après le temps |", "Porter le grain | J+1 08:00 | 08:00 | effort | Le meunier te grondera.", "Livrer Voss | J+0 17:00 | avant 17:00 | décharger les sacs | tu seras dans son collimateur | un peu",
+    "Rembourser | J+1 09:00 | rendez-vous 09:00 | compter | tu seras insolvable | nettement", "ramer jusqu'au phare | à J+1 14:20 exactement, effort | Tu as flanché | beaucoup");
+  assert.deepEqual([a.due, a.miss[0], a.miss[1]], ["1 18:00", "Tu vas encore courir après le temps", -3]); assert.equal(b.miss[0], "Le meunier te grondera"); assert.deepEqual([c.due, c.miss[0]], ["1 17:00", "Tu seras dans son collimateur"]);
+  assert.deepEqual([d.at, d.miss[1]], ["2 9:00", -7]); assert.deepEqual([e.at, e.big, e.miss[1]], ["2 14:20", true, -12]);
+});
+test("one verdict is enough for a body to be followed, things keep name and state apart", () => {
+  const { life } = P.readLife("y", "PRÉNOM : Z\nMÉTIER : Aide-soignante de nuit\nHEURE : 6:15\nCOUCHER : 9:00\nCORPS : ses pieds | Marcelle | rien\nCONSTAT : fatiguée\nDOULEUR : ça lance | ça crampe | léger\nOBJET : Bourse avec 14 pièces d'argent | Usée\nSECRET : tu aimes A | Z aime A | au Seigneur V", "x");
+  assert.equal(life.body.levels.length, 4); assert.equal(life.who, "aide-soignante de nuit"); assert.equal(life.things[0], "Bourse avec 14 pièces d'argent (usée)"); assert.match(life.hidden.secret, /^Seigneur V ignore/);
+  P.LIVES.push(life); const g = P.newGame("y"); assert.equal(P.when(g.duties.find(d => d.id === "sleep").due), "jour 1, 9 h 00"); g.duties = g.duties.filter(d => d.body); g.t += 2 * 36e5; assert.equal(P.decide(g, plan(g, { min: 60, sleep: true })).to - g.t, 450 * 6e4); P.LIVES.pop();
+});
+test("a sum changes in place, the first words of a thing are its name", () => {
+  const g = start(); g.things = ["Portefeuille en cuir contenant 142,50 €", "Bottine de cuir (percée)", "142 crédits (compte)"]; const all = t => P.parseThings(g, t).map(x => x.to);
+  assert.deepEqual([...all("1 | 142,50 € -> 192,50 €\nnouveau | billet de 50 €")], ["Portefeuille en cuir contenant 192,50 €"]); assert.deepEqual([...all("2 | semelle réparée au cuir")], ["Bottine de cuir (semelle réparée au cuir)"]);
+  assert.deepEqual([...all("3 | 142 crédits")], []); assert.deepEqual([...all("3 | 92 crédits")], ["92 crédits (compte)"]);
+});
+test("each expected line of the sheet is written out, initials differ, no gap is left", () => {
+  const all = P.PARTS.map(x => P.lifePrompts("Je suis Z.", "", x)); all.forEach(t => assert.doesNotMatch(t, /[{}@~]|undefined/));
+  const letters = all[1].match(/commençant par [A-Z]/g); assert.equal(new Set(letters).size, 5); assert.equal(all[2].match(/^ATTENTE/gm).length, 6); assert.equal(all[0].match(/^RÈGLE/gm).length, 2); assert.match(all[2], /ÉVÈNEMENT : J\+1 \d+:00/);
 });
