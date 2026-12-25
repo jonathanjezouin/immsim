@@ -426,7 +426,7 @@ function decide(g, p) {
   var bedtime = L(g).bed, wake = bedtime ? [(bedtime[0] + 8) % 24, bedtime[1]] : [7, 0], startsAt = new Date(start).getUTCHours();
   if((startsAt >= 14 || startsAt < 3) && (wake[0] < 3 || wake[0] > 12)) wake = [7, 0]; // qui vit la nuit et se couche un soir se lève au matin
   // La nuit va jusqu'au matin ; en plein jour, sans fatigue, on ne fait qu'une sieste.
-  if(p.sleep && p.morning) p.min = Math.max(p.min, Math.round((nextAt(start + 2 * H, wake[0], wake[1]) - start) / M));
+  if(p.sleep && p.morning) p.min = Math.round((nextAt(start - H / 2, wake[0], wake[1]) - start) / M); // le prochain matin, même s'il est tout proche
   else if(p.sleep && !p.timed) {
     var h = new Date(start).getUTCHours(), bed = L(g).bed;
     if(h >= 18 || h < 3 || bed && bed[0] >= 18 && h >= bed[0] - 4) p.min = Math.max(p.min, Math.round((nextAt(start + 2 * H, wake[0], wake[1]) - start) / M)); else if(bed && bed[0] > 3 && bed[0] < 18 && Math.abs(h - bed[0]) <= 3) p.min = Math.max(p.min, 450); else if(!getLine(g, "sleep")) p.min = Math.min(p.min, 120);

@@ -485,3 +485,8 @@ test("memory grows day by day; what is done is not asked again; an act of the he
   assert.equal(g.memory.split("\n").length, 2); assert.match(g.memory, /^jour 2 : [^|]+\njour 3 : J'ai rendu/); assert.match(P.renewPrompt(g), /DÉJÀ FAIT[^\n]*balayer/); end();
   assert.equal(P.judge(start(), [{ key: "kind", q: "?", other: true }], P.parseReading("1 | oui | Jules | Je repousse la main de Jules"), "Je repousse la main de Jules")[0].ok, "");
 });
+
+test("till morning is the very next one", () => {
+  const go = (h, m) => { const g = start(); g.duties = []; g.events = P.LIVES[0].events.map(e => e.id); g.t = at(15, h, m); const p = P.decide(g, P.parseUnderstanding(g, "TYPE : action\nENJEU : dormir\nDIFFICULTÉ : facile\nDURÉE : 480", "Je vais me coucher et je dors jusqu'au matin.")); return (p.to - g.t) / H; };
+  assert.deepEqual([go(5, 0), go(22, 0), go(15, 0), go(7, 0)], [2, 9, 16, 24]);
+});
