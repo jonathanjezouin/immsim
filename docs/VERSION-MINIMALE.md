@@ -212,3 +212,19 @@ Après une nuit (trois heures de sommeil ou plus), ou quand moins de deux choses
 - **Si l'IA échoue**, la partie continue et une nouvelle demande part au tour suivant, une heure de jeu plus tard au moins.
 
 Test : « Tester quatre jours de vie », une vie, 20 tours.
+
+**Premier test de quatre jours (20 tours, 19 s par tour en moyenne) : la suite naît bien du vécu, mais le but n'avançait pas.** Flora rudoie sa petite sœur ; au matin, le jeu lui demande de s'excuser, et elle le fait.
+Le but restait à zéro : l'IA collait « , vers le but » au nom de l'attente, et une lettre écrite trois fois restait « en partie ». Corrigé :
+
+- Les marques collées au nom sont lues. Une heure nue parmi des « avant » est un rendez-vous.
+- Une tâche visée et réussie est racontée jusqu'à sa fin ; deux passages « en partie » valent un tout.
+- Une attente qui répète une autre avec d'autres mots est écartée.
+- Une parole suivie d'une longue occupation fait un seul tour : le test ne durait que deux jours au lieu de quatre.
+- Le réveil suit l'heure du coucher (huit heures après). Un évènement attend le réveil.
+- Dormir et manger ne comptent plus comme des habitudes ; un sourire ou un regard n'est pas un geste.
+- La mémoire dit ce qui s'est passé, pas ce que la fiche dit déjà.
+
+## Le récit à la première personne
+
+Demande du joueur : c'est le héros qui raconte, « je ». Cela vaut pour le récit, les débuts, les lignes du moral, les attentes et les réponses du jeu. Les boutons et les messages de l'interface continuent de dire « tu ».
+« Je » dit ce qu'il fait, perçoit et sent ; il n'ajoute ni décision ni pensée, et ne sait pas ce que les autres cachent. Une phrase du joueur recopiée en tête du récit est retirée.

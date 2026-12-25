@@ -23,9 +23,9 @@ test("understanding: read, bounded, and usable when the AI answers badly", () =>
 });
 test("the narrator never gets the hidden trait, the reader does", () => {
   for (const life of P.LIVES) for (const t of P.TRAITS) {
-    const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose te pèse", w: -7, life: "fade" });
+    const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose me pèse", w: -7, life: "fade" });
     const p = quiet(P.decide(g, plan(g, {}))), told = P.tellPrompt(g, "x", p), plain = P.understandPrompt(g, "x");
-    for (const s of [told, plain]) assert.ok(!s.includes(t.cause) && !s.includes(P.fill(life, t.hit.q)) && !s.includes("Quelque chose te pèse") && !s.includes("Traits : perfectionniste, susceptible, superstitieux, " + P.fill(life, t.name)));
+    for (const s of [told, plain]) assert.ok(!s.includes(t.cause) && !s.includes(P.fill(life, t.hit.q)) && !s.includes("Quelque chose me pèse") && !s.includes("Traits : perfectionniste, susceptible, superstitieux, " + P.fill(life, t.name)));
     assert.ok(P.questionsFor(g, p).some(q => q.q === P.fill(life, t.hit.q)));
   }
 });
@@ -58,7 +58,7 @@ test("quotes and authors are checked", () => {
 });
 test("the hidden trait: unnamed line, circumstance the second time, wrong then right name", () => {
   const g = start("fier"); g.duties = [];
-  step(g, {}, yes(["hit", "Priya"])); let l = P.getLine(g, "trait"); assert.ok(l.unnamed && l.what === "Quelque chose te pèse" && l.w === -7); assert.equal(P.traitHint(g), "");
+  step(g, {}, yes(["hit", "Priya"])); let l = P.getLine(g, "trait"); assert.ok(l.unnamed && l.what === "Quelque chose me pèse" && l.w === -7); assert.equal(P.traitHint(g), "");
   step(g, { min: 90 }, yes(["hit", "Priya"])); assert.equal(P.traitHint(g), "encore avec Priya");
   const list = P.guessChoices(g); assert.equal(new Set(list).size, 4); assert.ok(list.includes("fier"));
   assert.equal(P.guess(g, list.find(x => x !== "fier")), false); assert.equal(P.guess(g, "fier"), false, "locked until it comes back");
@@ -192,8 +192,8 @@ test("two minutes in the snow are not hours in the snow, a sprint is a sprint", 
 test("other stray English words", () => { assert.equal(P.cleanStory("Lucie te regarde un instant, lease expression indéchiffrable."), "Lucie te regarde un instant, expression indéchiffrable."); });
 
 test("the automatic player knows no more than a player", () => {
-  for (const life of P.LIVES) for (const t of P.TRAITS) { const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose te pèse", w: -7, life: "fade" }); const text = P.playerPrompt(g, P.ORDERS[0]);
-    assert.ok(text.includes("Quelque chose te pèse") && !text.includes(P.fill(life, t.cause)) && !life.people.some(p => p.truth && text.includes(p.truth))); assert.doesNotMatch(text, /[@~]|undefined/); }
+  for (const life of P.LIVES) for (const t of P.TRAITS) { const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose me pèse", w: -7, life: "fade" }); const text = P.playerPrompt(g, P.ORDERS[0]);
+    assert.ok(text.includes("Quelque chose me pèse") && !text.includes(P.fill(life, t.cause)) && !life.people.some(p => p.truth && text.includes(p.truth))); assert.doesNotMatch(text, /[@~]|undefined/); }
 });
 test("the report counts, and keeps what the game answered without a turn", () => {
   const g = start(); g.asides = [{ after: 0, text: "bla", answer: "pas compris" }]; g.turns.push({ n: 1, at: g.t, text: "x", plan: { ...plan(g), hard: "limite", roll: 9, goal: 8, to: g.t, result: "réussi", air: "calm", read: true }, told: "y", answers: [{ q: "q", said: "", who: "", quote: "", why: "illisible" }], changes: [], mood: 50, seconds: [1, 2, 3] });
@@ -362,7 +362,7 @@ test("the player announces a position in words, proved by those words", () => {
 test("a habit is born in silence, then something is missing, without a name", () => {
   const [g] = withF(); g.follows = []; g.lines = []; const zub = () => { const p = quiet(P.decide(g, plan(g, { habit: "zuber" }))); p.need = 3; P.apply(g, "x", p, []); };
   zub(); zub(); assert.equal(g.habits[0].n, 1, "twice in a row counts once"); for (let i = 0; i < 2; i++) { step(g, { min: 240 }); zub(); } assert.ok(!P.getLine(g, "crave")); step(g, { min: 500 });
-  const l = P.getLine(g, "crave"); assert.ok(l.unnamed); assert.equal(g.crave.choices.length, 4); assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /zuber|te manque/);
+  const l = P.getLine(g, "crave"); assert.ok(l.unnamed); assert.equal(g.crave.choices.length, 4); assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /zuber|me manque/);
   assert.ok(!P.guessCrave(g, g.crave.choices.find(x => x !== "zuber"))); assert.ok(!P.guessCrave(g, "zuber"), "must come back first"); zub(); assert.ok(!P.getLine(g, "crave")); step(g, { min: 500 }); assert.ok(P.guessCrave(g, "zuber"));
   const [h] = withF(); h.follows = []; const p = quiet(P.decide(h, plan(h, { habit: "zuber" }))); p.need = 3; P.apply(h, "x", p, []); step(h, { min: 1440 * 4 }); assert.equal(h.habits.length, 0, "forgotten");
 });
@@ -428,4 +428,35 @@ test("the goal: small steps, never free, a last one when enough are done", () =>
 test("older games and lives before 1970 go on too", () => {
   const g = P.newGame("anselme"); g.t += 30 * H; P.applyRenewal(g, P.readRenewal(g, NEXT)); const d = g.duties.find(x => /balayer/.test(x.what)); assert.equal(P.when(d.at).split(", ")[1], "9 h 00"); assert.ok(d.at > g.t && d.at < g.t + 48 * H);
   assert.equal(P.readRenewal(g, "désolé").duties.length, 0);
+});
+
+// The hero tells the story; from the four-day test.
+test("the story is told in the first person, everywhere", () => {
+  for (const life of P.LIVES) { const g = start("fier", 0, life.id), t = P.tellPrompt(g, "Je sors.", quiet(P.decide(g, plan(g)))); assert.match(t, /à la première personne : c'est .+ qui raconte, « je » est toujours .+, au masculin/); assert.doesNotMatch(t, /deuxième personne/);
+    assert.doesNotMatch(life.opening + JSON.stringify(life.lines) + JSON.stringify(life.duties) + JSON.stringify(life.body) + JSON.stringify(life.events), /(^|[^a-zà-ÿ])(tu|ton|ta|tes|toi|te) /i); assert.match(P.openingPrompt(life), /à la première personne/); assert.match(P.renewPrompt(g), /J'ai oublié sa lettre/); }
+  for (const part of P.PARTS) assert.doesNotMatch(P.lifePrompts("x", "", part), /deuxième personne|« Tu as/);
+  const g = start(), q = [{ key: "a", q: "?", mine: true }]; assert.equal(P.judge(g, q, P.parseReading("1 | oui | je | Je pose le sac"), "Je pose le sac.")[0].ok, "oui");
+});
+test("the player's sentence is not said twice", () => {
+  const long = " Silas recule d'un pas, le visage fermé, puis s'éloigne vers la porte sans me répondre.";
+  assert.equal(P.dropEcho("Je referme brusquement le registre." + long, "Je referme brusquement le registre. « Juste un mot », je murmure."), long.trim());
+  assert.equal(P.dropEcho("Le cuir claque." + long, "Je referme le registre."), "Le cuir claque." + long); assert.equal(P.dropEcho("Je sors de la maison.", "Je sors de la maison."), "Je sors de la maison.");
+});
+const FLORA = `ATTENTE : trier les filets | J+0 18:00 | Tu as manqué le début de la marée | nettement
+ATTENTE : apporter un thé à Silas | avant J+0 20:00 | Tu as oublié son réconfort | un peu
+ATTENTE : porter les caisses de glace, effort | J+1 10:00 | Tu as négligé ton endurance | beaucoup
+ATTENTE : écrire une lettre d'intention, vers le but | avant J+3 19:00 | J'ai retardé mon rêve | nettement`;
+test("the goal is seen even when glued to the name, and two halves make a step", () => {
+  const { life } = P.readLife("fl", "PRÉNOM : Flora\nGENRE : féminin\nHEURE : 4:30\nCOUCHER : 20:00\nBUT : devenir institutrice\n" + FLORA, "x"), [a, b, c, d] = life.duties;
+  assert.deepEqual([!!a.at, !!b.at, !!c.at && c.big, !!d.at], [true, false, true, false]); assert.equal(c.what, "porter les caisses de glace"); assert.equal(d.what, "écrire une lettre d'intention"); assert.ok(d.goal); assert.equal(d.miss[0], "J'ai retardé mon rêve");
+  P.LIVES.push(life); const g = P.newGame("fl"), go = (ok, result) => { const p = quiet(P.decide(g, plan(g, { min: 20, duty: "d3" }))); p.result = result; assert.equal(/terminé à la fin de la scène, montre-le : écrire/.test(P.tellPrompt(g, "x", p)), result === "réussi"); P.apply(g, "x", p, [{ key: "duty:d3", ok, who: "Flora", quote: "x" }]); return g.goal; };
+  assert.deepEqual([go("en partie", "raté"), go("en partie", "réussi"), go("en partie", "réussi")], [0, 0, 1]);
+  P.applyRenewal(g, P.readRenewal(g, "ATTENTE : porter vite les caisses de glace | avant J+1 9:00 | x | un peu\nATTENTE : réparer le toit | avant J+1 9:00 | x | un peu")); assert.ok(!g.duties.some(x => /vite/.test(x.what)) && g.duties.some(x => /toit/.test(x.what)));
+  g.t = P.newGame("fl").t + 15 * H; g.duties = g.duties.filter(x => x.body); const night = P.decide(g, plan(g, { min: 480, sleep: true })); assert.equal(new Date(night.to).getUTCHours(), 4);
+  P.LIVES.splice(P.LIVES.indexOf(life), 1);
+});
+test("the world waits for the sleeper; sleep is no habit; a look is no gesture", () => {
+  const g = start(); g.duties = []; g.t = at(17, 8); const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : dormir\nDIFFICULTÉ : facile\nDURÉE : 480\nHABITUDE : sommeil", "Je dors jusqu'au lendemain matin."); P.decide(g, p); assert.equal(p.to, at(18, 7)); assert.ok(p.event);
+  P.apply(g, "x", p, []); assert.equal(g.habits.length, 0);
+  const q = [{ key: "kind", q: "?", other: true }], see = s => P.judge(g, q, P.parseReading("1 | oui | Priya | " + s), s)[0].ok; assert.equal(see("Priya esquisse un sourire timide"), ""); assert.equal(see("Priya pose une main sur mon épaule, le regard doux"), "oui");
 });
