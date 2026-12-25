@@ -415,7 +415,7 @@ const lived = () => { const { life } = P.readLife("y", SHEET, "x"); P.LIVES.push
 test("after a night, what was lived brings what comes next, dated from today", () => {
   const [g, end] = lived(); assert.ok(P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true })); const x = P.readRenewal(g, NEXT); P.applyRenewal(g, x);
   assert.deepEqual([...g.duties.filter(d => !d.body).map(d => P.when(d.at || d.due) + (d.goal ? " but" : ""))], ["jour 3, 18 h 00", "jour 3, 9 h 00", "jour 5, 12 h 00 but"]); assert.equal(P.when(g.news[0].at), "jour 3, 15 h 00");
-  assert.ok(!P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true }), "not twice"); const p = quiet(P.decide(g, plan(g, { min: 1 }))); const told = P.tellPrompt(g, "x", p); assert.match(told, /DEPUIS LE DÉBUT : jour 2 : Ysolde a pris/); assert.match(told, /Maintenant : il te trouve distraite/); assert.doesNotMatch(P.understandPrompt(g, "x"), /te trouve distraite/, "the hero does not read minds");
+  assert.ok(!P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true }), "not twice"); const p = quiet(P.decide(g, plan(g, { min: 1 }))); const told = P.tellPrompt(g, "x", p); assert.match(told, /DEPUIS LE DÉBUT : jour 2 : Ysolde a pris/); assert.match(told, /Pense maintenant : il te trouve distraite/); assert.doesNotMatch(P.understandPrompt(g, "x"), /te trouve distraite/, "the hero does not read minds");
   g.duties = g.duties.filter(d => d.body); g.t = g.news[0].at - H; const e = P.decide(g, plan(g, { min: 180 })); assert.equal(e.to, g.news[0].at); assert.ok(e.event); P.apply(g, "x", quiet(e), []); assert.ok(g.events.includes(g.news[0].id));
   assert.doesNotMatch(P.renewPrompt(g), /undefined|NaN|[@~{}]/); assert.doesNotMatch(P.renewPrompt(g), /main tendue/); P.addLine(g, { key: "z", what: "z", w: -40, life: "hold" }); assert.match(P.renewPrompt(g), /main tendue/); end();
 });
@@ -522,4 +522,41 @@ test("another's secret is for the narrator only", () => {
   const { life } = P.readLife("y", "PRÉNOM : Z\nHEURE : 6:15\nPERSONNE : Alize | 19, cousine, envieuse ; elle a secrètement brûlé une de ses lettres | ce que le héros ignore d'elle\nPERSONNE : Pierre | 42, père, bourru ; lui prête ses vieux livres | rien", "x");
   assert.deepEqual(life.people.map(p => [p.about, p.truth || ""].join("/")), ["19, cousine, envieuse/elle a secrètement brûlé une de ses lettres", "42, père, bourru ; lui prête ses vieux livres/"]);
   const q = [{ key: "kind", q: "?", other: true }], see = s => P.judge(start(), q, P.parseReading("1 | oui | Pierre | " + s), s)[0].ok; assert.deepEqual([see("Pierre retire sa main de mon épaule"), see("Rose s'accroche à mon bras en souriant"), see("Rose retire mes bottes une à une")], ["", "oui", "oui"]);
+});
+
+// 3.1: people keep what the hero did to them.
+const saw = (key, who = "Éric", quote = "x") => ({ key, ok: "oui", who, quote });
+test("people remember good and harm, once at a time, and it shows", () => {
+  const g = start(); g.duties = []; const n = "Priya", go = (stake, answers, more) => step(g, { stake, ...more }, answers);
+  go("aider Priya à ranger", [saw("good:Priya")]); assert.equal(g.ties[n].w, 1); go("aider Priya encore", [saw("good:Priya")]); assert.equal(g.ties[n].w, 1, "repeating wins nothing");
+  g.t += 11 * H; go("aider Priya à porter", [saw("good:Priya")]); assert.equal(g.ties[n].w, 2); assert.equal(P.tieWord(g, n), "m'apprécie");
+  const told = P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))); assert.match(told, /Priya apprécie Éric/); assert.match(told, /aider Priya à ranger \(mardi 14 janvier\)/); assert.match(told, /Chacun se conduit selon/); assert.doesNotMatch(P.understandPrompt(g, "x"), /aider Priya à ranger/);
+  const base = P.decide(g, plan(g, { hard: "limite", stake: "agir" })).goal; assert.equal(P.decide(g, plan(g, { hard: "limite", stake: "convaincre Priya" })).goal, base - 2);
+  go("insulter Priya", [saw("hurt", "Priya", "Priya pâlit"), saw("bad:Priya"), saw("good:Priya")]); assert.equal(g.ties[n].w, 0); g.t += 3 * H; go("trahir Priya", [saw("bad:Priya")]); g.t += 3 * H; go("trahir Priya", [saw("bad:Priya")]); assert.equal(P.tieWord(g, n), "m'en veut");
+  go("s'excuser", [saw("line:hurt:Priya")]); assert.equal(g.ties[n].w, -1); g.t += 73 * H; step(g, { min: 480, sleep: true }, []); assert.equal(g.ties[n].w, 0, "a slight chill passes");
+  const h = start(); h.duties = []; for (let i = 0; i < 6; i++) { h.t += 11 * H; step(h, { stake: "trahir Priya" }, [saw("bad:Priya")]); } assert.equal(h.ties[n].w, -4); h.t += 100 * H; step(h, { min: 480, sleep: true }, []); assert.equal(h.ties[n].w, -4, "a real grudge stays"); assert.ok(h.ties[n].log.length <= 6);
+});
+test("an expectation that names someone matters to them; a failed kindness does not count", () => {
+  const g = start(), due = (id, what) => ({ id, what, due: g.t + H, q: "?", miss: ["x", -3] }); g.duties = [due("a", "rendre le livre à Priya"), due("b", "appeler Moore")];
+  step(g, {}, [saw("duty:a")]); assert.equal(g.ties.Priya.w, 1); step(g, { min: 90 }, []); assert.equal(g.ties.Moore.w, -1); assert.match(g.ties.Moore.log[0].what, /^manqué : appeler Moore/);
+  const p = quiet(P.decide(g, plan(g, { stake: "aider Zielny" }))); p.result = "raté"; P.apply(g, "x", p, [saw("good:Zielny")]); assert.ok(!g.ties.Zielny);
+});
+test("someone met by name joins the people, a known one or « Papa » does not", () => {
+  const g = start(), scene = "Un homme s'arrête.\n\n— Moi, c'est Marek, dit-il. Papa rit avec Priya."; for (const [who, want] of [["Marek", "Marek"], ["Marek (le voisin)", "Marek"], ["Papa", ""], ["Priya", ""], ["Éric", ""], ["Un homme", ""], ["Oleg", ""], ["personne", ""]]) assert.equal(P.newName(g, who, scene), want, who);
+  const qs = P.peopleQuestions(g, scene, plan(g)); assert.deepEqual([...qs.map(q => q.key)], ["good:Priya", "bad:Priya", "new"]); for (const q of qs) assert.doesNotMatch(q.q, /[@~]/); assert.equal(P.peopleQuestions(g, scene, plan(g, { sleep: true })).length, 0); assert.equal(P.peopleQuestions(g, "Je marche seul.", plan(g)).length, 0);
+  const about = P.readWho("**QUI :** Marek, la quarantaine, forgeron, bourru, veut vendre son four.", "Marek"); assert.equal(about, "la quarantaine, forgeron, bourru, veut vendre son four");
+  const p = quiet(P.decide(g, plan(g))); P.apply(g, "x", p, [], [], { name: "Marek", about }); assert.match(P.sheet(g), /- Marek : la quarantaine, forgeron/); assert.match(P.report(g), /Rencontres : Marek, la quarantaine/); assert.equal(P.meet(g, "marek", "x"), false);
+  P.tie(g, "Marek", 1, "l'avoir aidé"); g.ties.Marek.w = 3; for (let i = 0; i < 14; i++) P.meet(g, "Nom" + i, "x"); assert.equal(g.folk.length, 12); assert.ok(g.folk.some(x => x.name === "Marek"), "who matters stays");
+  g.metAt = g.t - 48 * H; let met = 0; for (let i = 0; i < 400; i++) { const q = P.decide(g, plan(g, { min: 40 })); if (q.meet) { met++; assert.match(P.tellPrompt(g, "x", q), /ne connaît pas encore/); } } assert.ok(met > 8 && met < 100, String(met));
+});
+test("the night rewrites what the people of the day think", () => {
+  const g = start(); g.t += 20 * H; P.tie(g, "Priya", -1, "un mot dur"); P.tie(g, "Moore", 1, "un service"); const ask = P.renewPrompt(g); assert.match(ask, /LIEN : Priya \|/); assert.match(ask, /LIEN : Moore \|/);
+  P.applyRenewal(g, P.readRenewal(g, NEXT + "\nLIEN : Priya | elle doute de toi\nLIEN : Moore | il te respecte")); assert.deepEqual([g.bonds.Priya, g.bonds.Moore], ["elle doute de toi", "il te respecte"]);
+});
+// 3.2: a game in a file.
+test("a game goes to a file and back; a damaged or foreign file changes nothing", () => {
+  const g = start(); P.meet(g, "Marek", "forgeron"); P.tie(g, "Marek", 1, "un service"); const text = P.toFile(g), back = P.fromFile(text); assert.equal(back.life.id, "eric"); assert.equal(JSON.stringify(back.game.ties), JSON.stringify(g.ties)); assert.equal(P.mood(back.game), P.mood(g));
+  const bend = f => { const x = JSON.parse(text); f(x); return JSON.stringify(x); };
+  for (const [t, why] of [["{", /pas un fichier/], ["[]", /pas un fichier/], [bend(x => { x.partie.lines[0].w = "9"; }), /abîmée/], [bend(x => { x.partie.trait.id = "<img>"; }), /abîmée/], [bend(x => { x.partie.follows = [{ id: "s1'>", level: 1, levels: [] }]; }), /abîmée/], [bend(x => { x.vie.id = "zzz"; }), /n'existe pas/], [bend(x => { x.partie.v = 5; }), /trop différente/]]) assert.throws(() => P.fromFile(t), e => why.test(e.message), String(why));
+  const old = JSON.parse(text); delete old.partie.folk; delete old.partie.ties; assert.equal(P.fromFile(JSON.stringify(old)).game.folk.length, 0, "older saves are completed");
 });

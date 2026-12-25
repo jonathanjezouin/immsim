@@ -252,3 +252,9 @@ moral entre 26 et 57. Une vraie chaîne : le frère rapporte un objet trouvé, l
 **Quatrième test de quatre jours (26 tours, 16 s par tour) : quatre vraies journées**, deux pas vers le but, moral entre 24 et 61. Une cousine rabrouée au réveil devient le lendemain une attente
 (« justifier mon arrogance »), et les excuses, ratées au dé, ne l'adoucissent pas. Le trait « besoin d'être utile » n'a jamais été touché : l'héroïne aidait tout le monde. Ce qui nourrit le trait se remarque donc aussi.
 La suite des corrections est dans `docs/VERSIONS.md`.
+
+## La suite, décidée avec le joueur
+
+- **Une tranche de vie** de quelques jours, semaines ou mois : pas de vie longue ni de saut d'années.
+- Fait : les gens qui se souviennent et les rencontres (3.1), la sauvegarde en fichier et le téléphone (3.2). Le détail est dans `docs/VERSIONS.md`.
+- Ensuite : une gestion avancée des vêtements, puis les compétences. Toujours générique : l'app connaît des règles, jamais une liste de vêtements ou de métiers.
