@@ -1,10 +1,11 @@
 "use strict";
-FILES.suivis = "3.11.0";
+FILES.suivis = "3.12.0";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
 // stance : ignore, assume ou fight ; hidden : le héros le cache. En jeu : level, t (dernier degré), last (dernier acte), since (début de la lutte), told (qui le sait).
-var STANCES = {ignore: "je n'y pense pas", assume: "je l'assume", fight: "je lutte contre"}, MAXF = 3;
+var STANCES = {ignore: "je laisse faire", assume: "je l'accepte", fight: "je me bats contre"}, MAXF = 5,
+  STANCESAYS = {ignore: "Cela monte et retombe tout seul.", assume: "Cela pèse moins, mais ne passera pas.", fight: "Tenir redonne confiance, craquer fait honte. Avec le temps, l'envie s'éteint."};
 var FOLLOW = ["DEGRÉS : quatre mots ou groupes de mots séparés par des virgules, du plus calme au plus fort ; le premier est tranquille, sans gêne", "CÈDE : ce que fait le héros quand il cède, à l'infinitif, ou rien ; ajoute « malgré soi » si c'est le corps qui le fait sans qu'on le décide, comme pleurer, rougir ou trembler", "AGGRAVE : une ou deux choses courantes qui l'aggravent", "APAISE : une ou deux choses courantes qui l'apaisent, sans céder",
   "RYTHME : nombre d'heures pour monter seul d'un degré si c'est un besoin qui revient, sinon jamais", "POSITION : ignore, assume ou lutte ; ajoute cache si le héros le cache"];
 var FIELDS = {degre: "degres", cede: "acte", aggrave: "monte", apaise: "baisse"};

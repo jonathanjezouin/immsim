@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.10.1";
+FILES.gestes = "3.12.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -115,7 +115,7 @@ el("pFollows").addEventListener("click", function(e) {
   if(!confirm("Ne plus suivre « " + f.name + " » ?")) return;
   stopFollow(game, f); followBox(false); touched();
 });
-el("pFollowNew").addEventListener("click", function() { if(busy || auto) return; if(game.follows.length >= MAXF) { note("Trois suivis au plus à la fois. Retire-en un d'abord."); return; } followBox(true); });
+el("pFollowNew").addEventListener("click", function() { if(busy || auto) return; if(game.follows.length >= MAXF) { note("Cinq choses au plus à la fois. Retires-en une d'abord."); return; } followBox(true); });
 el("pFollowNo").addEventListener("click", function() { followBox(false); });
 el("pPropose").addEventListener("click", async function() {
   var want = el("pWant").value.trim(), say = function(x) { el("pFollowNote").textContent = x; };

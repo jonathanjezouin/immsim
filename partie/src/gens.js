@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.11.0";
+FILES.gens = "3.12.0";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -186,6 +186,7 @@ function applyPeople(g, p, got, say, kept, lost, born, met) {
   if(met && meet(g, met.name, met.about) && (setSouls(g, readSouls(met.raw)), true)) say("rencontre : " + met.name + ", " + met.about);
   var failed = /^(raté|désastre|impossible)$/.test(p.result), act = p.stake + (failed ? " (raté)" : "");
   folkOf(g).forEach(function(x) {
+    if(p.absent === x.name) return; // un geste dans le vide ne touche personne
     var n = x.name, about = function(k) { return named(n, p.stake || "") ? act : "« " + got[k].quote + " »"; };
     // Ce qui touche au plus sensible, ou veut faire mal, compte à chaque fois.
     var sore = yes("sore:" + n), struck = p.harsh === n && !p.wait && !p.cut; if(struck || sore) { var from = ["sore:" + n, "bad:" + n, "hurt"].find(yes); return note(n, sore || born === n ? -2 : -1, from ? about(from) : act, true); }

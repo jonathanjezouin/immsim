@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.11.0";
+FILES.lieux = "3.12.0";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -72,7 +72,7 @@ function readMap(text) {
       if(/^(pour|attentes?)\b/.test(n) || p.min !== null && /^\d( ?[,;] ?\d)*$/.test(n)) { serves = (n.match(/\d+/g) || []).map(Number); return; }
       if(/^(ouvert|toujours|ferme|horaires?)/.test(n) || spansIn(x).length) { p.open = spansIn(x)[0] || null; if(p.open && (p.open[1] - p.open[0] + 1440) % 1440 >= 1430 || p.open && p.open[0] === p.open[1] % 1440) p.open = null; return; }
       if(p.min === null && minsIn(x) !== null) { p.min = minsIn(x); var by = x.replace(/^.*?\d+\s*(?:min\w*|h\w*|jours?)?\s*(?:de chez (?:lui|elle|moi|soi))?[\s,]*/i, ""); if(by.length > 3 && !p.way) p.way = short(by, 40); return; }
-      if(/^(penible|neutre|agreable)/.test(b)) { p.ease = /^p/.test(b) ? -1 : /^a/.test(b) ? 1 : 0; p.trip = short(bare.replace(/^[^,:;]*[,:;]?\s*/, ""), 90); return; }
+      if(/^(penible|neutre|agreable|oppress|desagreable|fatigant|eprouvant|angoiss)/.test(b)) { p.ease = /^(p|o|d|f|e|ang)/.test(b) ? -1 : /^a/.test(b) ? 1 : 0; p.trip = short(bare.replace(/^[^,:;]*[,:;]?\s*/, ""), 90); return; }
       if(!p.way && bare.length < 45) p.way = short(bare, 40); else if(!p.trip) p.trip = short(bare, 90);
     });
     var same = out.places.find(function(q) { return norm(q.name) === norm(p.name) || p.home && q.home; });
@@ -103,6 +103,14 @@ function setMap(g, made, list) {
   });
   g.duties.forEach(function(d) { if(d.where && !placeNamed(g, d.where)) delete d.where; });
   g.map.rounds.forEach(function(r) { if(r.where && !placeNamed(g, r.where) && r.where.length < 40 && !/^(je|j'|on|tu|rien)\b/.test(norm(r.where))) g.map.places.push({name: r.where, min: 20, way: "à pied", ease: 0, trip: "", open: null, home: false}); var p = r.where && placeNamed(g, r.where); r.where = p ? p.name : ""; });
+  // On n'est pas à deux endroits à la fois : la première habitude écrite, l'obligation, garde ses heures.
+  g.map.rounds = g.map.rounds.filter(function(r, i, all) {
+    if(r.from === null || r.to === null || r.every > 1) return true;
+    var mine = r.days || [0, 1, 2, 3, 4, 5, 6], ends = function(x) { return x.to <= x.from ? x.to + 1440 : x.to; };
+    all.slice(0, i).forEach(function(q) { if(q.from === null || q.to === null || q.every > 1 || q.where === r.where || q.from >= ends(r) || r.from >= ends(q)) return; mine = mine.filter(function(d) { return q.days && q.days.indexOf(d) < 0; }); });
+    if(mine.length < (r.days || [0, 1, 2, 3, 4, 5, 6]).length) r.days = mine;
+    return mine.length > 0;
+  });
   g.duties = g.duties.filter(function(d) { return !(d.round && d.at > g.t); });
   keepRounds(g, !old && !g.n); return true;
 }
@@ -209,7 +217,7 @@ function mapAsk(life, duties, about) {
   var trip = " | minutes depuis chez lui, comme 20 min | comment il y va d'habitude, comme à pied | pénible, neutre ou agréable, et ce que son corps sent pendant ce trajet | ouvert de HH:MM à HH:MM, ou toujours ouvert", named = life.year < NOWHERE;
   return "Tu prépares un récit de vie. Décris les endroits où va le héros, et ce qui revient dans ses journées : les distances et les trajets comptent, ils prennent du temps et fatiguent.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|ÉVÈNEMENT|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES)/.test(l); }).join("\n")
     + "\n\nATTENTES, avec leur numéro :\n" + duties.map(function(d, i) { return (i + 1) + ". " + d.what; }).join("\n")
-    + "\n\nRespecte l'époque, le monde et l'argent de cette vie : les distances et les moyens de se déplacer en dépendent. Chaque endroit a un nom court et précis, en 1 à 4 mots. Les distances varient : certains endroits sont tout près, un ou deux sont loin. Si deux attentes ont lieu au même endroit, écris une seule ligne pour les deux, avec leurs numéros. Si une attente a lieu chez le héros, mets son numéro sur la ligne de chez lui. Une attente sans endroit n'a pas de ligne.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
+    + "\n\nRespecte l'époque, le monde et l'argent de cette vie : les distances et les moyens de se déplacer en dépendent. Chaque endroit a un nom court et précis, en 1 à 4 mots. Les distances varient : certains endroits sont tout près, un ou deux sont loin. Si deux attentes ont lieu au même endroit, écris une seule ligne pour les deux, avec leurs numéros. Si une attente a lieu chez le héros, mets son numéro sur la ligne de chez lui. Une attente sans endroit n'a pas de ligne. Les heures que donne la phrase du joueur passent avant tout, et deux choses HABITUEL ne tombent jamais aux mêmes heures.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + ["ENDROIT : là où il vit, en 1 à 4 mots | chez lui | départ, seulement si le récit commence là | pour : numéros, ou rien", "ENDROIT : là où le récit commence, seulement si ce n'est pas chez lui, sinon rien | départ" + trip + " | pour : numéros, ou rien"]
       .concat(duties.map(function(d, i) { return duties.findIndex(function(x) { return x.what === d.what; }) === i && d.what !== "rien" ? "ENDROIT : là où se passe ceci : " + d.what + trip + " | pour : " + (i + 1) : ""; }).filter(Boolean).slice(0, 6), ["ENDROIT : là où il trouve de quoi manger ou ce qui lui manque" + trip, "ENDROIT : un endroit où il se sent bien" + trip,
         "FOULE : les heures où tout le monde se déplace dans ce monde, comme 7:30 à 9:00, 17:00 à 19:00 | ce qu'on subit alors en route, en peu de mots. Si cela n'existe pas dans ce monde, rien",

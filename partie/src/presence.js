@@ -1,5 +1,5 @@
 "use strict";
-FILES.presence = "3.11.0";
+FILES.presence = "3.12.0";
 // ───── Qui est où ─────
 // Une ligne HABITE par personne, et des lignes PASSAGE pour les endroits où on la trouve d'habitude. Sans cela, l'IA fait entrer n'importe qui n'importe quand.
 // g.spots[nom] = {live: "avec" | "pres" | "ville" | "loin" | "", home: où, at: [{where, days, span}]}
@@ -93,10 +93,11 @@ function castOf(g, p, text) {
 }
 function presenceFacts(g, p, text) {
   if(!g.map || !g.spots) return [];
-  var c = castOf(g, p, text), out = [], home = p.trip && !p.trip.cut ? p.trip.home : !g.map.road && !!(herePlace(g) || {}).home, why = function(n) { var x = folkOf(g).find(function(y) { return y.name === n; }), s = g.spots[n] || {}, now = whereNow(g, x, p.to); return n + (now ? " (en ce moment : " + now + ")" : s.home ? " (" + s.home + ")" : ""); };
+  var c = castOf(g, p, text), out = p.trip || g.map.road ? [] : ["Toute la scène se passe ici, nulle part ailleurs : " + (p.place || g.place) + "."], home = p.trip && !p.trip.cut ? p.trip.home : !g.map.road && !!(herePlace(g) || {}).home, why = function(n) { var x = folkOf(g).find(function(y) { return y.name === n; }), s = g.spots[n] || {}, now = whereNow(g, x, p.to); return n + (now ? " (en ce moment : " + now + ")" : s.home ? " (" + s.home + ")" : ""); };
   if(c.here.length) out.push("Peuvent être là, si la scène en a besoin : " + c.here.join(", ") + ".");
   else if(home && !c.comes.length) out.push("@ est seul~e chez ~lui : personne d'autre dans la pièce, ni famille, ni employé, ni voisin.");
   if(c.left.length && p.trip) out.push("Ne font pas le trajet avec @ et restent derrière, sauf si le joueur les emmène : " + c.left.join(", ") + ".");
+  if(p.absent) out.push("Le joueur agit comme si " + p.absent + " était devant lui, mais il n'y a personne : le geste tombe dans le vide, @ s'en aperçoit et reste là où ~il est.");
   if(c.away.length) out.push("Ne sont PAS là, et n'entrent pas : " + c.away.map(why).join(", ") + ". On ne les voit pas, on ne les entend pas dans la pièce ; on ne peut les joindre que de loin, par ce qui existe dans ce monde. Seule exception : leur venue à cette heure était déjà convenue dans le récit. Si le joueur fait comme si l'une de ces personnes était devant lui, montre simplement qu'elle n'y est pas.");
   if(c.comes.length) out.push("N'est pas là au début : " + c.comes.map(why).join(", ") + ". Si l'évènement l'exige, montre son arrivée depuis dehors ; sinon cela passe par un message ou un appel.");
   return out.map(function(x) { return x.replace(/~lui/g, L(g).she ? "elle" : "lui"); });
@@ -108,13 +109,37 @@ function whoWhere(g) {
   return "\nQUI EST OÙ EN CE MOMENT : ici : " + (c.here.join(", ") || "personne") + folkOf(g).filter(function(x) { return c.here.indexOf(x.name) < 0 && g.spots[x.name]; }).map(function(x) { var now = whereNow(g, x, g.t), s = g.spots[x.name]; return " ; " + x.name + " : " + (now || (s.live === "avec" ? "pas ici" : "chez soi, " + (s.home || (s.live === "loin" ? "loin" : "ailleurs")))); }).join("") + ".";
 }
 // Le joueur agit sur quelqu'un qui n'est pas là : si on sait où il est, le héros y va ; sinon le récit montrera l'absence.
-var BYHAND = /\b(?:je|j'|me|m')\s*(?:lui |leur |le |la |l')?(?:sers|apporte|tends|donne|rends|aide|embrasse|serre|rejoins|retrouve|montre|remets|accueille|debarrasse|prends la commande)\b/, SPEAKS = /\b(?:je|j')\s*(?:lui |leur |l')?(?:dis|parle|demande|explique|reponds|salue|annonce|avoue|previens)\b/, REMOTE = /\b(appel\w*|telephon\w*|ecri[stv]\w*|message|messages|sms|texto|lettre|mail|mel|courrier|telegramme|visio|repondeur|imagin\w*|souvien\w*|pense|reve)\b/;
+var BYHAND = /\b(?:je|j'|me|m')\s*(?:lui |leur |le |la |l')?(?:souris|fais entrer|sers|apporte|tends|donne|rends|aide|embrasse|serre|rejoins|retrouve|montre|remets|accueille|debarrasse|prends la commande)\b/, SPEAKS = /\b(?:je|j')\s*(?:lui |leur |l')?(?:dis|parle|demande|explique|reponds|salue|annonce|avoue|previens)\b/, REMOTE = /\b(appel\w*|telephon\w*|ecri[stv]\w*|message|messages|sms|texto|lettre|mail|mel|courrier|telegramme|visio|repondeur|imagin\w*|souvien\w*|pense|reve)\b/;
 function pullOf(g, text) {
   if(!g.map || g.map.road) return null;
   var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")), hand = BYHAND.test(bare); if(REMOTE.test(bare) || !hand && !SPEAKS.test(bare)) return null;
   var near = around(g).map(function(x) { return x.name; }), who = folkOf(g).find(function(x) { return (named(x.name, bare) || byFirst(g, x, (text || "").replace(/«[^»]*»/g, " ")) || called(g, x, bare)) && near.indexOf(x.name) < 0 && presenceAt(g, x, g.map.here, g.t) !== "here"; }); if(!who) return null;
   var to = g.map.places.find(function(p) { if(p.home || p.name === g.map.here) return false; var t = g.t + travel(g, herePlace(g), p, g.t) * M; return bossOf(g, who) && shiftAt(g, p.name, t, 60) || hand && openAt(p, t) && presenceAt(g, who, p.name, t, 30) === "here" && !ownsPlace(g, who, p.name); });
   return to ? {name: to.name} : null;
+}
+// Agir de ses mains sur quelqu'un qui n'est pas là : ni dé, ni souvenir, un geste dans le vide.
+function absentOf(g, p, text) {
+  if(!g.map || !g.spots || p.wait || p.sleep || p.later || p.type === "question") return "";
+  var bare = (text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " "), n = norm(bare); if(REMOTE.test(n) || !BYHAND.test(n)) return "";
+  var t = g.t + (p.trip ? p.trip.min : 0) * M, c = castOf(g, {from: g.t, start: t, to: t + M, trip: p.trip, duty: p.duty}, text), meant = norm(bare + " " + (p.stake || ""));
+  if(c.here.length && !folkOf(g).some(function(x) { return c.away.indexOf(x.name) >= 0 && named(x.name, n); })) return "";
+  var x = folkOf(g).find(function(y) { return c.away.indexOf(y.name) >= 0 && (named(y.name, meant) || byFirst(g, y, bare) || called(g, y, meant)); }); return x ? x.name : "";
+}
+// « Passe chez moi demain à 19 h » : une invitation devient un rendez-vous, et la personne viendra.
+function inviteOf(g, text) {
+  if(!g.map) return null;
+  var n = norm(text), hourly = n.match(/\b(?:a|vers|pour|des) (\d{1,2}) ?(?:h|heures?|:)(?: ?(\d{2}))?\b/); if(!hourly || !/\b(passe[rsz]?|viens|venez|venir|invit\w*|retrouve[rz]?|retrouvons|rejoin\w*|rendez-vous|on se voit|(t'|vous )attends)\b/.test(n) || /\b(hier|la derniere fois)\b/.test(n)) return null;
+  var near = around(g), x = folkOf(g).find(function(y) { return named(y.name, n) || byFirst(g, y, text) || called(g, y, text); }) || (near.length === 1 && /[«"“]|^\s*[—–]/m.test(text) ? near[0] : null); if(!x) return null;
+  var h = Number(hourly[1]), m = Number(hourly[2] || 0); if(h > 23 || m > 59) return null; if(h < 12 && h > 0 && /\bsoir\b/.test(n)) h += 12;
+  var today = Math.floor(g.t / DAY), wd = DAYS.findIndex(function(d) { return new RegExp("\\b" + norm(d) + "\\b").test(n); }), add = /apres-demain/.test(n) ? 2 : /\bdemain\b/.test(n) ? 1 : wd >= 0 ? (wd - new Date(g.t).getUTCDay() + 7) % 7 || 7 : 0, at = (today + add) * DAY + h * H + m * M; if(at <= g.t + 5 * M) { if(add) return null; at += DAY; }
+  var s = (g.spots || {})[x.name] || {}, tie = (g.ties[x.name] || {w: 0}).w; if(tie <= -2 || s.live === "loin" && at - g.t < 12 * H) return {who: x.name, no: true};
+  var home = g.map.places.find(function(p) { return p.home; }), spot = g.map.places.find(function(p) { return !p.home && placeWords(p.name).length && placeWords(p.name).every(function(w) { return new RegExp("\\b" + w + "\\b").test(n); }); }), mine = /\bchez (moi|nous)\b/.test(n) || home && placeWords(home.name).length && placeWords(home.name).every(function(w) { return new RegExp("\\b" + w + "\\b").test(n); });
+  var to = mine || !spot ? home : spot; return to ? {who: x.name, at: at, where: to.name, home: !!to.home} : null;
+}
+function keepInvite(g, p, say) {
+  var v = p.invite; if(!v || v.no || p.absent || p.result === "impossible" || /^(raté|désastre)$/.test(p.result) || g.duties.some(function(d) { return d.guest === v.who && Math.abs(d.at - v.at) < 2 * H; })) return;
+  var what = (v.home ? "recevoir " : "retrouver ") + v.who;
+  g.duties.push({id: "v" + g.n, guest: v.who, what: what, at: v.at, due: v.at + 30 * M, lead: 20, where: v.where, q: "@ a-t-~il pris part à ceci : " + what + " ?", miss: ["J'ai fait faux bond à " + v.who, -7]}); say("rendez-vous : " + what + ", " + when(v.at));
 }
 // ───── Relire : quelqu'un est-il là sans raison ? ─────
 var AFAR = /\b(appel\w*|telephon\w*|messages?|sms|texto|ecran|lettre|mail|photo|voix|repondeur|souvenir|souviens|pense|penser|pensee|hier|absen\w*|chez|sans|numero|combine|fil|ligne|visio)\b/;
@@ -142,7 +167,7 @@ async function intruders(g, p, text, scene) {
   catch(e) { console.error(e); return {bad: [], far: []}; }
 }
 function retellNote(names, she) {
-  return "\n\nATTENTION : une première version de cette scène montrait là, en chair et en os, " + names.join(", ") + ". C'est impossible à cet endroit et à cette heure. Récris toute la scène sans aucune présence de ce genre : " + (she ? "l'héroïne" : "le héros") + " agit seul" + (she ? "e" : "") + ", ou avec ceux qui peuvent être là.";
+  return "\n\nATTENTION : une première version de cette scène montrait là, en chair et en os, " + names.join(", ") + ". C'est impossible à cet endroit et à cette heure. Récris toute la scène sans aucune présence de ce genre : " + (she ? "l'héroïne" : "le héros") + " agit seul" + (she ? "e" : "") + ", ou avec ceux qui peuvent être là, et sans changer d'endroit.";
 }
 // Le début : on n'impose plus une visite à quelqu'un qui est seul chez lui.
 function openingCast(g) {

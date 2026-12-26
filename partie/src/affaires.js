@@ -1,5 +1,5 @@
 "use strict";
-FILES.affaires = "3.10.0";
+FILES.affaires = "3.12.0";
 // ───── Ce que le héros porte, montre et transporte ─────
 // L'app ne connaît aucun vêtement : elle ne connaît que des propriétés, écrites par l'IA ou par le joueur, une chose par ligne.
 // g.things reste la liste des choses ; g.kit dit de chacune (label) où elle est et ce qu'elle fait.
@@ -79,7 +79,7 @@ function readKit(text) {
       if(x.kg === null) x.kg = [0.2, 1, 5][x.size];
       if(r.k === "objet" && /\bsac|besace|musette|cartable|hotte|panier\b/.test(norm(x.label)) || /\b(contient|on y met|sert a porter)\b/.test(norm(x.note || ""))) x.holds = true;
       if(x.vague) x.spot = (x.wear && out.spots.find(function(y) { return /armoire|commode|penderie|placard|garde-robe|dressing|coffre|malle|portant/.test(norm(y)); })) || out.spots[x.wear ? 0 : out.items.length % out.spots.length]; delete x.vague;
-      x.row = r.k; out.items.push(x);
+      x.row = r.k; splitWear(x).forEach(function(y) { out.items.push(y); });
     }
   });
   // Le même vêtement, redit parmi les objets, n'est pas un deuxième vêtement.
@@ -284,7 +284,7 @@ function applyKit(g, p, moves, say, scene) {
   if(p.fit && others && !(g.fitAt && g.t - g.fitAt < 4 * H && g.fit === p.fit)) { g.fit = p.fit; g.fitAt = g.t; addLine(g, {key: "wear:fit", what: (p.fit > 0 ? "Ma tenue est la bonne, ici" : "Ma tenue détonne, ici") + (p.fitWhy ? " : " + p.fitWhy : ""), w: p.fit > 0 ? 3 : p.duty ? -7 : -3, life: "fade"}); say(p.fit > 0 ? "tenue idéale" : "tenue déplacée"); }
   var bareNow = undressed(g);
   if(bareNow && others && adult(g) && !p.sleep) { addLine(g, {key: "wear:bare", what: "On m'a vu~e à moitié habillé~e", w: -3, life: "fade"}); say("vu sans être habillé"); }
-  if(!bareNow) present(g, scene || "").forEach(function(x) {
+  if(!bareNow) present(g, scene || "").filter(function(x) { return (g.afar || []).indexOf(x.name) < 0; }).forEach(function(x) {
     var c = charm(g, x.name), t = g.tastes[x.name], want = g.please.indexOf(x.name) >= 0;
     if(c && want) { var had = getLine(g, "please:" + x.name); if(!had || Math.sign(had.w) !== c) { addLine(g, {key: "please:" + x.name, what: (c > 0 ? "Je crois faire bonne impression à " : "Je crois déplaire, comme je suis, à ") + x.name, w: c > 0 ? 7 : -7, life: "fade"}); say("impression sur " + x.name + " : " + (c > 0 ? "bonne" : "mauvaise")); } }
     if(c && p.look === x.name) { var clue = c > 0 ? "sensible à une allure " + herWord(t.likes.find(function(w) { return allure(g).indexOf(w) >= 0; })) : "n'aime pas une allure " + herWord(t.no[0]), known = g.clues[x.name] = g.clues[x.name] || []; if(known.indexOf(clue) < 0) { known.push(clue); say("remarqué, " + x.name + " : " + clue); } }
@@ -296,7 +296,7 @@ function decideKit(g, p) {
   p.slip = p.hinder = p.full = p.look = ""; p.prep = null; p.wasHome = g.atHome;
   if(!g.kit || p.wait) return 0;
   if(g.prep) { var steps = prepSteps(g, g.prep); if(steps.length) { p.prep = steps; p.min = Math.max(p.min, prepMinutes(steps)); if(p.hard === "limite" && !p.duty) p.hard = "facile"; } }
-  var on = wornNow(g), bar = p.gesture && on.find(function(x) { return x.stops.indexOf(p.gesture) >= 0; }), heavy = weight(g) > room(g) && /^(courir|grimper|nager|se battre|marcher longtemps)$/.test(p.gesture), slip = adult(g) && p.gesture && on.find(function(x) { return x.slip && x.slip.on === p.gesture; });
+  var on = wornNow(g), bar = p.gesture && on.find(function(x) { return x.stops.indexOf(p.gesture) >= 0; }), heavy = weight(g) > room(g) && /^(courir|grimper|nager|se battre|marcher longtemps)$/.test(p.gesture), slip = adult(g) && p.gesture && on.find(function(x) { return x.slip && x.slip.on === p.gesture && !(g.purse && isCash(x.slip.what, g.purse.unit)); });
   if(bar) p.hinder = bareName(bar); else if(heavy) p.hinder = "tout ce qu'~il porte";
   if(slip && rnd() < 0.6) p.slip = slip.slip.what;
   if(p.hands && held(g) + p.hands > 2) p.full = g.kit.filter(function(x) { return x.at === "hand"; }).map(bareName).join(", ");
@@ -306,8 +306,9 @@ function decideKit(g, p) {
 function kitFacts(g, p, text) {
   if(!g.kit) return [];
   var said = folkOf(g).filter(function(x) { return named(x.name, text) || called(g, x, text) || p.facing === x.name; }).filter(function(x) { return !leaves(x, text); });
+  if(g.spots) { var gone = castOf(g, p, text).away; said = said.filter(function(x) { return gone.indexOf(x.name) < 0; }); }
   if(!said.length && !p.trip) said = around(g);
-  if(!said.length) said = folkOf(g).filter(function(x) { return g.please.indexOf(x.name) >= 0; });
+  if(!said.length) said = folkOf(g).filter(function(x) { return g.please.indexOf(x.name) >= 0 && !(gone && gone.indexOf(x.name) >= 0); });
   var out = [], who = undressed(g) ? null : said.filter(function(x) { return charm(g, x.name); })[0], bad = getLine(g, "wear:bad");
   if(p.prep) out.push("@ se prépare pendant " + Math.min(prepMinutes(p.prep), Math.round((p.to - p.start) / M)) + " minutes : choisis un seul moment précis de cette préparation, sans énumérer.");
   if(p.hinder) out.push("Ceci gêne @ pour " + p.gesture + ", montre-le : " + p.hinder + ".");
@@ -357,10 +358,10 @@ function movesFrom(g, raw) {
 function kitAsk(life, things, about) {
   var looks = ALLURES.join(", "), wear = function(role, layer, at) { return "VÊTEMENT : " + role + " | couvre : parties du corps couvertes, parmi tête, visage, cou, bras, mains, torse, dos, bassin, jambes, pieds | " + layer + " | " + FEELS.slice().reverse().join(", ").replace(/, ([^,]*)$/, " ou $1") + ", et ce qu'on sent en le portant | allure : un ou deux mots de cette liste : " + looks + " | " + at + " | poids en kg | empêche : un geste de la liste GESTES, ou rien | glisse : un geste de la liste GESTES, puis ce que ce geste découvre ou déplace, ou rien"; };
   return "Tu prépares un récit de vie. Décris le corps, les vêtements et les affaires du héros, tels qu'ils comptent dans une journée : ce qui serre, ce qui pèse, ce qu'on montre, ce qu'on cache.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(ATTENTE|ÉVÈNEMENT|CONSTATS?|GÊNE|PLAISIR|EXCLURE)/.test(l); }).join("\n")
-    + "\n\nGESTES : " + GESTURES.join(", ") + ".\n\nRespecte l'époque, le métier, l'argent et la phrase de cette vie. Sois concret : chaque chose a un nom court et précis, avec sa couleur ou sa matière. Décris sans sensualité. Si rien ne convient à une ligne, écris rien après la clé.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
+    + "\n\nGESTES : " + GESTURES.join(", ") + ".\n\nRespecte l'époque, le métier, l'argent et la phrase de cette vie. Sois concret : chaque chose a un nom court et précis, avec sa couleur ou sa matière. Une ligne VÊTEMENT décrit une seule pièce, jamais deux ensemble. Ce qu'il porte convient à la saison. Décris sans sensualité. Si rien ne convient à une ligne, écris rien après la clé.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + ["MEUBLES : trois endroits où le héros range ses affaires chez lui, séparés par des virgules | commence : chez lui ou ailleurs", "SILHOUETTE : taille et corpulence, en peu de mots | force : faible, ordinaire ou grande | un trait du visage ou du corps qu'on remarque, beau ou non | présence : effacée, ordinaire ou forte",
       "MARQUE : un tatouage, une cicatrice, un piercing ou une autre marque, seulement si cela va avec cette vie | la partie du corps | honte, fierté ou neutre", "SOIN : sa coiffure | son aspect quand c'est fait | son aspect quand c'est négligé | heures que cela tient | minutes que cela prend", "SOIN : un autre soin de son apparence (barbe, maquillage, ongles, toilette) | son aspect quand c'est fait | quand c'est négligé | heures | minutes | à enlever avant de dormir, si c'est le cas",
-      wear("ses sous-vêtements", "dessous", "porté"), wear("ce qu'il porte en haut aujourd'hui", "dessus", "porté"), wear("ce qu'il porte en bas aujourd'hui", "dessus", "porté"), wear("ses chaussures d'aujourd'hui", "dessus", "porté"), wear("un bijou, une montre ou un accessoire", "accessoire", "porté"), wear("de quoi affronter le froid ou le travail", "manteau", "porté, ou un de ces MEUBLES, par son nom"),
+      wear("son sous-vêtement du bas, une seule pièce", "dessous", "porté"), wear("son sous-vêtement du haut, une seule pièce, sinon rien", "dessous", "porté"), wear("ses chaussettes ou ses collants, sinon rien", "dessous", "porté"), wear("ce qu'il porte en haut aujourd'hui", "dessus", "porté"), wear("ce qu'il porte en bas aujourd'hui", "dessus", "porté"), wear("ses chaussures d'aujourd'hui", "dessus", "porté"), wear("un bijou, une montre ou un accessoire", "accessoire", "porté"), wear("de quoi affronter le froid", "manteau", "un de ces MEUBLES, par son nom, ou porté si le récit commence dehors"), wear("ce qui le protège de la pluie ou du grand froid (imperméable, écharpe, bonnet, ce qui existe dans ce monde)", "accessoire ou manteau", "un de ces MEUBLES, par son nom"),
       wear("ce qu'il met chez lui pour être bien", "dessus", "un de ces MEUBLES, par son nom"), wear("sa tenue pour les grandes occasions, belle mais contraignante", "dessus", "un de ces MEUBLES, par son nom"), wear("les chaussures qui vont avec, qui font payer leur allure", "dessus", "un de ces MEUBLES, par son nom"), "OBJET : son sac, ou ce qui en tient lieu | poids en kg | sert à porter des choses | un de ces MEUBLES, par son nom, en main ou porté"].join("\n") + "\n"
     + things.map(function(t) { return "RANGÉ : " + t.replace(/ \([^()]*\)$/, "") + " | où c'est maintenant : en poche, dans le sac, en main, un de ces MEUBLES, par son nom ou par terre | poids en kg | petit, moyen ou encombrant"; }).join("\n") + (things.length ? "\nSi une de ces choses RANGÉ se porte sur le corps, écris pour elle une ligne VÊTEMENT complète, avec le même nom, à la place de la ligne RANGÉ." : "") + "\n"
     + life.people.slice(0, 6).map(function(p) { return "GOÛT : " + p.name + " | ce qui lui fait bonne impression chez quelqu'un, deux mots de cette liste : " + looks + " | ce qui lui déplaît, un mot de la même liste"; }).join("\n") + (/\b(?:[1-9]|1[0-7]) ans\b/.test(life.about) ? "\n\nLe héros est mineur : écris rien pour ses sous-vêtements et pour les cases « glisse »." : "");

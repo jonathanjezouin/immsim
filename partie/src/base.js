@@ -1,8 +1,8 @@
 "use strict";
 var FILES = {}; // chaque fichier s'annonce avec sa version : index.html signale un fichier absent ou trop vieux
-FILES.base = "3.11.0";
+FILES.base = "3.12.0";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.11.0";
+var VERSION = "3.12.0";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -192,13 +192,15 @@ function newGame(id) {
       {id: "sleep", what: "dormir", body: true, due: T(life.sleep), q: "@ a-t-~il dormi ?", miss: ["Je suis fatigué~e", -3]}])};
   var hand = life.own && life.own.length ? life.own : TRAITS.filter(function(x) { return life.never.indexOf(x.id) < 0; }), pool = hand === life.own ? hand.map(function(x) { return x.id; }) : null;
   few(hand, life.draw === undefined ? 1 : life.draw).forEach(function(x, i) { var t = newTrait(x.id, i, pool); if(i) g.more.push(t); else g.trait = t; });
-  effect(g, {add: life.lines});
+  // Ce qui porte au départ n'est ni toujours là, ni toujours fort, et s'use : aux jours suivants d'apporter autre chose.
+  var glad = rnd(); effect(g, {add: life.lines.filter(function(l) { return !/^(joy|worry0)$/.test(l.key) || life.source === undefined || glad >= 0.15; }).map(function(l) { return l.key === "joy" && life.source !== undefined ? Object.assign({}, l, {w: glad < 0.6 ? 3 : 7, life: "fade"}) : l; })});
   (life.follows || []).forEach(function(f) { startFollow(g, f); });
   if(life.kit) setKit(g, readKit(life.kit));
   if(life.souls) setSouls(g, readSouls(life.souls));
   if(life.map) { var made = readMap(life.map), byId = []; g.duties.forEach(function(d) { var i = d.id.match(/^d(\d+)$/); if(i) byId[i[1]] = d; }); setMap(g, made, byId); }
   // « vestiaire » : ce qui est resté là où la partie commence n'est pas rangé chez soi.
   if(g.kit && g.map && !(herePlace(g) || {}).home) g.kit.forEach(function(x) { if(x.at === "home" && x.note && (norm(g.place).match(/[a-z]{6,}/g) || []).indexOf(norm(x.note)) >= 0) { x.at = "away"; x.spot = g.map.here; delete x.note; } });
+  if(life.clim) setClim(g, readClim(life.clim));
   if(life.spots) setSpots(g, readSpots(life.spots));
   if(life.purse) setPurse(g, readPurse(life.purse));
   g.skills = (life.skills || []).map(function(x, i) { return newSkill(g, x.name, x.xp, "s" + i); });

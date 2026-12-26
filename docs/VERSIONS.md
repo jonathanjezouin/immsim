@@ -8,6 +8,19 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.12.0 — 26 décembre 2026 : le temps qu'il fait
+
+Les parties en cours continuent, avec le temps habituel de leur saison.
+
+- **Un climat** par vie : froid, chaleur, pluie, neige, vent, selon la saison, l'heure et le lieu. Il fait plus ou moins bon dans chaque endroit, selon le monde et les moyens.
+- **Le corps le sent** : trop peu couvert, on a froid ; trop couvert, trop chaud ; sans rien contre la pluie, on est mouillé jusqu'à ce qu'on se change ou qu'on sèche. Marcher réchauffe, le vent refroidit.
+- **À l'écran** : le temps à côté de l'heure ; dans Affaires, ce qu'on sentirait dehors habillé ainsi, et le temps dans six heures.
+- **Une ligne, une pièce** : « culotte et soutien-gorge » devient deux vêtements, y compris dans les parties en cours.
+- **Ce qui me travaille** (ex-« Ce que je surveille en moi ») : jusqu'à cinq, avec ce qui les fait monter et retomber, et des choix écrits en clair. Une nouvelle vie ne commence plus toujours par « lutte, caché », et peut en avoir deux.
+- **La bonne chose du départ** n'est plus toujours à +7 : parfois absente (le souci du départ l'est alors aussi), +3 ou +7, et elle s'efface.
+- **Inviter quelqu'un** à une heure précise crée un rendez-vous, et cette personne vient.
+- **Corrections (test de Basile)** : agir sur un absent est un geste dans le vide, sans dé ni souvenir, et la scène reste où l'on est ; un lieu cité au téléphone n'emmène nulle part ; un billet rendu est compté même si la relecture cite mal ; l'argent ne « glisse » plus d'une poche ; deux habitudes ne tombent plus aux mêmes heures ; « dès demain » est retenu ; un absent n'a plus d'avis sur la tenue ; un inconnu ignore le prénom du héros.
+
 ## 3.11.0 — 26 décembre 2026 : qui est où
 
 Les parties en cours continuent : elles apprennent une fois, au premier tour, où sont les gens.

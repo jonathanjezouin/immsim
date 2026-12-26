@@ -66,6 +66,7 @@
     .jeu textarea, .jeu select, .jeu input:not([type]) { font-size: 16px !important; } /* sinon l'iPhone zoome à chaque saisie */
     .jeu button, .jeu select, .jeu .line button, .jeu .who button, .jeu .follow button, .jeu .mini { min-height: 40px; min-width: 40px; } .jeu .line .ask { min-height: 0; } .jeu summary { padding: 6px 0; }
   }
+  .jeu .follow .wide { display: block; } .jeu .follow .wide select { display: block; width: 100%; max-width: 100%; margin-top: 4px; } .jeu .follow p { margin: 4px 0; }
 </style>
 
 <div class="jeu">
@@ -120,11 +121,12 @@
           <div class="bar"><i id="pBar"></i></div>
           <div id="pLines"></div>
           <h3>Mon corps</h3><div id="pBody"></div>
-          <h3>Ce que je surveille en moi</h3>
+          <h3>Ce qui me travaille</h3>
+          <p class="note">Une habitude, un besoin, une humeur, un regard sur soi : cela monte et retombe selon ce que je vis, et peut me dépasser. Cinq à la fois au plus.</p>
           <div id="pFollows"></div>
-          <div class="row"><button id="pFollowNew">Suivre quelque chose</button></div>
+          <div class="row"><button id="pFollowNew">Ajouter ce qui me travaille</button></div>
           <div id="pFollowBox" class="guess" hidden>
-            <textarea id="pWant" rows="2" aria-label="Ce que tu veux suivre, ou un trait à ajouter" placeholder="Avec tes mots : une habitude, un besoin, une humeur, un regard sur toi, un trait…"></textarea>
+            <textarea id="pWant" rows="2" aria-label="Ce que tu veux suivre, ou un trait à ajouter" placeholder="Avec tes mots : le tabac, le regard des autres, ma colère, le besoin de tout contrôler…"></textarea>
             <button id="pPropose">Proposer</button>
             <textarea id="pFollowLine" rows="8" aria-label="Le suivi, à corriger" hidden></textarea>
             <button id="pFollowOk" hidden>Suivre</button>
@@ -220,6 +222,7 @@
 <script src="src/lieux.js"></script>
 <script src="src/argent.js"></script>
 <script src="src/presence.js"></script>
+<script src="src/climat.js"></script>
 <script src="src/tour.js"></script>
 <script src="src/suivis.js"></script>
 <script src="src/vies.js"></script>
@@ -229,7 +232,7 @@
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.11.0", gens: "3.11.0", affaires: "3.10.0", lieux: "3.11.0", argent: "3.11.0", presence: "3.11.0", tour: "3.11.0", suivis: "3.11.0", vies: "3.11.0", essais: "3.11.0", ecran: "3.11.0", gestes: "3.10.1"}, have = window.FILES || {};
+  var want = {base: "3.12.0", gens: "3.12.0", affaires: "3.12.0", lieux: "3.12.0", argent: "3.11.0", presence: "3.12.0", climat: "3.12.0", tour: "3.12.0", suivis: "3.12.0", vies: "3.12.0", essais: "3.12.0", ecran: "3.12.0", gestes: "3.12.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

@@ -130,7 +130,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -418,7 +418,7 @@ test("after a night, what was lived brings what comes next, dated from today", (
   assert.deepEqual([...g.duties.filter(d => !d.body).map(d => P.when(d.at || d.due) + (d.goal ? " but" : ""))], ["jour 3, 18 h 00", "jour 3, 9 h 00", "jour 5, 12 h 00 but"]); assert.equal(P.when(g.news[0].at), "jour 3, 15 h 00");
   assert.ok(!P.needsMore(g, { from: g.t - 8 * H, to: g.t, sleep: true }), "not twice"); const p = quiet(P.decide(g, plan(g, { min: 1 }))); const told = P.tellPrompt(g, "x", p); assert.match(told, /DEPUIS LE DÉBUT : jour 2 : Ysolde a pris/); assert.match(told, /Pense maintenant : il te trouve distraite/); assert.doesNotMatch(P.understandPrompt(g, "x"), /te trouve distraite/, "the hero does not read minds");
   g.duties = g.duties.filter(d => d.body); g.t = g.news[0].at - H; const e = P.decide(g, plan(g, { min: 180 })); assert.equal(e.to, g.news[0].at); assert.ok(e.event); P.apply(g, "x", quiet(e), []); assert.ok(g.events.includes(g.news[0].id));
-  assert.doesNotMatch(P.renewPrompt(g), /undefined|NaN|[@~{}]/); assert.doesNotMatch(P.renewPrompt(g), /main tendue/); P.addLine(g, { key: "z", what: "z", w: -40, life: "hold" }); assert.match(P.renewPrompt(g), /main tendue/); end();
+  assert.doesNotMatch(P.renewPrompt(g), /undefined|NaN|[@~{}]/); P.addLine(g, { key: "y", what: "y", w: 12, life: "hold" }); assert.doesNotMatch(P.renewPrompt(g), /main tendue/); P.addLine(g, { key: "z", what: "z", w: -60, life: "hold" }); assert.match(P.renewPrompt(g), /main tendue/); end();
 });
 test("the goal: small steps, never free, a last one when enough are done", () => {
   const [g, end] = lived(); g.need = 2; let n = 0;
@@ -1147,4 +1147,49 @@ test("Roland: money, debts, tasks of others, words cut", () => student(g => {
 test("presence: saved, renewed and forgotten with the person", () => student(g => {
   assert.ok(P.readRenewal(g, "HABITE : Lise | avec le héros | chambre").spots.length); P.setSpots(g, P.readSpots("HABITE : Lise | avec le héros"), true); assert.equal(g.spots.Lise.live, "avec"); assert.equal(g.spots.Marc.live, "loin");
   assert.match(P.spotNote(g, "Lise", true), /^habite avec moi/);
+}));
+
+// ───── 3.12 : le temps qu'il fait ─────
+const cold = f => student(g => { P.setClim(g, P.readClim("CLIMAT : -2 | 3 | neige, nuages\nDEDANS : Chambre de bonne | 16\nDEDANS : Parc | dehors\nDEDANS : Brasserie | 21")); return f(g); });
+const dress = (g, ...rows) => { g.kit = null; P.setKit(g, P.readKit(["MEUBLES : armoire", ...rows].join("\n"))); g.atHome = true; };
+const COAT = "VÊTEMENT : manteau de laine | couvre : torse, dos, bras | manteau | confortable, chaud | sobre | porté | 1,5 kg", TOP = "VÊTEMENT : pull gris | couvre : torse, dos, bras | dessus | confortable, doux | sobre | porté | 0,5 kg", LOW = "VÊTEMENT : pantalon noir | couvre : bassin, jambes | dessus | neutre, droit | sobre | porté | 0,6 kg", FEET = "VÊTEMENT : bottes | couvre : pieds | dessus | neutre, solide | sobre | porté | 1 kg";
+test("weather: read, repeatable, cold at night, indoors is not outdoors", () => cold(g => {
+  assert.deepEqual([g.clim.lo, g.clim.hi, g.clim.inside["Parc"], g.clim.inside["Chambre de bonne"]], [-2, 3, null, 16]); assert.deepEqual({ ...P.weather(g, g.t) }, { ...P.weather(g, g.t) });
+  let night = 0, day = 0; for (let i = 0; i < 40; i++) { night += P.weather(g, at(14 + i, 5)).deg; day += P.weather(g, at(14 + i, 15)).deg; } assert.ok(night < day); assert.ok(day / 40 > -3 && day / 40 < 14);
+  assert.equal(P.degAt(g, "Brasserie", g.t), 21); assert.equal(P.degAt(g, "Parc", g.t), P.weather(g, g.t).deg); assert.equal(P.readClim("je ne sais pas"), null); assert.equal(P.readClim("CLIMAT : 34 | 45 | canicule").hi, 45);
+  P.setClim(g, null); assert.equal(g.clim.hi, 7, "January, when the sheet says nothing");
+}));
+test("weather: the same cold weighs without a coat and not with one, indoors the coat is open", () => cold(g => {
+  dress(g, TOP, LOW, FEET); assert.ok(P.feltAt(g, 0, false) <= -2); assert.equal(P.feltAt(g, 20, true), 0);
+  dress(g, TOP, LOW, FEET, COAT); assert.ok(P.feltAt(g, 0, false) >= -1); assert.equal(P.feltAt(g, 20, true), 0); assert.ok(P.feltAt(g, 26, false) >= 1);
+}));
+test("weather: walking out unprotected chills and wets, going home and changing repairs", () => cold(g => {
+  g.clim.skies = ["neige"]; dress(g, TOP, LOW, FEET, COAT.replace("porté", "armoire")); g.duties = [];
+  step(g, { dest: { name: "Parc" }, min: 40 }); assert.equal(g.map.here, "Parc"); assert.ok(P.getLine(g, "cold").w <= -7); assert.ok(P.getLine(g, "wet"));
+  const p = quiet(P.decide(g, plan(g, { dest: { name: "Chambre de bonne" }, min: 30 }))), told = P.tellPrompt(g, "Je rentre.", p); assert.match(told, /Le temps qu'il fait, à respecter sans donner de chiffre : dehors, neige/); assert.doesNotMatch(told, /-?\d+ degrés/);
+  g.n++; P.apply(g, "x", p, []); assert.ok((P.getLine(g, "cold") || { w: 0 }).w > -7); step(g, { min: 240 }); assert.ok(!P.getLine(g, "wet"));
+}));
+test("clothes: two pieces written together become two, one piece stays one", () => {
+  const cut = l => P.readKit("MEUBLES : armoire\nVÊTEMENT : " + l + " | couvre : bassin, torse | dessous | confortable, doux | sobre | porté | 0,1 kg").items.map(x => [x.label, x.zones.join("+")]);
+  assert.deepEqual(cut("culotte et soutien-gorge en coton blanc"), [["culotte en coton blanc", "bassin"], ["soutien-gorge en coton blanc", "torse"]]);
+  assert.deepEqual(cut("Ensemble soutien-gorge noir et culotte noire").map(x => x[1]), ["torse", "bassin"]); assert.deepEqual(cut("soutien-gorge, culotte").length, 2);
+  assert.equal(cut("culotte noire et blanche").length, 1); assert.equal(cut("maillot de corps").length, 1); assert.equal(cut("robe à pois").length, 1);
+  const g = start(); g.kit = [{ label: "culotte et soutien-gorge", wear: true, layer: 1, zones: ["bassin", "torse"], at: "worn", spot: "", kg: 0.2, min: 2, looks: [], stops: [], feel: 0, says: "" }]; g.things = ["culotte et soutien-gorge"]; P.splitKit(g); assert.deepEqual([...g.things], ["culotte", "soutien-gorge"]);
+});
+test("Basile: a gesture to nobody, a place on the phone, an invitation, a badly quoted note", () => student(g => {
+  const p = P.decide(g, plan(g, { said: "Je sers le café noir à Marc.", stake: "servir Marc", hard: "limite" })); assert.deepEqual([p.absent, p.result], ["Marc", "impossible"]); assert.match(P.tellPrompt(g, "x", quiet(p)), /comme si Marc était devant lui/);
+  assert.equal(P.decide(g, plan(g, { said: "J'appelle Marc et je lui donne des nouvelles." })).absent, ""); assert.equal(P.decide(g, plan(g, { said: "Je tends un billet à Marc.", dest: { name: "Maison des parents" } })).absent, "", "his father is at home there");
+  const raw = "TYPE : action\nENJEU : informer\nDIFFICULTÉ : facile\nDURÉE : 15\nENDROIT : 4 | Parc\nLIEU : parc", dest = t => (P.parseUnderstanding(g, raw, t).dest || {}).name;
+  assert.equal(dest("Je compose le numéro de mon père. « Aujourd'hui, je vais au parc. »"), undefined); assert.equal(dest("Je vais au parc."), "Parc");
+  const v = P.inviteOf(g, "J'envoie un message à Lise : « Passe chez moi demain à 19h, je t'offre un thé. »"); assert.deepEqual([v.who, v.home, new Date(v.at).toISOString().slice(8, 16)], ["Lise", true, "14T19:00"]); assert.equal(P.inviteOf(g, "Je dis à Lise que je dors."), null);
+  step(g, { invite: v }); assert.ok(g.duties.some(d => d.what === "recevoir Lise" && d.at === v.at)); g.t = v.at; assert.ok(P.castOf(g, quiet(P.decide(g, plan(g, {}))), "").here.includes("Lise"));
+  const r = P.judge(g, [{ key: "paid", q: "?" }], P.parseReading("1 | oui | Paul | je le pose dans sa main"), "Je sors un billet et le pose dans sa main."); assert.equal(r[0].ok, "oui");
+  assert.equal(P.cleanStory("Je range tout,, et je pars."), "Je range tout, et je pars.");
+}));
+test("Basile: two habits never share the same hours, the first keeps them", () => {
+  const life = P.readLife("two", STUDENT + "HABITUEL : lire | lundi, mercredi | de 10:00 à 11:00 | Parc | Je n'ai pas lu | un peu\n", "").life; P.LIVES.push(life); try { const g = P.newGame("two"); assert.deepEqual([...g.map.rounds.find(r => r.what === "lire").days], [3]); } finally { P.LIVES.pop(); }
+});
+test("the joy of the first day is neither certain nor eternal", () => student((g, life) => {
+  const M2 = vm.runInContext("Math", box), old = M2.random, w = r => { M2.random = () => r; try { return (P.newGame("stu").lines.find(l => l.key === "joy") || {}); } finally { M2.random = old; } };
+  assert.equal(w(0.1).w, undefined); assert.equal(w(0.5).w, 3); assert.equal(w(0.9).w, 7); assert.equal(w(0.9).life, "fade");
 }));
