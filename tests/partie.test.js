@@ -130,7 +130,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = ["base", "gens", "affaires", "lieux", "argent", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -1084,3 +1084,67 @@ test("under each turn: what was tried, the die, and no trace of the hidden trait
   const g = start(), html = box.traceHtml(g, { at: g.t, mood: 47, changes: ["trait touché", "argent : −12 €, un repas"], plan: { from: g.t, to: g.t + 10 * M, stake: "convaincre Priya", hard: "difficile", goal: 12, roll: 14, result: "réussi de justesse" } }, 50, true);
   assert.match(html, /réussi de justesse · moral 47 \(−3\)/); assert.match(html, /convaincre Priya, difficile\. Il fallait 12 ou plus sur 20, le dé a donné 14\./); assert.match(html, /Argent : −12 €, un repas/); assert.doesNotMatch(html, /trait/i);
 });
+
+// ───── 3.11 : qui est où ─────
+const STUDENT = "PRÉNOM : Paul\nNOM : Paul Vasseur\nGENRE : masculin\nMÉTIER : étudiant à Paris\nÉPOQUE : 2025-01-13\nHEURE : 7:00\nLIEU : chambre de bonne\nHISTOIRE : Il a vingt ans.\nBUT : devenir architecte\nTRAITS : doux, lent, têtu\nPHRASE : Mes parents paient mon loyer.\n"
+  + "PERSONNE : Marc | 50 ans, père du héros, sévère | rien\nPERSONNE : Odile | 58 ans, femme de ménage de ses parents | rien\nPERSONNE : Hubert | 45 ans, patron de la brasserie | rien\nPERSONNE : Lise | 20 ans, voisine de palier | rien\nOBJET : un manteau | usé\nATTENTE : rendre un dossier | avant J+3 18:00 | J'ai oublié | un peu\nJOIE : boire un café | un peu\n"
+  + "ENDROIT : Chambre de bonne | chez lui | départ\nENDROIT : Brasserie | 20 min | à pied | neutre | ouvert de 07:00 à 23:00\nENDROIT : Maison des parents | 300 min | en train | neutre | toujours ouvert\nENDROIT : Parc | 5 min | à pied | agréable | toujours ouvert\nHABITUEL : son travail | lundi, mardi | de 08:00 à 12:00 | Brasserie | J'ai manqué mon travail | nettement\n"
+  + "ARGENT : euros | sur lui : 60 | de côté : 100\nDETTE : Lise | 20 | sans date | un prêt\nEMPLOI : serveur | Hubert | chef de rang | ordinaire\n"
+  + "HABITE : Marc | loin | Bordeaux\nHABITE : Odile | loin | Bordeaux\nHABITE : Hubert | même ville | rue Lepic\nHABITE : Lise | tout près | le palier\nPASSAGE : Odile | Maison des parents | lundi, jeudi | de 09:00 à 12:00\nPASSAGE : Lise | Parc | tous les jours | de 18:00 à 19:00\n";
+const student = f => { const life = P.readLife("stu", STUDENT, "Je me réveille sous les toits. Une notification s'allume.").life; P.LIVES.push(life); try { const g = P.newGame("stu"); return f(g, life); } finally { P.LIVES.splice(P.LIVES.indexOf(life), 1); } };
+const who = (g, n) => P.folkOf ? P.folkOf(g).find(x => x.name === n) : { name: n, about: "" };
+
+test("presence: alone in the garret at seven, father and cleaner are far away", () => student((g, life) => {
+  assert.equal(life.missing, undefined); assert.equal(g.spots.Marc.live, "loin");
+  const c = P.castOf(g, quiet(P.decide(g, plan(g, {}))), "Je m'étire."); assert.deepEqual([...c.here], []); assert.deepEqual([...c.away].sort(), ["Hubert", "Lise", "Marc", "Odile"]);
+  const told = P.tellPrompt(g, "Je m'étire.", quiet(P.decide(g, plan(g, {})))); assert.match(told, /Paul est seul chez lui/); assert.match(told, /Ne sont PAS là, et n'entrent pas : Marc \(/); assert.match(told, /Mes parents paient mon loyer/);
+  const open = P.openingPrompt(life); assert.match(open, /seul chez lui : personne d'autre dans la pièce/); assert.doesNotMatch(open, /Une seule autre personne/); assert.match(open, /Ne sont PAS là : Marc, Odile, Hubert, Lise/);
+}));
+test("presence: hours, days, homes and the boss at work decide who can be there", () => student(g => {
+  const x = n => ({ name: n, about: "" }), d = (day, h, m = 0) => Date.UTC(2025, 0, day, h, m);
+  assert.equal(P.presenceAt(g, x("Hubert"), "Brasserie", d(13, 9)), "here"); assert.equal(P.presenceAt(g, x("Hubert"), "Brasserie", d(15, 9)), "away");
+  assert.equal(P.presenceAt(g, x("Lise"), "Parc", d(13, 18, 20)), "here"); assert.equal(P.presenceAt(g, x("Lise"), "Parc", d(13, 9)), "away");
+  assert.equal(P.presenceAt(g, x("Odile"), "Maison des parents", d(13, 10)), "here"); assert.equal(P.presenceAt(g, x("Odile"), "Maison des parents", d(14, 10)), "away");
+  g.spots.Lise.live = "avec"; g.spots.Lise.at = []; assert.equal(P.presenceAt(g, x("Lise"), "Chambre de bonne", d(13, 7)), "here");
+  delete g.spots.Lise; assert.equal(P.presenceAt(g, x("Lise"), "Parc", d(13, 7)), "", "unknown stays unknown");
+}));
+test("presence: serving the boss means going to work, calling or thinking does not", () => student(g => {
+  const raw = "TYPE : action\nENJEU : servir un café\nDIFFICULTÉ : facile\nDURÉE : 3\nENDROIT : 0\nLIEU : ici", go = t => (P.parseUnderstanding(g, raw, t).dest || {}).name;
+  assert.equal(go("Je sers un café à Hubert."), "Brasserie"); assert.equal(go("J'appelle Hubert et je lui dis que j'arrive."), undefined); assert.equal(go("Je dis à Marc que je l'aime."), undefined);
+  g.t += 6 * H; assert.equal(go("Je sers un café à Hubert."), undefined, "his shift is over");
+}));
+test("presence: a scene with someone who cannot be there is spotted, a phone call is not", () => student(g => {
+  const p = quiet(P.decide(g, plan(g, {}))), near = s => [...P.suspects(g, p, "x", s).near];
+  assert.deepEqual(near("Marc croise les bras au pied du lit."), ["Marc"]); assert.deepEqual(near("La voix de Marc grésille au téléphone."), []);
+  assert.deepEqual(near("La femme de ménage entre. « Levez-vous ! »"), ["quelqu'un d'autre"]); assert.deepEqual(near("Je plie le drap."), []);
+  assert.deepEqual([...P.parsePresence("- Marc : présent\nLise : convenu", ["Marc", "Lise"])], ["Marc"]);
+}));
+test("presence: those who live far cannot walk in with an event, a neighbour can by day", () => student(g => {
+  g.news = [{ id: "n1", at: g.t + 5 * H, yes: { text: "Marc entre et gronde." }, no: null }, { id: "n2", at: g.t + 5 * H, yes: { text: "Lise frappe." }, no: null }]; const p = Object.assign(quiet(P.decide(g, plan(g, {}))), { from: g.t, start: g.t, to: g.t + 5 * H });
+  p.event = { id: "n1", out: "yes" }; assert.ok(P.castOf(g, p, "").away.includes("Marc")); p.event = { id: "n2", out: "yes" }; assert.deepEqual([...P.castOf(g, p, "").comes], ["Lise"]);
+}));
+test("presence: whoever was in the room does not follow the hero unless taken along", () => student(g => {
+  g.story.push({ text: "Lise s'assoit et rit." }); const go = t => P.castOf(g, quiet(P.decide(g, plan(g, { dest: { name: "Parc" }, only: true }))), t);
+  assert.ok(go("Je vais au parc.").left.includes("Lise")); assert.ok(go("Je vais au parc avec Lise.").here.includes("Lise"));
+  g.afar = ["Lise"]; assert.ok(!P.around(g).some(x => x.name === "Lise"));
+}));
+test("presence: the opening is written again when somebody walks in", async () => {
+  const life = P.readLife("stu2", STUDENT, "").life, old = box.ask, seen = [];
+  box.ask = async q => { seen.push(q); return /^Vérifie qui est là/.test(q) ? "Marc : présent" : /ATTENTION/.test(q) ? "Je suis seul sous le toit. L'écran s'allume." : "Marc ouvre les volets et soupire."; };
+  try { assert.equal(await P.tellOpening(life), "Je suis seul sous le toit. L'écran s'allume."); } finally { box.ask = old; }
+  assert.equal(seen.length, 3); assert.ok(!P.LIVES.includes(life));
+});
+test("Roland: money, debts, tasks of others, words cut", () => student(g => {
+  const life = P.readLife("r", STUDENT.replace("rendre un dossier", "acheter un nouveau carnet de croquis"), "").life; assert.match(life.duties[0].what, /carnet de croquis$/);
+  assert.ok(P.isCash("14,20 francs", "FRF")); assert.ok(!P.isCash("14 livres", "FRF"));
+  assert.ok(P.handed("Il me glisse 100 euros dans la main.", "euros")); assert.ok(!P.handed("Le loyer est de 100 euros.", "euros"));
+  assert.ok(P.othersTask(g, "Madame Morel parle au voisinage")); assert.ok(P.othersTask(g, "Marc passe à la banque")); assert.ok(!P.othersTask(g, "appeler Marc"));
+  assert.equal(P.decide(g, plan(g, { stake: "rembourser vingt euros à Lise", said: "Je rembourse Lise", hard: "dur", price: 20 })).hard, "facile"); assert.equal(P.decide(g, plan(g, { stake: "négocier un délai avec Lise pour rembourser", said: "Je négocie", hard: "dur", price: 20 })).hard, "dur");
+  assert.equal(P.vow("je ne t'oublie pas", "je ne t'oublie pas"), false); assert.equal(P.vow("je te rendrai tout", "je te rendrai tout"), true);
+  assert.ok(!P.peopleQuestions(g, "Lise me regarde.", plan(g, { only: true })).some(q => /^(good|bad):/.test(q.key)));
+  step(g, { later: true, stake: "aller parler à Marc demain matin", said: "Dès demain matin, j'irai parler à Marc." }); const d = g.duties.find(x => /me suis dit/.test(x.what)); assert.ok(d); assert.equal(new Date(d.due).getUTCDate(), 14);
+}));
+test("presence: saved, renewed and forgotten with the person", () => student(g => {
+  assert.ok(P.readRenewal(g, "HABITE : Lise | avec le héros | chambre").spots.length); P.setSpots(g, P.readSpots("HABITE : Lise | avec le héros"), true); assert.equal(g.spots.Lise.live, "avec"); assert.equal(g.spots.Marc.live, "loin");
+  assert.match(P.spotNote(g, "Lise", true), /^habite avec moi/);
+}));

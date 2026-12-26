@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.10.0";
+FILES.lieux = "3.11.0";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -77,7 +77,7 @@ function readMap(text) {
     });
     var same = out.places.find(function(q) { return norm(q.name) === norm(p.name) || p.home && q.home; });
     if(same) p = same; else { p.min = p.home ? 0 : Math.max(1, Math.min(4320, p.min === null ? 15 : p.min)); if(!p.way && !p.home) p.way = p.min <= 30 ? "à pied" : ""; if(out.places.length < FULL) out.places.push(p); }
-    if(start) out.start = p.name; serves.forEach(function(i) { if(!out.serves[i]) out.serves[i] = p.name; });
+    if(start) out.start = p.name; serves.forEach(function(i) { var had = out.places.find(function(q) { return q.name === out.serves[i]; }); if(!had || had.home && !p.home) out.serves[i] = p.name; }); // un endroit précis passe avant « chez lui »
   });
   if(out.places.length && !out.places.some(function(p) { return p.home; })) out.places.unshift({name: "chez moi", min: 0, way: "", ease: 0, trip: "", open: null, home: true});
   return out;

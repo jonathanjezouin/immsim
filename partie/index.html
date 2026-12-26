@@ -214,15 +214,12 @@
   <input type="file" id="pPick" accept=".json,application/json" aria-label="Fichier de partie" hidden>
 </div>
 
-<script>
-// Les noms que la page d'accueil de l'app utilisait déjà : le rapport dit si nos fichiers en ont repris un.
-var WAS = {}; Object.getOwnPropertyNames(window).forEach(function(k) { var d = Object.getOwnPropertyDescriptor(window, k); if(d && typeof d.value === "function") WAS[k] = d.value; });
-</script>
 <script src="src/base.js"></script>
 <script src="src/gens.js"></script>
 <script src="src/affaires.js"></script>
 <script src="src/lieux.js"></script>
 <script src="src/argent.js"></script>
+<script src="src/presence.js"></script>
 <script src="src/tour.js"></script>
 <script src="src/suivis.js"></script>
 <script src="src/vies.js"></script>
@@ -232,7 +229,7 @@ var WAS = {}; Object.getOwnPropertyNames(window).forEach(function(k) { var d = O
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.10.1", gens: "3.10.0", affaires: "3.10.0", lieux: "3.10.0", argent: "3.10.0", tour: "3.10.0", suivis: "3.10.0", vies: "3.10.1", essais: "3.10.0", ecran: "3.10.1", gestes: "3.10.1"}, have = window.FILES || {};
+  var want = {base: "3.11.0", gens: "3.11.0", affaires: "3.10.0", lieux: "3.11.0", argent: "3.11.0", presence: "3.11.0", tour: "3.11.0", suivis: "3.11.0", vies: "3.11.0", essais: "3.11.0", ecran: "3.11.0", gestes: "3.10.1"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

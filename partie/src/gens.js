@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.10.0";
+FILES.gens = "3.11.0";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -40,8 +40,8 @@ function peopleQuestions(g, scene, p) {
   var out = [], here = present(g, scene);
   here.forEach(function(x) {
     var soul = g.souls[x.name] || {};
-    out.push({key: "good:" + x.name, mine: true, q: "@ a-t-~il fait quelque chose de bon pour " + x.name + ", au-delà d'une politesse, d'une présence ou de son travail habituel" + (soul.ease ? ", ou ceci, qui touche beaucoup cette personne : " + soul.ease : "") + " ?"});
-    out.push({key: "bad:" + x.name, mine: true, q: "@ a-t-~il fait du tort à " + x.name + " (l'insulter, lui mentir et être découvert~e, le trahir, abîmer ce qui est à lui ; un refus poli ou une maladresse sans suite ne compte pas)" + (soul.hurt ? ", ou ceci, qui blesse beaucoup cette personne : " + soul.hurt : "") + " ?"});
+    if(!p.only) out.push({key: "good:" + x.name, mine: true, q: "@ a-t-~il fait quelque chose de bon pour " + x.name + ", au-delà d'une politesse, d'une présence ou de son travail habituel" + (soul.ease ? ", ou ceci, qui touche beaucoup cette personne : " + soul.ease : "") + " ?"});
+    if(!p.only) out.push({key: "bad:" + x.name, mine: true, q: "@ a-t-~il fait du tort à " + x.name + " (l'insulter, lui mentir et être découvert~e, le trahir, abîmer ce qui est à lui ; un refus poli ou une maladresse sans suite ne compte pas)" + (soul.hurt ? ", ou ceci, qui blesse beaucoup cette personne : " + soul.hurt : "") + " ?"});
     if(soul.hurt && p.harsh === x.name) out.push({key: "sore:" + x.name, mine: true, q: "@ a-t-~il fait ou dit à " + x.name + " une chose de ce genre : " + soul.hurt + " ?"});
     if(p.show && p.show.name === x.name) out.push({key: "shown:" + x.name, other: true, secret: true, q: "La scène laisse-t-elle voir ceci du caractère de " + x.name + ", par un de ses gestes ou une de ses paroles : " + p.show.trait + " ?"});
   });
@@ -122,6 +122,7 @@ var PRYING = /\b(cach\w*|secrets?|avou\w*|la verite|mens|mentir|qu'est-ce (que t
 function around(g) {
   var last = g.story.filter(function(x) { return !x.me; }).slice(-1)[0], t = last ? norm(last.text) : ""; if(!t || /\bje (reste|suis|me retrouve) (de nouveau |enfin )?seule?\b|\bme voila seule?\b/.test(t.slice(-500))) return [];
   return present(g, last.text).filter(function(x) {
+    if((g.afar || []).indexOf(x.name) >= 0) return false;
     var all = t.split(new RegExp("(?<![a-z0-9])" + norm(x.name).split(" ")[0].replace(/[^a-z0-9-]/g, "") + "(?![a-z0-9])")); if(all.length < 2) return true; // « mon frère », sans son prénom
     return all.slice(0, -1).some(function(y) { return !/(?:\b(?:a|de|chez|pour|par|sans|vers|quitte|laisse|contre|envers|avec|que|comme) |\bd'|\bqu')$/.test(y); });
   });
@@ -176,9 +177,9 @@ function meet(g, name, about) {
   if(!name || folkOf(g).some(function(x) { return norm(x.name) === norm(name); })) return false;
   // Au-delà de douze, on perd de vue la rencontre qui a le moins compté.
   if(g.folk.length >= 12) { var worth = function(x) { var y = g.ties[x.name]; return y ? Math.abs(y.w) * 10 + y.log.length : 0; }; dropFolk(g, g.folk.slice().sort(function(a, b) { return worth(a) - worth(b); })[0].name); }
-  g.folk.push({name: name, about: about || "rencontre récente", met: g.t}); g.metAt = g.t; return true;
+  g.folk.push({name: name, about: about || "rencontre récente", met: g.t}); g.metAt = g.t; if(g.spots && g.map && !g.map.road) g.spots[name] = {live: "", home: "", at: herePlace(g).home ? [] : [{where: g.map.here, days: null, span: null}]}; return true;
 }
-function dropFolk(g, name) { g.folk = g.folk.filter(function(x) { return x.name !== name; }); delete g.ties[name]; delete g.bonds[name]; delete g.souls[name]; }
+function dropFolk(g, name) { g.folk = g.folk.filter(function(x) { return x.name !== name; }); delete g.ties[name]; delete g.bonds[name]; delete g.souls[name]; if(g.spots) delete g.spots[name]; }
 // kept, lost : les attentes tenues ou manquées pendant ce tour. Ce qui porte le nom de quelqu'un le concerne.
 function applyPeople(g, p, got, say, kept, lost, born, met) {
   var yes = function(k) { return got[k] && got[k].ok === "oui"; }, note = function(name, w, what, always) { if(tie(g, name, w, what, always) && w) say("souvenir, " + name + " : " + (w > 0 ? "+" : "") + w + ", " + what); };

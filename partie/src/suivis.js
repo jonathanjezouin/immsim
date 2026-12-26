@@ -1,5 +1,5 @@
 "use strict";
-FILES.suivis = "3.10.0";
+FILES.suivis = "3.11.0";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
@@ -184,17 +184,23 @@ function renewPrompt(g) {
   return "Tu prépares la suite d'un récit de vie dont le joueur est la conscience du héros. Lis ce qui a été vécu, puis écris ce qui l'attend maintenant.\n\n" + sheet(g, true)
     + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ". J+0 est aujourd'hui.\nCE QUI PÈSE OU PORTE : " + openLines(g).join(" ; ") + ".\nDERNIERS ÉVÈNEMENTS : " + g.past.join(" ; ") + ".\nDÉJÀ PRÉVU, à ne pas répéter : " + (pending(g).map(dutyText).join(" ; ") || "rien")
     + (g.map ? ".\nENDROITS : " + fill(L(g), placeList(g)) : "") + ".\nDÉJÀ FAIT, à ne pas redemander : " + ((g.done || []).join(" ; ") || "rien") + ".\nPAS DÉJÀ FAITS VERS LE BUT : " + (g.steps.join(" ; ") || "aucun") + ".\n\nFIN DU RÉCIT :\n" + storyTail(g, 6000)
-    + "\n\nPars toujours de ce qui a vraiment été vécu : quelqu'un de blessé, une promesse, de l'argent dépensé, une chose manquée, une bonté reçue. Des ennuis ordinaires ; aucun drame spectaculaire. Ne décide rien à la place du héros. " + (mood(g) < 35 ? "Le héros est à bout : une de ces attentes est une main tendue ou un moment qui peut le relever, et rien ne l'accable davantage. " : "") + "Chaque attente commence par un verbe à l'infinitif et tient en quelques mots. Remplace HH:MM par une heure qui convient à ses journées.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
+    + "\n\nPars toujours de ce qui a vraiment été vécu : quelqu'un de blessé, une promesse, de l'argent dépensé, une chose manquée, une bonté reçue. Des ennuis ordinaires ; aucun drame spectaculaire. Ne décide rien à la place du héros. Chacun agit de là où il vit : qui habite loin appelle ou écrit, qui habite ailleurs ne vient qu'à une heure normale. " + (mood(g) < 35 ? "Le héros est à bout : une de ces attentes est une main tendue ou un moment qui peut le relever, et rien ne l'accable davantage. " : "") + "Chaque attente commence par un verbe à l'infinitif et tient en quelques mots. Remplace HH:MM par une heure qui convient à ses journées.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + wants.map(function(x) { return "ATTENTE : " + x[0] + " | " + x[1] + " | ce que le héros se dira s'il le manque, à la première personne, comme « J'ai oublié sa lettre » | " + x[2] + (g.map ? " | où : le nom d'un de ces endroits, ou un nouveau avec ses minutes de chez lui, comme marché, 15 min ; rien si l'endroit ne compte pas" : ""); }).join("\n")
-    + "\nÉVÈNEMENT : J+" + (rnd() < 0.5 ? 0 : 1) + " " + (10 + die(9)) + ":00 | ce que " + someone + " fait à cette heure, à cause de ce qui a été vécu, si la chance sourit au héros | ce que cette personne fait sinon | ce qui pèsera alors au héros, à la première personne\n" + links.join("\n") + "\nMÉMOIRE : ce qui s'est passé d'important depuis " + when(g.renewed) + ", en deux ou trois phrases courtes, à la première personne et au passé : qui a fait quoi à qui, ce qui a changé. Rien qui soit déjà dit dans DEPUIS LE DÉBUT ou dans la fiche";
+    + "\nÉVÈNEMENT : J+" + (rnd() < 0.5 ? 0 : 1) + " " + (10 + die(9)) + ":00 | ce que " + someone + " fait à cette heure, à cause de ce qui a été vécu, si la chance sourit au héros | ce que cette personne fait sinon | ce qui pèsera alors au héros, à la première personne\n" + links.join("\n") + "\nMÉMOIRE : ce qui s'est passé d'important depuis " + when(g.renewed) + ", en deux ou trois phrases courtes, à la première personne et au passé : qui a fait quoi à qui, ce qui a changé. Rien qui soit déjà dit dans DEPUIS LE DÉBUT ou dans la fiche"
+    + (g.spots ? "\nHABITE : le nom d'une de ces personnes | avec le héros, tout près, même ville ou loin | où. Seulement si le récit montre qu'elle a changé de logement, sinon aucune ligne HABITE" : "");
 }
 // Une fiche provisoire, datée d'aujourd'hui, lit les mêmes lignes que la création d'une vie.
+// « Madame Morel parle au voisinage » : ce que fait quelqu'un d'autre n'est pas une tâche du héros.
+function othersTask(g, what) {
+  var n = norm(what); if(/^(madame|monsieur|mademoiselle|mme|m\.|il|elle|ils|elles|quelqu'un|on) /.test(n)) return true;
+  return folkOf(g).some(function(x) { var f = norm(x.name); return n.indexOf(f + " ") === 0 || x.name.indexOf(" ") > 0 && f.split(" ")[0].length > 2 && !TITLES.test(f.split(" ")[0]) && n.indexOf(f.split(" ")[0] + " ") === 0; });
+}
 function readRenewal(g, raw) {
   var now = new Date(g.t), temp = readLife("temp", "PRÉNOM : " + L(g).name + "\nÉPOQUE : 2001-01-10\nHEURE : " + now.getUTCHours() + ":" + String(now.getUTCMinutes()).padStart(2, "0") + "\n" + raw, "").life;
   var zero = clock(temp, temp.start.split(" ")[0] + " 0:00"), move = function(x) { return clock(temp, x) - zero + (g.t - now.getUTCHours() * H - now.getUTCMinutes() * M - (now.getUTCSeconds() * 1000 + now.getUTCMilliseconds())); };
   var line = function(k) { var m = dropOwn(raw).replace(/\*/g, "").match(new RegExp("^\\s*" + k + "\\s*:\\s*(.+)$", "im")); return m ? m[1].trim() : ""; };
   var bonds = (dropOwn(raw).replace(/\*/g, "").match(/^\s*LIEN\s*:.+$/gim) || []).map(function(l) { var c = l.replace(/^[^:]*:\s*/, "").split("|"), who = c[1] && folkOf(g).find(function(x) { return named(x.name, c[0]); }); return who && {name: who.name, text: short(c.slice(1).join(" ").trim(), 160)}; }).filter(Boolean).slice(0, 2);
-  return {duties: temp.duties.map(function(d) { d.at = d.at ? move(d.at) : null; d.due = d.due ? move(d.due) : d.at + 20 * M; return d; }), events: temp.events.map(function(e) { e.at = move(e.at); return e; }), bonds: bonds, memory: short(line("M[ÉE]MOIRE").split("|")[0], 500)};
+  return {spots: readSpots(raw), duties: temp.duties.filter(function(d) { return !othersTask(g, d.what); }).map(function(d) { d.at = d.at ? move(d.at) : null; d.due = d.due ? move(d.due) : d.at + 20 * M; return d; }), events: temp.events.map(function(e) { e.at = move(e.at); return e; }), bonds: bonds, memory: short(line("M[ÉE]MOIRE").split("|")[0], 500)};
 }
 function alike(a, b) { var w = norm(b).match(/[a-z]{5,}/g) || [], v = norm(a).match(/[a-z]{5,}/g) || [], n = v.filter(function(y) { return w.indexOf(y) >= 0; }).length; return norm(a) === norm(b) || n > 1 && v[0] === w[0] || n > 1 && n >= Math.min(v.length, w.length) - 1; }
 function applyRenewal(g, x) {
@@ -207,6 +213,7 @@ function applyRenewal(g, x) {
   });
   x.events.slice(0, 1).forEach(function(e) { if(e.at <= g.t) return; g.ids = (g.ids || 0) + 1; e.id = "n" + g.ids; if(e.no && e.no.add) e.no.add[0].key = e.id; g.news = g.news.filter(function(y) { return g.events.indexOf(y.id) < 0; }).concat(e); out.push("à venir, caché : " + e.yes.text); });
   x.bonds.forEach(function(b) { g.bonds[b.name] = b.text; g.bonded = b.name; out.push("lien, " + b.name + " : " + b.text); });
+  if(g.spots && (x.spots || []).length && setSpots(g, x.spots, true)) out.push("présence : " + x.spots.map(function(r) { return r.who; }).filter(function(n, i, a) { return a.indexOf(n) === i; }).join(", "));
   if(x.memory) {
     var days = (g.memory ? g.memory.split("\n") : []).concat(when(g.t).replace(/, [^,]*$/, "") + " : " + x.memory);
     while(days.length > 1 && days.join("\n").length > 3500) days.shift();

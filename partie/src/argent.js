@@ -1,5 +1,5 @@
 "use strict";
-FILES.argent = "3.10.0";
+FILES.argent = "3.11.0";
 // ───── L'argent et le métier : ce qu'on a, ce qui rentre, ce qui sort, ce qu'on doit, et une place qu'on peut perdre ─────
 // g.purse = {unit, cash, saved, where, gains: [{what, sum, every, next, hand}], costs: [{what, sum, every, next, auto, who}], debts: [{who, sum, due, why, mine}], log}. every : mois, semaine, an, travail (à chaque journée faite) ou un nombre de jours.
 // g.job = {what, boss, next, w, run, missed, log, warned, out}. w va de -6 à 5 ; le héros sent où il en est, jamais un chiffre.
@@ -54,7 +54,7 @@ function readPurse(text) {
   out.gains = out.gains.slice(0, 4); out.costs = out.costs.slice(0, 5); out.debts = out.debts.slice(0, 6);
   return out;
 }
-function isCash(label, unit) { var m = label.match(SUM); var alias = {"€": "euro", "£": "livr", "$": "doll"}, stem = function(x) { return alias[x] || norm(x).slice(0, 4); }; return !!m && (stem(m[2]) === stem(unit) && !/^\s*(de|d'|du|sur)\b/.test(norm(label.slice(m.index + m[0].length))) || /\b(argent|economies|bourse|billets|monnaie|liasse|pieces)\b/.test(norm(label))); }
+function isCash(label, unit) { var m = label.match(SUM); var alias = {"€": "euro", "£": "livr", "$": "doll", eur: "euro", gbp: "livr", usd: "doll", frf: "fran", chf: "fran", bef: "fran", itl: "lire"}, stem = function(x) { return alias[norm(x)] || norm(x).slice(0, 4); }; return !!m && (stem(m[2]) === stem(unit) && !/^\s*(de|d'|du|sur)\b/.test(norm(label.slice(m.index + m[0].length))) || /\b(argent|economies|bourse|billets|monnaie|liasse|pieces)\b/.test(norm(label))); }
 function setPurse(g, made) {
   if(!made.seen) return false;
   var old = g.purse, was = g.job, who = function(n) { return (present(g, n)[0] || {name: n}).name; };
@@ -94,7 +94,7 @@ function purseNote(g) {
 }
 function purseAsk(life, about) {
   return "Tu prépares un récit de vie. Décris l'argent du héros et sa place dans son métier : des sommes ordinaires et crédibles pour cette époque, ce monde et ce métier, assez justes pour que l'argent compte dans ses journées.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES|FOULE|APPARENCE)/.test(l); }).join("\n")
-    + "\n\nSi la fiche donne déjà une somme, une dette ou une facture, reprends-la telle quelle, une seule fois. J+0 est aujourd'hui.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
+    + "\n\nSi la fiche donne déjà une somme, une dette ou une facture, reprends-la telle quelle, une seule fois. Ce que quelqu'un d'autre paie pour lui, d'après la fiche, n'est pas une charge du héros. J+0 est aujourd'hui.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + ["ARGENT : la monnaie de ce monde, en un mot ou un signe | sur lui : la somme en chiffres | de côté : la somme en chiffres, puis où elle est gardée",
       "REVENU : ce qui lui rapporte de l'argent (sa paie, ses ventes, une aide), sinon rien | la somme à chaque fois | tous les mois, toutes les semaines ou chaque jour travaillé | la prochaine fois, comme J+6 | versé ou en main",
       "CHARGE : ce qu'il paie pour se loger, sinon rien | la somme | tous les mois ou toutes les semaines | la prochaine fois, entre J+2 et J+9 | prélevé tout seul ou à payer soi-même | à qui", "CHARGE : une autre dépense qui revient, propre à cette vie, sinon rien | la somme | tous les mois ou toutes les semaines | la prochaine fois, comme J+12 | prélevé tout seul ou à payer soi-même | à qui",

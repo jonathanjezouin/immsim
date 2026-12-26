@@ -8,6 +8,19 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.11.0 — 26 décembre 2026 : qui est où
+
+Les parties en cours continuent : elles apprennent une fois, au premier tour, où sont les gens.
+
+- **Chaque personne habite quelque part** (avec le héros, tout près, même ville, loin) et passe à certains endroits, certains jours, à certaines heures. On le voit dans l'onglet Gens.
+- **Le début** ne fait plus entrer quelqu'un de force : seul chez soi, on est seul, et le monde parvient par un signe.
+- **À chaque scène**, le conteur reçoit la liste de ceux qui peuvent être là et de ceux qui n'y sont pas. Un absent se joint de loin ; qui habite loin ne passe pas à l'improviste.
+- **Relecture** : si une scène montre quand même quelqu'un sans raison, elle est récrite une fois. Le rapport le dit.
+- **Servir ou retrouver quelqu'un** qui est à un endroit connu, c'est y aller.
+- **La phrase du joueur** est gardée et rappelée partout : si les parents paient le loyer, le héros ne le doit pas.
+- **Le test de l'app** porte sur ces confusions : un étudiant seul dans sa chambre de bonne, un lundi à 7 heures.
+- **Corrections (test de Roland)** : l'argent glissé dans la main est compté ; rendre ce qu'on doit n'est plus un coup de dé ; ce que fait quelqu'un d'autre ne devient plus une tâche ; « carnet » n'est plus coupé à « car » ; un lieu précis passe avant « chez soi » pour une attente ; les francs ne restent plus aussi un objet ; se déplacer ne fait de tort à personne ; « je ne t'oublie pas » n'est pas une promesse ; « dès demain, j'irai » devient une chose à faire ; qui m'en veut n'arrive pas en souriant ; quelques mots anglais de plus sont ôtés.
+
 ## 3.10.1 — 26 décembre 2026 : l'accueil
 
 - **Le test automatique** est aussi sur l'accueil : on peut le lancer sans avoir de partie.
