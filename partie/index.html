@@ -168,6 +168,10 @@
             <p class="note">Une ligne par endroit (ENDROIT), pour les heures de foule (FOULE) et pour chaque obligation qui revient (HABITUEL). Les minutes se comptent depuis chez moi.</p>
             <textarea id="pMapText" rows="10" aria-label="Mes lieux et mes habitudes"></textarea>
             <div class="row"><button id="pMapOk">Appliquer</button></div></details>
+          <details id="pSiteEdit"><summary>Modifier l'état des lieux</summary>
+            <p class="note">Une ligne pour ce que la propreté compte pour moi (EXIGENCE), par endroit (ÉTAT), par tenue attendue (CODE) et par chose qui peut casser (ÉQUIPEMENT). Pour confier le ménage, écris par exemple : un prénom, tous les 7 jours, 40.</p>
+            <textarea id="pSiteText" rows="10" aria-label="L'état des lieux"></textarea>
+            <div class="row"><button id="pSiteOk">Appliquer</button></div></details>
         </section>
 
         <section class="pane" id="pMoney">
@@ -227,6 +231,7 @@
 <script src="src/climat.js"></script>
 <script src="src/armoire.js"></script>
 <script src="src/regard.js"></script>
+<script src="src/etats.js"></script>
 <script src="src/tour.js"></script>
 <script src="src/suivis.js"></script>
 <script src="src/vies.js"></script>
@@ -236,7 +241,7 @@
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.14.0", gens: "3.12.0", affaires: "3.14.0", lieux: "3.13.1", argent: "3.11.0", presence: "3.13.1", climat: "3.14.0", armoire: "3.14.0", regard: "3.14.0", tour: "3.14.0", suivis: "3.13.1", vies: "3.14.0", essais: "3.14.0", ecran: "3.14.0", gestes: "3.14.0"}, have = window.FILES || {};
+  var want = {base: "3.15.0", gens: "3.12.0", affaires: "3.14.0", lieux: "3.13.1", argent: "3.11.0", presence: "3.13.1", climat: "3.14.0", armoire: "3.14.0", regard: "3.14.0", etats: "3.15.0", tour: "3.15.0", suivis: "3.15.0", vies: "3.15.0", essais: "3.15.0", ecran: "3.15.0", gestes: "3.15.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

@@ -1,5 +1,5 @@
 "use strict";
-FILES.suivis = "3.13.1";
+FILES.suivis = "3.15.0";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
@@ -9,7 +9,7 @@ var STANCES = {ignore: "je laisse faire", assume: "je l'accepte", fight: "je me 
 var FOLLOW = ["DEGRÉS : quatre mots ou groupes de mots séparés par des virgules, du plus calme au plus fort ; le premier est tranquille, sans gêne", "CÈDE : ce que fait le héros quand il cède, à l'infinitif, ou rien ; ajoute « malgré soi » si c'est le corps qui le fait sans qu'on le décide, comme pleurer, rougir ou trembler", "AGGRAVE : une ou deux choses courantes qui l'aggravent", "APAISE : une ou deux choses courantes qui l'apaisent, sans céder",
   "RYTHME : nombre d'heures pour monter seul d'un degré si c'est un besoin qui revient, sinon jamais", "POSITION : ignore, assume ou lutte ; ajoute cache si le héros le cache"];
 var FIELDS = {degre: "degres", cede: "acte", aggrave: "monte", apaise: "baisse"};
-var FOLLOWRULES = "Un suivi change d'un jour à l'autre et se voit dans une scène. S'il touche à l'apparence ou au corps, les degrés disent le regard du héros sur lui-même, la ligne CÈDE dit rien, et rien ne parle de chiffres, de poids à perdre ou de nourriture.";
+var FOLLOWRULES = "L'entretien, le ménage ou les réparations d'un lieu ne sont jamais un suivi : le jeu tient déjà l'état des lieux ; un besoin de propreté, lui, peut en être un. Un suivi change d'un jour à l'autre et se voit dans une scène. S'il touche à l'apparence ou au corps, les degrés disent le regard du héros sur lui-même, la ligne CÈDE dit rien, et rien ne parle de chiffres, de poids à perdre ou de nourriture.";
 var SELF = /[\s,;(«"]*malgr[ée] (?:soi|lui|elle|moi)(?:-même)?[\s»")]*/i;
 // Un mot, ou la phrase du joueur recopiée : « je veux arrêter » dit qu'on lutte, « en cachette » qu'on le cache.
 function stanceSaid(s) {

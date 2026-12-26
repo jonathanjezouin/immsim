@@ -130,7 +130,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "etats", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -1361,3 +1361,52 @@ test("order: a name with an apostrophe never breaks a button", () => { const s =
 test("sight: a cut copied from the instructions is no cut, an unlabelled one is read", () => {
   const cut = c => P.readKit("MEUBLES : armoire\nVÊTEMENT : jupe grise | couvre : bassin, jambes | " + c + " | dessus | neutre, doux | sobre | porté | 0,3 kg").items[0].cut; assert.equal(cut("coupe : la longueur (très courte, courte, au genou ou longue), ample ou moulante"), undefined); assert.equal(cut("coupe : au genou, ample, opaque"), "au genou, ample, opaque"); assert.equal(cut("courte, moulante, opaque"), "courte, moulante, opaque"); assert.equal(cut("coupe : rien"), undefined);
 });
+// The state of places.
+const SITES = "EXIGENCE : exigeant\nÉTAT : Chambre de bonne | propre | moi | odeur de lessive, lumière grise | neutre\nÉTAT : Brasserie | sale | le personnel | graisse et bruit | pesante\nÉTAT : Maison des parents | impeccable | Odile, tous les 7 jours, 40 | silence ciré | apaisante\nÉTAT : Parc | propre | personne | vent dans les arbres | apaisante\nCODE : Brasserie | exigée | sobre, soigné | rude | épaules | tenue noire, épaules couvertes\nÉQUIPEMENT : le chauffe-eau | Chambre de bonne | fatigué | je me lave à l'eau froide | nettement | réparer : 30 | remplacer : 200 | qui paie : moi\nÉQUIPEMENT : la serrure | Chambre de bonne | marche | je dors mal, la porte ferme mal | un peu | réparer : 50 | remplacer : 90 | qui paie : la propriétaire";
+const housed = f => of25((g, it) => { assert.ok(P.setSites(g, P.readSites(SITES))); g.duties = []; return f(g, it, n => g.sites.by[n], g.sites.gear); });
+const live = (g, text, more, answers, told) => { const u = heard(g, text, more), p = quiet(P.decide(g, u)); g.n++; p.log = P.apply(g, text, p, answers || [], null, null, told); return p; };
+test("places: the sheet is read, written back, and a badly formed one changes nothing", () => housed((g, it, at, gear) => {
+  assert.deepEqual([at("Chambre de bonne").keep, at("Brasserie").keep, at("Maison des parents").who, at("Maison des parents").every, at("Maison des parents").price, at("Parc").keep], ["me", "staff", "Odile", 7, 40, "none"]);
+  assert.deepEqual([...at("Brasserie").code.cover], ["épaules"]); assert.equal(at("Brasserie").code.must, true); assert.deepEqual([gear.length, gear[0].state, gear[0].fix, gear[1].payer], [2, 2, 30, "la propriétaire"]);
+  const text = P.siteText(g); assert.ok(P.setSites(g, P.readSites(text))); assert.equal(P.siteText(g), text); assert.equal(P.setSites(g, P.readSites("n'importe quoi")), false); assert.equal(P.siteText(g), text);
+  const life = P.readLife("x", STUDENT + SITES, "Début.").life; assert.match(life.sites, /ÉQUIPEMENT : le chauffe-eau/);
+}));
+test("places: a tidy soul breathes in any clean place and suffers in any dirty one; others hardly notice", () => housed((g, it, at) => {
+  P.feelSites(g, () => {}); assert.equal(P.getLine(g, "site:dirt").w, 3); g.map.here = "Maison des parents"; P.feelSites(g, () => {}); assert.equal(P.getLine(g, "site:dirt").w, 7); g.map.here = "Brasserie"; P.feelSites(g, () => {}); assert.equal(P.getLine(g, "site:dirt").w, -7);
+  g.sites.care = 1; P.feelSites(g, () => {}); assert.equal(P.getLine(g, "site:dirt").w, -3); g.sites.care = 0; P.feelSites(g, () => {}); assert.ok(!P.getLine(g, "site:dirt"));
+}));
+test("places: a home I live in gets dirty in about a week, cleaning takes time and is felt", () => housed((g, it, at) => {
+  const home = at("Chambre de bonne"); g.sites.gear = []; for (let i = 0; i < 8; i++) { const p = quiet(P.decide(g, plan(g, { min: 1440 }))); P.apply(g, "x", p, []); } assert.equal(P.dirtOf(home), 3); assert.match(P.siteNow(g), /L'endroit : sale/);
+  g.map.rounds = []; g.duties = []; const p = live(g, "Je fais le ménage à fond."); assert.equal(p.chore, "Chambre de bonne"); assert.ok(p.min >= 90, p.min + ""); assert.ok(P.dirtOf(home) <= 1); assert.ok(P.getLine(g, "site:done")); assert.match(p.log.join(" "), /nettoyé/);
+}));
+test("places: words about cleaning that are not cleaning", () => housed((g) => {
+  for (const s of ["Je ne fais pas le ménage.", "Demain je fais le ménage.", "Je lave mon pull dans l'évier.", "Je range mes affaires, chaque chose à sa place.", "Je dis « je fais le ménage ».", "Il faudrait que je nettoie la cuisine, je devrais nettoyer la cuisine.", "Je mets la table."]) assert.equal(P.decide(g, heard(g, s)).chore, "", s);
+  for (const s of ["Je passe l'aspirateur.", "Je fais la vaisselle.", "Je nettoie la cuisine.", "je lave le sol et je range le salon", "Je balaie.", "Je fais un peu de ménage sans m'arrêter."]) assert.equal(P.decide(g, heard(g, s)).chore, "Chambre de bonne", s);
+}));
+test("places: work done by others, unless they are paid no more or angry", () => housed((g, it, at) => {
+  const h = at("Chambre de bonne"); Object.assign(h, { keep: "other", who: "Lise", every: 1, price: 0, clean: 3, last: g.t }); const day = () => P.apply(g, "x", quiet(P.decide(g, plan(g, { min: 1450 }))), []);
+  day(); assert.equal(P.dirtOf(h), 1); g.ties.Lise = { w: -4, log: [] }; h.clean = 3; day(); assert.ok(h.clean >= 3); assert.match(P.getLine(g, "site:left").what, /à cause de nous deux/);
+  g.ties = {}; h.price = 30; g.purse.cash = 100; g.purse.saved = 0; g.purse.costs = []; day(); assert.equal(P.dirtOf(h), 1); assert.ok(g.purse.cash <= 70); g.purse.cash = 5; h.clean = 3; day(); assert.ok(h.clean >= 3);
+  Object.assign(h, { keep: "me", who: "" }); g.spots.Lise.live = "avec"; g.purse.cash = 5; live(g, "Je demande à Lise de faire le ménage chaque semaine avec moi.", "", [{ key: "keeper", ok: "oui", who: "Lise", quote: "" }]); assert.deepEqual([h.keep, h.who], ["both", "Lise"]);
+}));
+test("places: a broken thing is felt, then repaired by oneself, by someone later, or replaced", () => housed((g, it, at, gear) => {
+  const x = gear[0], fix = () => { x.state = 3; delete x.coming; P.feelSites(g, () => {}); }; fix(); assert.equal(P.getLine(g, "gear:bad").w, -7); assert.match(P.siteNow(g), /ne marche plus : le chauffe-eau/);
+  let p = P.decide(g, heard(g, "Je répare le chauffe-eau moi-même.")); assert.ok(p.selfmade); assert.equal(p.hard, "limite"); p = quiet(p); p.result = "réussi"; P.apply(g, "x", p, []); assert.equal(x.state, 1); assert.ok(!P.getLine(g, "gear:bad")); assert.ok(P.getLine(g, "gear:ok"));
+  fix(); g.purse.cash = 100; g.purse.saved = 0; g.purse.costs = []; p = live(g, "J'appelle quelqu'un pour faire réparer ce qui est en panne chez moi.", "", [{ key: "gear", ok: "non" }, { key: "coming", ok: "oui", who: "un plombier", quote: "" }]); assert.equal(p.gear, x.id); assert.ok(!p.selfmade); assert.ok(x.coming); assert.equal(x.state, 3);
+  assert.ok(P.questionsFor(g, P.decide(g, heard(g, "Je fais réparer le chauffe-eau."))).some(q => q.key === "gear")); P.apply(g, "x", quiet(P.decide(g, plan(g, { min: 2880 }))), []); assert.equal(x.coming, undefined); assert.ok(g.purse.log.some(l => l.sum === -30), JSON.stringify(g.purse.log));
+  fix(); live(g, "J'achète un chauffe-eau neuf.", "", [{ key: "gear", ok: "oui", who: "", quote: "" }]); assert.equal(x.state, 0);
+}));
+test("places: what a place expects is checked on what shows, not on what is hidden", () => housed((g, it, at) => {
+  const code = at("Brasserie").code; dress(g, garb("débardeur", "torse", "dessus"), LOW, FEET); assert.match(P.siteFit(g, code).why, /épaules/); dress(g, TOP, LOW, FEET); assert.equal(P.siteFit(g, code).fit, 1); dress(g, TOP.replace("sobre", "rude"), LOW, FEET); assert.equal(P.siteFit(g, code).fit, -1);
+  dress(g, TOP.replace("sobre", "rude"), COAT, LOW, FEET); g.kit.filter(x => x.wear).forEach(x => { x.at = "worn"; }); assert.equal(P.siteFit(g, code).fit, 1, "the rude pullover is under the coat");
+  dress(g, garb("débardeur", "torse", "dessus"), LOW, FEET); const p = quiet(P.decide(g, heard(g, "Je me rends ici : Brasserie."))); assert.ok(p.barred); assert.equal(p.hard, "limite"); assert.match(P.tellPrompt(g, "x", p), /ne respecte pas la règle/); assert.match(P.understandPrompt(g, "x"), /TENUE QU'ATTEND L'ENDROIT : Brasserie, exigée/);
+}));
+test("places: housework is no longer a craving, a need for cleanliness feeds on the place", () => housed((g, it, at) => {
+  const f = n => P.readFollow(n + " | degrés : calme, gêné, tendu, à bout | cède : rien | aggrave : la saleté | apaise : ranger | rythme : jamais | position : assume"); for (const n of ["entretenir ma maison", "l'entretien de l'appartement", "le ménage"]) assert.ok(P.houseFollow({ name: n }), n); assert.ok(!P.houseFollow({ name: "besoin de propreté" }));
+  P.startFollow(g, f("l'entretien de la maison")); P.startFollow(g, f("besoin de propreté")); P.setSites(g, P.readSites(SITES)); assert.deepEqual([...g.follows.map(x => x.name)], ["besoin de propreté"]);
+  g.follows[0].level = 2; at("Chambre de bonne").clean = 1; live(g, "Je m'étire."); assert.equal(g.follows[0].level, 1);
+}));
+test("places: a guest sees the state of my home; an old game goes on without any state", () => housed((g, it, at) => {
+  at("Chambre de bonne").clean = 3.5; live(g, "J'ouvre la porte.", "", [], "Lise entre. « Eh bien », dit Lise."); assert.match((P.getLine(g, "site:shame") || {}).what || "", /Lise a vu/);
+  g.sites = null; live(g, "Je fais le ménage."); assert.equal(P.siteNow(g), ""); assert.match(P.sitesHtml(g, ""), /pSiteMake/); assert.equal(P.siteText(g), "");
+}));

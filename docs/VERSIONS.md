@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.15.0 — 26 décembre 2026 : l'état des lieux
+
+- **Chaque lieu a un état** : propreté, ambiance, tenue attendue ou exigée, et quelqu'un qui l'entretient (moi, moi et un proche, une personne payée ou non, le personnel, personne). Il se dégrade quand on y vit et que personne ne s'en occupe.
+- **Le ressenti vient du héros** : indifférent, ordinaire ou exigeant, il réagit à la propreté de tout endroit, pas seulement de chez lui. Un besoin de propreté se nourrit du lieu où il se trouve. « Entretenir ma maison » n'est plus un suivi.
+- **À ma charge** : nettoyer prend du temps selon l'état ; on peut demander à un proche, partager ou payer quelqu'un. Un proche fâché ou une personne qu'on ne peut plus payer ne vient plus.
+- **Les choses s'usent et cassent** : on répare soi-même, on fait venir quelqu'un, on remplace, avec un prix et quelqu'un qui paie. En attendant, le corps le sent.
+- **Tenue** : l'app compare ce qui se voit à ce que le lieu attend. Si c'est exigé, on peut ne pas entrer.
+- Nouveau fichier : `etats.js`.
+
 ## 3.14.0 — 26 décembre 2026 : ce qu'on voit, comment on se tient, où l'on range
 
 - **Longueur, manches, coupe, transparence** : chaque vêtement a une coupe, qu'on peut corriger dans la fiche. Des collants se voient sous une jupe au genou, pas sous un pantalon ; un tissu fin ou trempé laisse deviner ; une poche pleine fait une bosse.

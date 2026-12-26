@@ -1,8 +1,8 @@
 "use strict";
 var FILES = {}; // chaque fichier s'annonce avec sa version : index.html signale un fichier absent ou trop vieux
-FILES.base = "3.14.0";
+FILES.base = "3.15.0";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.14.0";
+var VERSION = "3.15.0";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -201,6 +201,7 @@ function newGame(id) {
   // « vestiaire » : ce qui est resté là où la partie commence n'est pas rangé chez soi.
   if(g.kit && g.map && !(herePlace(g) || {}).home) g.kit.forEach(function(x) { if(x.at === "home" && x.note && (norm(g.place).match(/[a-z]{6,}/g) || []).indexOf(norm(x.note)) >= 0) { x.at = "away"; x.spot = g.map.here; delete x.note; } });
   if(life.clim) setClim(g, readClim(life.clim));
+  if(life.sites) setSites(g, readSites(life.sites));
   if(life.spots) setSpots(g, readSpots(life.spots));
   if(life.purse) setPurse(g, readPurse(life.purse));
   g.skills = (life.skills || []).map(function(x, i) { return newSkill(g, x.name, x.xp, "s" + i); });

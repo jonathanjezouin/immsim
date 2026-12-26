@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.14.0";
+FILES.gestes = "3.15.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -123,7 +123,8 @@ el("pPropose").addEventListener("click", async function() {
   busy = true; render(); say("Je cherche comment le suivre…");
   try {
     var x = await proposeFollow(game, want);
-    if(x.follow) { el("pFollowLine").value = onLines(followText(x.follow) + " | départ : " + x.follow.level); el("pFollowLine").hidden = el("pFollowOk").hidden = false; say("Corrige ce que tu veux, puis « Suivre »."); }
+    if(x.follow && game.sites && houseFollow(x.follow)) say("C'est déjà compté : l'état de tes lieux se trouve dans Temps, avec qui s'en occupe.");
+    else if(x.follow) { el("pFollowLine").value = onLines(followText(x.follow) + " | départ : " + x.follow.level); el("pFollowLine").hidden = el("pFollowOk").hidden = false; say("Corrige ce que tu veux, puis « Suivre »."); }
     else if(x.trait) { if(game.traits.indexOf(x.trait) < 0) game.traits = game.traits.concat(x.trait).slice(-4); game.last = null; save(); say("Trait ajouté : " + x.trait + ". Il colore le récit, sans rien à mesurer."); }
     else say(x.question);
   } catch(e) { console.error(e); say("Rien n'a été ajouté : " + (e.message || e) + "."); }
@@ -174,6 +175,9 @@ el("pTimeIn").addEventListener("click", async function(e) {
   if(busy || auto) return;
   var to = (e.target.dataset || {}).go;
   if(to) { el("pInput").value = (goTo(to) + " " + el("pInput").value.replace(/Je me rends ici : [^.\n]+\.\s*/g, "")).trim(); showTab(small() ? "pTale" : "pTime"); el("pInput").focus(); note("Ajoute ce que tu veux y faire, ou envoie tel quel."); return; }
+  var chore = (e.target.dataset || {}).chore;
+  if(chore) { el("pInput").value = (el("pInput").value.trim() + " " + chore).trim(); showTab(small() ? "pTale" : "pTime"); el("pInput").focus(); return note("Ajoute ce que tu veux, ou envoie tel quel."); }
+  if(e.target.id === "pSiteMake") return addSites();
   if(e.target.id !== "pMapMake") return;
   var g = game, life = L(g), list = g.duties.filter(function(d) { return !d.body; }), say = function(x, bad) { el("pTimeNote").textContent = x; el("pTimeNote").className = "note" + (bad ? " bad" : ""); };
   busy = true; render(); say("Je dessine ta carte…");
@@ -198,6 +202,18 @@ el("pMapOk").addEventListener("click", function() {
   if(busy || auto || !game.map) return;
   if(!setMap(game, readMap(el("pMapText").value))) { el("pTimeNote").textContent = "Aucune ligne lisible : rien n'a changé."; return; }
   el("pMapEdit").open = false; el("pTimeNote").textContent = "C'est à jour."; touched();
+});
+async function addSites() {
+  var g = game, life = L(g), say = function(x, bad) { el("pTimeNote").textContent = x; el("pTimeNote").className = "note" + (bad ? " bad" : ""); };
+  busy = true; render(); say("Je fais le tour de tes lieux…");
+  try { var raw = await makeSites(life.source ? life : {source: "HÉROS : " + sheet(g)}, g.map.places); if(!setSites(g, readSites(raw))) throw new Error("aucune ligne lisible"); g.last = null; save(); say("C'est fait. Corrige ce que tu veux."); }
+  catch(err) { console.error(err); say("L'état des lieux n'a pas pu être écrit : " + (err.message || err) + ". Tu peux réessayer.", true); }
+  busy = false; render();
+}
+el("pSiteOk").addEventListener("click", function() {
+  if(busy || auto || !game.map) return;
+  if(!setSites(game, readSites(el("pSiteText").value))) { el("pTimeNote").textContent = "Aucune ligne lisible : rien n'a changé."; return; }
+  el("pSiteEdit").open = false; el("pTimeNote").textContent = "C'est à jour."; touched();
 });
 async function addKit() {
   var g = game, life = L(g), say = function(x, bad) { el("pWearNote").textContent = x; el("pWearNote").className = "note" + (bad ? " bad" : ""); };
