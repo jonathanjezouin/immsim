@@ -130,7 +130,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "etats", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "etats", "trouble", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -1409,4 +1409,34 @@ test("places: housework is no longer a craving, a need for cleanliness feeds on 
 test("places: a guest sees the state of my home; an old game goes on without any state", () => housed((g, it, at) => {
   at("Chambre de bonne").clean = 3.5; live(g, "J'ouvre la porte.", "", [], "Lise entre. « Eh bien », dit Lise."); assert.match((P.getLine(g, "site:shame") || {}).what || "", /Lise a vu/);
   g.sites = null; live(g, "Je fais le ménage."); assert.equal(P.siteNow(g), ""); assert.match(P.sitesHtml(g, ""), /pSiteMake/); assert.equal(P.siteText(g), "");
+}));
+// What clouds judgement.
+const WINE = "du vin | nettement | désinhibe, ralentit, euphorise | 10 | 6 | J'ai la tête lourde", drink = (g, name, more) => { const p = quiet(P.decide(g, plan(g, { min: 20, dose: P.readDose(WINE.replace("du vin", name || "du vin"), "Je bois."), ...more }))); g.n++; p.log = P.apply(g, "x", p, []); return p; };
+const calm = f => student(g => { const l = P.LIVES[P.LIVES.length - 1]; l.about = l.about.replace(/\d+ ans/, "25 ans"); if (!/25 ans/.test(l.about)) l.about += " 25 ans."; g.duties = []; g.map.rounds = []; g.events = P.eventsOf ? P.eventsOf(g).map(e => e.id) : g.events; return f(g); });
+test("clouded: what the hero takes is read from the AI's words, never from a refusal", () => {
+  const d = P.readDose(WINE, "Je bois deux verres."); assert.deepEqual([d.name, d.force, [...d.fx], d.wait, d.hours], ["du vin", 2, ["désinhibe", "ralentit", "euphorise"], 10, 6]);
+  for (const [r, s] of [["rien", "Je bois."], [WINE, "Je refuse le verre."], [WINE, "Je ne bois pas."], ["du pain | un peu | rien | 5 | 1", "Je mange."], [undefined, ""], ["non", "x"]]) assert.equal(P.readDose(r, s), null, r + s);
+  const g = start(); assert.match(P.understandPrompt(g, "x"), /TROUBLE : seulement si/); assert.doesNotMatch(P.understandPrompt(g, "x"), /~lui|~il/);
+});
+test("clouded: it rises, wears off, and is paid for once", () => calm(g => {
+  drink(g); const s = P.stateOf(g, g.t); assert.equal(s.fx["désinhibe"], 2); assert.match(P.stateNow(g), /du vin/); assert.ok(P.getLine(g, "haze").w > 0); assert.match(P.stateHtml(g), /Mon état/);
+  assert.equal(P.stateOf(g, g.t + 7 * 36e5).fx["désinhibe"], undefined); const p = quiet(P.decide(g, plan(g, { min: 420 }))); P.apply(g, "x", p, []); if (g.t - p.from < 6 * 36e5) P.apply(g, "x", quiet(P.decide(g, plan(g, { min: 420 }))), []);
+  assert.equal(P.getLine(g, "haze"), undefined); assert.equal(g.hazes.length, 0); assert.equal(P.getLine(g, "haze:after").w, -3);
+}));
+test("clouded: skill is harder, resisting is harder, coffee helps the sleepy", () => calm(g => {
+  assert.equal(P.hazeGoal(g, P.decide(g, plan(g, {}))), 0); drink(g); drink(g); const p = P.decide(g, plan(g, { gesture: "grimper" })); assert.equal(p.hard, "limite"); assert.ok(P.hazeGoal(g, p) >= 2, P.hazeGoal(g, p) + "");
+  assert.equal(P.decide(g, plan(g, {})).hard, "facile", "talking and sitting stay easy"); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /ce corps-là qui exécute/);
+  g.hazes = []; g.woke = g.t - 30 * 36e5; assert.equal(P.stateOf(g, g.t).fx.endort, 2); g.hazes = [{ name: "café", force: 1.2, fx: ["éveille"], on: g.t, end: g.t + 36e5, after: "" }]; assert.equal(P.stateOf(g, g.t).fx.endort, 1);
+}));
+test("clouded: too much makes ill, visions are no facts, pain is only put off", () => calm(g => {
+  let p = drink(g, "du vin", { dose: P.readDose(WINE.replace("nettement", "beaucoup"), "x") }); assert.ok(!p.over); p = drink(g, "du vin", { dose: P.readDose(WINE.replace("nettement", "beaucoup"), "x") }); assert.ok(p.over); assert.equal(P.getLine(g, "haze:over").w, -7); assert.match(P.stateFacts(g, p).join(" "), /trop pour son corps/);
+  g.hazes = [{ name: "champignon", force: 3, fx: ["déforme"], on: g.t, end: g.t + 5 * 36e5, after: "" }]; assert.match(P.hazeNote(g), /n'est pas arrivé/);
+  P.addLine(g, { key: "wear:bad", what: "ça serre", w: -3, life: "hold", fixed: true }); g.hazes = [{ name: "cachet", force: 2, fx: ["soulage"], on: g.t, end: g.t + 4 * 36e5, after: "" }]; P.applyState(g, quiet(P.decide(g, plan(g, {}))), () => {}); const l = P.getLine(g, "wear:bad"); assert.ok(l.quiet > g.t && l.quiet < g.t + 4 * 36e5);
+}));
+test("clouded: a failed or postponed act takes nothing; old and broken saves are cleaned", () => calm(g => {
+  drink(g, "du vin", { later: true }); assert.equal((g.hazes || []).length, 0); drink(g, "du vin", { hard: "impossible" }); assert.equal(g.hazes.length, 0);
+  g.hazes = [{ name: "x", fx: ["inconnu"], on: 0, end: 1, force: 1 }, null]; P.upgrade(g); assert.equal(g.hazes.length, 0); delete g.hazes; P.upgrade(g); assert.equal(g.hazes.length, 0);
+}));
+test("places: pride in cleaning depends on who cleans", () => housed((g, it, at) => {
+  g.map.rounds = []; const done = care => { g.duties = []; g.sites.care = care; at("Chambre de bonne").clean = 2; g.lines = g.lines.filter(l => l.key !== "site:done"); live(g, "Je fais le ménage à fond."); return (P.getLine(g, "site:done") || { w: 0 }).w; }; assert.deepEqual([done(2), done(1), done(0)], [7, 3, 0]);
 }));

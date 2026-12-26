@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.16.0 — 26 décembre 2026 : ce qui trouble le jugement
+
+- **Alcool, drogues, remèdes, café** : l'IA dit ce que la chose fait, parmi neuf effets (désinhibe, ralentit, endort, excite, déforme, angoisse, euphorise, soulage, éveille), quand elle agit et combien de temps. L'app ne connaît aucune substance.
+- **Le joueur décide, ce corps-là exécute** : les gestes d'adresse ratent plus, on résiste moins à ce qui nous travaille, un secret peut échapper, on peut s'endormir malgré soi. Ce qu'on croit voir n'est pas compté comme arrivé.
+- **Ce qu'on ne sent plus** pèse moins un temps, sans disparaître. Trop, c'est le malaise ; ensuite viennent la retombée, la mauvaise nuit ou le trou de mémoire.
+- **Manque de sommeil** : à partir de vingt heures de veille, il agit comme le reste.
+- **Fierté du ménage** : elle dépend de ce que la propreté compte pour le héros.
+- Nouveau fichier : `trouble.js`.
+
 ## 3.15.0 — 26 décembre 2026 : l'état des lieux
 
 - **Chaque lieu a un état** : propreté, ambiance, tenue attendue ou exigée, et quelqu'un qui l'entretient (moi, moi et un proche, une personne payée ou non, le personnel, personne). Il se dégrade quand on y vit et que personne ne s'en occupe.

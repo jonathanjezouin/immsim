@@ -1,5 +1,5 @@
 "use strict";
-FILES.vies = "3.15.0";
+FILES.vies = "3.16.0";
 // ───── Une vie tirée d'une phrase ─────
 // L'IA remplit une fiche en lignes « CLÉ : valeur », en trois fois ; l'app en fait une vie. Le joueur peut relire et corriger la même fiche.
 // Chaque ligne attendue est écrite : l'IA suit le modèle, elle oublie « deux lignes RÈGLE ». {A} : une initiale tirée au sort, sinon les mêmes prénoms reviennent toujours.
@@ -42,7 +42,7 @@ function openingPrompt(life) {
 }
 function openingText(life, g) {
   return "Écris le début d'un récit dont le joueur est la conscience du héros, " + life.name + ". En français, au présent, à la première personne : c'est " + life.name + " qui raconte, « je » est toujours " + life.name + ", " + (life.she ? "au féminin" : "au masculin") + ".\n\n" + sheet(g)
-    + "\n\nMAINTENANT : " + when(g.t) + ", " + daypart(g.t) + ". Lieu : " + g.place + ". " + climNow(g) + siteNow(g) + "\nCE QUI PÈSE OU PORTE : " + g.lines.map(function(l) { return l.what; }).join(" ; ") + ".\nBIENTÔT : " + g.duties.filter(function(d) { return !d.body; }).slice(0, 2).map(dutyText).join(" ; ")
+    + "\n\nMAINTENANT : " + when(g.t) + ", " + daypart(g.t) + ". Lieu : " + g.place + ". " + climNow(g) + siteNow(g) + stateNow(g) + "\nCE QUI PÈSE OU PORTE : " + g.lines.map(function(l) { return l.what; }).join(" ; ") + ".\nBIENTÔT : " + g.duties.filter(function(d) { return !d.body; }).slice(0, 2).map(dutyText).join(" ; ")
     + ".\n\nRÈGLES :\n- 90 à 140 mots, en courts paragraphes.\n- Commence par une sensation précise du corps, dans un moment banal.\n- Glisse ce qui le gêne, ce qui est caché et ce qui l'attend bientôt, sans les expliquer.\n- Sur lui, seulement ce que dit CE QU'ON VOIT DU HÉROS : un vêtement rangé reste rangé.\n" + openingRules(g) + "\nÉcris seulement le récit.";
 }
 // « J+1 15:00 », « J + 1, 15 h » → [1, 15, 0]
@@ -194,11 +194,12 @@ async function makeLife(phrase, id, say, hide) {
 
 // ───── Sauvegarde et rapport ─────
 function save() { if(auto || game.blank) return; try { localStorage.setItem(SAVE + game.life, JSON.stringify(game)); localStorage.setItem(SAVE, game.life); } catch(e) { console.error(e); } }
+function ok0(x) { return typeof x === "number" && isFinite(x); }
 // Une partie commencée avant une nouveauté reçoit ce qui lui manque.
 function upgrade(g) {
   if(!g.bonds) Object.assign(g, {goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, news: [], renewed: g.t - DAY, late: false});
   if(Array.isArray(g.kit)) splitKit(g);
-  ["follows", "habits", "traits", "folk", "more", "own"].forEach(function(k) { g[k] = g[k] || []; }); g.ties = g.ties || {}; g.souls = g.souls || {}; if(g.metAt === undefined) g.metAt = g.t - DAY; if(g.map === undefined) g.map = null; if(!g.purse) g.purse = null; if(!g.job) g.job = null; if(!g.sites || !g.sites.by || !Array.isArray(g.sites.gear)) g.sites = null;
+  ["follows", "habits", "traits", "folk", "more", "own"].forEach(function(k) { g[k] = g[k] || []; }); g.ties = g.ties || {}; g.souls = g.souls || {}; if(g.metAt === undefined) g.metAt = g.t - DAY; if(g.map === undefined) g.map = null; if(!g.purse) g.purse = null; if(!g.job) g.job = null; if(!g.sites || !g.sites.by || !Array.isArray(g.sites.gear)) g.sites = null; g.hazes = (Array.isArray(g.hazes) ? g.hazes : []).filter(function(h) { return h && typeof h.name === "string" && Array.isArray(h.fx) && h.fx.every(function(k) { return EFFECTS[k]; }) && [h.on, h.end, h.force].every(ok0); });
   var f = g.form, ok = function(x) { return typeof x === "number" && isFinite(x); }; if(!f || !ok(f.at) || !ok(f.days) || !ok(f.ate) || ![f.now, f.usual].every(function(a) { return Array.isArray(a) && a.length === 2 && a.every(ok); }) || ![f.sum, f.level].every(function(o) { return o && Object.keys(FORM).every(function(k) { return ok(o[k]); }); })) g.form = null; else f.news = short(String(f.news || ""), 60);
   g.skills = (Array.isArray(g.skills) ? g.skills : []).filter(function(x) { return x && typeof x.name === "string" && x.name && /^[a-z]+\d+$/.test(x.id) && ok(x.xp) && ok(x.last) && ok(x.day) && ok(x.today); }).slice(0, MAXS); if(g.purse) g.purse.due = (Array.isArray(g.purse.due) ? g.purse.due : []).filter(function(x) { return x && typeof x.who === "string" && ok(x.sum) && ok(x.t); });
   return g;
@@ -265,6 +266,7 @@ function report(g, all) {
   if(g.map) { out.push("Ici : " + g.map.here + ". Trajets : " + (g.map.trips || 0) + ". À venir : " + (g.duties.filter(function(d) { return !d.body; }).map(departText.bind(null, g)).join(" ; ") || "rien") + "."); if(all) out.push("LIEUX ET EMPLOI DU TEMPS", mapText(g)); }
   if(g.purse || g.job) out.push("ARGENT ET MÉTIER", purseText(g) || "rien", "Mouvements : " + ((g.purse || {log: []}).log.map(function(x) { return dayOf(x.t) + " " + (x.sum > 0 ? "+" : "−") + coins(g, Math.abs(x.sum)) + " " + x.what; }).join(" ; ") || "aucun") + "." + (g.job ? " Au travail : " + (g.job.out ? "sans place" : jobWord(g.job) + (all ? " (" + g.job.w + ")" : "")) + " ; " + (g.job.log.map(function(x) { return (x.w > 0 ? "+" : "") + x.w + " " + x.what; }).join(" ; ") || "rien à signaler") + "." : ""));
   if(g.clim) out.push("TEMPS : " + climNow(g) + "En cette saison, de " + g.clim.lo + " à " + g.clim.hi + " degrés ; souvent " + g.clim.skies.join(", ") + ". Dedans : " + Object.keys(g.clim.inside).map(function(n) { return n + " " + (g.clim.inside[n] === null ? "dehors" : g.clim.inside[n]); }).join(" ; ") + "." + (g.kit ? " Bien à " + Math.round(easeDeg(g)) + " degrés, habillé ainsi." : ""));
+  var st = stateNow(g); if(st || (g.hazes || []).length) out.push((st || "État normal. ") + "Pris : " + ((g.hazes || []).map(function(h) { return h.name + " " + h.force.toFixed(1) + " (" + h.fx.join(", ") + "), jusqu'à " + when(h.end); }).join(" ; ") || "rien") + ".");
   if(g.sites) out.push("ÉTAT DES LIEUX", siteText(g));
   if(g.spots) out.push("QUI EST OÙ : " + folkOf(g).map(function(x) { return x.name + " : " + (spotNote(g, x.name) || "inconnu"); }).join(" ;; ") + ".");
   if(all && Object.keys(g.souls).length) out.push("LES GENS", soulText(g, true), "Le héros a compris : " + (Object.keys(g.souls).map(function(n) { return n + " (" + (g.souls[n].traits.filter(function(t) { return t.known; }).map(function(t) { return t.name; }).join(", ") || "rien") + ")"; }).join(" ; ")) + ".");

@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.15.0";
+FILES.tour = "3.16.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -26,7 +26,7 @@ function understandPrompt(g, text) {
   var life = L(g), body = life.body;
   var list = soon(g).concat(g.duties.filter(function(d) { return d.body; }));
   return fill(life, "Tu prépares un tour de jeu de rôle, sans rien raconter. Le joueur est la conscience de @ : il écrit ce que @ veut faire ou dire.\n\n") + sheet(g, false, text + "\n" + storyTail(g, 1200))
-    + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ". " + climNow(g) + siteNow(g) + "\nEN COURS : " + openLines(g).join(" ; ") + ".\nATTENTES :\n" + list.map(function(d, i) { return (i + 1) + ". " + d.what + (d.at ? ", " + when(d.at) + (d.long ? " à " + hour(d.at + d.long * M) : "") : "") + (d.where && g.map ? ", ici : " + d.where : ""); }).join("\n")
+    + "\n\nMAINTENANT : " + when(g.t) + ". Lieu : " + g.place + ". " + climNow(g) + siteNow(g) + stateNow(g) + "\nEN COURS : " + openLines(g).join(" ; ") + ".\nATTENTES :\n" + list.map(function(d, i) { return (i + 1) + ". " + d.what + (d.at ? ", " + when(d.at) + (d.long ? " à " + hour(d.at + d.long * M) : "") : "") + (d.where && g.map ? ", ici : " + d.where : ""); }).join("\n")
     + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + siteCodes(g) + whoWhere(g) + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 1800) + (g.intent ? "\n\nDÉJÀ ANNONCÉ PAR LE JOUEUR : " + g.intent.text : "") + "\n\nLE JOUEUR ÉCRIT :\n" + text
     + fill(life, "\n\nRéponds par ces lignes, sans rien d'autre :\n"
     + "TYPE : action, question (le joueur demande un renseignement au jeu, pas à un personnage) ou incompréhensible (seulement si rien dans le texte ne peut être tenté). Un geste absurde mais faisable est une action : retiens ce qui est faisable, ignore les objets que @ n'a pas\n"
@@ -40,6 +40,7 @@ function understandPrompt(g, text) {
     + "EXAMEN : oui seulement si " + body.expert + " va sans doute examiner " + body.of + ", sinon non\n" : "")
     + "BLESSE : le nom de la personne que le joueur veut ici humilier, insulter, menacer ou rabaisser, sinon rien. Un désaccord, un refus ou des excuses ne blessent personne\n"
     + (g.purse ? "PRIX : seulement si c'est @ qui paie, prête, rembourse ou achète dans cette action, même à crédit : la somme en chiffres, celle déjà connue ou un prix ordinaire dans ce monde ; sinon 0\n" : "")
+    + hazeAsk()
     + "AIDE : aide, gêne ou rien, selon qu'un trait, un objet, ce qui travaille @ ou ce que l'on sait du caractère de la personne en face sert ou dessert cette action\n"
     + "ATTENTE : numéro de l'attente à laquelle @ prend vraiment part dans cette action, même si elle commence plus tard. S'y préparer ou s'y rendre ne compte pas : 0\n"
     + (g.follows.length ? "RÉSISTE : numéro de ce qui travaille @, puis une barre verticale et les mots du joueur, copiés, où il dit s'en retenir ou y résister ; sinon 0\n"
@@ -105,6 +106,7 @@ function parseUnderstanding(g, raw, text) {
     stake: short(v.enjeu, 80), hard: only ? "facile" : /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
     min: num(v.duree, 1, 4320, 10), morning: /jusqu[^.!?]{0,25}(matin|demain)|lendemain|toute la nuit/.test(norm(text)), evening: /reste de la journee|toute la journee|jusqu[^.!?]{0,12}soir/.test(norm(nowOnly(text, none(v.suite) ? "" : v.suite))), closing: /jusqu[^.!?]{0,12}(fermeture|fin (du|de mon|de la|de ma) (service|poste|garde|journee))/.test(norm(nowOnly(text, none(v.suite) ? "" : v.suite))), sleep: (duty && duty.id === "sleep") || /\b(dormir|endormir|coucher)\b/.test(norm(v.enjeu)), timed: /\d|heure|minute|sieste|matin|midi|soir/.test(norm(text)), effort: effort, exam: /^oui/.test(norm(v.examen)),
     help: /^aide/.test(norm(v.aide)) ? 1 : /^gene/.test(norm(v.aide)) ? -1 : 0, duty: duty ? duty.id : "", resist: quoteFound((v.resiste || "").split("|").slice(1).join(" "), text) && (g.follows[num(v.resiste, 0, 9, 0) - 1] || {}).id || "", givenSaid: short((v.cede || "").split("|").slice(1).join(" "), 200), given: quoteFound((v.cede || "").split("|").slice(1).join(" "), text) && (g.follows[num(v.cede, 0, 9, 0) - 1] || {}).id || "", stance: readStance(g, v.position, text), habit: none(v.habitude) ? "" : short(norm(v.habitude).replace(/\.$/, ""), 30), place: short((v.lieu || "").replace(/\.$/, ""), 50),
+    dose: readDose(v.trouble, text),
     skill: none(v.savoir) || only ? "" : short(v.savoir.split(/[|(,;]/)[0].replace(/^(?:le |la |les |l'|un |une )/i, "").replace(/[.\s]+$/, "").toLowerCase(), 40),
     gesture: g.kit && !none(v.geste) ? gestureIn(v.geste) : "", hands: num(v.mains, 0, 2, 0), fit: /^ideal/.test(norm(v.tenue)) ? 1 : /^deplac/.test(norm(v.tenue)) ? -1 : 0, fitWhy: short((v.tenue || "").split("|").slice(1).join(" ").replace(/\.$/, ""), 70).trim(), home: /^(oui|non)/.test(norm(v.maison)) ? /^oui/.test(norm(v.maison)) : undefined,
   };
@@ -137,7 +139,7 @@ function decide(g, p) {
   if(!L(g).body || p.sleep) p.effort = 0;
   var needs = L(g).body && L(g).body.needs;
   while(needs && p.effort > 0 && p.min < needs[p.effort]) p.effort--;
-  var hinder = decideKit(g, p); decideSite(g, p);
+  var hinder = decideKit(g, p); decideSite(g, p); decideState(g, p);
   // Vouloir ne suffit pas : résister à ce qui te tient demande un dé, d'autant plus dur que c'est fort.
   var tug = g.follows.find(function(f) { return f.id === p.resist; });
   p.yields = ""; p.shrug = rnd() < 0.5; p.need = force || (rnd() < 0.4 ? 99 : 2 + die(4)); // quatre personnes sur dix ne prennent pas cette habitude
@@ -179,14 +181,14 @@ function decide(g, p) {
     extra += hinder;
     var able = skillOf(g, p.skill); if(able && able.born) extra -= skillLevel(able);
     if(g.form && adult(g)) extra -= HEAVY.test(p.gesture) ? g.form.level.force : RUN.test(p.gesture) || p.gesture === "marcher longtemps" ? g.form.level.souffle : 0; // le corps qu'on s'est fait
-    p.goal = base + Math.max(-4, Math.min(2, extra)); // les gênes ne s'empilent pas : sinon un mauvais jour devient sans issue
+    p.goal = base + Math.max(-4, Math.min(2, extra)) + hazeGoal(g, p); // les gênes ne s'empilent pas : sinon un mauvais jour devient sans issue
     p.roll = die(20);
     p.result = p.roll === 1 ? "désastre" : p.roll < p.goal ? "raté" : p.roll < p.goal + 3 ? "réussi de justesse" : "réussi";
   }
   var craft = !p.wait && !p.sleep && !p.later && skillOf(g, p.skill), level = craft && craft.born ? skillLevel(craft) : 1; p.craft = !(g.n - g.craftAt < 4) && rnd() < 0.5 ? level >= 2 ? "sure" : level === 0 && p.roll ? "new" : "" : ""; p.craftName = p.craft ? craft.name : "";
   p.show = pickShow(g, p);
   p.will = null;
-  if(tug && tug.level > 1) { p.will = {goal: (tug.level === 2 ? 8 : 12) + (m < 30 ? 2 : m > 70 ? -2 : 0) - (tug.told ? 2 : 0), roll: die(20)}; if(p.will.roll < p.will.goal) p.yields = tug.id; }
+  if(tug && tug.level > 1) { p.will = {goal: (tug.level === 2 ? 8 : 12) + (m < 30 ? 2 : m > 70 ? -2 : 0) - (tug.told ? 2 : 0) + hazePull(p), roll: die(20)}; if(p.will.roll < p.will.goal) p.yields = tug.id; }
   // Au plus fort, de longues heures sans y penser peuvent finir par céder toutes seules.
   if(!p.wait && !p.sleep && !p.resist && p.min >= 120) { var worst = g.follows.find(function(f) { return f.stance === "fight" && f.act && f.level === 3; }); if(worst && rnd() < 0.35) p.yields = worst.id; }
   // Le corps n'attend pas la permission : plus c'est fort, plus il lâche tout seul. C'est le dé qui le dit, jamais une phrase mal lue.
@@ -241,6 +243,7 @@ function decide(g, p) {
   // De temps en temps, l'occasion est quelqu'un de nouveau.
   p.meet = p.air === "occasion" && !p.lure && !p.sleep && g.t - g.metAt > 20 * H && rnd() < 0.4;
   if(p.meet) p.occasion = "quelqu'un que @ ne connaît pas encore a une raison ordinaire de lui adresser la parole ; son prénom vient naturellement, dans la bouche de quelqu'un ou parce que cela sert, jamais comme une présentation plaquée";
+  decideSlips(g, p, (p.whole || p.said || "") + " " + (p.stake || ""));
   return p;
 }
 
@@ -295,7 +298,7 @@ function tellPrompt(g, text, p) {
   if((p.to - p.start) / M <= 10 && !p.sleep && !p.wait) facts.push("Tout tient en quelques minutes : un seul moment, sans saut dans le temps, et aucune heure plus tardive.");
   var before = norm(g.story.filter(function(x) { return !x.me; }).slice(-1).map(function(x) { return x.text; }).join(" ")), gone = p.trip || p.sleep || !g.n || /\b(appel\w*|telephon\w*|ecri\w*|message|sms|lettre|chez)\b/.test(norm(text)) ? [] : present(g, text).filter(function(x) { return !named(x.name, before) && !called(g, x, before) && !(task && named(x.name, task.what)); });
   var cast = castOf(g, p, text), alone = !!g.spots && !!p.home && !cast.here.length && !cast.comes.length; gone = gone.filter(function(x) { return !g.spots || cast.here.concat(cast.away, cast.comes).indexOf(x.name) < 0; });
-  facts = facts.concat(presenceFacts(g, p, text), climFacts(g, p), siteFacts(g, p), deedFacts(g, p));
+  facts = facts.concat(presenceFacts(g, p, text), climFacts(g, p), siteFacts(g, p), stateFacts(g, p), deedFacts(g, p));
   if(p.invite && !p.absent) facts.push(p.invite.no ? p.invite.who + " refuse ou ne peut pas venir : montre-le simplement, par le moyen que le joueur emploie." : p.invite.who + " accepte ce rendez-vous (" + when(p.invite.at) + "), à sa façon et en peu de mots, par le moyen que le joueur emploie.");
   if(gone.length) facts.push("N'était pas là juste avant : " + gone.map(function(x) { return x.name; }).join(", ") + ". Cette personne n'est là que si l'heure et le lieu le rendent naturel ; sinon @ se tourne vers une absence, ou doit la joindre autrement. Montre-le simplement.");
   if(p.next) facts.push("Pas encore, n'en raconte rien : " + p.next + ".");
@@ -416,7 +419,7 @@ function secretQuestions(g) {
 }
 function readPrompt(g, scene, qs, next) {
   return "Tu tiens l'état d'un jeu de rôle. Lis la scène, puis réponds aux questions sur ce qui s'y passe vraiment.\n\n"
-    + "CONTEXTE : dans la scène, « je » désigne toujours " + L(g).name + ", " + L(g).who + " (« tu » dans les scènes anciennes), sauf dans une réplique, où « je » est la personne qui parle. Une ligne qui commence par > est ce que le héros tente ou dit ; ce qui suit montre ce qui arrive vraiment." + (next ? " Pas encore arrivé, seulement annoncé : " + next + "." : "") + "\n\nSCÈNE :\n" + scene + "\n\nQUESTIONS :\n"
+    + "CONTEXTE : dans la scène, « je » désigne toujours " + L(g).name + ", " + L(g).who + " (« tu » dans les scènes anciennes), sauf dans une réplique, où « je » est la personne qui parle. Une ligne qui commence par > est ce que le héros tente ou dit ; ce qui suit montre ce qui arrive vraiment." + (next ? " Pas encore arrivé, seulement annoncé : " + next + "." : "") + hazeNote(g) + "\n\nSCÈNE :\n" + scene + "\n\nQUESTIONS :\n"
     + qs.map(function(x, i) { return (i + 1) + ". " + x.q; }).join("\n")
     + "\n\nRÈGLES :\n- Réponds seulement d'après la scène.\n- « oui » si la scène le montre, « en partie » si c'est commencé ou incomplet, « non » si la scène ne le montre pas.\n"
     + "- La personne est celle qui fait ou dit la chose. Vérifie bien qui agit. Si la réponse est non, écris : personne.\n"
@@ -627,7 +630,7 @@ function apply(g, text, p, answers, things, met, told) {
   applyDeeds(g, p, got, rows, say, text + "\n" + (told || ""));
   applyKit(g, p, (things || []).moves, say, "> " + text + "\n\n" + (told || ""));
   feelClim(g, p, say); applySites(g, p, got, say, "> " + text + "\n\n" + (told || ""));
-  applyFollows(g, text, p, got, say);
+  applyFollows(g, text, p, got, say); applyState(g, p, say);
   applyHabits(g, p, say);
 
   // Le temps passe

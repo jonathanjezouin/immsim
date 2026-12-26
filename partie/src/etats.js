@@ -1,5 +1,5 @@
 "use strict";
-FILES.etats = "3.15.0";
+FILES.etats = "3.16.0";
 // ───── L'état des lieux : propreté, ambiance, tenue attendue, choses qui s'usent, et qui s'en occupe ─────
 // L'état appartient au lieu ; ce qu'il fait ressentir dépend du héros, partout où il va.
 // g.sites = {care: 0 à 2, by: {endroit: {clean: 0 impeccable à 4 crasseux, base, keep, who, every, price, last, mood, feel, code}}, gear: [{id, what, where, state 0 neuf à 3 en panne, pain, w, fix, swap, payer, coming}]}
@@ -146,7 +146,7 @@ function applySites(g, p, got, say, scene) {
     if(home && n === here && /\b(fete|soiree|cuisine|cuisiner|prepare a manger|prepare le repas)\b/.test(said)) x.clean = Math.min(4, x.clean + (/\b(fete|soiree)\b/.test(said) ? 0.6 : 0.15));
     if(p.chore === n) {
       var before = x.clean; x.clean = Math.max(0, x.clean - choreGain(p));
-      if(before - x.clean >= 0.2) { say("nettoyé : " + n + ", " + DIRT[dirtOf(x)]); if(before >= 1.5 && x.clean < 1.5) addLine(g, {key: "site:done", what: (home ? "C'est propre chez moi" : "C'est propre ici") + ", et c'est moi qui l'ai fait", w: s.care === 2 || before >= 3 ? 7 : 3, life: "fade"}); }
+      if(before - x.clean >= 0.2) { say("nettoyé : " + n + ", " + DIRT[dirtOf(x)]); if(before >= 1.5 && x.clean < 1.5 && s.care) addLine(g, {key: "site:done", what: (home ? "C'est propre chez moi" : "C'est propre ici") + (s.care === 2 ? ", et c'est moi qui l'ai fait" : ", une chose de moins à faire"), w: s.care === 2 ? 7 : 3, life: "fade"}); } // qui s'en moque n'en tire aucune fierté
     } else if(dirtOf(x) !== was && home) say("chez moi, c'est devenu " + DIRT[dirtOf(x)]);
   });
   if(p.keeper && yes("keeper") && s.by[p.keeper]) {
