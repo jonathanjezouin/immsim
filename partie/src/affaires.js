@@ -1,5 +1,5 @@
 "use strict";
-FILES.affaires = "3.12.0";
+FILES.affaires = "3.13.0";
 // ───── Ce que le héros porte, montre et transporte ─────
 // L'app ne connaît aucun vêtement : elle ne connaît que des propriétés, écrites par l'IA ou par le joueur, une chose par ligne.
 // g.things reste la liste des choses ; g.kit dit de chacune (label) où elle est et ce qu'elle fait.
@@ -29,13 +29,14 @@ function kgIn(text) { var m = norm(text).match(/(\d+(?:[.,]\d+)?)\s*(kg|kilos?|g
 
 // Une fiche, une chose par ligne. Les cases se reconnaissent à leur contenu ou à leur étiquette : l'IA en saute.
 function readKit(text) {
-  var out = {items: [], marks: [], cares: [], spots: [], tastes: {}, body: {size: "", force: "ordinaire", sign: "", presence: "ordinaire"}, home: true}, none = function(x) { return !x || /^(rien|aucune?|non|neant)\b/.test(norm(x)); };
+  var out = {items: [], cards: [], marks: [], cares: [], spots: [], tastes: {}, body: {size: "", force: "ordinaire", sign: "", presence: "ordinaire"}, home: true}, none = function(x) { return !x || /^(rien|aucune?|non|neant)\b/.test(norm(x)); };
   var rows = dropOwn(text || "").replace(/\b(nothing|none)\b/gi, "rien").replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/); return m && {k: norm(m[1]), c: m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }).filter(Boolean)}; }).filter(Boolean);
   rows.forEach(function(r) { if(r.k === "meubles") { r.c.forEach(function(x) { if(/^(ou commence|commence|depart|chez|ailleurs|oui|non)/.test(norm(x))) out.home = !/ailleurs|non/.test(norm(x)); else x.split(/[,;]/).forEach(function(y) { if(y.trim() && out.spots.length < 5) out.spots.push(short(y.trim().toLowerCase(), 30)); }); }); } });
   if(!out.spots.length) out.spots = ["rangé chez moi"];
   rows.forEach(function(r) {
     var c = r.c.slice(1), tag = function(re) { var i = c.findIndex(function(x) { return re.test(norm(x)); }); return i < 0 ? "" : c.splice(i, 1)[0].replace(/^[^:]{0,24}:\s*/, ""); };
     if(none(r.c[0])) return;
+    if(r.k === "fiche") { out.cards.push(r.c); return; }
     if(r.k === "silhouette") {
       out.body.size = short(r.c[0].replace(/^[^:]{0,24}:\s*/, ""), 80); var f = norm(tag(/^force/) || c.find(function(x) { return /^(faible|ordinaire|grande)$/.test(norm(x)); })), p = norm(tag(/^presence/) || (c.length > 1 && /^(effacee?|ordinaire|forte)$/.test(norm(c[c.length - 1])) ? c.pop() : ""));
       out.body.force = /faible/.test(f) ? "faible" : /grande|forte/.test(f) ? "grande" : "ordinaire"; out.body.presence = /effac/.test(p) ? "effacée" : /forte/.test(p) ? "forte" : "ordinaire";
@@ -52,7 +53,7 @@ function readKit(text) {
       var likes = allureIn(c.filter(function(x) { return !/^(deplai|rebut|n'aime)/.test(norm(x)); })[0] || ""), no = allureIn(c.slice(1).join(" "));
       if(likes.length) out.tastes[r.c[0]] = {likes: likes.slice(0, 2), no: no.filter(function(x) { return likes.indexOf(x) < 0; }).slice(0, 1)};
     } else if(r.k === "vetement" || r.k === "objet" || r.k === "range") {
-      var x = {label: short(r.c[0], 90), at: "home", spot: out.spots[0], kg: null, size: 1}, wear = r.k === "vetement", notes = [];
+      var x = {label: short(r.c[0], 90), at: "home", spot: out.spots[0], kg: null, size: 1}, wear = r.k === "vetement", notes = []; if(wear) takeWorth(x, c);
       var slip = tag(/^(glisse|decouvre|bouge)/), stop = tag(/^(empeche|gene pour|interdit)/), min = c.findIndex(function(y) { return /^\d+\s*min/i.test(y); });
       if(min >= 0) x.min = Math.min(60, Number(c.splice(min, 1)[0].match(/\d+/)[0]));
       if(!none(stop)) x.stops = stop.split(/[,;]| et /).map(gestureIn).filter(Boolean).slice(0, 3);
@@ -82,15 +83,16 @@ function readKit(text) {
       x.row = r.k; splitWear(x).forEach(function(y) { out.items.push(y); });
     }
   });
+  applyCards(out.items, out.cards);
   // Le même vêtement, redit parmi les objets, n'est pas un deuxième vêtement.
-  out.items = out.items.filter(function(x) { return x.wear || !out.items.some(function(y, j) { return norm(y.label) === norm(x.label) && (y.wear || j < out.items.indexOf(x)); }); }).slice(0, 40); out.marks = out.marks.slice(0, 4); out.cares = out.cares.slice(0, 5);
+  out.items = out.items.filter(function(x) { return x.wear || !out.items.some(function(y, j) { return norm(y.label) === norm(x.label) && (y.wear || j < out.items.indexOf(x)); }); }).slice(0, 60); out.marks = out.marks.slice(0, 4); out.cares = out.cares.slice(0, 5);
   return out;
 }
 function kitText(g) {
   var w = g.look, line = function(k, c) { return k + " : " + c.filter(function(x) { return x !== "" && x !== null && x !== undefined; }).join(" | "); }, spot = function(x) { return x.at === "home" ? x.spot : x.at === "worn" ? "porté" : x.at === "pocket" && x.holds ? "à l'épaule" : x.at === "away" ? "laissé : " + x.spot : PLACES[x.at]; };
   return [line("SILHOUETTE", [w.body.size, "force : " + w.body.force, w.body.sign, "présence : " + w.body.presence]), line("MEUBLES", [w.spots.join(", ")])]
     .concat(w.marks.map(function(m) { return line("MARQUE", [m.what, m.zones.join(", "), m.feel < 0 ? "honte" : m.feel ? "fierté" : "neutre"]); }), w.cares.map(function(c) { return line("SOIN", [c.name, c.done, c.undone, c.hours + " heures", c.min + " minutes", c.off ? "à enlever avant de dormir" : ""]); }),
-      g.kit.map(function(x) { return line(x.wear ? "VÊTEMENT" : "OBJET", x.wear ? [x.label, "couvre : " + (x.zones.join(", ") || "rien"), ["accessoire", "dessous", "dessus", "manteau"][x.layer], FEELS[x.feel + 2] + (x.says ? ", " + x.says : ""), x.style ? "allure : " + x.style : "", spot(x), x.kg + " kg", x.min + " min", x.stops.length ? "empêche : " + x.stops.join(", ") : "", x.slip ? "glisse : " + x.slip.on + ", " + x.slip.what : ""] : [x.label, spot(x), ["petit", "moyen", "encombrant"][x.size], x.kg + " kg", x.holds ? "sert à porter des choses" : ""]); })).join("\n");
+      g.kit.map(function(x) { return line(x.wear ? "VÊTEMENT" : "OBJET", x.wear ? [x.label, "couvre : " + (x.zones.join(", ") || "rien"), ["accessoire", "dessous", "dessus", "manteau"][x.layer], FEELS[x.feel + 2] + (x.says ? ", " + x.says : ""), x.style ? "allure : " + x.style : "", spot(x), x.kg + " kg", x.min + " min", x.stops.length ? "empêche : " + x.stops.join(", ") : "", x.slip ? "glisse : " + x.slip.on + ", " + x.slip.what : ""].concat(worthCells(x)) : [x.label, spot(x), ["petit", "moyen", "encombrant"][x.size], x.kg + " kg", x.holds ? "sert à porter des choses" : ""]); })).join("\n");
 }
 // Les noms sont la clé : jamais deux choses au même nom.
 function setKit(g, made) {
@@ -102,7 +104,7 @@ function setKit(g, made) {
     var plain = norm(t.replace(/ \([^()]*\)$/, "")), x = items.find(function(y) { return !y.own && (norm(y.label) === norm(t) || norm(y.label) === plain) || !y.own && !old.length && y.row !== "vetement" && alike(y.label, plain); }) || items.find(function(y) { if(y.own || old.length) return false; var a = placeWords(y.label), b = placeWords(plain), few = a.length < b.length ? a : b, all = few === a ? b : a; return few.length > 1 && a[0] === b[0] && few.every(function(w) { return all.indexOf(w) >= 0; }); }) || items.find(function(y) { return !y.own && !old.length && norm(y.label).length > 5 && (plain.indexOf(norm(y.label)) >= 0 || norm(y.label).indexOf(plain) >= 0); });
     if(x) { x.own = true; x.label = t; } else if(!old.length) items.push(made.home ? {label: t, own: true, at: "home", spot: made.spots[0], kg: 0.5, size: 1} : {label: t, own: true, at: "pocket", spot: "", kg: 0.2, size: 0});
   });
-  items.forEach(function(x) { var was = old.find(function(y) { return y.label === x.label; }); delete x.own; delete x.row; x.since = was && was.at === "worn" && x.at === "worn" ? was.since : g.t; x.days = was ? was.days || 0 : 0; });
+  items.forEach(function(x) { var was = old.find(function(y) { return y.label === x.label; }); delete x.own; delete x.row; x.since = was && was.at === "worn" && x.at === "worn" ? was.since : g.t; x.days = was && !(dirty(was) && !x.soil) ? was.days || 0 : 0; if(was) ["worn", "dry"].forEach(function(k) { if(was[k] !== undefined) x[k] = was[k]; }); });
   var cares = made.cares.map(function(c) { var was = g.look && g.look.cares.find(function(y) { return y.name === c.name; }); c.t = was ? was.t : g.t; return c; });
   g.kit = items; g.things = items.map(function(x) { return x.label; });
   g.look = {body: made.body, marks: made.marks, cares: cares, spots: made.spots}; g.tastes = Object.assign({}, g.tastes, made.tastes); g.outfits = g.outfits || []; g.please = g.please || []; g.clues = g.clues || {};
@@ -125,7 +127,7 @@ function undressed(g) { return !!g.kit && !covered(g, "bassin", 1) && g.kit.some
 function seenItem(g, x) { return !x.zones.length || x.zones.some(function(z) { return !covered(g, z, x.layer ? x.layer : 1); }); }
 function seenMark(g, m) { return m.zones.some(function(z) { return !covered(g, z, 0); }); }
 function fresh(g, c) { return c.t !== null && g.t - c.t < c.hours * H; }
-function dirty(x) { return x.wear && (x.layer === 1 && x.days >= 2 || x.layer === 2 && x.days >= 4); }
+function dirty(x) { return x.wear && (!!x.soil || x.layer === 1 && x.days >= 2 || x.layer === 2 && x.days >= 4); }
 // Le corps qui change, lentement, par ce qu'on vit. Trois choses : la force, le souffle, la corpulence. Des mots, jamais un poids ; rien pour un héros mineur ou d'âge inconnu.
 // usual : ce dont le corps a l'habitude. Au-delà, il a mal puis se renforce ; en deçà, il s'affaiblit. À sum = 6, un cran.
 var FORM = {
@@ -188,14 +190,14 @@ function held(g) { return g.kit.filter(function(x) { return x.at === "hand"; }).
 // L'allure : les mots qui dominent dans ce qu'on voit vraiment.
 function allure(g) {
   var n = {}, add = function(w, k) { n[w] = (n[w] || 0) + k; };
-  wornNow(g).filter(function(x) { return seenItem(g, x); }).forEach(function(x) { x.looks.forEach(function(w) { add(w, x.layer > 1 ? 2 : 1); }); if(dirty(x)) add("négligé", 2); });
+  wornNow(g).filter(function(x) { return seenItem(g, x); }).forEach(function(x) { x.looks.forEach(function(w) { add(w, x.layer > 1 ? 2 : 1); }); if(dirty(x) || shapeOf(x) >= 3) add("négligé", 2); });
   g.look.cares.forEach(function(c) { add(fresh(g, c) ? "soigné" : "négligé", fresh(g, c) ? 0.5 : 1); });
   if(n["soigné"] && n["négligé"]) { var less = n["soigné"] < n["négligé"] ? "soigné" : "négligé"; delete n[less]; }
   return Object.keys(n).sort(function(a, b) { return n[b] - n[a]; }).slice(0, 3);
 }
 // 1 : il a de quoi plaire à cette personne ; -1 : de quoi lui déplaire.
 function charm(g, name) { var t = (g.tastes || {})[name], now = g.kit ? allure(g) : []; if(!t || !g.kit) return 0; return t.no.some(function(w) { return now.indexOf(w) >= 0; }) ? -1 : t.likes.some(function(w) { return now.indexOf(w) >= 0; }) ? 1 : 0; }
-function itemNote(g, x) { return x.label + (dirty(x) ? ", à laver" : ""); }
+function itemNote(g, x) { return x.label + (dirty(x) ? ", à laver" : "") + lookNote(x); }
 function lookText(g) {
   var w = g.look, on = wornNow(g), see = on.filter(function(x) { return seenItem(g, x) && (x.layer !== 1 || adult(g)); }), marks = w.marks.filter(function(m) { return seenMark(g, m); }), away = w.marks.filter(function(m) { return !seenMark(g, m); }), hid = on.filter(function(x) { return !seenItem(g, x); });
   return {seen: [w.body.size, w.body.sign, w.body.presence === "ordinaire" ? "" : "présence " + w.body.presence, undressed(g) && adult(g) ? fill(L(g), "pas habillé~e") : ""].concat(formNotes(g).filter(function(x) { return !/souffle/.test(x); }), see.map(function(x) { return itemNote(g, x); }), w.cares.map(function(c) { return c.name + " : " + (fresh(g, c) ? c.done : c.undone); }), marks.map(function(m) { return m.what; })).filter(Boolean), hidden: hid.map(function(x) { return x.label; }).concat(away.map(function(m) { return m.what; })), marks: marks, words: allure(g)};
@@ -203,7 +205,7 @@ function lookText(g) {
 function kitPrompt(g) {
   var by = function(at) { return g.kit.filter(function(x) { return x.at === at; }).map(function(x) { return x.label; }); }, look = lookText(g), bag = bagOf(g), inBag = by("bag"), far = g.kit.filter(function(x) { return !withMe(g, x); }), near = far.filter(function(x) { return reach(g, x); }), rest = far.filter(function(x) { return !reach(g, x); }), list = function(k, x) { return x.length ? "\n" + k + " : " + x.join(" ; ") + "." : ""; };
   return list("CE QU'ON VOIT DU HÉROS", look.seen) + (look.words.length ? " Allure : " + look.words.join(", ") + "." : "") + list("CACHÉ SOUS SES VÊTEMENTS, personne ne le voit", look.hidden) + list("EN MAIN", by("hand")) + list("DANS SES POCHES", g.kit.filter(function(x) { return x.at === "pocket" && !x.holds; }).map(function(x) { return x.label; })) + list("À L'ÉPAULE", g.kit.filter(function(x) { return x.at === "pocket" && x.holds; }).map(function(x) { return x.label; }))
-    + (bag && withMe(g, bag) || !bag ? list("DANS SON SAC", inBag) : "") + list("À PORTÉE, PAS SUR SOI", near.map(function(x) { return x.label + (x.spot ? ", " + x.spot : ""); })) + list("RESTÉ AILLEURS, inutilisable ici", rest.map(function(x) { return x.label; }));
+    + (bag && withMe(g, bag) || !bag ? list("DANS SON SAC", inBag) : "") + list("À PORTÉE, PAS SUR SOI", near.map(function(x) { return x.label + (x.spot ? ", " + x.spot : ""); })) + list("RESTÉ AILLEURS, inutilisable ici", rest.filter(function(x) { return !x.wear || rest.length <= 8; }).map(function(x) { return x.label; }).concat(rest.length > 8 ? rest.filter(function(x) { return x.wear; }).length + " vêtements" : []));
 }
 
 // La préparation : le joueur choisit dans le panneau, l'app compte les minutes et connaît le résultat.
@@ -267,12 +269,13 @@ function applyKit(g, p, moves, say, scene) {
     if(m.at !== "away" || !g.map) return; var site = placeNamed(g, m.spot), told = norm(scene || ""), word = (norm(m.label).match(/[a-z]{4,}/) || [""])[0], early = p.trip && !p.trip.cut && placeNamed(g, p.trip.from) && told.indexOf(word) < told.length * 0.4;
     m.spot = site ? site.name : early ? p.trip.from : spotName(g); if(g.atHome && m.spot === g.map.here) { m.at = "home"; m.spot = g.look.spots[0]; }
   });
-  (moves || []).forEach(function(m) { if(p.prep && p.prep.some(function(s) { return s.label === m.label; })) return; if(m.clean) { var x = g.kit.find(function(y) { return y.label === m.label; }); if(x) { x.days = 0; say("lavé : " + x.label); } } else if(moveThing(g, m.label, m.at, m.spot)) {
+  (moves || []).forEach(function(m) { if(p.prep && p.prep.some(function(s) { return s.label === m.label; })) return; if(m.clean) { var x = g.kit.find(function(y) { return y.label === m.label; }); if(x) { washed(g, x, false); say("lavé : " + x.label); } } else if(moveThing(g, m.label, m.at, m.spot)) {
     var on = g.kit.find(function(y) { return y.label === m.label; }), whole = on.zones && on.zones.indexOf("torse") >= 0 && on.zones.indexOf("jambes") >= 0; // un habit d'une pièce remplace aussi le haut
     if(m.at === "worn" && on.layer >= 2) wornNow(g).forEach(function(y) { if(y !== on && y.layer === on.layer && y.zones.some(function(z) { return (whole ? /^(torse|bassin|jambes|pieds)$/ : /^(bassin|jambes|pieds)$/).test(z) && on.zones.indexOf(z) >= 0; })) moveThing(g, y.label, "home", g.look.spots[0]); });
     say("déplacé : " + m.label + " → " + (m.at === "home" || m.at === "away" ? m.spot || "rangé" : PLACES[m.at])); } });
   g.prep = null;
   if(p.sleep && p.to - p.from >= 3 * H) {
+    wearOut(g, say);
     wornNow(g).forEach(function(x) { x.days = (x.days || 0) + 1; x.since = g.t; }); // au matin, faute de mieux, on remet la même chose
     g.look.cares.forEach(function(c) { if(c.off && fresh(g, c)) addLine(g, {key: "care:" + c.name, what: "J'ai dormi sans l'enlever : " + c.name, w: -3, life: "fade"}); if(c.hours < 24 || c.off) c.t = null; });
   }
@@ -280,6 +283,7 @@ function applyKit(g, p, moves, say, scene) {
   var shame = others && !p.sleep && g.look.marks.find(function(m) { return m.feel < 0 && seenMark(g, m); }), proud = others && !p.sleep && g.look.marks.find(function(m) { return m.feel > 0 && seenMark(g, m); });
   if(shame) { if((getLine(g, "wear:mark") || {w: 0}).w >= 0) addLine(g, {key: "wear:mark", what: "On peut voir ceci : " + shame.what, w: -7, life: "fade"}) && say("visible : " + shame.what); } else if(!others || g.look.marks.every(function(m) { return m.feel >= 0 || !seenMark(g, m); })) { var l = getLine(g, "wear:mark"); if(l && l.w < 0) dropLine(g, "wear:mark"); }
   if(proud && !shame) addLine(g, {key: "wear:mark", what: "On remarque ceci, et j'en suis content~e : " + proud.what, w: 3, life: "fade"});
+  if(!p.sleep) feelWorth(g, others, say);
   if(p.slip && others) { addLine(g, {key: "wear:slip", what: "On a vu : " + p.slip, w: -3, life: "fade"}); say("glissé : " + p.slip); }
   if(p.fit && others && !(g.fitAt && g.t - g.fitAt < 4 * H && g.fit === p.fit)) { g.fit = p.fit; g.fitAt = g.t; addLine(g, {key: "wear:fit", what: (p.fit > 0 ? "Ma tenue est la bonne, ici" : "Ma tenue détonne, ici") + (p.fitWhy ? " : " + p.fitWhy : ""), w: p.fit > 0 ? 3 : p.duty ? -7 : -3, life: "fade"}); say(p.fit > 0 ? "tenue idéale" : "tenue déplacée"); }
   var bareNow = undressed(g);
@@ -370,5 +374,5 @@ async function makeKit(life, things, about) {
   for(var i = 0; i < 2; i++) { var raw = await ask(kitAsk(life, things, about)), made = readKit(raw); if(made.items.filter(function(x) { return x.wear; }).length >= 3) return keepKit(raw); }
   throw new Error("aucun vêtement lisible");
 }
-var KITKEYS = /^(meubles|silhouette|marque|soin|vetement|range|gout)$/;
+var KITKEYS = /^(meubles|silhouette|marque|soin|vetement|range|gout|fiche)$/;
 function keepKit(raw) { return raw.replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/), k = m && norm(m[1]); return m && (KITKEYS.test(k) || k === "objet") ? (k === "objet" ? "RANGÉ" : m[1].toUpperCase()) + " : " + m[2].trim() + (k === "objet" && !/sert à porter/i.test(m[2]) ? " | sert à porter des choses" : "") : ""; }).filter(Boolean).join("\n"); }

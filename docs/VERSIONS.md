@@ -8,6 +8,17 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.13.0 — 26 décembre 2026 : une vraie armoire
+
+Les parties en cours continuent ; un bouton « Compléter ma garde-robe » leur donne le reste.
+
+- **D'où ça vient** : chaque vêtement a une origine (marque, artisan, région, proche), une qualité et un renom, selon le monde. Le conteur et les autres le voient.
+- **État et propreté** : chaque jour porté use, d'autant plus vite que c'est mal fait. La sueur et les taches salissent, une chute déchire. On lave (et il faut que ça sèche), on répare, on jette.
+- **Une armoire entière** à la création : rechanges, hauts, bas, nuit, mi-saison, chaussures ; peu de chose pour qui n'a rien.
+- **Argent** : une valeur de revente selon l'état et le renom ; vendre demande un acheteur. Dans un endroit qui en vend, l'onglet Affaires montre cinq vêtements et leur prix.
+- **Ce que ça fait** : être vu dans du beau ou du neuf, dans de l'abîmé, n'avoir plus rien de propre, se séparer de ce qu'on aimait.
+- **Correction** : un vêtement acheté ou reçu pendant la partie peut maintenant se porter.
+
 ## 3.12.0 — 26 décembre 2026 : le temps qu'il fait
 
 Les parties en cours continuent, avec le temps habituel de leur saison.

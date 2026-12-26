@@ -1,5 +1,5 @@
 "use strict";
-FILES.climat = "3.12.0";
+FILES.climat = "3.13.0";
 // ───── Le temps qu'il fait, et ce que le corps en sent ─────
 // g.clim = {lo, hi, skies: du plus au moins fréquent, inside: {endroit: degrés, ou null si c'est dehors}, month}
 // Le temps se calcule depuis la date : le même jour a toujours le même ciel, même si on refait le tour.
@@ -91,6 +91,7 @@ function feelClim(g, p, say) {
   if(p && p.sleep) { ["cold", "hot", "wet"].forEach(dropLine.bind(null, g)); delete g.wet; return; }
   var x = p ? exposure(g, p) : null, here = g.map && !g.map.road ? g.map.here : "", open = outside(g, here), deg = degAt(g, here, g.t);
   if(x && x.wet) { if(!g.wet) say(x.sky === "neige" ? "trempé par la neige" : "trempé"); g.wet = g.t; }
+  else if(wornNow(g).some(function(y) { return y.dry > g.t; })) { if(!g.wet) say("linge encore humide"); g.wet = g.t; }
   else if(g.wet && (!open && g.t - g.wet >= 3 * H || !wornNow(g).some(function(y) { return y.layer >= 2 && y.since <= g.wet; }))) { delete g.wet; say("sec"); }
   if(g.wet) { if(!getLine(g, "wet")) addLine(g, {key: "wet", what: "Mes vêtements sont mouillés", w: -3, life: "hold", fixed: true}); } else dropLine(g, "wet");
   var v = x ? x.at : feltAt(g, deg, !open, 0), past = getLine(g, "cold"), hot = getLine(g, "hot");
@@ -117,7 +118,7 @@ function splitWear(x) {
   var first = m[1].trim(), rest = m[2].trim().split(/\s+/), tail = first.split(/\s+/).length === 1 ? rest.slice(1).join(" ") : "";
   if(tail && !/^(en|de|a|à|d')\b/i.test(tail)) tail = /\b(assorti\w*|ensemble)\b/i.test(tail) ? "" : tail;
   if(tail) first += " " + tail;
-  var cut = function(label, z) { return Object.assign({}, x, {label: label, zones: z === "torse" ? x.layer === 1 ? ["torse"] : x.zones.filter(function(y) { return /^(torse|dos|bras|cou)$/.test(y); }).concat(x.zones.indexOf("torse") < 0 ? "torse" : []) : z === "jambes" ? ["bassin", "jambes"] : [z], kg: Math.round(x.kg * 50) / 100 || 0.05, min: Math.max(1, Math.round((x.min || 2) / 2)), looks: (x.looks || []).slice(), stops: (x.stops || []).slice()}); };
+  var cut = function(label, z) { return Object.assign({}, x, x.price ? {price: Math.round(x.price / 2)} : {}, {label: label, zones: z === "torse" ? x.layer === 1 ? ["torse"] : x.zones.filter(function(y) { return /^(torse|dos|bras|cou)$/.test(y); }).concat(x.zones.indexOf("torse") < 0 ? "torse" : []) : z === "jambes" ? ["bassin", "jambes"] : [z], kg: Math.round(x.kg * 50) / 100 || 0.05, min: Math.max(1, Math.round((x.min || 2) / 2)), looks: (x.looks || []).slice(), stops: (x.stops || []).slice()}); };
   var one = cut(first, a), two = cut(m[2].trim(), b); if(one.slip && a !== "torse") delete one.slip; if(two.slip && b !== "torse") delete two.slip;
   return [one, two];
 }

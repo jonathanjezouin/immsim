@@ -130,7 +130,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -1192,4 +1192,44 @@ test("Basile: two habits never share the same hours, the first keeps them", () =
 test("the joy of the first day is neither certain nor eternal", () => student((g, life) => {
   const M2 = vm.runInContext("Math", box), old = M2.random, w = r => { M2.random = () => r; try { return (P.newGame("stu").lines.find(l => l.key === "joy") || {}); } finally { M2.random = old; } };
   assert.equal(w(0.1).w, undefined); assert.equal(w(0.5).w, 3); assert.equal(w(0.9).w, 7); assert.equal(w(0.9).life, "fade");
+}));
+
+// ───── 3.13 : une vraie armoire ─────
+const JEAN = "VÊTEMENT : jean brut | couvre : bassin, jambes | dessus | confortable, souple | sobre | armoire | 0,7 kg | origine : Levi's | qualité : bonne | renom : prestigieux | état : bon état | valeur : 100 euros";
+const SHOP = "VÊTEMENT : manteau de laine gris | couvre : torse, dos, bras | manteau | confortable, chaud | sobre | 1,5 kg | origine : atelier du quartier | qualité : bonne | renom : connu | état : usure visible | prix : 30 euros\nVÊTEMENT : écharpe rouge | couvre : cou | accessoire | confortable, douce | doux | 0,2 kg | état : neuf | prix : 900";
+const closet = f => student(g => { dress(g, TOP, LOW, FEET, JEAN, "FICHE : pull gris | origine : tricoté par sa tante | qualité : médiocre | renom : sans nom | état : usure visible | valeur : 40"); return f(g, n => g.kit.find(x => x.label.startsWith(n))); });
+test("wardrobe: origin, quality, state and value are read, kept in the sheet, and priced", () => closet((g, it) => {
+  const j = it("jean"); assert.deepEqual([j.from, j.grade, j.fame, j.shape, j.price, j.style, j.note], ["Levi's", 1, 2, 1, 100, "sobre", undefined]); assert.deepEqual([it("pull").from, it("pull").grade, it("pull").shape], ["tricoté par sa tante", -1, 2]);
+  assert.equal(P.worth(j), 56); j.days = 9; assert.equal(P.worth(j), 39); assert.equal(P.worth(it("pull")), 8); assert.ok(P.worth(it("bottes")) === 0);
+  const again = P.readKit(P.kitText(g)); const k = again.items.find(x => x.label === "jean brut"); assert.deepEqual([k.from, k.grade, k.fame, k.shape, k.price, k.soil], ["Levi's", 1, 2, 1, 100, true]);
+  P.setKit(g, again); assert.equal(it("jean").days, 9); P.setKit(g, P.readKit(P.kitText(g).replace(/ \| propreté : à laver/g, ""))); assert.ok(!P.dirty(it("jean")), "cleaned by hand in the sheet");
+}));
+test("wardrobe: washing takes time to dry, tossing removes, a throw on a chair does not", () => closet((g, it) => {
+  it("jean").soil = true; assert.deepEqual([...P.deedsOf(g, "Je lave : jean brut.").wash], ["jean brut"]); assert.deepEqual([...P.deedsOf(g, "Je fais une lessive.").wash], ["jean brut"]);
+  assert.equal(P.deedsOf(g, "Je me lave les mains."), null); assert.equal(P.deedsOf(g, "Je jette mon jean sur la chaise."), null); assert.equal(P.deedsOf(g, "Je ne vends pas mon jean."), null); assert.equal(P.deedsOf(g, "Je dis : « Je vends mon jean. »"), null);
+  step(g, { deeds: P.deedsOf(g, "Je lave mon jean.") }); assert.ok(!P.dirty(it("jean")) && it("jean").dry > g.t);
+  P.moveThing(g, "jean brut", "worn"); P.setClim(g, null); step(g, {}); assert.ok(P.getLine(g, "wet"), "damp clothes on the skin");
+  step(g, { deeds: P.deedsOf(g, "Je jette mon jean à la poubelle.") }); assert.ok(!it("jean")); assert.equal(g.things.length, g.kit.length);
+}));
+test("wardrobe: a sale needs proof in the scene, and is paid once", () => closet((g, it) => {
+  const sell = () => P.deedsOf(g, "Je vends mon jean."), cash = g.purse.cash; step(g, { deeds: sell() }); assert.ok(it("jean")); assert.equal(g.purse.cash, cash, "nobody bought it");
+  let p = quiet(P.decide(g, plan(g, { deeds: sell() }))); assert.equal(p.sale, 56); assert.match(P.tellPrompt(g, "x", p), /Une offre honnête est de 56 /); const th = Object.assign([], { money: [{ kind: "in", sum: 50, what: "vente du jean" }] }); g.n++; P.apply(g, "x", p, yes("paid"), th);
+  assert.ok(!it("jean")); assert.equal(g.purse.cash, cash + 50); assert.ok(P.getLine(g, "wear:gone"));
+}));
+test("wardrobe: mending needs a die, use and falls wear cloth out", () => closet((g, it) => {
+  const p = P.decide(g, plan(g, { deeds: P.deedsOf(g, "Je recouds mon pull.") })); assert.ok(p.roll); p.result = "réussi"; g.n++; P.apply(g, "x", quiet(p), []); assert.equal(P.shapeOf(it("pull")), 1);
+  const said = []; for (let i = 0; i < 6; i++) P.wearOut(g, x => said.push(x)); assert.equal(P.shapeOf(it("pull")), 2, "badly made, gone in a week"); assert.equal(P.shapeOf(it("bottes")), 1); assert.equal(said.length, 1);
+  P.apply(g, "x", quiet(P.decide(g, plan(g))), [], [{ from: "pull gris", to: "pull gris (déchiré au coude)" }]); assert.equal(P.shapeOf(it("pull")), 3); assert.ok(P.lookText(g).seen.some(x => /mauvais état/.test(x)));
+}));
+test("wardrobe: a shop sells here only, and what is bought can be worn", async () => { let kept; closet((g, it) => { kept = [g, it]; }); const [g, it] = kept; const l2 = P.readLife("stu", STUDENT, "").life; P.LIVES.push(l2); try {
+  const old = box.ask; let asked = 0; box.ask = async () => (asked++, SHOP); try { assert.equal((await P.openShop(g)).length, 0, "home sells nothing"); assert.equal(asked, 0); g.map.here = "Parc"; g.atHome = false; g.place = "Parc"; assert.equal((await P.openShop(g)).length, 2); } finally { box.ask = old; }
+  const buy = t => quiet(P.decide(g, plan(g, { deeds: P.deedsOf(g, t) }))); assert.equal(buy("J'achète : écharpe rouge.").result, "impossible", "too dear");
+  const cash = g.purse.cash, p = buy("J'achète le manteau."); assert.equal(p.price, 30); g.n++; P.apply(g, "x", p, yes("things"), [{ from: "", to: "manteau gris" }]); const c = it("manteau de laine"); assert.ok(c.wear && c.layer === 3); assert.equal(c.price, 75); assert.equal(g.purse.cash, cash - 30); assert.deepEqual([...g.kit.filter(x => /manteau/.test(x.label)).map(x => x.label)], ["un manteau (usé)", "manteau de laine gris"], "not received twice");
+  assert.ok(P.moveThing(g, c.label, "worn")); assert.ok(!g.shop.items.some(x => /manteau/.test(x.label))); g.map.here = "Brasserie"; assert.ok(!P.shopNow(g));
+  P.apply(g, "x", quiet(P.decide(g, plan(g))), [], [{ from: "", to: "robe verte", where: { at: "hand", spot: "" } }]); assert.deepEqual([it("robe").wear, it("robe").layer, it("robe").at], [true, 2, "hand"]);
+} finally { P.LIVES.splice(P.LIVES.indexOf(l2), 1); } });
+test("wardrobe: the rest of the closet joins without touching what is owned", () => closet((g, it) => {
+  const n = g.kit.length; assert.equal(P.addCloset(g, "FICHE : bottes | origine : cordonnier de la rue | état : neuf | valeur : 80\nVÊTEMENT : pull gris | dessus | armoire\nVÊTEMENT : chemise bleue | couvre : torse, dos, bras | dessus | neutre | sobre | armoire | 0,3 kg | valeur : 25"), 2);
+  assert.equal(g.kit.length, n + 1); assert.deepEqual([it("bottes").shape, it("bottes").at, it("chemise").at], [0, "worn", "home"]); assert.equal(g.things.length, g.kit.length);
+  for (let i = 0; i < 25; i++) P.addCloset(g, `VÊTEMENT : maillot numéro ${i} | dessus | armoire\nFICHE : x`); g.atHome = false; const t = P.thingsText(g, "Je marche."); assert.doesNotMatch(t, /maillot numéro/); assert.match(t, /1\. pull gris/); assert.doesNotMatch(P.closetAsk("a", g.kit, ["armoire"], "", false), /undefined|NaN/);
 }));

@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.12.0";
+FILES.tour = "3.13.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -94,7 +94,7 @@ function parseUnderstanding(g, raw, text) {
   var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")), first = bare.trim().split(/[.!?;:,]| et | puis | si | s'| que | qu'| pour | avant /)[0], later = /(?<!\b(?:a|jusqu'a|de) )\b(demain|apres-demain)\b/.test(first) && !/\b(dor[st]|dormir|couche|coucher|jusqu)\b/.test(first) && !/^question/.test(type) && (!!dest || !!far || /\bj(e |')([a-z']+ )?[a-z]+rai\b/.test(bare) || !none(v.prix) && Number(sumIn(v.prix)) > 0);
   if(later) { dest = null; duty = null; only = went = false; hard = "facile"; harsh = ""; v.prix = "0"; v.duree = "2"; v.lieu = ""; v.epreuve = "0"; v.geste = ""; v.savoir = ""; }
   return {
-    later: later, invite: later ? null : inviteOf(g, text || ""), dest: dest, went: went, only: only, harsh: harsh, price: g.purse && !only && !none(v.prix) ? sumIn(v.prix) || 0 : 0, said: short(text, 200), hurry: /\b(cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
+    later: later, invite: later ? null : inviteOf(g, text || ""), deeds: later ? null : deedsOf(g, nowOnly(text || "", none(v.suite) ? "" : v.suite)), dest: dest, went: went, only: only, harsh: harsh, price: g.purse && !only && !none(v.prix) ? sumIn(v.prix) || 0 : 0, said: short(text, 200), hurry: /\b(cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
     manner: !none(v.maniere) ? short(v.maniere, 80) : "", ask: none(v.demande) ? "" : short(v.demande, 200), next: none(v.suite) ? "" : short(v.suite, 160),
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: only ? "facile" : /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
@@ -117,6 +117,7 @@ function decide(g, p) {
   var duty = g.duties.find(function(d) { return d.id === p.duty; }), arrive = g.t + (p.trip ? p.trip.min * M : 0), start = Math.max(arrive, duty && duty.at !== null && duty.at > g.t ? duty.at : g.t);
   // On ne sert personne dans le vide.
   p.absent = absentOf(g, p, p.said); if(p.absent) { p.hard = "impossible"; p.min = Math.min(p.min, 3); p.price = 0; p.facing = ""; }
+  if(p.absent) p.deeds = null; decideDeeds(g, p);
   // On ne paie pas avec ce qu'on n'a pas.
   // Rendre ce qu'on doit, quand on l'a sur soi, ne demande la permission de personne.
   if(/^(limite|dur|très dur)$/.test(p.hard) && p.price && g.purse && p.price <= g.purse.cash + g.purse.saved && /\b(rembours\w*|rend(s|re)|verse\w*|pa(ie|ye|yer))\b/.test(norm(p.stake)) && !/\b(negoci\w*|convain\w*|persuad\w*|delai|obten\w*|demand\w*|report\w*|baiss\w*)\b/.test(norm(p.stake)) && (g.purse.costs.some(function(x) { return paysFor(g, p, x.what, x.who) && (names({what: x.what}, p.stake) || x.who && named(x.who, p.stake)); }) || g.purse.debts.some(function(x) { return x.mine && (named(x.who, p.stake) || present(g, p.stake + " " + (p.said || "")).some(function(y) { return y.name === x.who; })); }))) p.hard = "facile";
@@ -285,7 +286,7 @@ function tellPrompt(g, text, p) {
   if((p.to - p.start) / M <= 10 && !p.sleep && !p.wait) facts.push("Tout tient en quelques minutes : un seul moment, sans saut dans le temps, et aucune heure plus tardive.");
   var before = norm(g.story.filter(function(x) { return !x.me; }).slice(-1).map(function(x) { return x.text; }).join(" ")), gone = p.trip || p.sleep || !g.n || /\b(appel\w*|telephon\w*|ecri\w*|message|sms|lettre|chez)\b/.test(norm(text)) ? [] : present(g, text).filter(function(x) { return !named(x.name, before) && !called(g, x, before) && !(task && named(x.name, task.what)); });
   var cast = castOf(g, p, text), alone = !!g.spots && !!p.home && !cast.here.length && !cast.comes.length; gone = gone.filter(function(x) { return !g.spots || cast.here.concat(cast.away, cast.comes).indexOf(x.name) < 0; });
-  facts = facts.concat(presenceFacts(g, p, text), climFacts(g, p));
+  facts = facts.concat(presenceFacts(g, p, text), climFacts(g, p), deedFacts(g, p));
   if(p.invite && !p.absent) facts.push(p.invite.no ? p.invite.who + " refuse ou ne peut pas venir : montre-le simplement, par le moyen que le joueur emploie." : p.invite.who + " accepte ce rendez-vous (" + when(p.invite.at) + "), à sa façon et en peu de mots, par le moyen que le joueur emploie.");
   if(gone.length) facts.push("N'était pas là juste avant : " + gone.map(function(x) { return x.name; }).join(", ") + ". Cette personne n'est là que si l'heure et le lieu le rendent naturel ; sinon @ se tourne vers une absence, ou doit la joindre autrement. Montre-le simplement.");
   if(p.next) facts.push("Pas encore, n'en raconte rien : " + p.next + ".");
@@ -491,13 +492,14 @@ function apply(g, text, p, answers, things, met, told) {
   g.t = p.to; if(p.place) g.place = p.place; applyTrip(g, p, say);
   g.duties.forEach(function(d) { if(d.left && g.map && !g.map.road && d.where === g.map.here && g.t < d.at + d.long * M) { d.gone = (d.gone || 0) + Math.round((p.start - d.left) / M); delete d.left; dropLine(g, "left"); say("revenu à : " + d.what); } }); g.sense = p.sense; if(p.wait) g.asked[p.duty] = true; if(p.air !== "calm") g.airAt = g.t;
 
+  things = settleThings(g, p, things);
   (things || []).forEach(function(x) {
     var i = x.from ? g.things.indexOf(x.from) : -1;
     if(x.from && i < 0) return;
     if(x.from && !x.to && told && !inScene(x.from, text + "\n" + told)) return; // le pain mangé n'est pas la boîte de tomates
     var kept = g.kit && g.kit.find(function(y) { return y.label === (x.from || ""); });
-    if(kept && x.to) kept.label = x.to;
-    if(g.kit && !x.from) g.kit.push(Object.assign({label: x.to, at: "hand", spot: "", kg: 0.3, size: 1, since: g.t, days: 0}, x.where || {}, x.where && x.where.at === "worn" ? {wear: true, layer: 0, zones: [], feel: 0, says: "", looks: [], style: "", stops: [], min: 1} : {}));
+    if(kept && x.to) { markState(kept, (x.to.match(/ \(([^()]*)\)$/) || ["", x.to.replace(x.from, "")])[1]); kept.label = x.to; }
+    if(g.kit && !x.from) g.kit.push(Object.assign({label: x.to, at: "hand", spot: "", kg: 0.3, size: 1, since: g.t, days: 0}, x.item || (wearable(x.to) ? guessWear(x.to) : {}), {label: x.to}, x.where || {}, x.where && x.where.at === "worn" && !wearable(x.to) && !x.item ? {wear: true, layer: 0, zones: [], feel: 0, says: "", looks: [], style: "", stops: [], min: 1} : {}));
     if(!x.from) g.things.push(x.to); else if(x.to) g.things[i] = x.to; else g.things.splice(i, 1);
     say(!x.from ? "reçu : " + x.to : x.to ? "changé : " + x.from + " → " + x.to : "parti : " + x.from);
   });
@@ -608,6 +610,7 @@ function apply(g, text, p, answers, things, met, told) {
   });
 
   liveBody(g, p, changes.indexOf("a mangé") >= 0, say); applySkills(g, p, say);
+  applyDeeds(g, p, got, rows, say, text + "\n" + (told || ""));
   applyKit(g, p, (things || []).moves, say, "> " + text + "\n\n" + (told || ""));
   feelClim(g, p, say);
   applyFollows(g, text, p, got, say);
@@ -705,8 +708,10 @@ function thingsPrompt(g, scene) {
   return thingsText(g, scene).replace(g.purse ? /Si de l'argent est reçu[^.]*\./ : /^$/, "L'argent est noté ailleurs : n'en parle pas.");
 }
 function thingsText(g, scene) {
-  return "Lis la scène, puis mets à jour ce que possède " + L(g).name + " (« je » dans la scène).\n\nSCÈNE :\n" + scene + "\n\nOBJETS :\n" + g.things.map(function(x, i) { return (i + 1) + ". " + x; }).join("\n")
-    + (g.kit ? "\n\nOÙ SONT CES OBJETS MAINTENANT : " + g.kit.map(function(x, i) { return (i + 1) + " " + (x.spot || PLACES[x.at]); }).join(" ; ") + ".\n\nÉcris seulement les changements montrés par la scène, six lignes au plus, sans rien d'autre. Un objet qui change de place : écris sa place à la fin de la scène :\nnuméro | porté, en main, en poche, dans le sac, par terre, " + g.look.spots.join(", ") + ", ou laissé : le lieu\nnuméro | lavé\nnuméro | parti (seulement si le héros ne l'a plus : donné, perdu, consommé ou détruit)\nnuméro | nouvel état de l'objet, en quelques mots, s'il est abîmé, sali ou réparé\nnouveau | objet reçu, trouvé ou fabriqué, qui lui appartient encore à la fin | où il est\n" + THINGRULES + " S'il n'y a aucun changement, écris : rien"
+  // Une armoire pleine ferait se tromper l'IA : on ne lui montre que ce qui est sur soi ou dont la scène parle.
+  var shown = function(i) { var x = g.kit && g.kit[i]; return !x || g.kit.length <= 20 || withMe(g, x) || inScene(x.label, scene); };
+  return "Lis la scène, puis mets à jour ce que possède " + L(g).name + " (« je » dans la scène).\n\nSCÈNE :\n" + scene + "\n\nOBJETS :\n" + g.things.map(function(x, i) { return shown(i) ? (i + 1) + ". " + x : ""; }).filter(Boolean).join("\n")
+    + (g.kit ? "\n\nOÙ SONT CES OBJETS MAINTENANT : " + g.kit.map(function(x, i) { return shown(i) ? (i + 1) + " " + (x.spot || PLACES[x.at]) : ""; }).filter(Boolean).join(" ; ") + ".\n\nÉcris seulement les changements montrés par la scène, six lignes au plus, sans rien d'autre. Un objet qui change de place : écris sa place à la fin de la scène :\nnuméro | porté, en main, en poche, dans le sac, par terre, " + g.look.spots.join(", ") + ", ou laissé : le lieu\nnuméro | lavé\nnuméro | parti (seulement si le héros ne l'a plus : donné, perdu, consommé ou détruit)\nnuméro | nouvel état de l'objet, en quelques mots, s'il est abîmé, sali ou réparé\nnouveau | objet reçu, trouvé ou fabriqué, qui lui appartient encore à la fin | où il est\n" + THINGRULES + " S'il n'y a aucun changement, écris : rien"
       : "\n\nÉcris seulement les changements montrés par la scène, trois lignes au plus, sans rien d'autre :\nnuméro | parti (seulement si le héros ne l'a plus à la fin : donné à quelqu'un, perdu, consommé ou détruit)\nnuméro | nouvel état de l'objet, en quelques mots\nnouveau | objet reçu, trouvé ou fabriqué, qui lui appartient encore à la fin\nNe note ni un déchet, ni un morceau de corps, ni ce qu'il a récolté ou fabriqué pour le travail d'un autre, ni un ustensile ou un vêtement seulement utilisé ou tendu un instant, ni ce qui est mangé, bu ou fumé aussitôt. Un objet rangé, tenu, tendu au héros, porté, touché ou simplement utilisé ne change pas : n'en parle pas. Si de l'argent est reçu ou dépensé, écris le nouveau total à son numéro, sans ligne nouveau ; si la scène ne montre aucun paiement, l'argent ne change pas. Un objet posé ou jeté chez le héros lui appartient encore. S'il n'y a aucun changement, écris : rien");
 }
 var SUM = /(\d+(?:[ .,]\d+)*)\s*([€$£]|[A-Za-zÀ-ÿ]{4,})/;
@@ -759,10 +764,11 @@ async function readScene(g, scene, p, said) {
   if(aim && !p.wait && !p.cut && !/^(raté|désastre|impossible)$/.test(p.result)) jobs.push(one(aim.key).then(function(sure) { if(sure.ok === "oui") answers[answers.indexOf(aim)] = sure; }, function(e) { console.error(e); }));
   answers.filter(function(a) { return a.sure && a.ok === "oui"; }).forEach(function(a) { jobs.push(one(a.key).then(function(again) { if(again.ok !== "oui") { a.ok = ""; a.why = "deux lectures en désaccord"; } }, function(e) { console.error(e); a.ok = ""; a.why = "seconde lecture impossible"; })); });
   var things = [], seen = function(k) { return answers.some(function(a) { return a.key === k && a.ok && a.ok !== "non"; }); };
-  if(seen("things") || seen("moved")) jobs.push(ask(thingsPrompt(g, scene)).then(function(raw) { var rows = parseThings(g, raw), state = function(x) { return (x.to.match(/ \(([^()]*)\)$/) || ["", x.to])[1]; }, put = !g.kit ? [] : rows.filter(function(x) { return x.from && x.to && justPut(state(x), scene); });
+  if(seen("things") || seen("moved")) jobs.push(ask(thingsPrompt(g, scene)).then(async function(raw) { var rows = parseThings(g, raw), state = function(x) { return (x.to.match(/ \(([^()]*)\)$/) || ["", x.to])[1]; }, put = !g.kit ? [] : rows.filter(function(x) { return x.from && x.to && justPut(state(x), scene); });
     // Au travail, un outil pris un moment n'est pas à soi.
     var shift = g.map && !g.atHome && g.map.rounds.some(function(y) { return y.work && y.where === g.map.here; }), mine = /\b(recoi\w*|recu\w*|donn\w*|offr\w*|achet\w*|trouv\w*|vol\w*|gagn\w*|garde\w*|cadeau|fabriqu\w*|pour (toi|vous))\b/;
     rows = rows.filter(function(x) { return put.indexOf(x) < 0 && !(shift && !x.from && !p.price && !mine.test(norm(scene))) && !(!x.from && (g.purse && /^(portefeuille|porte-monnaie|bourse)\b/.test(norm(x.to)) || hadIt(x.to, scene))); });
+    if(g.kit) await Promise.all(rows.map(async function(x) { if(!x.from && wearable(x.to) && !(p.deeds && p.deeds.buy.length)) x.item = await describeWear(g, x.to, scene); }));
     things = Object.assign(rows, {moves: movesFrom(g, raw).concat(put.map(function(x) { return {label: x.from, at: "away", spot: state(x)}; })).filter(function(m) { var y = g.kit && g.kit.find(function(z) { return z.label === m.label; }); var off = !!y && y.at === "worn" && m.at !== "worn" && !m.clean; return off ? takesOff(m.label, p.said + ". " + scene, y) : inScene(m.label, scene); })}); }).catch(function(e) { console.error(e); }));
   // Une somme glissée dans la main se voit dans la scène, même quand la lecture l'a manquée.
   var unsure = !!p.price && answers.some(function(a) { return a.key === "paid" && a.said === "oui" && !a.ok; }), slid = !!g.purse && !seen("paid") && (!p.price || unsure) && phrases(scene.replace(/^>.*$/gm, "")).some(function(f) { return handed(f, g.purse.unit); }), paidRow = answers.find(function(a) { return a.key === "paid"; });

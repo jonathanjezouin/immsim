@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.12.0";
+FILES.gestes = "3.13.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -155,6 +155,8 @@ el("pWearIn").addEventListener("click", function(e) {
   if(busy || auto) return;
   if(e.target.id === "pKitMake") return addKit();
   if(!g.kit) return;
+  if(d.deed === "open") { openPiece = openPiece === d.piece ? "" : d.piece; return render(); }
+  if(d.deed) return doDeed(d);
   if(d.prep === "go") return play();
   if(d.prep === "no") g.prep = null;
   else if(d.prep === "keep") { var name = (prompt("Un nom pour cette tenue :") || "").trim(); if(!name) return; g.outfits = g.outfits.filter(function(o) { return o.name !== name; }).concat({name: short(name, 30), labels: wornNow(g).map(function(x) { return x.label; })}).slice(-8); g.last = null; }

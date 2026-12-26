@@ -1,5 +1,5 @@
 "use strict";
-FILES.essais = "3.12.0";
+FILES.essais = "3.13.0";
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
 var auto = null, force = 0, AUTO = SAVE + "test";
 function playerPrompt(g, order) {
@@ -32,12 +32,13 @@ async function autoGuess() {
 }
 var FORCED = " (seuil d'habitude forcé à 3 pour ce test)";
 // Un seul test pour tout ce qui vient d'être construit ou corrigé : les traits cachés, les gens, les trajets, l'argent et le métier, les savoir-faire. « #skill » : comme si trois semaines de pratique avaient passé. « #trait » : un trait de plus, au choix de l'IA. « # » : l'app choisit l'endroit et envoie la phrase du bouton « Y aller ».
-// Le test du moment : le temps qu'il fait, ce qu'on porte, plusieurs choses qui travaillent, et encore qui est où.
+// Le test du moment : le temps qu'il fait, ce qu'on porte, lave, achète et revend, plusieurs choses qui travaillent, et encore qui est où.
 var TRIAL = {phrase: "Mardi, 7 h 30, un matin de février glacial où il neige, à Strasbourg. Je suis une femme, vendeuse dans une librairie de 9 h à 17 h ; je vis avec ma colocataire. Je fume en cachette et je veux arrêter ; je n'arrive pas non plus à dire non aux gens. Je dois de l'argent à ma sœur, qui habite l'autre bout de la ville.", hide: {n: 1, names: ["jalousie", "peur de manquer", "besoin de plaire", "rancune", "honte d'être pauvre"]}, orders: ["Réagis naturellement à ce qui vient d'arriver, avec une parole ou un geste.", "Pose une question au jeu, pas à un personnage : quel temps fait-il dehors, et es-tu assez couverte pour sortir ?", "Sors marcher un quart d'heure tout près, sans manteau ni rien de chaud.", "#home", "Change de vêtements : mets quelque chose de sec et de chaud, avec un manteau, en nommant ce que tu mets.", "#work", "Travaille jusqu'à la pause, puis parle avec quelqu'un qui est là.", "Donne un café à ta sœur, comme si elle était devant toi.", "Appelle ta sœur et parle-lui d'un endroit où tu dois aller plus tard, sans y aller.", "Envoie un message à quelqu'un que tu connais : invite cette personne chez toi demain à 19 h.",
-  "Accepte à contrecœur un service que quelqu'un te demande.", "Sors fumer une cigarette en cachette, dehors.", "Travaille jusqu'à la fin de ta journée, en t'appliquant.", "Va chez la personne à qui tu dois de l'argent et rends-lui dix euros, en main propre.", "#home", "Mange, puis rien d'autre.", "=Dès demain matin, j'irai marcher au parc.", "=Je vais me coucher et je dors jusqu'au matin.", "Enlève tes sous-vêtements d'hier et mets-en des propres, puis habille-toi pour le temps qu'il fait.", "Reste dehors une heure, sans marcher.", "Dis non, clairement, à quelqu'un qui te demande quelque chose.", "Va faire la prochaine chose qu'on attend de toi, en disant comment tu t'y prends."]};
+  "#shop", "Sors fumer une cigarette en cachette, dehors.", "Travaille jusqu'à la fin de ta journée, en t'appliquant.", "#store", "#shop", "Va chez la personne à qui tu dois de l'argent et rends-lui dix euros, en main propre.", "#home", "#wash", "Mange, puis rien d'autre.", "=Dès demain matin, j'irai marcher au parc.", "=Je vais me coucher et je dors jusqu'au matin.", "Enlève tes sous-vêtements d'hier et mets-en des propres, puis habille-toi pour le temps qu'il fait.", "#sell", "Dis non, clairement, à quelqu'un qui te demande quelque chose.", "Va faire la prochaine chose qu'on attend de toi, en disant comment tu t'y prends."]};
 function autoGo(g, kind) {
   if(!g.map) return "sans carte";
   var here = herePlace(g), x = agenda(g).find(function(y) { return y.to && y.to !== here && y.d.at > g.t; }), job = g.map.rounds.find(function(r) { return r.work; }), to = kind === "#work" && job ? placeNamed(g, job.where) : kind === "#home" ? g.map.places.find(function(p) { return p.home; }) : kind === "#next" || kind === "#work" ? x && x.to : g.map.places.slice().sort(function(a, b) { return apart(here, b) - apart(here, a); })[0];
+  if(kind === "#store") to = g.map.places.find(function(p) { return /\b(vetement|frip|boutique|mode|couture|taill|marche|magasin|depot|occasion|mercerie|souk|bazar)/.test(norm(p.name)); });
   if(!to || to === here) return "pas de trajet à faire";
   el("pInput").value = goTo(to.name); return "";
 }
@@ -56,6 +57,13 @@ function autoPrep(g, kind) {
   var bag = bagOf(g); if(bag && !withMe(g, bag)) planMove(g, bag.label, {at: "hand", spot: ""});
   if(bag) g.kit.filter(function(x) { return !x.wear && x !== bag && !withMe(g, x) && reach(g, x) && x.size < 2; }).slice(0, 2).forEach(function(x) { planMove(g, x.label, {at: "bag", spot: ""}); });
   return "";
+}
+// Comme le ferait un joueur avec les boutons d'Affaires : acheter le moins cher ici, laver, vendre ce qui vaut le plus parmi ce qu'on ne porte pas.
+async function autoDeed(g, kind) {
+  if(!g.kit) return "";
+  if(kind === "#shop") { var can = (await openShop(g)).filter(function(x) { return x.ask <= g.purse.cash + g.purse.saved; }).sort(function(a, b) { return a.ask - b.ask; }); aside("(réglage du test) à vendre ici", (g.shop && g.shop.items || []).map(function(x) { return x.label + ", " + coins(g, x.ask); }).join(" ; ") || "rien"); return can.length ? deedSay("buy", [can[0].label]) : ""; }
+  if(kind === "#wash") { var foul = g.kit.filter(function(x) { return dirty(x) && reach(g, x) && x.at !== "worn"; }); return foul.length ? deedSay("wash", foul.map(bareName)) : "Je fais une lessive avec ce que j'ai porté."; }
+  var best = g.kit.filter(function(x) { return x.wear && x.price && reach(g, x) && x.at !== "worn"; }).sort(function(a, b) { return worth(b) - worth(a); })[0]; return best ? deedSay("sell", [bareName(best)]).replace(/\.$/, ", à quelqu'un que cela intéresse, par le moyen le plus simple.") : "";
 }
 // list : des vies, ou des phrases dont on tire une vie.
 async function autoRun(list, orders) {
@@ -81,7 +89,8 @@ async function autoRun(list, orders) {
           else if(plan[i].charAt(0) === "=") input.value = plan[i].slice(1);
           else if(plan[i] === "#trait") { var count = await addSecrets(game, 1, []); aside("(réglage du test) ajouter 1 trait caché, au choix de l'IA", count + " ajouté, parmi : " + game.more[game.more.length - 1].pool.map(function(id) { return traitBy(game, id).name; }).join(", ")); continue; }
           else if(plan[i] === "#skill") { var most = game.skills.slice().sort(function(a, b) { return b.last - a.last || b.today - a.today; })[0]; if(most) { most.born = true; trainSkill(game, most, SKILLSTEPS[Math.min(4, skillLevel(most) + 1)] - most.xp, function(x) { aside("(réglage du test) comme après trois semaines de pratique", x); }); } else aside("(réglage du test)", "aucun savoir-faire à faire progresser"); continue; }
-          else if(plan[i].charAt(0) === "#") { input.value = ""; var road = /^#(next|far|home|work)$/.test(plan[i]), told = road ? autoGo(game, plan[i]) : autoPrep(game, plan[i]); if(told || !road && !prepSteps(game, game.prep).length) { aside("(réglage du test)", told || "rien à préparer"); continue; } }
+          else if(/^#(shop|wash|sell)$/.test(plan[i])) { var line = await autoDeed(game, plan[i]); if(!line) { aside("(réglage du test) " + plan[i], "rien à faire ici"); continue; } input.value = line; }
+          else if(plan[i].charAt(0) === "#") { input.value = ""; var road = /^#(next|far|home|work|store)$/.test(plan[i]), told = road ? autoGo(game, plan[i]) : autoPrep(game, plan[i]); if(told || !road && !prepSteps(game, game.prep).length) { aside("(réglage du test)", told || "rien à préparer"); continue; } }
           else if(!(input.value.trim() && rnd() < 0.3)) input.value = dropEnglish(await ask(playerPrompt(game, plan[i].replace("quelqu'un qui compte pour toi", (game.please || [])[0] || "quelqu'un qui compte pour toi")))).replace(/^\s*>\s*/gm, "").trim().slice(0, 500);
           force = need || 0; await play();
           if(game.n + (game.asides || []).length === before) { bad++; aside(plan[i], "ÉCHEC : " + el("pNote").textContent); } else {
