@@ -1029,3 +1029,38 @@ test("a first name is enough, a friendly smile is no harm, gestures vary", () =>
   const g = start(); g.folk.push({ name: "Bruno Valli", about: "mon frère", met: g.t }); assert.ok(P.present(g, "rendre l'argent à Bruno").some(x => x.name === "Bruno Valli")); assert.ok(!P.present(g, "un vieux brunot").some(x => x.name === "Bruno Valli")); g.duties.push({ id: "br", what: "rendre l'argent à Bruno", at: null, due: g.t - 60000, q: "?", miss: ["x", -3] }); step(g, {}); assert.equal(g.ties["Bruno Valli"].w, -1, "missed, and remembered"); g.folk.push({ name: "Bruno Costa", about: "un voisin", met: g.t }); assert.ok(!P.present(g, "rendre l'argent à Bruno").length, "which one?");
   const j = q => P.judge(g, [{ key: "bad:Priya", q: "?", mine: true }], P.parseReading("1 | oui | je | " + q), q)[0].ok; assert.equal(j("Je lui adresse un sourire amical"), ""); assert.equal(j("Je lui lance un sourire moqueur"), "oui"); assert.equal(j("Je la bouscule"), "oui");
 });
+
+// ── 3.9.1: the report on Bastien
+const said1 = (g, ...t) => { for (const x of t) g.story.push({ me: true, text: "x" }, { text: x }); };
+test("someone left behind, or only spoken of, is not there", () => {
+  const g = placed(15, 9); g.folk.push({ name: "Samuel", about: "mon frère", met: g.t }); const near = t => { said1(g, t); return [...P.around(g)].map(x => x.name); };
+  assert.deepEqual(near("Samuel fronce les sourcils."), ["Samuel"]); assert.deepEqual(near("Je quitte Samuel et pousse la porte."), []); assert.deepEqual(near("Je pense aux 100 € donnés à Samuel."), []);
+  assert.deepEqual(near("Samuel saisit les clés. — À demain, lance-t-il. Il referme la porte. Je reste seul."), []); assert.deepEqual(near("— Assieds-toi, dit Samuel."), ["Samuel"]);
+});
+test("a shop door named by the player is a door, shut at night", () => {
+  const g = placed(16, 2); const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : demander le prix\nDIFFICULTÉ : facile\nDURÉE : 2\nENDROIT : 0 | " + g.map.here + "\nLIEU : " + g.map.here, "Je sors et je rentre dans la boutique de luxe au coin de la rue. Je demande le prix d'une montre.");
+  assert.ok(p.dest && /boutique de luxe/.test(p.dest.name), JSON.stringify(p.dest)); const d = P.decide(g, p); assert.ok(d.shut, "closed"); assert.match(P.tellPrompt(g, "x", quiet(d)), /C'est fermé/);
+  assert.equal(P.newDoor(g, "", "Je sors de la boutique."), null); assert.equal(P.newDoor(g, "", "Je pense à la boutique."), null);
+});
+test("tomorrow, in the future tense, waits", () => { const g = placed(16, 3), raw = "TYPE : action\nENJEU : parler à son propriétaire\nDIFFICULTÉ : limite\nDURÉE : 15\nENDROIT : 0"; const p = P.parseUnderstanding(g, raw, "Dès demain matin, j'irai parler à la personne à qui je dois mon loyer."); assert.ok(p.later); assert.ok(!P.decide(g, p).roll, "no dice"); });
+test("an advance said over several sentences is to be fetched, then held back, and paid once", () => {
+  const g = rich(), boss = g.job.boss; g.t = at(16, 1); g.duties = []; g.purse.costs = []; g.purse.due = []; const p = quiet(P.decide(g, plan(g, { min: 5, said: "Je demande une avance à " + boss + ".", stake: "obtenir une avance de " + boss })));
+  P.apply(g, "x", p, [], [], null, "— Je t'accorde une avance de 200 " + g.purse.unit + ". Je les déduirai de ton salaire. Passe au bureau demain pour récupérer le chèque."); assert.equal(g.purse.due.length, 1); assert.ok(g.purse.due[0].hand && g.purse.due[0].wage);
+  const sum = () => g.purse.cash + g.purse.saved, before = sum(); g.t = at(16, 12); P.apply(g, "x", quiet(P.decide(g, plan(g))), []); assert.equal(sum(), before, "not by itself");
+  const q = quiet(P.decide(g, plan(g))); P.apply(g, "x", q, [{ key: "paid", ok: "oui", who: "x", quote: "me tend un chèque de 200 €" }], read1(g, q, "reçu | 200 | " + boss)); assert.equal(sum(), before + 200); assert.equal(g.purse.due.length, 0); assert.ok(g.purse.gains.some(x => x.less === 200), JSON.stringify(g.purse.gains));
+});
+test("harm and good are the hero's own acts; bread is not the tin; a debt is not promised twice", () => {
+  const g = rich(), j = (k, q, said) => P.judge(g, [{ key: k, q: "?", mine: true }], P.parseReading("1 | oui | " + P.LIVES.find(x => x.id === g.life).name + " | " + q), q, "", said)[0].ok;
+  assert.equal(j("bad:Priya", "Priya évite mon regard"), ""); assert.equal(j("good:Priya", "voyant ma posture droite"), ""); assert.equal(j("bad:Priya", "Je la bouscule"), "oui"); assert.equal(j("bad:Priya", "« T'es un boulet »"), "oui");
+  g.things.push("boîte de tomates"); P.apply(g, "Je mange du pain.", quiet(P.decide(g, plan(g))), [], [{ from: "boîte de tomates", to: "" }], null, "Je croque dans le pain."); assert.ok(g.things.includes("boîte de tomates")); P.apply(g, "Je vide la boîte de tomates.", quiet(P.decide(g, plan(g))), [], [{ from: "boîte de tomates", to: "" }], null, "Je mange tout."); assert.ok(!g.things.includes("boîte de tomates"));
+  const who = g.purse.debts.find(x => x.mine).who, vow = t => { g.duties = g.duties.filter(d => !d.promise); P.apply(g, t, quiet(P.decide(g, plan(g))), [{ key: "promise", ok: "oui", who: "je", quote: t }], [], null, who + " attend."); return g.duties.filter(d => d.promise).length; };
+  assert.equal(vow("Je te donne le reste plus tard, " + who), 0); assert.equal(vow("Je viendrai te voir dimanche, " + who), 1);
+});
+test("a sheet that loops is cut, and seen as such", () => {
+  const loop = Array(70).fill(0).map((_, i) => "SOUCI : bruit " + i).join("\n"); assert.ok(P.looped(loop)); assert.ok(!P.looped(SHEET)); assert.ok(P.readLife("zl", SHEET + "\n" + loop, "x").life.source.split("\n").filter(x => /^SOUCI/.test(x)).length <= 5);
+  assert.ok(P.readLife("zm", SHEET + "\nGÊNE : le bus en retard |", "x").life.nuisances.every(x => !/\|/.test(x)));
+});
+test("a bag under the counter is put down", () => {
+  const g = dressed(); g.atHome = false; const bag = item(g, "ampli"); bag.at = "hand"; const n = g.things.indexOf(bag.label) + 1; assert.ok(n); const m = P.movesFrom(g, n + " | sous le comptoir"); assert.equal(m.length, 1); assert.equal(m[0].at, "away"); assert.equal(P.parseThings(g, n + " | " + bag.label.replace(/ \([^()]*\)$/, "") + ", sous le comptoir").length, 0);
+  P.apply(g, "Je pose l'ampli.", quiet(P.decide(g, plan(g, { home: false }))), [], Object.assign([], { moves: m }), null, "Je glisse l'ampli sous le comptoir."); assert.notEqual(item(g, "ampli").at, "hand");
+});

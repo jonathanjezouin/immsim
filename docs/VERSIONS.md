@@ -8,6 +8,16 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.9.1 — 26 décembre 2026 : corrections (test de Bastien)
+
+- **Qui est là** : une personne quittée, ou dont on parle seulement, n'est plus tenue pour présente ; la nuit, personne ne vient frapper sans raison.
+- **Les lieux** : pousser la porte d'une boutique est un vrai déplacement, et elle est fermée la nuit. « Demain, j'irai… » attend demain, même sans lieu précis.
+- **L'argent** : une avance promise est retenue sur la paie, même dite en plusieurs phrases ; « passe la prendre au bureau » demande d'y aller ; un chèque va sur le compte ; une dette déjà connue ne crée plus une promesse en double.
+- **Ce qui n'a pas pu se faire** est marqué comme tel dans l'histoire : le récit ne croit plus aux 100 € jamais donnés.
+- **Les relevés** : le tort ou le bien fait à quelqu'un doit être un acte du héros ; le pain mangé n'emporte plus la boîte de tomates ; un sac « sous le comptoir » est posé, il n'encombre plus les mains.
+- **Les répétitions** : les chaussures qui font mal et l'allure remarquée ne reviennent plus à chaque scène.
+- **La fiche** : si l'IA se met à répéter une ligne sans fin, elle est redemandée.
+
 ## 3.9.0 — 26 décembre 2026 : les savoir-faire, et corrections (test d'Oscar)
 
 - **Les savoir-faire** : ils naissent de ce qu'on fait, progressent par la pratique (surtout quand c'est difficile, même en ratant) et rouillent après dix jours sans s'en servir. Cinq mots, pas de chiffre : débutant, je me débrouille, à l'aise, la main sûre, un vrai talent. Ils aident les dés et se voient dans les gestes. La fiche en donne deux ; le joueur peut en ajouter et en retirer dans « Ma vie ».
