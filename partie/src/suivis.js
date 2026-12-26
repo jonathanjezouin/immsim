@@ -1,5 +1,5 @@
 "use strict";
-FILES.suivis = "3.12.0";
+FILES.suivis = "3.13.1";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
@@ -11,6 +11,17 @@ var FOLLOW = ["DEGRÉS : quatre mots ou groupes de mots séparés par des virgul
 var FIELDS = {degre: "degres", cede: "acte", aggrave: "monte", apaise: "baisse"};
 var FOLLOWRULES = "Un suivi change d'un jour à l'autre et se voit dans une scène. S'il touche à l'apparence ou au corps, les degrés disent le regard du héros sur lui-même, la ligne CÈDE dit rien, et rien ne parle de chiffres, de poids à perdre ou de nourriture.";
 var SELF = /[\s,;(«"]*malgr[ée] (?:soi|lui|elle|moi)(?:-même)?[\s»")]*/i;
+// Un mot, ou la phrase du joueur recopiée : « je veux arrêter » dit qu'on lutte, « en cachette » qu'on le cache.
+function stanceSaid(s) {
+  var n = norm(s); if(/^(ignore|assume|lutte|cache)/.test(n) && n.length < 60) return n;
+  return (/\b(arreter|lutt\w*|resist\w*|combat\w*|m'en sortir|me debarrasser|en finir|n'arrive pas|ne plus)\b/.test(n) ? "lutte" : /\bassum/.test(n) ? "assume" : "ignore") + (/\b(cachette|cache\w*|secret|en douce|personne ne sait)\b/.test(n) ? ", cache" : "");
+}
+// Une phrase dit souvent plusieurs choses qui travaillent : la première est dans la fiche, on demande les autres à part.
+async function moreFollows(phrase, have) {
+  if(!phrase) return "";
+  var raw = await ask("Un joueur décrit sa vie en une phrase. Trouve ce qui le travaille au quotidien et qu'il dit lui-même : une habitude, un besoin, une difficulté avec les autres, une humeur, un regard sur soi. N'invente rien qui ne soit pas dans la phrase. " + FOLLOWRULES + "\n\nPHRASE : " + phrase + "\nDÉJÀ NOTÉ, à ne pas reprendre : " + (have.join(" ; ") || "rien") + "\n\nÉcris une ligne par autre chose trouvée, deux au plus, en français, sur ce modèle, sans rien d'autre. S'il n'y en a pas, écris : rien\nSUIVI : la chose, en 1 à 5 mots | degrés : quatre mots séparés par des virgules, du plus calme au plus fort | acte : ce qu'il fait quand cela le dépasse, à l'infinitif, ou rien | monte : une ou deux choses courantes | baisse : une ou deux choses courantes | rythme : jamais, ou un nombre d'heures | position : un seul mot, ignore, assume ou lutte, puis cache s'il le cache");
+  return raw.split("\n").filter(function(l) { return /^[\s\-•*]*suivi\s*:/i.test(l); }).map(function(l) { return readFollow(l.replace(/^[\s\-•*]+/, "")); }).filter(function(f) { return f && f.whole && !have.some(function(h) { return placeWords(h).some(function(w) { return w.length > 3 && placeWords(f.name).indexOf(w) >= 0; }); }); }).slice(0, 2).map(function(f) { return "SUIVI : " + followText(f); }).join("\n");
+}
 function readFollow(text, hero) {
   var f = {}, none = function(x) { return !x || /^(rien|aucune?|jamais|non)\b/.test(norm(x)); };
   var loose = [];
@@ -32,7 +43,7 @@ function readFollow(text, hero) {
   var isName = hero && norm(f.name).split(" ").every(function(w) { return norm(hero).split(" ").indexOf(w) >= 0; });
   if(isName) f.name = "ce que je ressens";
   if(none(f.name)) return null;
-  var levels = (f.degres || "").split(/\s*[,;/]\s*/).filter(Boolean), n = Number(((f.rythme || "").match(/\d+/) || [0])[0]), where = norm(f.position);
+  var levels = (f.degres || "").split(/\s*[,;/]\s*/).filter(Boolean), n = Number(((f.rythme || "").match(/\d+/) || [0])[0]), where = stanceSaid(f.position);
   if(/jour/.test(norm(f.rythme))) n *= 24;
   return {name: short(f.name.charAt(0).toLowerCase() + f.name.slice(1), 50), levels: levels.length === 4 ? levels.map(function(x) { return short(x, 40); }) : ["tranquille", "présent", "pressant", "envahissant"],
     act: none(f.acte) ? "" : short(f.acte.replace(SELF, ""), 80), reflex: !none(f.acte) && SELF.test(f.acte), up: none(f.monte) ? "" : short(f.monte, 140), down: none(f.baisse) ? "" : short(f.baisse, 140), pace: n ? Math.max(1, Math.min(240, n)) : 0,

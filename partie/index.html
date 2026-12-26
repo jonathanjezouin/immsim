@@ -234,7 +234,7 @@
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.13.0", gens: "3.12.0", affaires: "3.13.0", lieux: "3.13.0", argent: "3.11.0", presence: "3.12.0", climat: "3.13.0", armoire: "3.13.0", tour: "3.13.0", suivis: "3.12.0", vies: "3.13.0", essais: "3.13.0", ecran: "3.13.0", gestes: "3.13.0"}, have = window.FILES || {};
+  var want = {base: "3.13.1", gens: "3.12.0", affaires: "3.13.1", lieux: "3.13.1", argent: "3.11.0", presence: "3.13.1", climat: "3.13.1", armoire: "3.13.1", tour: "3.13.1", suivis: "3.13.1", vies: "3.13.1", essais: "3.13.1", ecran: "3.13.1", gestes: "3.13.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

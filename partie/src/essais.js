@@ -1,5 +1,5 @@
 "use strict";
-FILES.essais = "3.13.0";
+FILES.essais = "3.13.1";
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
 var auto = null, force = 0, AUTO = SAVE + "test";
 function playerPrompt(g, order) {
@@ -61,7 +61,7 @@ function autoPrep(g, kind) {
 // Comme le ferait un joueur avec les boutons d'Affaires : acheter le moins cher ici, laver, vendre ce qui vaut le plus parmi ce qu'on ne porte pas.
 async function autoDeed(g, kind) {
   if(!g.kit) return "";
-  if(kind === "#shop") { var can = (await openShop(g)).filter(function(x) { return x.ask <= g.purse.cash + g.purse.saved; }).sort(function(a, b) { return a.ask - b.ask; }); aside("(réglage du test) à vendre ici", (g.shop && g.shop.items || []).map(function(x) { return x.label + ", " + coins(g, x.ask); }).join(" ; ") || "rien"); return can.length ? deedSay("buy", [can[0].label]) : ""; }
+  if(kind === "#shop") { var can = (await openShop(g)).filter(function(x) { return x.ask <= g.purse.cash + g.purse.saved; }).sort(function(a, b) { return a.ask - b.ask; }); aside("(réglage du test) à vendre ici", (g.shop && g.shop.items || []).map(function(x) { return x.label + ", " + coins(g, x.ask); }).join(" ; ") || "rien" + (g.shop && g.shop.raw ? ", l'IA a écrit : " + g.shop.raw : "")); return can.length ? deedSay("buy", [can[0].label]) : ""; }
   if(kind === "#wash") { var foul = g.kit.filter(function(x) { return dirty(x) && reach(g, x) && x.at !== "worn"; }); return foul.length ? deedSay("wash", foul.map(bareName)) : "Je fais une lessive avec ce que j'ai porté."; }
   var best = g.kit.filter(function(x) { return x.wear && x.price && reach(g, x) && x.at !== "worn"; }).sort(function(a, b) { return worth(b) - worth(a); })[0]; return best ? deedSay("sell", [bareName(best)]).replace(/\.$/, ", à quelqu'un que cela intéresse, par le moyen le plus simple.") : "";
 }

@@ -1,5 +1,5 @@
 "use strict";
-FILES.climat = "3.13.0";
+FILES.climat = "3.13.1";
 // ───── Le temps qu'il fait, et ce que le corps en sent ─────
 // g.clim = {lo, hi, skies: du plus au moins fréquent, inside: {endroit: degrés, ou null si c'est dehors}, month}
 // Le temps se calcule depuis la date : le même jour a toujours le même ciel, même si on refait le tour.
@@ -45,7 +45,7 @@ function weather(g, t) {
   if(sky === "canicule" && out < 25) sky = "ciel clair";
   return {sky: sky, deg: Math.round(out)};
 }
-function outside(g, name) { var p = name && placeNamed(g, name), v = p && (g.clim.inside || {})[p.name]; return !p || v === null || v === undefined && !p.home && OPENAIR.test(norm(p.name)); }
+function outside(g, name, still) { if(g.out && !still && g.map && name === g.map.here) return true; var p = name && placeNamed(g, name), v = p && (g.clim.inside || {})[p.name]; return !p || v === null || v === undefined && !p.home && OPENAIR.test(norm(p.name)); }
 function degAt(g, name, t) { // la température d'un endroit ; un toit garde un peu du dehors
   var out = weather(g, t).deg; if(outside(g, name)) return out;
   var p = placeNamed(g, name), v = g.clim.inside[p.name]; return Math.round(Math.max(v === undefined ? (p.home ? 19 : 20) : v, out - 4));
@@ -64,21 +64,53 @@ function easeDeg(g, indoor) {
   return 26 - 4.5 * clo * (g.wet ? 0.6 : 1);
 }
 // De -3 (transi) à 2 (étouffant). warm : ce que l'effort ajoute.
-function feltAt(g, deg, indoor, warm) { if(!g.kit) return 0; var d = deg + (warm || 0) - easeDeg(g, indoor && deg >= 15); return d < -16 ? -3 : d < -10 ? -2 : d < -5 ? -1 : d > 13 ? 2 : d > 8 ? 1 : 0; }
+function feltAt(g, deg, indoor, warm) { if(!g.kit) return 0; var d = deg + (warm || 0) - easeDeg(g, indoor && deg >= 15); return d < -19 ? -3 : d < -12 ? -2 : d < -8 ? -1 : d > 13 ? 2 : d > 8 ? 1 : 0; }
 function dryNow(g) { return (g.kit || []).some(function(x) { return withMe(g, x) && DRY.test(norm(x.label)); }); }
+// ───── Dehors, et ce qu'on prend en sortant ─────
+var OUTING = /\b(dehors|trottoir|ruelle|prendre l'air|en plein air|dans la (rue|neige|cour)|sous la (pluie|neige)|dans le froid)\b|\bje (sors|m'eclipse)\b(?! (mon|ma|mes|un|une|des|les?|la|deux|trois|quelques|ce|cette|son|sa|ses|tout|du|avec)\b| l'| (de|d'|a) ?(la |l'|ma |mon |mes |une? )?(douche|salle|chambre|cuisine|lit|bain|couette|poche|sac|armoire|tiroir|placard|toilettes|reunion|torpeur|reve)\w*)/, INSIDE = /\b(rentre|rentrer|retourne|reviens|remonte|a l'interieur|au chaud)\b/;
+function outing(text) { var n = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")).replace(/’/g, "'"); return {out: OUTING.test(n) && !INSIDE.test(n) && !/\b(regarde|vois|voir|entends|temps fait)[a-z' ]{0,20}dehors\b/.test(n), back: INSIDE.test(n)}; }
+function cosy(x) { return x.wear && (x.layer === 3 || x.layer === 0 && x.zones.some(function(z) { return /^(cou|mains|tête)$/.test(z); }) && WARM.test(norm(x.label + " " + x.says))); }
+// Nul ne sort en chemise dans la neige sans le vouloir : par habitude, on prend son manteau et son sac. Le joueur peut dire « sans ».
+function decideLeave(g, p, text) {
+  p.don = []; p.doff = []; if(!g.kit) return; var here = g.map && !g.map.road && (placeNamed(g, g.map.here) || {}).home, leaving = p.trip ? !p.trip.home && !p.trip.after : p.out && !g.out; if(p.sleep || p.wait || !leaving || !(here && g.atHome)) return;
+  var bare = norm(text).match(/\bsans (?!un mot|bruit|attendre)[^.!?]*/g) || [], n = bare.join(" "), all = /\brien (de chaud|d'autre|sur (moi|le dos))\b/.test(n), on = wornNow(g);
+  p.doff = on.filter(function(x) { return cosy(x) && (all || mentioned([x], n).length || x.layer === 3 && /\b(manteau|veste|blouson|cape)\b/.test(n)); }).map(function(x) { return x.label; });
+  var bag = bagOf(g); if(bag && bag.at === "home" && !/\bsac\b/.test(n) && p.trip) p.don.push(bag.label);
+  if(!g.clim || all || /\b(manteau|veste|blouson|cape)\b/.test(n)) return;
+  var deg = weather(g, g.t).deg, rain = RAINY.test(weather(g, g.t).sky), near = g.kit.filter(function(x) { return x.at === "home" && !dirty(x) && !(x.dry > g.t); }), cold = function() { return feltAt(dressedFor(g, p, true), deg, false, 6); };
+  if(!on.some(function(x) { return x.layer === 3; }) && cold() < 0) { var coat = near.filter(function(x) { return x.wear && x.layer === 3; }).sort(function(a, b) { return heatOf(b) - heatOf(a); })[0]; if(coat) p.don.push(coat.label); }
+  near.filter(function(x) { return cosy(x) && x.layer === 0; }).forEach(function(x) { if(cold() < 0 && !on.some(function(y) { return y.layer === 0 && y.zones.some(function(z) { return x.zones.indexOf(z) >= 0 && /^(cou|mains|tête)$/.test(z); }); })) p.don.push(x.label); });
+  if(rain && !dryNow(dressedFor(g, p, true))) { var dry = near.find(function(x) { return !x.wear && DRY.test(norm(x.label)); }); if(dry) p.don.push(dry.label); }
+}
+function dressedFor(g, p, out) {
+  if(!out || !(p.don || []).length && !(p.doff || []).length) return g;
+  return Object.assign({}, g, {kit: g.kit.map(function(x) { return p.don.indexOf(x.label) >= 0 ? Object.assign({}, x, {at: x.wear ? "worn" : x.holds ? "pocket" : "hand"}) : p.doff.indexOf(x.label) >= 0 ? Object.assign({}, x, {at: "home"}) : x; })});
+}
+function applyLeave(g, p, say) {
+  if(!g.kit) return; var get = function(l) { return g.kit.find(function(x) { return x.label === l; }); };
+  (p.doff || []).forEach(function(l) { var x = get(l); if(x) { x.at = "home"; x.spot = g.look.spots[0]; } });
+  if((p.don || []).length) { p.don.forEach(function(l) { var x = get(l); if(x) { x.at = x.wear ? "worn" : x.holds ? "pocket" : "hand"; x.spot = ""; x.since = g.t; } }); say("pris en sortant : " + p.don.join(", ")); }
+  if(p.wait || p.trip && p.trip.cut) return;
+  g.out = !!p.out && !p.trip;
+  if(p.trip ? p.trip.home : p.home && (p.sleep || p.back || !g.atHome)) shed(g);
+}
+function shed(g) { g.kit.forEach(function(x) { if(x.at === "away" && (g.map && (placeNamed(g, x.spot) || {}).home)) { x.at = "home"; x.spot = g.look.spots[0]; } if(x.at === "worn" && cosy(x) || x.holds && x.at !== "home" && x.at !== "away") { x.at = "home"; x.spot = g.look.spots[0]; } }); }
 // Ce que ce tour fait subir : le chemin d'abord, puis l'endroit.
 function exposure(g, p) {
-  var t = p.trip, foot = t && onFoot(t.way), road = t ? foot ? t.min : Math.min(10, t.min) : 0, here = t ? t.cut ? "" : t.to : g.map && g.map.road ? "" : g.map ? g.map.here : "", w = weather(g, p.from), end = weather(g, p.to), open = outside(g, here), stay = Math.max(0, (p.to - p.start) / M);
+  var t = p.trip, foot = t && onFoot(t.way), road = t ? foot ? t.min : Math.min(10, t.min) : 0, here = t ? t.cut ? "" : t.to : g.map && g.map.road ? "" : g.map ? g.map.here : "", w = weather(g, p.from), end = weather(g, p.to), out = !!p.out && !t, open = out || outside(g, here, true), stay = t && t.after ? 0 : Math.max(0, (p.to - p.start) / M); g = dressedFor(g, p, !!t || out);
   var moving = /^(courir|grimper|se battre|porter lourd|nager)$/.test(p.gesture || "") || p.effort >= 2 ? 6 : 0, soft = function(v, min) { return min < 10 && Math.abs(v) > 0 ? v - Math.sign(v) : v; };
-  var way = road ? soft(feltAt(g, w.deg - (w.sky === "vent" ? 3 : 0), false, foot ? p.hurry ? 7 : 4 : 0), road) : 0, at = feltAt(g, degAt(g, here, p.to) - (open && end.sky === "vent" ? 3 : 0), !open, stay >= 10 ? moving : 0); if(open) at = soft(at, stay + road);
+  var way = road ? soft(feltAt(g, w.deg - (w.sky === "vent" ? 3 : 0), false, foot ? p.hurry ? 8 : 6 : 0), road) : 0, inner = open ? end.deg : degAt(g, here, p.to), at = feltAt(g, inner - (open && end.sky === "vent" ? 3 : 0), !open, out && /\b(march|cour|promen|balad)/.test(norm(p.said)) ? 6 : stay >= 10 ? moving : 0); if(open) at = soft(at, stay + road);
   var wetRoad = road >= 5 && foot && RAINY.test(w.sky) || open && stay >= 5 && RAINY.test(end.sky);
-  return {sky: w.sky, deg: w.deg, here: degAt(g, here, p.to), open: open, way: way, at: at, rain: wetRoad, wet: wetRoad && !!g.kit && !dryNow(g), end: end};
+  return {sky: w.sky, deg: w.deg, here: inner, open: open, way: way, at: at, rain: wetRoad, wet: wetRoad && !!g.kit && !dryNow(g), end: end};
 }
 function climNow(g) { if(!g.clim) return ""; var w = weather(g, g.t), here = g.map && !g.map.road ? g.map.here : "", open = outside(g, here); return "Dehors : " + w.sky + ", " + degWord(w.deg) + " (" + w.deg + " degrés)" + (open ? "" : ". Ici, à l'intérieur : " + degAt(g, here, g.t) + " degrés") + ". "; }
 function climFacts(g, p) {
   if(!g.clim) return [];
   var x = p.clime || exposure(g, p), out = ["Le temps qu'il fait, à respecter sans donner de chiffre : dehors, " + x.end.sky + ", " + degWord(x.end.deg) + (x.open ? "" : " ; à l'intérieur, " + degWord(x.here)) + ". N'en parle que si quelqu'un le sent ou le voit."];
   if(p.sleep || p.wait || p.prep) return out;
+  if((p.don || []).length) out.push("En sortant, @ a pris ceci par habitude, un mot suffit : " + p.don.join(", ") + ".");
+  if((p.doff || []).length) out.push("@ est sorti~e sans ceci, resté chez ~lui : ".replace("~lui", L(g).she ? "elle" : "lui") + p.doff.join(", ") + ".");
+  if(p.out) out.push("Cela se passe dehors, tout près d'ici, en plein air.");
   var v = Math.abs(x.way) > Math.abs(x.at) ? x.way : x.at, why = x.way && Math.abs(x.way) > Math.abs(x.at) ? "en chemin" : "ici";
   if(x.wet) out.push("@ prend la " + (x.sky === "neige" ? "neige" : "pluie") + " sans rien pour s'abriter : ses vêtements sont mouillés, il le sent sur sa peau.".replace("il le", "~il le"));
   else if(x.rain) out.push("Il " + (x.sky === "neige" ? "neige" : "pleut") + ", mais @ a de quoi s'en protéger.");
@@ -89,7 +121,7 @@ function climFacts(g, p) {
 function feelClim(g, p, say) {
   if(!g.clim || !g.kit || p && p.wait) return;
   if(p && p.sleep) { ["cold", "hot", "wet"].forEach(dropLine.bind(null, g)); delete g.wet; return; }
-  var x = p ? exposure(g, p) : null, here = g.map && !g.map.road ? g.map.here : "", open = outside(g, here), deg = degAt(g, here, g.t);
+  var x = p ? p.clime || exposure(g, p) : null, here = g.map && !g.map.road ? g.map.here : "", open = outside(g, here), deg = degAt(g, here, g.t);
   if(x && x.wet) { if(!g.wet) say(x.sky === "neige" ? "trempé par la neige" : "trempé"); g.wet = g.t; }
   else if(wornNow(g).some(function(y) { return y.dry > g.t; })) { if(!g.wet) say("linge encore humide"); g.wet = g.t; }
   else if(g.wet && (!open && g.t - g.wet >= 3 * H || !wornNow(g).some(function(y) { return y.layer >= 2 && y.since <= g.wet; }))) { delete g.wet; say("sec"); }

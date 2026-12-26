@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.13.0";
+FILES.lieux = "3.13.1";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -181,10 +181,10 @@ function planTrip(g, p) {
   min = want.way && want.min ? Math.max(1, Math.min(3 * usual, Math.max(0.2 * usual, want.min))) : crowd ? usual * 1.25 : usual;
   if(p.hurry && onFoot(way)) min *= 0.65;
   var side = to.home ? from : to;
-  p.trip = {from: from.name, to: to.name, min: Math.max(1, Math.ceil(min)), way: way, crowd: crowd ? g.map.rush.what : "", ease: want.way ? 0 : side.ease, note: want.way ? "" : side.trip, home: to.home, add: g.map.places.indexOf(to) < 0 ? to : null, cut: false};
+  p.trip = {after: !!p.after, from: from.name, to: to.name, min: Math.max(1, Math.ceil(min)), way: way, crowd: crowd ? g.map.rush.what : "", ease: want.way ? 0 : side.ease, note: want.way ? "" : side.trip, home: to.home, add: g.map.places.indexOf(to) < 0 ? to : null, cut: false};
   if(road && road.to === to.name) p.trip.min = Math.max(1, road.left);
   if(onFoot(way) && !p.gesture && g.kit) p.gesture = p.hurry ? "courir" : p.trip.min >= 20 ? "marcher longtemps" : "";
-  var there = g.t + p.trip.min * M;
+  var there = g.t + (p.trip.min + (p.after ? p.min : 0)) * M;
   if(p.only || p.timed && onFoot(way) && p.min <= p.trip.min + 5 && p.min >= p.trip.min - 10 && /\b(march|trajet|route|promen)/.test(norm(p.stake + " " + (p.said || "")))) p.min = 1; // « je marche dix minutes jusqu'au parc » : c'est le trajet
   if(!openAt(to, there) && !g.duties.some(function(x) { return x.at && x.where === to.name && Math.abs(x.at - there) < 2 * H; })) { p.shut = {name: to.name, opens: clockSay(to.open[0])}; if(!p.only) { p.hard = "impossible"; p.min = Math.min(p.min, 5); } }
 }
@@ -192,6 +192,7 @@ function longDay(g, p) { var d = g.duties.find(function(x) { return x.id === p.d
 function starts(g, p, d) { return !!(d.round && d.long >= 60 && !d.spent && d.id !== p.duty && !p.sleep && !p.trip && g.map && !g.map.road && d.where === g.map.here && d.at > p.from && d.at <= p.to); }
 function tripFacts(g, p) {
   var t = p.trip, out = []; if(!t) return out;
+  if(t.after) return ["Tout se passe d'abord ici : " + t.from + ", jusqu'à " + hour(p.to - t.min * M) + ". Puis @ s'en va jusqu'ici : " + t.to + ", " + t.min + " minutes" + (t.way ? ", " + t.way : "") + " : une ou deux phrases, et la scène finit à l'arrivée."];
   if(t.cut) return ["@ est encore en chemin vers ceci : " + t.to + ". ~il n'est pas arrivé~e : arrête-toi en route."];
   out.push("@ va d'abord jusqu'ici : " + t.to + ". Le trajet dure " + t.min + " minutes" + (t.way ? ", " + t.way : "") + (p.hurry ? ", en se pressant" : "") + " : une ou deux phrases, puis la suite se passe là-bas.");
   if(t.home) out.push("@ est arrivé~e chez ~lui, à l'intérieur, la porte refermée.".replace("~lui", L(g).she ? "elle" : "lui"));

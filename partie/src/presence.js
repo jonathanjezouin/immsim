@@ -1,5 +1,5 @@
 "use strict";
-FILES.presence = "3.12.0";
+FILES.presence = "3.13.1";
 // ───── Qui est où ─────
 // Une ligne HABITE par personne, et des lignes PASSAGE pour les endroits où on la trouve d'habitude. Sans cela, l'IA fait entrer n'importe qui n'importe quand.
 // g.spots[nom] = {live: "avec" | "pres" | "ville" | "loin" | "", home: où, at: [{where, days, span}]}
@@ -20,7 +20,7 @@ function readSpots(raw) {
   return keepSpots(raw).split("\n").filter(Boolean).map(function(l) {
     var c = l.replace(/^[^:]*:\s*/, "").split("|").map(function(x) { return x.trim().replace(/\.$/, ""); }), n = norm(c[1]), out = {who: c[0]};
     if(/^HABITE/.test(l)) {
-      out.live = /^(non|pas|n'habite pas)\b/.test(n) ? "ville" : /^(avec|chez) (le heros|l'heroine|lui|elle|moi)\b|meme (toit|appartement|maison|logement)/.test(n) ? "avec" : /\bloin\b|autre ville|etranger/.test(n) ? "loin" : /pres|voisin|meme (immeuble|rue|quartier)/.test(n) ? "pres" : "ville";
+      out.live = /^(non|pas|n'habite pas)\b/.test(n) ? "ville" : /^(avec|chez) (le heros|l'heroine|lui|elle|moi)\b|meme (toit|appartement|maison|logement)/.test(n) ? "avec" : /\bloin\b|autre ville|etranger/.test(n) ? /\b(ville|quartier|arrondissement)\b/.test(norm(c[2])) && !/autre (ville|pays|region)/.test(norm(c[2])) ? "ville" : "loin" : /pres|voisin|meme (immeuble|rue|quartier)/.test(n) ? "pres" : "ville";
       out.home = out.live === "avec" || !c[2] || /^(rien|ou|inconnue?)\b/.test(norm(c[2])) ? "" : short(c[2], 45); return out;
     }
     if(!c[1] || /^(rien|aucun)/.test(n)) return null;
@@ -73,13 +73,13 @@ function spotNote(g, name, mine) {
 // Les gens de la scène qui vient : sûrs d'être là, absents, ou venus d'ailleurs pour l'évènement.
 function castOf(g, p, text) {
   var out = {here: [], away: [], comes: [], left: []}; if(!g.map) return out;
-  var place = p.trip && !p.trip.cut ? p.trip.to : g.map.road ? "" : g.map.here, near = around(g).map(function(x) { return x.name; }), duty = g.duties.find(function(d) { return d.id === p.duty; }), event = p.event ? eventOf(g, p).text : "";
+  var leave = p.trip && !p.trip.after, place = p.trip && !p.trip.cut ? p.trip.after ? p.trip.from : p.trip.to : g.map.road ? "" : g.map.here, near = around(g).map(function(x) { return x.name; }), duty = g.duties.find(function(d) { return d.id === p.duty; }), event = p.event ? eventOf(g, p).text : "";
   var asks = g.duties.filter(function(d) { return !d.body && (d === duty || d.at && d.at > p.from - H && d.at < p.to + 30 * M) && (!d.where || d.where === place); });
   folkOf(g).forEach(function(x) {
-    var n = x.name, said = function(s) { return named(n, s) || byFirst(g, x, s) || called(g, x, s); }, states = [p.start, (p.start + p.to) / 2, p.to].map(function(t) { return place ? presenceAt(g, x, place, t) : (g.spots || {})[n] ? "away" : ""; });
+    var n = x.name, said = function(s) { return named(n, s) || byFirst(g, x, s) || called(g, x, s); }, states = [p.start, (p.start + p.to) / 2, p.to].map(function(t) { return place ? presenceAt(g, x, place, t) : (g.spots || {})[n] ? "away" : ""; }); if(p.trip && p.trip.after) states.push(presenceAt(g, x, p.trip.to, p.to)); // on part à la fin : ceux d'ici, puis ceux de là-bas
     if(asks.some(function(d) { return said(d.what); }) || states.indexOf("here") >= 0) return out.here.push(n);
     if(near.indexOf(n) >= 0) {
-      if(!p.trip && !p.sleep) return out.here.push(n);
+      if(!leave && !p.sleep) return out.here.push(n);
       if(p.trip && new RegExp("\\b(avec|emmene|accompagne|ensemble)\\b").test(norm(text || "")) && said(text || "")) return out.here.push(n);
       if(p.trip) return out.left.push(n);
       return;
@@ -116,6 +116,13 @@ function pullOf(g, text) {
   var near = around(g).map(function(x) { return x.name; }), who = folkOf(g).find(function(x) { return (named(x.name, bare) || byFirst(g, x, (text || "").replace(/«[^»]*»/g, " ")) || called(g, x, bare)) && near.indexOf(x.name) < 0 && presenceAt(g, x, g.map.here, g.t) !== "here"; }); if(!who) return null;
   var to = g.map.places.find(function(p) { if(p.home || p.name === g.map.here) return false; var t = g.t + travel(g, herePlace(g), p, g.t) * M; return bossOf(g, who) && shiftAt(g, p.name, t, 60) || hand && openAt(p, t) && presenceAt(g, who, p.name, t, 30) === "here" && !ownsPlace(g, who, p.name); });
   return to ? {name: to.name} : null;
+}
+// « Je marche jusqu'à chez Elsa » : chacun habite quelque part, même si la carte ne le dit pas encore.
+function homeTo(g, text) {
+  var m = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")).match(/\bchez (?!moi|nous|lui|elle|soi)(.{2,40})/); if(!g.map || !m || !MOVES.test(norm(text))) return null;
+  var said = m[1].split(/[.,;:!?]| et | pour | puis /)[0], x = folkOf(g).find(function(y) { return named(y.name, said) || byFirst(g, y, said) || called(g, y, said) || placeWords(y.name).some(function(w) { return w.length > 2 && placeWords(said).indexOf(w) >= 0; }); }), s = x && (g.spots || {})[x.name]; if(!s || s.live === "avec") return null;
+  var had = g.map.places.find(function(p) { return !p.home && /^chez /.test(norm(p.name)) && ownsPlace(g, x, p.name); }) || addPlace(g, {name: "Chez " + x.name, min: {pres: 4, loin: 180}[s.live] || 35, way: s.live === "loin" ? "" : "à pied", ease: 0, trip: "", open: null, home: false, found: true});
+  return had.name === g.map.here ? null : {name: had.name};
 }
 // Agir de ses mains sur quelqu'un qui n'est pas là : ni dé, ni souvenir, un geste dans le vide.
 function absentOf(g, p, text) {

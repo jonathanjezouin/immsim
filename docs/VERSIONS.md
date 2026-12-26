@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.13.1 — 26 décembre 2026 : corrections du test de Julia
+
+- **Travail** : arriver à l'heure compte, même si la scène ne le dit pas ; « je travaille, puis je pars » fait partir à la fin, pas au début.
+- **Dehors** : sortir devant la porte ou sur le trottoir donne froid comme un trajet. « Sans manteau » le laisse à la maison ; sinon on le prend en sortant, avec son sac, et on l'ôte en rentrant. Un manteau, un pull et un jean suffisent de nouveau par temps froid.
+- **Chez les gens** : on peut aller chez quelqu'un dont l'adresse n'est pas sur la carte.
+- **Armoire** : écrite en trois fois, elle n'est plus coupée ; trois culottes identiques restent trois ; une seule sous-couche à la fois ; l'origine est lue même sans étiquette ; la boutique est relue si elle paraît vide.
+- **Ce qui me travaille** : « je veux arrêter » veut dire lutter, « en cachette » cacher ; les autres difficultés de la phrase deviennent des suivis.
+- **Objets** : la cigarette sortie de sa poche ou les crayons du bureau ne sont plus « reçus » ; ce qu'on tenait finit rangé.
+
 ## 3.13.0 — 26 décembre 2026 : une vraie armoire
 
 Les parties en cours continuent ; un bouton « Compléter ma garde-robe » leur donne le reste.

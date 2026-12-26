@@ -1,5 +1,5 @@
 "use strict";
-FILES.armoire = "3.13.0";
+FILES.armoire = "3.13.1";
 // ───── Ce que vaut un vêtement : d'où il vient, comment il est fait, dans quel état il est ─────
 // x.from : marque, artisan, région ou histoire. x.grade : qualité, de -1 à 2. x.fame : renom, de 0 à 2. x.shape : état, de 0 à 4. x.price : ce qu'il coûte neuf.
 var GRADES = ["qualité médiocre", "qualité ordinaire", "bonne qualité", "excellente qualité"], FAMES = ["sans nom", "connu", "prestigieux"], SHAPES = ["état neuf", "bon état", "usure visible", "mauvais état", "hors d'usage"], WEARS = [6, 15, 30, 60];
@@ -15,7 +15,8 @@ function setWorth(x, k, s) { // une case de la fiche
   else { v = {grade: gradeIn, fame: fameIn, shape: shapeIn}[k](s); if(v !== null) x[k] = v; }
 }
 var WORTHTAGS = [["from", /^(origine|provenance|marque|artisan|fait par)\s*:/], ["grade", /^qualite\s*:/], ["fame", /^(renom|prestige)\s*:/], ["shape", /^etat\s*:/], ["soil", /^proprete\s*:/], ["price", /^(valeur|prix|prix neuf)\s*:/]];
-function takeWorth(x, cells) { WORTHTAGS.forEach(function(w) { var i = cells.findIndex(function(c) { return w[1].test(norm(c)); }); if(i >= 0) setWorth(x, w[0], cells.splice(i, 1)[0].replace(/^[^:]*:\s*/, "")); }); }
+function takeWorth(x, cells, spots) { // l'origine arrive souvent sans son étiquette, juste avant la qualité
+  var q = cells.findIndex(function(c) { return /^qualite\s*:/.test(norm(c)); }), o = q > 0 && cells[q - 1] || ""; if(q === 0 || !o || /:/.test(o) || /\d/.test(o) && kgIn(o) !== null || /^[\d.,]+$/.test(o) || o.length > 50 || cells.some(function(c) { return /^origine\s*:/.test(norm(c)); }) || spots && placeIn(o, spots) || feelIn(norm(o)) !== null || /^(dessous|dessus|manteau|accessoire|rien)$/.test(norm(o)) || allureIn(o).length || zonesIn(o).length) o = ""; if(o) cells[q - 1] = "origine : " + o; WORTHTAGS.forEach(function(w) { var i = cells.findIndex(function(c) { return w[1].test(norm(c)); }); if(i >= 0) setWorth(x, w[0], cells.splice(i, 1)[0].replace(/^[^:]*:\s*/, "")); }); }
 function worthCells(x) { return [x.from ? "origine : " + x.from : "", x.grade !== undefined ? "qualité : " + ["médiocre", "ordinaire", "bonne", "excellente"][x.grade + 1] : "", x.fame !== undefined ? "renom : " + FAMES[x.fame] : "", x.shape !== undefined ? "état : " + SHAPES[x.shape] : "", dirty(x) ? "propreté : à laver" : "", x.price !== undefined ? "valeur : " + x.price : ""]; }
 // Les lignes FICHE complètent un vêtement déjà décrit.
 function applyCards(items, cards) {
@@ -33,18 +34,24 @@ function worthNote(g, x) { return !x.wear ? "" : [x.from || "", x.fame ? FAMES[x
 function lookNote(x) { var n = (x.fame && x.from ? [x.from].concat(x.fame === 2 ? "prestigieux" : []) : []).concat(shapeOf(x) >= 2 ? SHAPES[x.shape] : []); return n.length ? " (" + n.join(", ") + ")" : ""; }
 // ───── Une armoire entière, pas une seule tenue ─────
 function garmentLine(role, layer, spot) { return "VÊTEMENT : " + role + " | couvre : parties du corps, parmi tête, cou, bras, mains, torse, dos, bassin, jambes, pieds | " + layer + " | très confortable, confortable, neutre, inconfortable ou pénible, et ce qu'on sent en le portant | allure : un ou deux mots parmi " + ALLURES.join(", ") + (spot ? " | " + spot : "") + " | poids en kg | origine : la marque, l'artisan, la région ou la personne qui l'a fait ou donné | qualité : médiocre, ordinaire, bonne ou excellente | renom : sans nom, connu ou prestigieux | état : neuf, bon état, usure visible ou mauvais état | " + (spot ? "valeur" : "prix") + " : " + (spot ? "ce qu'il coûte neuf" : "ce qu'on en demande") + ", en chiffres"; }
-function closetAsk(about, items, spots, money, young) {
+function closetAsk(about, items, spots, money, young, part) { // part : 0 les fiches, 1 le linge et les hauts, 2 le reste ; trois réponses courtes ne sont pas coupées en route
   var at = "un de ces MEUBLES, par son nom", have = items.filter(function(x) { return x.wear; });
   return "Tu prépares un récit de vie. Complète la garde-robe du héros : ce qu'il a pour se changer, et d'où vient chaque chose.\n\n" + about.split("\n").filter(function(l) { return !/^(ATTENTE|ÉVÈNEMENT|CONSTATS?|GÊNE|PLAISIR|EXCLURE|VÊTEMENT|RANGÉ|SOIN|GOÛT|FOULE|CARACTÈRE|APPARENCE|PASSAGE|HABITE)/.test(l); }).join("\n")
     + "\n\nMEUBLES : " + spots.join(", ") + (money ? "\nMONNAIE : " + money : "") + "\nIL A DÉJÀ :\n" + have.map(function(x) { return "- " + x.label; }).join("\n")
     + "\n\nLe nombre de vêtements dépend de l'époque, du monde et de ses moyens. Une personne qui a un logement dans une société d'abondance a de quoi se changer toute une semaine : remplis alors toutes les lignes. Quelqu'un de très pauvre, d'enfermé ou en voyage a peu de chose : écris alors rien après la clé des lignes qui ne conviennent pas. Une ligne décrit une seule pièce, au nom court et précis, avec sa couleur ou sa matière, différente de ce qu'il a déjà. Les origines existent dans ce monde et varient : l'une vient d'un proche, une autre d'une occasion, une autre a coûté trop cher. Les états varient aussi. Décris sans sensualité.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
-    + have.map(function(x) { return "FICHE : " + x.label + " | origine : la marque, l'artisan, la région ou la personne | qualité : médiocre, ordinaire, bonne ou excellente | renom : sans nom, connu ou prestigieux | état : neuf, bon état, usure visible ou mauvais état | valeur : ce qu'il coûte neuf, en chiffres"; }).join("\n") + "\n"
-    + (young ? [] : [["un sous-vêtement du bas de rechange", "dessous"], ["un autre sous-vêtement du bas", "dessous"], ["un troisième sous-vêtement du bas", "dessous"], ["un sous-vêtement du haut de rechange", "dessous"]]).concat([["des chaussettes, des bas ou ce qui en tient lieu, de rechange", "dessous"], ["une autre paire", "dessous"], ["un haut de tous les jours", "dessus"], ["un deuxième haut, d'une autre couleur", "dessus"], ["un troisième haut", "dessus"], ["un haut chaud", "dessus"], ["un bas de tous les jours", "dessus"], ["un autre bas", "dessus"], ["ce qu'il met pour dormir", "dessus"], ["d'autres chaussures", "dessus"], ["une veste ou un habit léger de mi-saison", "manteau"], ["la chose à laquelle il tient le plus dans son armoire", "dessus"]]).map(function(r) { return garmentLine(r[0], r[1], at); }).join("\n");
+    + (part ? "" : have.map(function(x) { return "FICHE : " + x.label + " | origine : la marque, l'artisan, la région ou la personne | qualité : médiocre, ordinaire, bonne ou excellente | renom : sans nom, connu ou prestigieux | état : neuf, bon état, usure visible ou mauvais état | valeur : ce qu'il coûte neuf, en chiffres"; }).join("\n"))
+    + (part === 0 ? "" : (young ? [] : [["un sous-vêtement du bas de rechange", "dessous"], ["un autre sous-vêtement du bas", "dessous"], ["un troisième sous-vêtement du bas", "dessous"], ["un sous-vêtement du haut de rechange", "dessous"]]).concat([["des chaussettes, des bas ou ce qui en tient lieu, de rechange", "dessous"], ["une autre paire", "dessous"], ["un haut de tous les jours", "dessus"], ["un deuxième haut, d'une autre couleur", "dessus"], ["un troisième haut", "dessus"], ["un haut chaud", "dessus"], ["un bas de tous les jours", "dessus"], ["un autre bas", "dessus"], ["ce qu'il met pour dormir", "dessus"], ["d'autres chaussures", "dessus"], ["une veste ou un habit léger de mi-saison", "manteau"], ["la chose à laquelle il tient le plus dans son armoire", "dessus"]]).filter(function(r, i, all) { return !part || part === (i < all.length / 2 ? 1 : 2); }).map(function(r) { return garmentLine(r[0], r[1], at); }).join("\n"));
 }
 function moneyWords(u) { return u ? u.unit + " ; il a " + Math.round(u.cash + u.saved) + " en tout" + (u.gains.length ? ", et gagne " + u.gains.map(function(x) { return x.sum + " " + everyText(x.every); }).join(", ") : "") : ""; }
 async function makeCloset(about, items, spots, money, young) {
-  for(var i = 0; i < 2; i++) { var raw = keepKit(await ask(closetAsk(about, items, spots, money, young))).split("\n").filter(function(l) { return /^(VÊTEMENT|FICHE)/.test(l); }).join("\n"), made = readKit("MEUBLES : " + spots.join(", ") + "\n" + raw); if(made.cards.length + made.items.length >= 2) return raw; }
-  throw new Error("aucune ligne d'armoire lisible");
+  var one = async function(part) { for(var i = 0; i < 2; i++) { var raw = keepKit(await ask(closetAsk(about, items, spots, money, young, part))).split("\n").filter(function(l) { return (part ? /^VÊTEMENT/ : /^FICHE/).test(l) && l.split("|").length > 4; }).join("\n"); if(raw) return raw; } return ""; };
+  var parts = await Promise.all([0, 1, 2].map(function(k) { return one(k).catch(function(e) { console.error(e); return ""; }); })), raw = twins(items, parts.filter(Boolean).join("\n"));
+  if(!raw) throw new Error("aucune ligne d'armoire lisible"); return raw;
+}
+// Trois culottes blanches sont bien trois culottes ; trois fois la même robe, une erreur.
+function twins(items, raw) {
+  var used = {}; items.forEach(function(x) { used[norm(x.label)] = 1; });
+  return raw.split("\n").map(function(l) { var m = l.match(/^VÊTEMENT : ([^|]+?)\s*(\|.*)$/), n = m && norm(m[1]); if(!m) return l; if(!used[n]) { used[n] = 1; return l; } return /\|\s*dessous\b/i.test(m[2]) ? "VÊTEMENT : " + m[1] + " " + ++used[n] + " " + m[2] : ""; }).filter(Boolean).join("\n");
 }
 function closetFor(life, kit, purse) { var made = readKit(kit), money = purse && readPurse(purse); return makeCloset(life.source || "", made.items, made.spots, money && money.unit ? moneyWords({unit: money.unit, cash: money.cash || 0, saved: money.saved || 0, gains: (money.gains || []).map(function(x) { return {sum: x.sum, every: x.every}; })}) : "", /\b(?:[1-9]|1[0-7]) ans\b/.test(life.about)); }
 // Une partie déjà commencée reçoit le reste de son armoire ; rien de ce qu'elle a ne bouge.
@@ -80,7 +87,7 @@ function deedsOf(g, text) {
   var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")).replace(/’/g, "'");
   bare.split(/[.!?\n;]+|, puis | puis |,? et (?=je |j')/).forEach(function(s) {
     var hit = function(k) { return DEEDS[k].test(s) && !/\b(ne|n') ?[a-z' ]{0,12}(lav|nettoi|repar|vend|jet|achet|prends)|\bveut|\bdemain\b/.test(s); }, named = null, those = function() { return named = named || mentioned(near, s); };
-    if(hit("wash")) { var some = those(); if(!some.length && /\b(lessive|linge|mes (vetements|habits|affaires)|tout ce qui est sale)\b/.test(s)) some = near.filter(function(x) { return dirty(x) && x.at !== "worn"; }); some.forEach(function(x) { put("wash", x.label); }); }
+    if(hit("wash")) { var some = those(); if(!some.length && /\b(lessive|linge|mes (vetements|habits|affaires)|tout ce qui est sale|ce que j'ai porte)\b/.test(s)) { some = near.filter(function(x) { return dirty(x) && x.at !== "worn"; }); if(!some.length) some = near.filter(function(x) { return x.at !== "worn" && x.used && (x.layer === 1 || x.layer === 2) && x.zones.indexOf("pieds") < 0; }); } some.forEach(function(x) { put("wash", x.label); }); }
     if(hit("mend")) those().forEach(function(x) { if(shapeOf(x) > 1) put("mend", x.label); });
     if(hit("sell")) those().forEach(function(x) { put("sell", x.label); });
     if(hit("toss") && (/\b(poubelle|ordures|debarrass|je jette ?:|au feu|bonnes? oeuvres?)/.test(s) || !/\b(sur|dans|par terre|contre|vers|a|au|aux|sous)\b/.test(s))) those().forEach(function(x) { put("toss", x.label); });
@@ -112,7 +119,7 @@ function settleThings(g, p, things) {
   var mine = d.sell.concat(d.toss), out = things.filter(function(x) { if(x.from) { if(mine.indexOf(x.from) >= 0 && !x.to) { x.sold = true; (p.seen = p.seen || []).push(x.from); return false; } return d.mend.indexOf(x.from) < 0; } var w = placeWords(x.to), same = d.buy.some(function(l) { var b = placeWords(l); return b[0] === w[0]; }); return !same; });
   return Object.assign(out, {moves: (things.moves || []).filter(function(m) { return !(m.clean && d.wash.indexOf(m.label) >= 0) && mine.indexOf(m.label) < 0; }), money: things.money});
 }
-function washed(g, x, wet) { x.days = 0; delete x.soil; if(wet) { x.dry = g.t + (x.layer === 3 || WARM.test(norm(x.label)) ? 12 : 7) * H; if(x.at === "worn") { x.at = g.atHome ? "home" : "hand"; x.spot = g.atHome ? g.look.spots[0] : ""; } } if(/ \([^()]*(tach|sal|boue)[^()]*\)$/.test(x.label)) rename(g, x, x.label.replace(/ \([^()]*\)$/, "")); }
+function washed(g, x, wet) { x.days = 0; delete x.used; delete x.soil; if(wet) { x.dry = g.t + (x.layer === 3 || WARM.test(norm(x.label)) ? 12 : 7) * H; if(x.at === "worn") { x.at = g.atHome ? "home" : "hand"; x.spot = g.atHome ? g.look.spots[0] : ""; } } if(/ \([^()]*(tach|sal|boue)[^()]*\)$/.test(x.label)) rename(g, x, x.label.replace(/ \([^()]*\)$/, "")); }
 function rename(g, x, to) { if(!to || g.things.indexOf(to) >= 0) return; var i = g.things.indexOf(x.label), was = x.label; if(i >= 0) g.things[i] = to; (g.outfits || []).forEach(function(o) { o.labels = o.labels.map(function(l) { return l === was ? to : l; }); }); x.label = to; }
 function applyDeeds(g, p, got, rows, say, scene) {
   if(!g.kit) return; var d = p.deeds; syncKit(g);
@@ -127,6 +134,7 @@ function applyDeeds(g, p, got, rows, say, scene) {
       d.buy.forEach(function(l) { var i = g.shop.items.findIndex(function(x) { return x.label === l; }), x = i >= 0 && g.shop.items.splice(i, 1)[0], bag = bagOf(g); if(!x) return; if(shapeOf(x) >= 2) x.price = Math.round(x.price * 2.5); say("acheté : " + gain(g, Object.assign(x, bag && withMe(g, bag) ? {at: "bag", spot: ""} : {at: "hand", spot: ""})).label); addLine(g, {key: "wear:new", what: "Je me suis offert ceci : " + bareName(x), w: 3, life: "fade"}); });
     }
   }
+  wornNow(g).forEach(function(x) { x.used = true; });
   if(g.shop && !shopNow(g)) delete g.shop;
   // Une chute, une lutte : le tissu cède avant l'homme.
   if(p.result === "désastre" && /^(se battre|grimper|courir|porter lourd)$/.test(p.gesture || "") && !p.wait) { var torn = pick(wornNow(g).filter(function(x) { return x.layer >= 2 && shapeOf(x) < 4; })); if(torn) { torn.shape = Math.max(3, shapeOf(torn)); say("abîmé : " + torn.label); } }
@@ -153,13 +161,22 @@ function feelWorth(g, others, say) {
 // ───── Ce qui se vend ici ─────
 function shopNow(g) { return !!g.shop && !!g.map && !g.map.road && g.shop.where === g.map.here && g.t - g.shop.t < 12 * H; }
 function shopAsk(g) {
-  return "Tu prépares un récit de vie. Dis quels vêtements le héros peut acheter exactement là où il est.\n\n" + short(L(g).full + ", " + L(g).who + ". " + L(g).about, 400) + "\nRÈGLES DU LIEU : " + L(g).laws.join(" ") + "\nMAINTENANT : " + when(g.t) + ". ENDROIT : " + g.map.here + (g.place && norm(g.place) !== norm(g.map.here) ? ", " + g.place : "") + ". " + climNow(g) + "\nMONNAIE : " + moneyWords(g.purse) + "\n\nSi personne ne vend de vêtements dans cet endroit, ou si c'est fermé à cette heure, écris seulement : rien. Sinon, écris cinq lignes, cinq pièces différentes, neuves ou d'occasion selon l'endroit, à des prix ordinaires et variés, dont une utile par ce temps, une bon marché et une qui fait envie, trop chère pour lui. En français, avec la clé en majuscules et les barres verticales, sans rien d'autre :\n"
+  return "Tu prépares un récit de vie. Dis quels vêtements le héros peut acheter exactement là où il est.\n\n" + short(L(g).full + ", " + L(g).who + ". " + L(g).about, 400) + "\nRÈGLES DU LIEU : " + L(g).laws.join(" ") + "\nMAINTENANT : " + when(g.t) + ". ENDROIT : " + g.map.here + (g.place && norm(g.place) !== norm(g.map.here) ? ", " + g.place : "") + ". " + climNow(g) + "\nMONNAIE : " + moneyWords(g.purse) + (SELLS.test(norm(g.map.here)) ? "\n\nCet endroit est ouvert et vend des vêtements. Écris cinq lignes" : "\n\nSi personne ne vend de vêtements dans cet endroit, écris seulement : rien. Sinon, écris cinq lignes")
+    + ", cinq pièces différentes, neuves ou d'occasion selon l'endroit, à des prix ordinaires et variés, dont une utile par ce temps, une bon marché et une qui fait envie, trop chère pour lui. En français, avec la clé en majuscules et les barres verticales, sans rien d'autre :\n"
     + garmentLine("un nom court et précis, avec sa couleur ou sa matière", "accessoire, dessous, dessus ou manteau", "");
 }
-function readShop(g, raw) { return readKit(keepKit(raw || "")).items.filter(function(x) { return x.wear && x.price > 0; }).slice(0, 6).map(function(x) { delete x.row; x.ask = x.price; x.at = "hand"; x.spot = ""; return x; }); }
+function readShop(g, raw) {
+  raw = (raw || "").split("\n").map(function(l) { // le prix ou la clé manquent parfois
+    var c = l.replace(/^[\s\-•*\d.)]*(v[êe]tement\s*:?)?\s*/i, "").split("|").map(function(x) { return x.trim(); }).filter(Boolean); if(c.length < 4) return "";
+    if(!c.some(function(x) { return /^(prix|valeur)\s*:/i.test(x); })) for(var i = c.length - 1; i > 3; i--) if(/\d/.test(c[i]) && kgIn(c[i]) === null) { c[i] = "prix : " + c[i]; break; }
+    return "VÊTEMENT : " + c.join(" | "); }).filter(Boolean).join("\n");
+  return readKit(keepKit(raw)).items.filter(function(x) { return x.wear && x.price > 0; }).slice(0, 6).map(function(x) { delete x.row; x.ask = x.price; x.at = "hand"; x.spot = ""; return x; });
+}
+var SELLS = /\b(vetements?|frip\w*|boutique|mode|couture|taill\w*|marche|magasin|depot|occasion|mercerie|souk|bazar|echoppe|tisserand|chausse\w*|cordonn\w*)\b/;
 async function openShop(g) {
   if(!g.kit || !g.purse || !g.map || g.map.road) return []; var here = g.map.here, p = placeNamed(g, here);
-  g.shop = {where: here, t: g.t, items: p && (p.home || !openAt(p, g.t)) ? [] : readShop(g, await ask(shopAsk(g)))}; return g.shop.items;
+  g.shop = {where: here, t: g.t, items: []}; if(p && (p.home || !openAt(p, g.t))) return [];
+  for(var i = 0; i < 2 && !g.shop.items.length; i++) { var raw = await ask(shopAsk(g)); g.shop.items = readShop(g, raw); g.shop.raw = short(raw, 200); if(!SELLS.test(norm(here))) break; } return g.shop.items;
 }
 // ───── À l'écran ─────
 var openPiece = "";

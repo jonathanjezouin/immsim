@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.13.0";
+FILES.tour = "3.13.1";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -77,7 +77,8 @@ function parseUnderstanding(g, raw, text) {
   var spoken = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ").replace(/^\s*[—–].*$/gm, " "));
   if(dest && !pure && !MOVES.test(spoken) && (REMOTE.test(spoken) || placeWords(dest.name).some(function(w) { return w.length > 3 && norm(text).indexOf(w) >= 0; }) && !placeWords(dest.name).some(function(w) { return w.length > 3 && spoken.indexOf(w) >= 0; }))) dest = null;
   // Servir quelqu'un, c'est être là où il est.
-  var pull = /^(question|incomp)/.test(type) ? null : pullOf(g, text); if(pull && !dest && !(duty && duty.where)) dest = pull;
+  if(!dest && !pure && !/^(question|incomp)/.test(type)) dest = homeTo(g, text);
+  var pull = pure || /^(question|incomp)/.test(type) ? null : pullOf(g, text); if(pull && !dest && !(duty && duty.where)) dest = pull;
   // Une réplique ou un geste bref n'emmène nulle part, sauf si le joueur le dit.
   var far = dest || duty && duty.where && g.map && duty.where !== g.map.here;
   if(far && !(pull && dest && dest.name === pull.name) && !pure && lasts > 0 && lasts <= 5 && !MOVES.test(norm(text)) && !(dest && placeWords(dest.name).some(function(w) { return w.length > 3 && norm(text).indexOf(w) >= 0; })) && !(duty && names(duty, text))) { dest = null; if(duty && duty.where && duty.where !== g.map.here) duty = null; }
@@ -92,9 +93,13 @@ function parseUnderstanding(g, raw, text) {
   if(/^question/.test(type) && asks.length && acts.length && !/^(demander|savoir|connaitre|se renseigner|rien)/.test(stake || "rien")) { type = "action"; if(none(v.demande)) v.demande = asks.join(" ").trim(); }
   // « Demain matin, je file chez Solange » : rien de cela n'a lieu maintenant.
   var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")), first = bare.trim().split(/[.!?;:,]| et | puis | si | s'| que | qu'| pour | avant /)[0], later = /(?<!\b(?:a|jusqu'a|de) )\b(demain|apres-demain)\b/.test(first) && !/\b(dor[st]|dormir|couche|coucher|jusqu)\b/.test(first) && !/^question/.test(type) && (!!dest || !!far || /\bj(e |')([a-z']+ )?[a-z]+rai\b/.test(bare) || !none(v.prix) && Number(sumIn(v.prix)) > 0);
-  if(later) { dest = null; duty = null; only = went = false; hard = "facile"; harsh = ""; v.prix = "0"; v.duree = "2"; v.lieu = ""; v.epreuve = "0"; v.geste = ""; v.savoir = ""; }
+  // « Je travaille. À 17 h, je pars. » : on part à la fin, pas au début.
+  var steps = spoken.split(/[.!?\n]+/).filter(function(x) { return x.trim(); }), lastGo = steps.length - 1; while(lastGo > 0 && !/\b(pars|rentre|quitte|m'en vais|retourne|file|rends|vais|sors)\b/.test(steps[lastGo])) lastGo--;
+  var after = !!dest && !only && lasts >= 45 && lastGo > 0 && !steps.slice(0, lastGo).some(function(x) { return placeWords(dest.name).some(function(w) { return w.length > 3 && x.indexOf(w) >= 0; }) || /\bchez moi\b|\bla maison\b/.test(x); });
+  var air = later || /^(question|incomp)/.test(type) ? {} : outing(text);
+  if(later) { after = false; dest = null; duty = null; only = went = false; hard = "facile"; harsh = ""; v.prix = "0"; v.duree = "2"; v.lieu = ""; v.epreuve = "0"; v.geste = ""; v.savoir = ""; }
   return {
-    later: later, invite: later ? null : inviteOf(g, text || ""), deeds: later ? null : deedsOf(g, nowOnly(text || "", none(v.suite) ? "" : v.suite)), dest: dest, went: went, only: only, harsh: harsh, price: g.purse && !only && !none(v.prix) ? sumIn(v.prix) || 0 : 0, said: short(text, 200), hurry: /\b(cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
+    later: later, after: after, out: !dest && !(duty && duty.where && g.map && duty.where !== g.map.here) && (!!air.out || !!g.out && !air.back && num(v.duree, 1, 4320, 10) <= 20 && !duty), back: !!air.back, freshen: /\b(sous-vetements?|culotte|calecon|slip)\b/.test(spoken) && /\b(propres?|change|changer|rechange)\b/.test(spoken), invite: later ? null : inviteOf(g, text || ""), deeds: later ? null : deedsOf(g, nowOnly(text || "", none(v.suite) ? "" : v.suite)), dest: dest, whole: (text || "").length > 200 ? short(text, 700) : "", went: went, only: only, harsh: harsh, price: g.purse && !only && !none(v.prix) ? sumIn(v.prix) || 0 : 0, said: short(text, 200), hurry: /\b(cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
     manner: !none(v.maniere) ? short(v.maniere, 80) : "", ask: none(v.demande) ? "" : short(v.demande, 200), next: none(v.suite) ? "" : short(v.suite, 160),
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: only ? "facile" : /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
@@ -114,7 +119,7 @@ function decide(g, p) {
   // Une tâche à faire ici, que personne n'attend, se fait maintenant : pas trois heures d'attente devant les verres à polir.
   else if(far && far.at !== null && far.at - g.t > 45 * M && !far.long && !far.round && g.map && far.where === g.map.here && !folkOf(g).some(function(x) { return named(x.name, far.what); }) && !/\battend/.test(norm(p.said || ""))) { p.ahead = far.id; p.duty = ""; }
   planTrip(g, p);
-  var duty = g.duties.find(function(d) { return d.id === p.duty; }), arrive = g.t + (p.trip ? p.trip.min * M : 0), start = Math.max(arrive, duty && duty.at !== null && duty.at > g.t ? duty.at : g.t);
+  var duty = g.duties.find(function(d) { return d.id === p.duty; }), arrive = g.t + (p.trip && !p.trip.after ? p.trip.min * M : 0), start = Math.max(arrive, duty && duty.at !== null && duty.at > g.t ? duty.at : g.t);
   // On ne sert personne dans le vide.
   p.absent = absentOf(g, p, p.said); if(p.absent) { p.hard = "impossible"; p.min = Math.min(p.min, 3); p.price = 0; p.facing = ""; }
   if(p.absent) p.deeds = null; decideDeeds(g, p);
@@ -157,10 +162,12 @@ function decide(g, p) {
   if(p.evening && !p.sleep && !p.wait) { var e0 = bedtime && bedtime[0] >= 18 ? bedtime[0] - 2 : 20, left = Math.round((nextAt(start - H, e0) - start) / M); if(left > p.min && left < 16 * 60) p.min = left; }
   // « jusqu'à la fermeture », « jusqu'à la fin du service » : l'heure où finit le travail ici, sinon celle où l'endroit ferme.
   if(p.closing && !p.sleep && !p.wait && g.map) {
-    var spot = p.trip && placeNamed(g, p.trip.to) || herePlace(g), shift = g.duties.find(function(d) { return d.long >= 60 && d.at && d.where === spot.name && d.at <= start + H && d.at + d.long * M > start; }), over = shift ? shift.at + shift.long * M : spot.open && openAt(spot, start) ? nextAt(start, Math.floor(spot.open[1] / 60) % 24, spot.open[1] % 60) : 0, till = Math.round((over - start) / M);
+    var spot = p.trip && !p.trip.after && placeNamed(g, p.trip.to) || herePlace(g), shift = g.duties.find(function(d) { return d.long >= 60 && d.at && d.where === spot.name && d.at <= start + H && d.at + d.long * M > start; }), over = shift ? shift.at + shift.long * M : spot.open && openAt(spot, start) ? nextAt(start, Math.floor(spot.open[1] / 60) % 24, spot.open[1] % 60) : 0, till = Math.round((over - start) / M);
     if(over && till > 0 && till < 16 * 60) p.min = till;
   }
-  p.from = g.t; p.start = start; p.to = p.wait ? Math.max(start, g.t + M) : start + p.min * M; p.result = p.hard === "impossible" ? "impossible" : "facile"; p.event = null; p.cut = "";
+  if(p.trip) p.out = false;
+  if(p.wait && p.trip && p.trip.after) p.trip = null;
+  p.from = g.t; p.start = start; p.to = p.wait ? Math.max(start, g.t + M) : start + (p.min + (p.trip && p.trip.after ? p.trip.min : 0)) * M; p.result = p.hard === "impossible" ? "impossible" : "facile"; p.event = null; p.cut = "";
   if(base) {
     var extra = (m < 30 ? 2 : m > 70 ? -2 : 0) - 2 * p.help;
     if(p.effort > 0 && g.lines.some(function(l) { return /^(body|eat|sleep|rest)$/.test(l.key) && lineValue(l, g.t) <= -7; })) extra += 2;
@@ -194,13 +201,13 @@ function decide(g, p) {
   if(p.body) p.sign = "";
   // Le temps s'arrête avant un rendez-vous que l'action ne concerne pas, ou quand le monde agit.
   // S'y rendre trop tard se sait : la suite annoncée nomme un rendez-vous que le trajet dépasse.
-  var lateBy = function(d) { return d.id === p.duty || p.trip && d.where === p.trip.to ? p.start - d.at : p.next && names(d, p.next) ? p.to - d.at : 0; };
+  var lateBy = function(d) { return d.id === p.duty || p.trip && !p.trip.after && d.where === p.trip.to ? p.start - d.at : p.next && names(d, p.next) ? p.to - d.at : 0; };
   var due = g.duties.find(function(d) { return d.at && d.id !== g.lateFor && d.at > g.t - 25 * M && lateBy(d) > 5 * M && lateBy(d) < 4 * H; });
   if(due && due.spent) due = null; // il était déjà là
   p.tardy = due ? {id: due.id, what: due.what, min: Math.round(lateBy(due) / M)} : null;
   var life = L(g), stops = g.duties.filter(function(d) { return d.at && d.id !== p.duty && !minor(g, d) && !starts(g, p, d); }).map(function(d) {
-    var after = p.trip ? placeNamed(g, p.trip.to) || p.trip.add : herePlace(g), far = g.map && d.where && after ? travel(g, after, placeNamed(g, d.where) || after, d.at) : 0, lead = d.at - Math.max(d.lead, far ? far + 10 : 0) * M;
-    if(p.trip && d.where === p.trip.to) return {t: Math.max(arrive + M, d.at - 5 * M), why: d.at > arrive ? "c'est l'heure pour " + d.what : ""};
+    var after = p.trip && !p.trip.after ? placeNamed(g, p.trip.to) || p.trip.add : herePlace(g), far = g.map && d.where && after ? travel(g, after, placeNamed(g, d.where) || after, d.at) : 0, lead = d.at - Math.max(d.lead, far ? far + 10 : 0) * M;
+    if(p.trip && !p.trip.after && d.where === p.trip.to) return {t: Math.max(arrive + M, d.at - 5 * M), why: d.at > arrive ? "c'est l'heure pour " + d.what : ""};
     if(far) return {t: [lead, d.at - far * M, d.at - 5 * M].find(function(t, i) { return t > g.t + (i ? M : 5 * M); }) || 0, why: "il faut bientôt partir pour " + d.what + ", à " + hour(d.at) + " (" + far + " min de trajet)"};
     return {t: lead > g.t + 5 * M ? lead : d.at - 10 * M, why: "l'heure approche pour " + d.what + ", à " + hour(d.at)};
   }).filter(function(x) { return x.t > g.t && x.t < p.to; });
@@ -209,14 +216,16 @@ function decide(g, p) {
   if(stops[0]) {
     var e = stops[0].event;
     p.to = Math.max(stops[0].t, g.t + M); p.cut = stops[0].why;
+    if(p.trip && p.trip.after) { if(p.to <= start + p.min * M) p.trip = null; else { p.to = start + (p.min + p.trip.min) * M; p.cut = ""; } }
     if(p.trip && p.to < arrive) { p.trip.cut = true; p.tardy = p.shut = null; p.duty = ""; p.start = p.from; }
     if(e) {
       var luck = die(20) + Object.keys(e.plus || {}).reduce(function(n, k) { return n + e.plus[k] * (g.marks[k] || 0); }, 0);
       p.event = {id: e.id, out: e.unless && getLine(g, e.unless) ? "out" : e.no && e.yes && Object.keys(g.ties).some(function(n) { return g.ties[n].w <= -2 && (named(n, e.yes.text) || byFirst(g, {name: n}, e.yes.text)); }) ? "no" : !e.need || luck >= e.need ? "yes" : "no"}; // qui m'en veut n'arrive pas en souriant
     }
   }
+  decideLeave(g, p, p.whole || p.said || "");
   if(g.clim) p.clime = exposure(g, p);
-  if(g.map && g.kit) p.home = p.trip && !p.trip.cut ? !!p.trip.home : !g.map.road && !!herePlace(g).home;
+  if(g.map && g.kit) p.home = p.trip && !p.trip.cut ? !!p.trip.home && !p.trip.cut : !p.out && !g.map.road && !!herePlace(g).home;
   if(life.body && p.effort > 0 && p.result !== "impossible") p.worse = rnd() * 100 < life.body.risk[g.body.g][p.effort - 1];
   // L'air du temps : le plus souvent rien. L'occasion ne vise le trait caché qu'une fois sur deux, l'IA ne sait jamais laquelle.
   var r = rnd() * 100, free = !p.wait && !p.event && p.to - g.airAt >= 30 * M;
@@ -349,7 +358,7 @@ function tellPrompt(g, text, p) {
 function dropOwn(s) { return s.replace(/((?<![A-Za-zÀ-ÿ])(?:my|your|our|his|her|its|their|on) own(?![A-Za-zÀ-ÿ]))| ?(?<![A-Za-zÀ-ÿ])own'?(?![A-Za-zÀ-ÿ])/gi, "$1"); }
 function dropEnglish(s) { return dropOwn(s).split(/(«[^»]*»?|"[^"]*"?|“[^”]*”?)/).map(function(x, i) { return i % 2 ? x : x.replace(/ ?(?<![A-Za-zÀ-ÿ])(?:own[a-zà-ÿ]*|leased?|remains?|still|was|were|the|and|with|while|his|her|nearby|eyes|sleepy|hands?|into|from|then|your|their|this|that|through|towards?|[a-z]{4,}ly)(?![A-Za-zÀ-ÿ])/g, ""); }).join(""); }
 function cleanStory(s) {
-  return dropEnglish((s || "").replace(/ ?(?<![A-Za-zÀ-ÿ])containing(?![A-Za-zÀ-ÿ])/g, " contenant").replace(/(\S+) ?[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+ ?(?:\1(?= ) )?/g, "$1 ")).replace(/,(?:\s*,)+/g, ",").replace(/,([.!?])/g, "$1").replace(/([a-zà-ÿ]),(?=[a-zà-ÿ])/gi, "$1, ").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/^\s*\(\s*(?:note|réponse|question)[^\n]*$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
+  return dropEnglish((s || "").replace(/ ?(?<![A-Za-zÀ-ÿ])containing(?![A-Za-zÀ-ÿ])/g, " contenant").replace(/(\S+) ?[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+ ?(?:\1(?= ) )?/g, "$1 ")).replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{4,})ity(?![A-Za-zÀ-ÿ])/g, "$1ité").replace(/,(?:\s*,)+/g, ",").replace(/,([.!?])/g, "$1").replace(/([a-zà-ÿ]),(?=[a-zà-ÿ])/gi, "$1, ").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/^\s*\(\s*(?:note|réponse|question)[^\n]*$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 // Un récit coupé en pleine phrase s'arrête à la dernière phrase entière.
 function wholeStory(s) { var m = s.match(/^[\s\S]*[.!?…»](?=\s|$)/); return m && !/[.!?…»)]$/.test(s) && m[0].length > s.length * 0.3 ? m[0].trim() : s; }
@@ -488,8 +497,8 @@ function apply(g, text, p, answers, things, met, told) {
   if(tardyOne) { g.lateFor = tardyOne.id; if(p.tardy.min <= 60) tardyOne.due = Math.max(tardyOne.due, p.to + 20 * M); } // on n'est pas encore refusé, mais cela se voit
   if(p.tardy) addLine(g, {key: "tardy", what: "Je suis arrivé~e en retard : " + p.tardy.what, w: -3, life: "fade"}) && say("en retard de " + p.tardy.min + " min : " + p.tardy.what);
   // Quitter son poste se sent en partant, pas des heures après. Revenir le reprend.
-  if(p.trip && !p.wait && g.map) g.duties.forEach(function(d) { if(d.spent && !d.left && d.where === g.map.here && p.trip.to !== d.where && d.at + d.long * M > p.from + 10 * M) { d.left = p.from; addLine(g, {key: "left", what: "J'ai quitté mon poste avant la fin : " + d.what, w: -3, life: "fade"}); say("quitté avant la fin : " + d.what); } });
-  g.t = p.to; if(p.place) g.place = p.place; applyTrip(g, p, say);
+  if(p.trip && !p.wait && g.map) g.duties.forEach(function(d) { if(d.spent && !d.left && d.where === g.map.here && p.trip.to !== d.where && d.at + d.long * M > (p.trip.after ? p.to - p.trip.min * M : p.from) + 10 * M) { d.left = p.trip.after ? p.to - p.trip.min * M : p.from; addLine(g, {key: "left", what: "J'ai quitté mon poste avant la fin : " + d.what, w: -3, life: "fade"}); say("quitté avant la fin : " + d.what); } });
+  applyLeave(g, p, say); g.t = p.to; if(p.place) g.place = p.place; applyTrip(g, p, say);
   g.duties.forEach(function(d) { if(d.left && g.map && !g.map.road && d.where === g.map.here && g.t < d.at + d.long * M) { d.gone = (d.gone || 0) + Math.round((p.start - d.left) / M); delete d.left; dropLine(g, "left"); say("revenu à : " + d.what); } }); g.sense = p.sense; if(p.wait) g.asked[p.duty] = true; if(p.air !== "calm") g.airAt = g.t;
 
   things = settleThings(g, p, things);
@@ -541,11 +550,15 @@ function apply(g, text, p, answers, things, met, told) {
     // Déjà sur place quand l'heure sonne : le service commence, sans couper ce qu'on faisait.
     if(starts(g, p, d)) { d.spent = 1; d.due = Math.max(d.due, d.at + d.long * M); say("commencé : " + d.what); }
     // Rester sur place pendant son service, à parler ou à autre chose, c'est encore y être.
-    if(d.spent && !d.left && d.id !== p.duty && !p.sleep && g.map && !p.trip && !g.map.road && d.where === g.map.here) { d.spent += Math.max(0, Math.round((Math.min(p.to, d.at + d.long * M) - Math.max(p.from, d.at)) / M)); if(d.spent >= d.long * 0.6) { kept.push(d); say("fait : " + d.what); g.done = (g.done || []).concat(d.what).slice(-10); return false; } return true; }
+    var stood = p.trip ? p.trip.after ? p.trip.from : "" : g.map && !g.map.road ? g.map.here : "", till = p.trip && p.trip.after ? p.to - p.trip.min * M : p.to;
+    if(p.trip && p.trip.after && d.round && d.long >= 60 && !d.spent && d.where === stood && d.at < till && d.at + d.long * M > p.from) { d.spent = 1; d.due = Math.max(d.due, d.at + d.long * M); }
+    if(d.spent && !(d.left && d.left < till) && d.id !== p.duty && !p.sleep && stood && d.where === stood) { d.spent += Math.max(0, Math.round((Math.min(till, d.at + d.long * M) - Math.max(p.from, d.at)) / M)); if(d.spent >= d.long * 0.6) { kept.push(d); say("fait : " + d.what); g.done = (g.done || []).concat(d.what).slice(-10); return false; } return true; }
     // Une séance commencée compte ; un appel commencé n'est pas un appel passé.
-    if(!whole[d.id] && !(d.id === p.ahead && yes("ahead")) && (d.at ? !some("duty:" + d.id) : !yes("duty:" + d.id))) return true;
+    // Être à son poste à l'heure où il commence, c'est y être, même si la lecture ne le dit pas.
+    var onsite = d.long >= 60 && d.at && p.to > d.at && !p.sleep && !p.wait && g.map && !g.map.road && d.where === (stood || g.map.here) && p.start < d.at + d.long * M;
+    if(!onsite && !whole[d.id] && !(d.id === p.ahead && yes("ahead")) && (d.at ? !some("duty:" + d.id) : !yes("duty:" + d.id))) return true;
     // Un long service n'est fait que si l'on y passe assez de temps.
-    if(d.long >= 60 && d.id !== p.ahead) { var newly = !d.spent; d.spent = (d.spent || 0) + Math.round((p.to - Math.max(p.start, d.at)) / M); if(d.spent < d.long * 0.6) { d.due = Math.max(d.due, d.at + d.long * M); if(newly) say("commencé : " + d.what); return true; } }
+    if(d.long >= 60 && d.id !== p.ahead) { var newly = !d.spent; d.spent = (d.spent || 0) + Math.max(1, Math.round((till - Math.max(p.start, d.at)) / M)); if(d.spent < d.long * 0.6) { d.due = Math.max(d.due, d.at + d.long * M); if(newly) say("commencé : " + d.what); return true; } }
     if(d.goal && (!whole[d.id] && !yes("duty:" + d.id) && !yes("ahead") || bad)) return true; // un pas vers le but ne se fait pas à moitié
     if(d.id === "eat") { var h = new Date(g.t).getUTCHours(); d.due = h >= 18 || h < 4 ? nextAt(g.t, 9) : g.t + 6 * H; dropLine(g, "eat"); say("a mangé"); return true; }
     if(d.id === "sleep") { if(p.to - p.from >= 3 * H) { night(g); var bed = L(g).bed || [23, 30]; d.due = nextAt(g.t, bed[0], bed[1]); say("a dormi"); } return true; }
@@ -741,6 +754,8 @@ function parseThings(g, raw) {
   }).filter(Boolean).filter(function(x, _, all) { var sum = !x.from && x.to.match(SUM); return !sum || !all.some(function(y) { return y.unit === norm(sum[2]); }); }).slice(0, 3);
 }
 function handed(f, unit) { var n = norm(f); return /\b(gliss|tend|donn|remet|rend|offr|pos|compt|fourr|met)[a-z]*\b/.test(n) && ((f.match(/\d+(?:[ .,]\d+)*\s*(?:[€$£]|[A-Za-zÀ-ÿ]+)/g) || []).some(function(x) { return isCash(x, unit); }) || /\b(billets?|liasse|pieces? de monnaie)\b/.test(n)); }
+// La cigarette qu'on sort de sa poche quand on cède n'est pas un cadeau du ciel.
+function tugged(g, label) { var w = (norm(label).match(/[a-z]{5,}/g) || []).map(function(x) { return x.slice(0, 6); }); return g.follows.some(function(f) { var a = norm(f.act); return a && w.some(function(x) { return a.indexOf(x) >= 0; }); }); }
 async function readScene(g, scene, p, said) {
   var qs = questionsFor(g, p), read = async function(list) { return judge(g, list, parseReading(await ask(readPrompt(g, scene, list, p.next))), scene, p.next, said); };
   var folk = peopleQuestions(g, scene, p), more = followQuestions(g).concat(secretQuestions(g)), other = null;
@@ -766,10 +781,10 @@ async function readScene(g, scene, p, said) {
   var things = [], seen = function(k) { return answers.some(function(a) { return a.key === k && a.ok && a.ok !== "non"; }); };
   if(seen("things") || seen("moved")) jobs.push(ask(thingsPrompt(g, scene)).then(async function(raw) { var rows = parseThings(g, raw), state = function(x) { return (x.to.match(/ \(([^()]*)\)$/) || ["", x.to])[1]; }, put = !g.kit ? [] : rows.filter(function(x) { return x.from && x.to && justPut(state(x), scene); });
     // Au travail, un outil pris un moment n'est pas à soi.
-    var shift = g.map && !g.atHome && g.map.rounds.some(function(y) { return y.work && y.where === g.map.here; }), mine = /\b(recoi\w*|recu\w*|donn\w*|offr\w*|achet\w*|trouv\w*|vol\w*|gagn\w*|garde\w*|cadeau|fabriqu\w*|pour (toi|vous))\b/;
-    rows = rows.filter(function(x) { return put.indexOf(x) < 0 && !(shift && !x.from && !p.price && !mine.test(norm(scene))) && !(!x.from && (g.purse && /^(portefeuille|porte-monnaie|bourse)\b/.test(norm(x.to)) || hadIt(x.to, scene))); });
+    var at = p.trip ? p.trip.after ? p.trip.from : p.trip.to : g.map && g.map.here, shift = g.map && !(p.trip ? p.trip.home && !p.trip.after : g.atHome) && g.map.rounds.some(function(y) { return y.work && y.where === at; }), mine = /\b(recoi\w*|recu\w*|donn\w*|offr\w*|achet\w*|trouv\w*|vol\w*|gagn\w*|garde\w*|cadeau|fabriqu\w*|pour (toi|vous))\b/;
+    rows = rows.filter(function(x) { return put.indexOf(x) < 0 && !(shift && !x.from && !p.price && !mine.test(norm(scene))) && !(!x.from && tugged(g, x.to)) && !(!x.from && (g.purse && /^(portefeuille|porte-monnaie|bourse)\b/.test(norm(x.to)) || hadIt(x.to, scene))); });
     if(g.kit) await Promise.all(rows.map(async function(x) { if(!x.from && wearable(x.to) && !(p.deeds && p.deeds.buy.length)) x.item = await describeWear(g, x.to, scene); }));
-    things = Object.assign(rows, {moves: movesFrom(g, raw).concat(put.map(function(x) { return {label: x.from, at: "away", spot: state(x)}; })).filter(function(m) { var y = g.kit && g.kit.find(function(z) { return z.label === m.label; }); var off = !!y && y.at === "worn" && m.at !== "worn" && !m.clean; return off ? takesOff(m.label, p.said + ". " + scene, y) : inScene(m.label, scene); })}); }).catch(function(e) { console.error(e); }));
+    things = Object.assign(rows, {moves: movesFrom(g, raw).concat(put.map(function(x) { return {label: x.from, at: "away", spot: state(x)}; })).filter(function(m) { var y = g.kit && g.kit.find(function(z) { return z.label === m.label; }); var off = !!y && y.at === "worn" && m.at !== "worn" && !m.clean; if(m.clean && y && (!y.wear || !y.layer || y.layer === 3 || y.zones.indexOf("pieds") >= 0 && y.layer > 1 || /\bcuir\b/.test(norm(y.label)))) return !!y.wear && mentioned([y], norm(p.said + " " + scene)).length > 0 && /\b(lav|nettoi|frott|cir)/.test(norm(p.said)); return off ? takesOff(m.label, p.said + ". " + scene, y) : inScene(m.label, scene); })}); }).catch(function(e) { console.error(e); }));
   // Une somme glissée dans la main se voit dans la scène, même quand la lecture l'a manquée.
   var unsure = !!p.price && answers.some(function(a) { return a.key === "paid" && a.said === "oui" && !a.ok; }), slid = !!g.purse && !seen("paid") && (!p.price || unsure) && phrases(scene.replace(/^>.*$/gm, "")).some(function(f) { return handed(f, g.purse.unit); }), paidRow = answers.find(function(a) { return a.key === "paid"; });
   var cash = null; if(seen("paid") || seen("post") || slid) jobs.push(ask(moneyPrompt(g, scene, p)).then(function(raw) { cash = parseMoney(raw, p); if(slid && paidRow) { if(!unsure) cash = cash.filter(function(r) { return /^(in|back|borrow)$/.test(r.kind); }); if(cash.length) { paidRow.ok = "oui"; paidRow.why = "somme vue dans la scène"; } } }).catch(function(e) { console.error(e); }));
@@ -867,7 +882,7 @@ function nextFact(g) {
 }
 function nearLimit(g) { var x = g.duties.filter(function(d) { return !d.body && !d.at && d.due > g.t && d.due - g.t < 30 * H; }); return x.length ? "\nÀ FAIRE AVANT UNE LIMITE PROCHE, que le héros connaît aussi : " + x.map(dutyText).join(" ; ") + "." : ""; }
 function answerPlayer(g, question) {
-  return ask("Réponds en une ou deux phrases, à la première personne, à la place du héros, à la question du joueur sur sa partie. Dis seulement ce que le héros sait lui-même. Son argent, ses rendez-vous, leurs heures et ses limites, écrits plus bas, il les sait toujours : donne-les, avec les chiffres. Pour le reste, s'il ne le sait pas, réponds : je ne le sais pas encore. N'invente rien.\n\n" + sheet(g) + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + "." + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + "\nATTENTES : " + g.duties.map(departText.bind(null, g)).join(" ; ") + "." + nextFact(g) + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 3000) + "\n\nQUESTION : " + question);
+  return ask("Réponds en une ou deux phrases, à la première personne, à la place du héros, à la question du joueur sur sa partie. Dis seulement ce que le héros sait lui-même. Son argent, ses rendez-vous, leurs heures et ses limites, écrits plus bas, il les sait toujours : donne-les, avec les chiffres. Pour le reste, s'il ne le sait pas, réponds : je ne le sais pas encore. N'invente rien.\n\n" + sheet(g) + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + "." + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + "\nATTENTES : " + g.duties.map(departText.bind(null, g)).join(" ; ") + "." + nextFact(g) + (g.clim ? "\nLE TEMPS ET LES VÊTEMENTS, il les sent : " + climHtml(g).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") : "") + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 3000) + "\n\nQUESTION : " + question);
 }
 function aside(text, answer) { game.asides = (game.asides || []).concat({after: game.n, text: text, answer: answer}); save(); }
 // Ce que le héros sent des autres après ce tour, en une phrase.

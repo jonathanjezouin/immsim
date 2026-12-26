@@ -1,5 +1,5 @@
 "use strict";
-FILES.affaires = "3.13.0";
+FILES.affaires = "3.13.1";
 // ───── Ce que le héros porte, montre et transporte ─────
 // L'app ne connaît aucun vêtement : elle ne connaît que des propriétés, écrites par l'IA ou par le joueur, une chose par ligne.
 // g.things reste la liste des choses ; g.kit dit de chacune (label) où elle est et ce qu'elle fait.
@@ -53,7 +53,7 @@ function readKit(text) {
       var likes = allureIn(c.filter(function(x) { return !/^(deplai|rebut|n'aime)/.test(norm(x)); })[0] || ""), no = allureIn(c.slice(1).join(" "));
       if(likes.length) out.tastes[r.c[0]] = {likes: likes.slice(0, 2), no: no.filter(function(x) { return likes.indexOf(x) < 0; }).slice(0, 1)};
     } else if(r.k === "vetement" || r.k === "objet" || r.k === "range") {
-      var x = {label: short(r.c[0], 90), at: "home", spot: out.spots[0], kg: null, size: 1}, wear = r.k === "vetement", notes = []; if(wear) takeWorth(x, c);
+      var x = {label: short(r.c[0], 90), at: "home", spot: out.spots[0], kg: null, size: 1}, wear = r.k === "vetement", notes = []; if(wear) takeWorth(x, c, out.spots);
       var slip = tag(/^(glisse|decouvre|bouge)/), stop = tag(/^(empeche|gene pour|interdit)/), min = c.findIndex(function(y) { return /^\d+\s*min/i.test(y); });
       if(min >= 0) x.min = Math.min(60, Number(c.splice(min, 1)[0].match(/\d+/)[0]));
       if(!none(stop)) x.stops = stop.split(/[,;]| et /).map(gestureIn).filter(Boolean).slice(0, 3);
@@ -75,7 +75,7 @@ function readKit(text) {
       });
       delete x.placed;
       if(notes.length) x.note = short(notes.join(", ").replace(/[()]/g, ""), 90);
-      if(wear) { x.wear = true; if(x.layer === undefined) x.layer = x.zones && x.zones.length > 1 ? 2 : 0; x.zones = x.zones || []; x.feel = x.feel || 0; x.says = x.says || ""; x.looks = x.looks || []; x.style = x.style || ""; x.stops = x.stops || []; x.min = x.min || (x.layer ? 2 : 1); if(x.kg === null) x.kg = x.layer === 3 ? 1.5 : x.layer ? 0.4 : 0.1; }
+      if(wear) { x.wear = true; if(x.layer === undefined && /^(chemis|t-shirt|pull|jean|jupe|robe|pantalon)/.test(norm(x.label))) x.layer = 2; if(x.layer === undefined) x.layer = x.zones && x.zones.length > 1 ? 2 : 0; x.zones = wholeZones(x); x.feel = x.feel || 0; x.says = x.says || ""; x.looks = x.looks || []; x.style = x.style || ""; x.stops = x.stops || []; x.min = x.min || (x.layer ? 2 : 1); if(x.kg === null) x.kg = x.layer === 3 ? 1.5 : x.layer ? 0.4 : 0.1; }
       else if(x.at === "worn") x.at = "pocket";
       if(x.kg === null) x.kg = [0.2, 1, 5][x.size];
       if(r.k === "objet" && /\bsac|besace|musette|cartable|hotte|panier\b/.test(norm(x.label)) || /\b(contient|on y met|sert a porter)\b/.test(norm(x.note || ""))) x.holds = true;
@@ -111,6 +111,7 @@ function setKit(g, made) {
   // Au départ, si la fiche n'habille pas le héros, il met ce qu'il a de plus simple.
   if(!old.length && undressed(g)) g.kit.filter(function(x) { return x.wear && x.layer >= 2 && x.at === "home"; }).sort(function(a, b) { return b.feel - a.feel; }).forEach(function(x) { if(x.zones.some(function(z) { return /^(torse|bassin|jambes|pieds)$/.test(z) && !covered(g, z, 1); })) { x.at = "worn"; x.spot = ""; } });
   if(g.atHome === undefined) g.atHome = made.home;
+  if(!old.length && g.atHome) shed(g); // on ne garde pas son manteau chez soi
   if(!g.atHome) g.kit.forEach(function(x) { if(x.at === "home" && FLOOR.test(norm(x.spot))) { x.at = "away"; x.spot = spotName(g); } });
   feelKit(g, function() {});
 }
@@ -271,9 +272,14 @@ function applyKit(g, p, moves, say, scene) {
   });
   (moves || []).forEach(function(m) { if(p.prep && p.prep.some(function(s) { return s.label === m.label; })) return; if(m.clean) { var x = g.kit.find(function(y) { return y.label === m.label; }); if(x) { washed(g, x, false); say("lavé : " + x.label); } } else if(moveThing(g, m.label, m.at, m.spot)) {
     var on = g.kit.find(function(y) { return y.label === m.label; }), whole = on.zones && on.zones.indexOf("torse") >= 0 && on.zones.indexOf("jambes") >= 0; // un habit d'une pièce remplace aussi le haut
+    if(m.at === "worn" && on.layer === 1) wornNow(g).forEach(function(y) { if(y !== on && y.layer === 1 && y.zones[0] === on.zones[0]) moveThing(g, y.label, "home", g.look.spots[0]); });
     if(m.at === "worn" && on.layer >= 2) wornNow(g).forEach(function(y) { if(y !== on && y.layer === on.layer && y.zones.some(function(z) { return (whole ? /^(torse|bassin|jambes|pieds)$/ : /^(bassin|jambes|pieds)$/).test(z) && on.zones.indexOf(z) >= 0; })) moveThing(g, y.label, "home", g.look.spots[0]); });
     say("déplacé : " + m.label + " → " + (m.at === "home" || m.at === "away" ? m.spot || "rangé" : PLACES[m.at])); } });
   g.prep = null;
+  // Un sous-vêtement propre remplace celui qu'on portait.
+  if(p.freshen && g.atHome) wornNow(g).filter(function(x) { return x.layer === 1; }).forEach(function(x) { var z = x.zones[0], twin = wornNow(g).find(function(y) { return y !== x && y.layer === 1 && y.zones.indexOf(z) >= 0 && y.since === g.t; }), alt = twin || g.kit.find(function(y) { return y.wear && y.layer === 1 && y.at === "home" && y.zones.indexOf(z) >= 0 && !dirty(y) && !(y.dry > g.t); }); if(!alt || x.since === g.t) return; if(!twin) moveThing(g, alt.label, "worn"); moveThing(g, x.label, "home", g.look.spots[0]); x.soil = true; say("changé pour du propre : " + alt.label); });
+  // Ce qu'on tenait et dont on ne parle plus se range tout seul.
+  g.kit.forEach(function(x) { if(x.at !== "hand" || p.don && p.don.indexOf(x.label) >= 0 || !(x.since < p.from) || inScene(x.label, scene || "")) return; var bag = bagOf(g); if(g.atHome) { x.at = "home"; x.spot = g.look.spots[0]; } else if(bag && bag !== x && withMe(g, bag) && x.size < 2) { x.at = "bag"; x.spot = ""; } else if(x.size === 0) { x.at = "pocket"; x.spot = ""; } });
   if(p.sleep && p.to - p.from >= 3 * H) {
     wearOut(g, say);
     wornNow(g).forEach(function(x) { x.days = (x.days || 0) + 1; x.since = g.t; }); // au matin, faute de mieux, on remet la même chose
@@ -341,6 +347,11 @@ function takesOff(label, text, item) {
     || new RegExp("\\b" + w + "[^.]{0,60}\\b(?:je |j'|et )(?:la |le |les |l')(?:" + OFFMINE + "|" + OFFANY + ")").test(n);
 }
 // « Je sors mon portefeuille » : il l'avait déjà.
+function wholeZones(x) { // « jean : bassin » couvre aussi les jambes
+  var z = (x.zones || []).slice(), n = norm(x.label), put = function() { Array.prototype.forEach.call(arguments, function(y) { if(z.indexOf(y) < 0) z.push(y); }); }, p = pieceOf(x.label);
+  if(x.layer === 2) { if(/\b(jean|pantalon|jogging|leggings?|jupe|chausses)\b/.test(n)) put("bassin", "jambes"); else if(/\b(robe|pyjama|combinaison|salopette|tunique longue)\b/.test(n)) put("torse", "dos", "bassin", "jambes"); else if(p === "torse" || z.indexOf("torse") >= 0) { put("torse", "dos"); if(/\b(pull|cardigan|chemisi?er?|sweat\w*|veste)\b/.test(n)) put("bras"); } }
+  return z.length === (x.zones || []).length ? z : Object.keys(ZONES).filter(function(k) { return z.indexOf(k) >= 0; });
+}
 function hadIt(label, scene) { var w = (norm(label).match(/[a-z]{4,}/) || [""])[0], n = norm(scene), i = w ? n.indexOf(w) : -1; return i > 0 && /\b(mon|ma|mes) ([a-z]+ )?$/.test(n.slice(0, i)); }
 // « contre le plan de travail » dit où la chose est posée, pas dans quel état elle est.
 function justPut(text, scene) {
