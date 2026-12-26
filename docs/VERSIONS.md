@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.8.0 — 26 décembre 2026 : le corps qui change, et corrections (test de Victor)
+
+- **Le corps** : la force, le souffle et la corpulence changent lentement, par ce qu'on vit. Le corps a une habitude : bien au-delà, on a des courbatures le lendemain, puis on se renforce ; bien en deçà, pendant des semaines, on s'affaiblit. Cela se sent (une ligne, un geste raconté, un proche qui le remarque) et cela compte (ce qu'on peut porter, les gestes physiques). Des mots, jamais un poids ; aucun conseil ; rien pour un héros mineur.
+- **L'emploi du temps** : « Merde, je suis en retard » n'est plus lu comme « mercredi », et le service a de nouveau lieu tous les jours prévus. Ce qui revient une fois par mois n'est plus compté chaque jour.
+- **Les attentes** : un loyer n'est plus demandé trois fois ; « payer Valérie » se fait chez Valérie ; une tâche à faire sur place se fait tout de suite, sans attendre l'heure prévue.
+- **Les gens** : le secret, ce qui blesse et ce qui touche ne sont plus décalés d'une case quand l'IA oublie les étiquettes.
+- **Les traits cachés** : ce qui les réveille doit avoir un vrai rapport avec eux ; les occasions sont moins serrées ; le rapport dit combien ont été tentées.
+- **Le reste** : on ne sort plus de sa poche l'argent qui est à la banque ; « mes chaussures » vaut pour des baskets ; rentrer chez soi, c'est être à l'intérieur.
+
 ## 3.7.1 — 26 décembre 2026 : le choix des traits cachés, et corrections (test de Cyprien)
 
 - **À la création** : de 0 à 3 traits cachés, 1 si on ne touche à rien. La liste est facultative ; sans elle, l'IA imagine des traits qui vont à cette vie, et l'app en tire. En jeu, même règle.
