@@ -266,4 +266,4 @@ Le fil commun de ce qui suit : **chaque système n'existe que s'il se ressent**,
 3. **3.6, l'argent et le métier (fait)** : liquide, compte, revenus, charges, dettes et à qui ; une place dans un métier, qu'on peut perdre ou améliorer.
 4. **3.7, plusieurs traits cachés tirés d'une liste** (fait) : à la création et en jeu.
 5. **3.8, le corps qui change** (fait) : corpulence, musculature, forme, lentement et par ce qu'on vit. Des mots, pas des chiffres imposés ; aucun conseil, aucun objectif de poids proposé par le jeu, et rien de tel pour un héros mineur.
-6. **3.9, les compétences** : nées de ce qu'on fait, elles progressent par la pratique et rouillent ; le joueur peut créer les siennes.
+6. **3.9, les compétences** (fait) : nées de ce qu'on fait, elles progressent par la pratique et rouillent ; le joueur peut créer les siennes.

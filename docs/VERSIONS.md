@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.9.0 — 26 décembre 2026 : les savoir-faire, et corrections (test d'Oscar)
+
+- **Les savoir-faire** : ils naissent de ce qu'on fait, progressent par la pratique (surtout quand c'est difficile, même en ratant) et rouillent après dix jours sans s'en servir. Cinq mots, pas de chiffre : débutant, je me débrouille, à l'aise, la main sûre, un vrai talent. Ils aident les dés et se voient dans les gestes. La fiche en donne deux ; le joueur peut en ajouter et en retirer dans « Ma vie ».
+- **Les traits cachés** : une scène n'en réveille qu'un seul, et un même trait se repose deux tours ; un ventre qui se noue n'est plus une cause ; une réponse déjà donnée et fausse n'est plus proposée.
+- **L'argent** : on ne paie que ce que le joueur dit payer, et jamais avec un argent qu'on n'a pas ; un loyer écrit deux fois n'est dû qu'une fois ; une partie payée est retenue ; l'argent promis pour demain arrive demain.
+- **Le temps** : « demain matin, je file chez elle » ne s'y rend plus tout de suite ; un service déjà à l'emploi du temps n'est plus ajouté une deuxième fois.
+- **Les gens** : une vraie réussite se voit chez la personne visée ; un sourire aimable ne compte plus comme un tort ; « Bruno » est reconnu pour Bruno Valli.
+- **Le reste** : s'excuser ne blesse plus ; le blouson laissé au vestiaire y est ; un suivi dont l'IA oublie le nom n'est plus perdu.
+
 ## 3.8.0 — 26 décembre 2026 : le corps qui change, et corrections (test de Victor)
 
 - **Le corps** : la force, le souffle et la corpulence changent lentement, par ce qu'on vit. Le corps a une habitude : bien au-delà, on a des courbatures le lendemain, puis on se renforce ; bien en deçà, pendant des semaines, on s'affaiblit. Cela se sent (une ligne, un geste raconté, un proche qui le remarque) et cela compte (ce qu'on peut porter, les gestes physiques). Des mots, jamais un poids ; aucun conseil ; rien pour un héros mineur.
