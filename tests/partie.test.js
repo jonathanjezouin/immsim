@@ -369,7 +369,7 @@ test("a habit is born in silence, then something is missing, without a name", ()
 test("a sheet may hold follows and a hidden trait written by the player", () => {
   const { life } = P.readLife("y", SHEET + "\nSUIVI : le vertige du vide | degrés : loin, près, là, partout | rythme : 6\nCACHÉ : Orgueil du métier | Je ne supporte pas qu'on refasse mon travail | quelqu'un refait son travail | quelqu'un loue son travail", "x");
   P.LIVES.push(life); const g = P.newGame("y"); assert.equal(g.follows[0].name, "le vertige du vide"); assert.equal(g.trait.id, "own"); assert.ok(P.guessChoices(g).includes("own")); const p = quiet(P.decide(g, plan(g)));
-  assert.ok(P.questionsFor(g, p).some(q => q.q === "S'est-il passé ceci, pour Ysolde : quelqu'un refait son travail ?")); step(g, {}, yes("hit")); assert.ok(P.getLine(g, "trait")); assert.ok(P.guess(g, "own")); assert.doesNotMatch(P.tellPrompt(g, "x", p) + P.openingPrompt(life), /undefined|[@~]/); P.LIVES.splice(P.LIVES.indexOf(life), 1);
+  assert.ok(P.questionsFor(g, p).some(q => q.q === "S'est-il passé, pour Ysolde, quelque chose de ce genre, même en petit : quelqu'un refait son travail ?")); step(g, {}, yes("hit")); assert.ok(P.getLine(g, "trait")); assert.ok(P.guess(g, "own")); assert.doesNotMatch(P.tellPrompt(g, "x", p) + P.openingPrompt(life), /undefined|[@~]/); P.LIVES.splice(P.LIVES.indexOf(life), 1);
   assert.deepEqual([P.parseProposal("TRAIT : Rêveuse.").trait, !!P.parseProposal("bla\n**SUIVI** : x | acte : y").follow, P.parseProposal("PRÉCISER : quand ?").question], ["rêveuse", true, "quand ?"]);
 });
 test("a week with a need stays liveable, whatever the position", () => {
@@ -909,3 +909,42 @@ test("already there when the hour comes: the shift starts without cutting what o
   const g = placed(15, 9, 46), here = g.map.here; g.duties = [{ id: "r1", round: true, work: true, what: "travail", at: at(15, 10), due: at(15, 10, 20), lead: 20, long: 480, where: here, q: "?", miss: ["x", -7] }];
   const p = quiet(P.decide(g, plan(g, { min: 30 }))); assert.equal(p.cut, ""); assert.equal(p.to, at(15, 10, 16)); assert.match(P.tellPrompt(g, "x", p), /sans quitter les lieux/); P.apply(g, "x", p, []); assert.ok(g.duties[0].spent >= 16);
 });
+
+// ── 3.7.1 : zero to three hidden traits, and the report on Cyprien
+test("a life without any hidden trait can be played, saved and judged", () => {
+  const { life, missing } = P.readLife("z0", SHEET.replace(/\nCACHÉ :[^\n]*/g, "") + "\nTIRAGE : 0", "x"); assert.equal(missing.length, 0); P.LIVES.push(life);
+  try {
+    const g = P.newGame("z0"); assert.equal(P.traitsOf(g).length, 0);
+    for (let i = 0; i < 30; i++) { const p = P.decide(g, plan(g)); g.n++; for (const x of [P.sheet(g, true), P.understandPrompt(g, "x"), P.tellPrompt(g, "x", p), P.report(g, false), P.report(g, true)]) assert.doesNotMatch(x, /undefined|NaN/); const q = P.questionsFor(g, p); assert.ok(!q.some(x => x.key === "hit")); P.apply(g, "x", p, []); }
+    assert.equal(P.secretQuestions(g).length, 0); assert.equal(P.traitsOf(P.fromFile(P.toFile(g)).game).length, 0);
+  } finally { P.LIVES.splice(P.LIVES.findIndex(x => x.id === "z0"), 1); }
+});
+test("a number without a list is read in the sentence too", () => {
+  assert.deepEqual([P.askedTraits("Je suis marin, avec trois traits cachés.").n, P.askedTraits("Je suis marin, sans trait caché.").n, P.askedTraits("Je suis marin.")], [3, 0, null]);
+});
+test("without a list, the AI imagines the traits; a fact that names someone is asked again", async () => {
+  const row = (i, n, who) => i + " | " + n + " | J'ai mal | " + who + " l'ignore | on lui sourit | ses doigts tapotent | sa voix baisse"; let n = 0, first;
+  await withAi(p => { first = first || p; return n++ ? row(1, "peur du ridicule", "quelqu'un") + "\n" + row(2, "envie de fuir", "quelqu'un") + "\n" + row(3, "goût du secret", "quelqu'un") : row(1, "peur du ridicule", "Marthe"); }, async () => {
+    const x = await P.describeTraits([], "HÉROS : x", [{ name: "Marthe" }], ["envie de fuir"]);
+    assert.equal(n, 2); assert.equal(x.length, 2); assert.doesNotMatch(x.join(), /Marthe|envie de fuir/); assert.match(first, /Imagine six traits/);
+  });
+});
+test("a hidden trait that never shows gets an occasion", () => {
+  let n = 0; for (let i = 0; i < 60; i++) { const g = start("fier"); g.duties = []; g.events = ["x"]; g.n = 6; const p = P.decide(g, plan(g)); if (p.lure) { n++; assert.equal(p.air, "occasion"); assert.ok(p.occasion); P.apply(g, "x", p, []); assert.equal(g.trait.tried, 6); } } assert.ok(n > 15, "lured " + n);
+});
+test("pushing the door of a shop is leaving, the words around it are not", () => {
+  const g = placed(); assert.equal(P.readDest(g, "0", "une boutique d'antiquités", "Je traverse la rue et je pousse la porte d'une petite boutique d'antiquités.").name, "boutique d'antiquités");
+  assert.equal(P.readDest(g, "0", "le couloir", "Je pousse la porte du couloir."), null); assert.equal(P.readDest(g, "0", "boutique", "Je parle de la boutique à Inès."), null);
+});
+test("what one wears stays on unless the scene takes it off; a wallet already owned is not received", () => {
+const off = x => P.takesOff("montre bracelet acier", x);
+  for (const x of ["Je tends le doigt vers la montre. Il dépose la montre dans un écrin.", "Je pose la main sur ma montre.", "Je jette un œil à ma montre.", "Je sors de la boutique, ma montre au poignet."]) assert.ok(!off(x), x);
+  for (const x of ["J'enlève ma montre.", "Je retire la montre.", "Je pose brusquement ma montre sur la table.", "J'enlève ma chemise et ma montre.", "Je défais ma montre et je la pose.", "Je me déshabille."]) assert.ok(off(x), x);
+  assert.ok(P.hadIt("portefeuille", "Je sors mon portefeuille.")); assert.ok(!P.hadIt("coupe-papier", "Je saisis le coupe-papier."));
+});
+test("bought on credit: hard to get, nothing leaves the pocket, a debt stays", () => {
+  const g = rich(), before = g.purse.cash, p = P.decide(g, plan(g, { price: 200000, said: "Je la prends, je paierai en dix fois." })); assert.ok(p.credit); assert.equal(p.short, 0); assert.equal(p.hard, "très dur");
+  p.result = "réussi"; p.air = "calm"; g.n++; P.apply(g, "x", p, yes("paid"), read1(g, p, "crédit | 2000 | une montre")); assert.equal(g.purse.cash, before); assert.ok(g.purse.debts.some(d => /montre/.test(JSON.stringify(d))), JSON.stringify(g.purse.debts));
+});
+test("scraps of English go, real words stay", () => { assert.doesNotMatch(P.dropOwn("sac en nylon own"), /own/); assert.match(P.dropOwn("un clown et un brownie"), /clown et un brownie/); });
+test("the next appointments say when to leave", () => { const g = placed(15, 10); g.duties = [meetAt(g, 14, 0, g.map.places[1].name)]; assert.match(P.nextFact(g), /Partir à/); });

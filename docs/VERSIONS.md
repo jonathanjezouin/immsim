@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.7.1 — 26 décembre 2026 : le choix des traits cachés, et corrections (test de Cyprien)
+
+- **À la création** : de 0 à 3 traits cachés, 1 si on ne touche à rien. La liste est facultative ; sans elle, l'IA imagine des traits qui vont à cette vie, et l'app en tire. En jeu, même règle.
+- **Ils se font sentir** : ce qui réveille un trait est décrit de façon large, sans nommer personne, et une occasion le vise s'il ne s'est pas montré depuis quelques tours.
+- **Les lieux** : pousser la porte d'une boutique, c'est changer d'endroit, donc quitter son poste. Les boutiques découvertes ferment la nuit. L'endroit d'une obligation habituelle existe toujours sur la carte.
+- **L'argent** : un achat à crédit devient une dette, et ne s'obtient pas facilement ; une avance est reconnue même si l'IA ne dit pas le mot ; un loyer n'est plus à la fois prélevé et à payer.
+- **Les affaires** : regarder une montre n'enlève plus la sienne, sortir son portefeuille n'en crée pas un deuxième, un achat fait pendant le service est gardé.
+- **Le temps** : une très longue journée de travail compte une pause pour manger ; un rendez-vous d'une heure ailleurs arrête l'action ; une scène de deux minutes n'en raconte pas deux heures ; quelqu'un qui n'était pas là n'apparaît pas sans raison.
+
 ## 3.7.0 — 25 décembre 2026 : plusieurs traits cachés, tirés d'une liste
 
 - **À la création** : combien de traits cachés (un à trois), et parmi lesquels. Les mots du joueur, des traits du jeu, ou les deux ; une liste vide laisse le jeu choisir. La demande peut aussi être dans la phrase : « deux traits cachés parmi jalousie, rancune et peur du vide ».
