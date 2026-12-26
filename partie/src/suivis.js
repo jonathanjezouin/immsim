@@ -1,5 +1,5 @@
 "use strict";
-FILES.suivis = "3.15.0";
+FILES.suivis = "3.16.1";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
@@ -96,11 +96,30 @@ function followQuestions(g) {
   return out.map(function(x) { x.q = fill(L(g), x.q); return x; });
 }
 function days(ms) { var d = Math.floor(ms / DAY); return d < 1 ? "" : d === 1 ? "un jour" : d + " jours"; }
-function applyFollows(g, text, p, got, say) {
+// Deux lignes parlent-elles de la même chose ? « Je fume en cachette » et « l'envie de fumer ».
+function rootsOf(s) { return (norm(s).match(/[a-z]{4,}/g) || []).map(function(w) { return w.slice(0, 4); }).filter(function(w) { return !/^(envi|beso|cach|secr|pour|avec|dans|plus|quan|ceci|cela|pers|sait|tout|chez|sans|etre|avoi|fair|fait|peur|prob|igno)$/.test(w); }); }
+function sameMatter(a, b) { var w = rootsOf(b); return rootsOf(a).some(function(x) { return w.indexOf(x) >= 0; }); }
+// Un secret appris ne reste pas caché dans un suivi, et l'inverse.
+function unveil(g, line, who, say) { g.follows.forEach(function(f) { if(!f.hidden || !sameMatter(line.what, f.name + " " + f.act)) return; f.hidden = false; f.told = who || "quelqu'un"; showFollow(g, f); say("ne se cache plus : " + f.name); }); }
+function unveilLine(g, f, who, say) { var l = getLine(g, "secret"); if(l && who && named(who, (g.hidden.secret || "") + " " + (l.q || "")) && sameMatter(l.what, f.name + " " + f.act)) { dropLine(g, "secret"); say("fini : " + l.what); effect(g, l.then); } }
+// Le joueur écrit lui-même l'acte : inutile que la lecture cite ses mots.
+function saidAct(f, text) { var a = rootsOf(f.act).slice(0, 2); return a.length > 0 && bareSaid(text).split(/[.!?;\n]+/).some(function(s) { var w = rootsOf(s); return will(s) && !/\b(envie|resiste|retiens|refuse|evite)\b/.test(s) && a.every(function(x) { return w.indexOf(x) >= 0; }); }); }
+// L'acte se fait sous les yeux de quelqu'un : la même phrase du récit, ou les deux suivantes, montre cette personne.
+function witness(g, f, p, text, told) {
+  var a = rootsOf(f.act), list = phrases(told || ""), i = list.findIndex(function(s) { var w = rootsOf(s); return a.slice(-1).every(function(x) { return w.indexOf(x) >= 0; }); }); if(!a.length || i < 0) return "";
+  var x = folkOf(g).find(function(y) { return (g.afar || []).indexOf(y.name) < 0 && list.slice(i, i + 3).some(function(s) { return !AFAR.test(norm(s)) && (named(y.name, s) || byFirst(g, y, s)) && /\b(regard\w*|fix\w*|fige\w*|vo(it|ient)|yeux|dit|demande|s'arrete|recule|observe\w*|sursaute|sourcils?|exclame|murmure|sourire|bouche)\b/.test(norm(s)); }); }); return x ? x.name : "";
+}
+// Ce qui réveille un suivi doit toucher le héros, pas les murs ; et sa propre demande n'est pas une demande qu'on lui fait.
+function touches(g, a, scene) {
+  if(!a) return true; var q = norm(a.quote).replace(/^[\s.,;:!?«»"—–-]+|[\s.,;:!?«»"]+$/g, ""), f = q.length > 5 && phrases(scene).find(function(x) { return norm(x).indexOf(q) >= 0; }); if(!f) return true;
+  if(isHero(g, a.who) && /\?\s*$/.test(f)) return false;
+  return /\b(je|me|moi|mon|ma|mes)\b|\b[jm]'/.test(norm(f).replace(/’/g, "'")) || /[«»"“”]|^\s*[—–]/.test(f) || present(g, f).length > 0;
+}
+function applyFollows(g, text, p, got, say, told) {
   var yes = function(k) { return !!got[k] && got[k].ok === "oui"; };
   if(p.stance) { var aim = g.follows.find(function(f) { return f.id === p.stance.id; }); if(aim) { setStance(g, aim, p.stance.to || aim.stance, p.stance.hide === undefined ? aim.hidden : p.stance.hide); say("position : " + followNote(aim)); } }
   g.follows.slice().forEach(function(f) {
-    var k = "f:" + f.id + ":", was = f.level, fell = p.yields === f.id && !(p.burst && got[k + "act"] && got[k + "act"].ok === "non"), acted = !!f.act && (fell || yes(k + "act") && quoteFound(got[k + "act"].quote, text) && !(g.t - f.last < 30 * M && f.level === 0));
+    var k = "f:" + f.id + ":", was = f.level, fell = p.yields === f.id && !(p.burst && got[k + "act"] && got[k + "act"].ok === "non"), acted = !!f.act && (fell || yes(k + "act") && (quoteFound(got[k + "act"].quote, text) || p.resist !== f.id && saidAct(f, text)) && !(g.t - f.last < 30 * M && f.level === 0));
     if(p.resist === f.id && p.will && !fell && !acted) { addLine(g, {key: "will:" + f.id, what: "J'ai tenu bon : " + f.name, w: f.level === 3 ? 7 : 3, life: "fade"}); say("a tenu bon : " + f.name); f.level--; f.t = g.t; } // une envie à qui l'on résiste finit par passer
     if(acted) {
       var held = g.t - f.last;
@@ -111,9 +130,10 @@ function applyFollows(g, text, p, got, say) {
         addLine(g, {key: "shame:" + f.id, what: "J'ai honte d'avoir cédé" + (days(held) ? " après " + days(held) : "") + " : " + f.act, w: f.told ? notch(w, 1) : w, life: "fade"}); say("honte");
         f.since = g.t - (g.t - f.since) / 2; // une rechute n'efface que la moitié du chemin
       }
+      var eye = f.hidden && !yes(k + "seen") && witness(g, f, p, text, told); if(eye) { f.hidden = false; f.told = eye; addLine(g, {key: "seen:" + f.id, what: eye + " l'a vu : " + f.name, w: -7, life: "fade"}); say("découvert par " + eye + " : " + f.name); unveilLine(g, f, eye, say); }
       dropLine(g, "proud:" + f.id); f.proud = 0; f.level = 0; f.t = f.last = g.t; say("cédé : " + f.act);
     } else {
-      var up = yes(k + "up") && !(f.upAt && g.t - f.upAt < H) && !(f.stance === "assume" && p.shrug), move = (up || fell ? 1 : 0) - (yes(k + "down") ? 1 : 0);
+      var up = yes(k + "up") && touches(g, got[k + "up"], text + "\n" + (told || "")) && !(f.upAt && g.t - f.upAt < H) && !(f.stance === "assume" && p.shrug), move = (up || fell ? 1 : 0) - (yes(k + "down") ? 1 : 0);
       if(up) f.upAt = g.t;
       // Sans acte où céder, c'est le regard des autres ou le sien qui fait honte, et seulement à qui lutte ou se cache.
       if(up && !f.act && (f.stance === "fight" || f.hidden)) addLine(g, {key: "shame:" + f.id, what: "J'ai honte : " + f.name, w: f.stance === "fight" && f.hidden ? -7 : -3, life: "fade"});
@@ -128,7 +148,7 @@ function applyFollows(g, text, p, got, say) {
     }
     if(yes(k + "seen")) {
       var a = got[k + "seen"], own = quoteFound(a.quote, text); f.hidden = false; f.told = personName(g, a.who) || "quelqu'un";
-      addLine(g, {key: "seen:" + f.id, what: (own ? "Je l'ai dit : " : "On l'a découvert : ") + f.name, w: own ? 3 : -7, life: "fade"}); say((own ? "avoué : " : "découvert : ") + f.name);
+      unveilLine(g, f, f.told, say); addLine(g, {key: "seen:" + f.id, what: (own ? "Je l'ai dit : " : "On l'a découvert : ") + f.name, w: own ? 3 : -7, life: "fade"}); say((own ? "avoué : " : "découvert : ") + f.name);
     }
     if(yes(k + "told")) { f.told = "quelqu'un"; addLine(g, {key: "seen:" + f.id, what: "J'ai dit que je luttais : " + f.name, w: 3, life: "fade"}); say("dit : lutte contre " + f.name); }
     if(f.act && f.stance === "fight" && g.t - f.since >= 14 * DAY) { stopFollow(g, f); addLine(g, {key: "free:" + f.id, what: "Je n'y pense plus : " + f.name, w: 7, life: "fade"}); say("passé : " + f.name); return; }
@@ -218,6 +238,8 @@ function alike(a, b) { var w = norm(b).match(/[a-z]{5,}/g) || [], v = norm(a).ma
 function applyRenewal(g, x) {
   var out = [], last = goalReady(g);
   x.duties.forEach(function(d) {
+    // Le rendez-vous de quelqu'un qui vient réparer existe déjà : on ne garde que l'heure.
+    var fixer = g.sites && g.sites.gear.find(function(y) { return y.coming && named(y.coming.who, d.what); }); if(fixer) { if(d.at && d.at > g.t) fixer.coming.t = d.at; return; }
     if(!d.goal && g.duties.filter(function(y) { return !y.body && !y.round; }).length >= 9 || g.duties.some(function(y) { return alike(y.what, d.what) || y.round && y.at && d.at && Math.abs(y.at - d.at) < 30 * M; }) || !!d.at && !!g.map && g.map.rounds.some(function(y) { return y.work && (!y.days || y.days.indexOf(new Date(d.at).getUTCDay()) >= 0) && Math.abs((((d.at % DAY) + DAY) % DAY) / M - y.from) < 30; }) || !d.goal && (g.done || []).slice(-3).some(function(y) { return alike(y, d.what); }) || d.goal && g.duties.some(function(y) { return y.goal; })) return;
     g.ids = (g.ids || 0) + 1; d.id = "n" + g.ids; d.last = !!d.goal && last;
     if(d.where) { var spot = g.map && placeNamed(g, d.where.replace(/,.*$/, "")), far = minsIn((d.where.match(/,\s*(.+)$/) || [])[1] || ""); if(!spot && g.map && far) spot = addPlace(g, {name: short(d.where.replace(/,.*$/, ""), 45), min: Math.max(1, Math.min(600, far)), way: far <= 30 ? "à pied" : "", ease: 0, trip: "", open: null, home: false, found: true}); if(spot) d.where = spot.name; else delete d.where; }

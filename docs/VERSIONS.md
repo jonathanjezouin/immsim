@@ -8,6 +8,18 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.16.1 — 26 décembre 2026 : corrections du test de Faustine
+
+- **Chez quelqu'un** : « Je me rends chez Margaux » mène chez Margaux, plus chez soi. Rembourser ce qu'on a en poche ne demande plus de dé.
+- **S'habiller** : le conteur ne retire plus un haut ou un bas que le joueur n'a pas ôté. Personne ne sort sans haut par oubli.
+- **Dehors, dedans** : se demander quel temps il fait n'est plus une sortie ; rentrer réchauffe ; devant une boutique fermée, on reste dehors.
+- **Suivis et secrets** : un acte écrit par le joueur compte toujours ; un acte vu par quelqu'un n'est plus caché ; un secret appris l'est aussi dans le suivi.
+- **Travail** : sans ligne HABITUEL, la journée de travail vient de l'endroit où le héros passe ses heures. « Avant de fermer à 17 h » mène à 17 h. L'argent des clients reste en caisse. Une cliente ne décide pas de la place du héros.
+- **Choses cassées** : le conteur sait qu'elles ne servent plus ; un chauffage en panne refroidit la pièce ; l'heure dite par le réparateur est la bonne, sans double rendez-vous.
+- **Alcool et café** : servir un verre n'est pas le boire ; un café n'assomme plus et ne dure pas deux jours.
+- **Lecture** : une réplique entre guillemets n'est plus une question au jeu ; un éloge du héros ne réveille plus la jalousie ; un verre pris chez soi n'est plus un objet reçu ; se relever et marcher remettent debout.
+- **Création** : plus de barres en trop, moins de mots anglais.
+
 ## 3.16.0 — 26 décembre 2026 : ce qui trouble le jugement
 
 - **Alcool, drogues, remèdes, café** : l'IA dit ce que la chose fait, parmi neuf effets (désinhibe, ralentit, endort, excite, déforme, angoisse, euphorise, soulage, éveille), quand elle agit et combien de temps. L'app ne connaît aucune substance.

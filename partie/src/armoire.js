@@ -1,5 +1,5 @@
 "use strict";
-FILES.armoire = "3.14.0";
+FILES.armoire = "3.16.1";
 // ───── Ce que vaut un vêtement : d'où il vient, comment il est fait, dans quel état il est ─────
 // x.from : marque, artisan, région ou histoire. x.grade : qualité, de -1 à 2. x.fame : renom, de 0 à 2. x.shape : état, de 0 à 4. x.price : ce qu'il coûte neuf.
 var GRADES = ["qualité médiocre", "qualité ordinaire", "bonne qualité", "excellente qualité"], FAMES = ["sans nom", "connu", "prestigieux"], SHAPES = ["état neuf", "bon état", "usure visible", "mauvais état", "hors d'usage"], WEARS = [6, 15, 30, 60];
@@ -15,7 +15,14 @@ function setWorth(x, k, s) { // une case de la fiche
   else { v = {grade: gradeIn, fame: fameIn, shape: shapeIn}[k](s); if(v !== null) x[k] = v; }
 }
 var WORTHTAGS = [["from", /^(origine|provenance|marque|artisan|fait par)\s*:/], ["grade", /^qualite\s*:/], ["fame", /^(renom|prestige)\s*:/], ["shape", /^etat\s*:/], ["soil", /^proprete\s*:/], ["price", /^(valeur|prix|prix neuf)\s*:/]];
+function tagWorth(cells) { // « ordinaire | sans nom | bon état | 5 » : les cases sans étiquette se reconnaissent à leurs mots
+  var seen = 0; cells.forEach(function(c, i) {
+    var n = norm(c), k = /^(mediocre|ordinaire|bonne|excellente)$/.test(n) ? "qualité" : /^(sans nom|connu|prestigieux)$/.test(n) ? "renom" : /^(neuf|bon etat|usure visible|mauvais etat)$/.test(n) ? "état" : seen && /^\d+(?:[.,]\d+)?(?: ?(?:€|euros?))?$/.test(n) ? "valeur" : "";
+    if(/^(qualite|renom|etat)\s*:/.test(n)) seen++; if(!k || cells.some(function(y) { return norm(y).indexOf(norm(k) + " :") === 0 || norm(y).indexOf(norm(k) + ":") === 0 || k === "valeur" && /^prix/.test(norm(y)); })) return; seen++; cells[i] = k + " : " + c;
+  });
+}
 function takeWorth(x, cells, spots) { // l'origine arrive souvent sans son étiquette, juste avant la qualité
+  tagWorth(cells);
   var q = cells.findIndex(function(c) { return /^qualite\s*:/.test(norm(c)); }), o = q > 0 && cells[q - 1] || ""; if(q === 0 || !o || /:/.test(o) || /\d/.test(o) && kgIn(o) !== null || /^[\d.,]+$/.test(o) || o.length > 50 || cells.some(function(c) { return /^origine\s*:/.test(norm(c)); }) || spots && placeIn(o, spots) || feelIn(norm(o)) !== null || /^(dessous|dessus|manteau|accessoire|rien)$/.test(norm(o)) || allureIn(o).length || zonesIn(o).length) o = ""; if(o) cells[q - 1] = "origine : " + o; WORTHTAGS.forEach(function(w) { var i = cells.findIndex(function(c) { return w[1].test(norm(c)); }); if(i >= 0) setWorth(x, w[0], cells.splice(i, 1)[0].replace(/^[^:]*:\s*/, "")); }); }
 function worthCells(x) { return [x.from ? "origine : " + x.from : "", x.grade !== undefined ? "qualité : " + ["médiocre", "ordinaire", "bonne", "excellente"][x.grade + 1] : "", x.fame !== undefined ? "renom : " + FAMES[x.fame] : "", x.shape !== undefined ? "état : " + SHAPES[x.shape] : "", dirty(x) ? "propreté : à laver" : "", x.price !== undefined ? "valeur : " + x.price : ""]; }
 // Les lignes FICHE complètent un vêtement déjà décrit.
@@ -167,7 +174,7 @@ function shopAsk(g) {
 }
 function readShop(g, raw) {
   raw = (raw || "").split("\n").map(function(l) { // le prix ou la clé manquent parfois
-    var c = l.replace(/^[\s\-•*\d.)]*(v[êe]tement\s*:?)?\s*/i, "").split("|").map(function(x) { return x.trim(); }).filter(Boolean); if(c.length < 4) return "";
+    var c = l.replace(/^[\s\-•*\d.)]*(v[êe]tement\s*:?)?\s*/i, "").split("|").map(function(x) { return x.trim(); }).filter(Boolean); if(c.length < 4) return ""; c[0] = c[0].replace(/^([A-ZÀ-Ý]{3,}) *: *(?=\S)/, function(m, w) { return w.toLowerCase() + ", "; });
     if(!c.some(function(x) { return /^(prix|valeur)\s*:/i.test(x); })) for(var i = c.length - 1; i > 3; i--) if(/\d/.test(c[i]) && kgIn(c[i]) === null) { c[i] = "prix : " + c[i]; break; }
     return "VÊTEMENT : " + c.join(" | "); }).filter(Boolean).join("\n");
   return readKit(keepKit(raw)).items.filter(function(x) { return x.wear && x.price > 0; }).slice(0, 6).map(function(x) { delete x.row; x.ask = x.price; x.at = "hand"; x.spot = ""; return x; });

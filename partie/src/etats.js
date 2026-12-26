@@ -1,5 +1,5 @@
 "use strict";
-FILES.etats = "3.16.0";
+FILES.etats = "3.16.1";
 // ───── L'état des lieux : propreté, ambiance, tenue attendue, choses qui s'usent, et qui s'en occupe ─────
 // L'état appartient au lieu ; ce qu'il fait ressentir dépend du héros, partout où il va.
 // g.sites = {care: 0 à 2, by: {endroit: {clean: 0 impeccable à 4 crasseux, base, keep, who, every, price, last, mood, feel, code}}, gear: [{id, what, where, state 0 neuf à 3 en panne, pain, w, fix, swap, payer, coming}]}
@@ -57,7 +57,7 @@ function siteText(g) {
 }
 function keeperText(x) { return x.keep === "me" ? "moi" : x.keep === "both" ? "moi et " + x.who : x.keep === "staff" ? "le personnel" : x.keep === "other" ? x.who + ", tous les " + x.every + " jours" + (x.price ? ", " + x.price : "") : "personne"; }
 function dirtOf(x) { return Math.max(0, Math.min(4, Math.round(x.clean))); }
-function siteHere(g) { return g.sites && g.map && !g.map.road ? g.sites.by[g.map.here] || null : null; }
+function siteHere(g) { return g.sites && g.map && !g.map.road && !g.out ? g.sites.by[g.map.here] || null : null; }
 function gearAt(g, name) { return g.sites ? g.sites.gear.filter(function(x) { return x.where === name; }) : []; }
 function gearHere(g) { return g.map && !g.map.road ? gearAt(g, g.map.here) : []; }
 function mine(x) { return !!x && /^(me|both)$/.test(x.keep); }
@@ -83,7 +83,7 @@ function decideSite(g, p) {
   var broken = g.sites.gear.filter(function(x) { return x.state > 1; }), fixing = MENDS.test(whole) || /\b(repar|depann|remplac)/i.test(norm(said));
   if(fixing) {
     var it = gearNamed(g, broken, said), dead = broken.filter(function(x) { return x.state === 3; });
-    if(!it && dead.length === 1 && !(p.deeds && p.deeds.mend.length) && /\b(panne|casse|chez moi|ca|depann\w*)\b/.test(norm(said))) it = dead[0]; // « je fais réparer ce qui est en panne »
+    if(!it && dead.length && !(p.deeds && p.deeds.mend.length) && /\b(panne|casse\w*|(marche|fonctionne)(nt)? (plus|pas)|chez moi|ca|depann\w*)\b/.test(norm(said))) it = dead.sort(function(a, b) { return a.w - b.w; })[0]; // « je fais réparer ce qui est en panne »
     if(it) { p.gear = it.id; p.selfmade = /\b(je|j')\s?(?:(?:me mets a|essaie de|tente de|vais|commence a) )?(?:repare|reparer|bricole|bricoler|rafistole|rafistoler|debouche|deboucher|depanne|remets en marche|remets en etat)\b/.test(whole) && !OTHERS.test(whole); if(p.selfmade) { if(it.where !== at) p.hard = "impossible"; else if(p.hard === "facile") p.hard = it.state === 3 ? "limite" : "facile"; if(!p.timed) p.min = Math.max(p.min, 40); } } }
   // La tenue qu'attend l'endroit : l'app la vérifie sur ce qui se voit.
   if(g.kit && !p.prep && site && site.code && !p.absent && !/\b(enfile|mets|change|enleve|habille|retire|ote)\b/.test(whole)) {
@@ -113,6 +113,7 @@ function siteFacts(g, p) {
   if(p.barred) out.push("La tenue de @ ne respecte pas la règle de cet endroit (" + codeWords(x.code) + ") : on le lui dit dès l'entrée" + (ok ? ", mais on finit par laisser passer." : ", et on ne laisse pas entrer."));
   if(it) { var cost = (it.payer ? "À la charge de : " + it.payer + ". " : "") + (g.purse && (it.fix || it.swap) ? "Prix ordinaires : réparer " + coins(g, it.fix) + ", remplacer " + coins(g, it.swap) + ". " : ""); out.push(p.selfmade ? (ok ? "La réparation tient, montre-le : " : "La réparation ne tient pas : ") + it.what + "." : cost + "Quelqu'un ne vient réparer que si l'heure et ce monde le permettent ; sinon on convient d'un moment plus tard. Il s'agit de ceci : " + it.what + "."); }
   if(p.keeper) out.push("Personne n'accepte de s'occuper du ménage par simple gentillesse : la réponse dépend du lien, du caractère et de ce que @ propose en échange.");
+  var useless = p.shut ? [] : g.sites.gear.filter(function(y) { return y.where === to && y.state === 3 && !y.fresh && y !== it && !(y.coming && y.coming.t <= p.to); }); if(useless.length) out.push("Ne marche plus ici, et personne ne peut s'en servir tant que ce n'est pas réparé : " + useless.map(function(y) { return y.what + (y.pain ? " (" + y.pain.replace(/\.$/, "") + ")" : ""); }).join(" ; ") + ". N'en parle que si l'action en dépend.");
   g.sites.gear.forEach(function(y) {
     if(y.where !== to) return; if(y.coming && y.coming.t > p.start && y.coming.t <= p.to) return out.push("Pendant cette scène, " + y.coming.who + " vient s'occuper de ceci, et cela remarche : " + y.what + ".");
     if(y.fresh && y !== it) out.push("Ceci vient de lâcher, @ s'en aperçoit : " + y.what + (y.pain ? " (" + y.pain + ")" : "") + ".");
@@ -128,6 +129,15 @@ function siteQuestions(g, p) {
 }
 // ───── Le temps qui passe sur les lieux ─────
 function choreGain(p) { var min = (p.to - p.start) / M; return min / 40 * (/^(raté|désastre|impossible)$/.test(p.result) ? 0.3 : 1); }
+// « Demain dès huit heures » : l'heure dite dans la scène passe avant celle de l'app.
+var HOURS = ["zero", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze"];
+function hourSaid(g, scene) {
+  var out = 0; phrases(scene).forEach(function(f) {
+    var n = norm(f), m = n.match(new RegExp("\\b(\\d{1,2}|" + HOURS.slice(1).join("|") + ") ?(?:h\\b|heures?\\b)(?: ?(\\d{2}))?")), day = /\bapres-demain\b/.test(n) ? 2 : /\bdemain\b/.test(n) ? 1 : /\b(aujourd'hui|ce soir|cet apres-midi|tout a l'heure)\b/.test(n) ? 0 : -1; if(!m) return;
+    if(day < 0) { var w = WEEKDAYS.findIndex(function(d, i) { return dayIn(i, n); }); if(w < 0) return; day = (w - new Date(g.t).getUTCDay() + 7) % 7 || 7; }
+    var h = /\d/.test(m[1]) ? Number(m[1]) : HOURS.indexOf(m[1]); if(h < 12 && /\b(soir|apres-midi)\b/.test(n.replace("apres-demain", "")) ) h += 12; var t = (Math.floor(g.t / DAY) + day) * DAY + h * H + Number(m[2] || 0) * M; if(h < 24 && t > g.t + 10 * M) out = t;
+  }); return out;
+}
 function mendGear(g, x, state) { x.state = state; delete x.coming; delete x.fresh; }
 function applySites(g, p, got, say, scene) {
   if(!g.sites || !g.map) return; if(p.wait) p.chore = p.gear = p.keeper = ""; var s = g.sites, yes = function(k) { return !!got[k] && got[k].ok === "oui"; }, days = (p.to - p.from) / DAY, here = g.map.road ? "" : g.map.here, said = bareSaid(p.said), it = s.gear.find(function(x) { return x.id === p.gear; });
@@ -142,7 +152,7 @@ function applySites(g, p, got, say, scene) {
       if(x.price && home && g.purse) noteMoney(g, -pay(g, x.price, false), x.who + ", " + n, say); x.clean = Math.min(x.clean, 0.6); say("ménage fait par " + x.who + " : " + n);
     }
     if(x.help && g.t >= x.help.t) { x.clean = Math.min(x.clean, 0.6); say("ménage fait par " + x.help.who + " : " + n); addLine(g, {key: "site:help", what: x.help.who + " a fait le ménage pour moi", w: 3, life: "fade"}); delete x.help; }
-    if(n === here && p.trip && g.wet && x.keep !== "staff") x.clean = Math.min(4, x.clean + 0.2);
+    if(n === here && p.trip && g.wet && x.keep !== "staff") x.clean = Math.min(4, x.clean + 0.08);
     if(home && n === here && /\b(fete|soiree|cuisine|cuisiner|prepare a manger|prepare le repas)\b/.test(said)) x.clean = Math.min(4, x.clean + (/\b(fete|soiree)\b/.test(said) ? 0.6 : 0.15));
     if(p.chore === n) {
       var before = x.clean; x.clean = Math.max(0, x.clean - choreGain(p));
@@ -158,7 +168,7 @@ function applySites(g, p, got, say, scene) {
     var good = !/^(raté|désastre|impossible)$/.test(p.result), anew = /\b(rachet|achet|remplac|chang|neu(f|ve))/.test(norm(p.said));
     if(p.selfmade ? good && !p.cut : yes("gear")) { mendGear(g, it, anew && !p.selfmade ? 0 : p.selfmade && p.result !== "réussi" ? 2 : 1); say((anew && !p.selfmade ? "remplacé : " : "réparé : ") + it.what); mended(g, it); }
     else if(p.selfmade && p.result === "désastre") { it.state = 3; say("en panne : " + it.what); }
-    else if(yes("coming")) { var t = nextAt(g.t + 2 * H, 10); if(new Date(t).getUTCDay() === 0) t += DAY; it.coming = {t: t, who: personName(g, got.coming.who) || "quelqu'un", swap: anew}; say("rendez-vous pour réparer : " + it.what + ", " + when(t)); }
+    else if(yes("coming")) { var t = hourSaid(g, scene); if(!t) { t = nextAt(g.t + 2 * H, 10); if(new Date(t).getUTCDay() === 0) t += DAY; } it.coming = {t: t, who: personName(g, got.coming.who) || "quelqu'un", swap: anew}; say("rendez-vous pour réparer : " + it.what + ", " + when(t)); }
   }
   s.gear.forEach(function(x) {
     if(x.coming && g.t >= x.coming.t) {

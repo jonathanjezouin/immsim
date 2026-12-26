@@ -1440,3 +1440,61 @@ test("clouded: a failed or postponed act takes nothing; old and broken saves are
 test("places: pride in cleaning depends on who cleans", () => housed((g, it, at) => {
   g.map.rounds = []; const done = care => { g.duties = []; g.sites.care = care; at("Chambre de bonne").clean = 2; g.lines = g.lines.filter(l => l.key !== "site:done"); live(g, "Je fais le ménage à fond."); return (P.getLine(g, "site:done") || { w: 0 }).w; }; assert.deepEqual([done(2), done(1), done(0)], [7, 3, 0]);
 }));
+// 3.16.1: what Faustine's report showed.
+test("going to someone's place: theirs, never mine, and paying back is no gamble", () => housed((g, it, at) => {
+  g.spots.Lise = { live: "ville", home: "rue Haute", at: [] }; const home = g.map.places.findIndex(p => p.home) + 1;
+  const u = (t, n) => heard(g, t, "ENDROIT : " + n); g.map.here = "Parc"; g.atHome = false;
+  assert.equal(u("Je me rends chez Lise. Je lui tends un billet.", home + " | " + g.map.places[home - 1].name).dest.name, "Chez Lise");
+  assert.ok(P.placeNamed(g, u("Je rentre chez moi.", home).dest.name).home); assert.ok(P.placeNamed(g, u("Je rentre après un tour chez Lise.", home).dest.name).home);
+  assert.ok(!/Lise/.test((u("Je pars de chez Lise pour dormir.", home).dest || {}).name || ""));
+  g.purse.cash = 40; g.purse.debts = [{ who: "Lise", sum: 500, due: null, why: "prêt", mine: true }]; g.duties = [{ id: "z", goal: true, what: "rembourser ma soeur Lise", due: g.t + 90 * H, q: "?", miss: ["x", -3] }];
+  const p = P.decide(g, plan(g, { hard: "limite", said: "Je tends dix euros à Lise.", stake: "rembourser une partie à sa sœur", price: 10, duty: "z" })); assert.equal(p.hard, "facile"); assert.match(P.tellPrompt(g, "x", p), /a cette somme sur/);
+}));
+test("clothes: the narrator alone does not undress the hero, and nobody goes out without a top", () => cold(g => {
+  const out = said => { dress(g, TOP, LOW, FEET); P.apply(g, said, quiet(P.decide(g, heard(g, said))), [], Object.assign([], { moves: [{ label: "pull gris", at: "home", spot: "armoire" }] }), null, "Je retire mon pull."); return worn1(g, "pull").at; };
+  assert.equal(out("J'enfile mon manteau."), "worn"); assert.equal(out("Je retire mon pull."), "home"); assert.equal(out("Je me déshabille."), "home");
+  dress(g, TOP.replace("porté", "armoire"), LOW, FEET); g.map.here = "Chambre de bonne"; let p = P.decide(g, heard(g, "Je sors dans la rue.")); assert.ok(p.don.includes("pull gris")); p = P.decide(g, heard(g, "Je sors dans la rue sans haut.")); assert.ok(!p.don.includes("pull gris"));
+}));
+test("outside: wondering is no outing, coming back in warms, a closed door keeps one out", () => cold(g => {
+  assert.ok(!P.outing("Je me demande si je suis assez couverte pour sortir, et quel temps il fait dehors.").out); assert.ok(P.outing("Je me demande quel temps il fait, je sors voir.").out); assert.ok(P.outing("Je sors dans la rue.").out); assert.ok(P.outing("Une fois dehors, je respire.").out); assert.ok(P.outing("Je m'enfuis soudainement de l'appartement pour marcher un quart d'heure dans le quartier.").out); assert.ok(!P.outing("Je fais le tour de la maison pour éteindre.").out);
+  dress(g, TOP, LOW, FEET); g.map.here = "Chambre de bonne"; g.out = true; const p = P.decide(g, heard(g, "Je rentre m'habiller.")); assert.ok(!p.clime.open); assert.ok(p.clime.here > 10, p.clime.here + "");
+  g.out = false; g.duties = []; g.map.rounds = []; const shop = P.placeNamed(g, "Brasserie"); shop.open = [1200, 1320]; const q = quiet(P.decide(g, heard(g, "Je me rends ici : Brasserie."))); assert.ok(q.shut && q.clime.open); P.apply(g, "x", q, []); assert.ok(g.out); assert.equal(P.siteHere(g), null); assert.match(g.place, /porte fermée/);
+}));
+test("follows: an act the player writes counts, an act seen is no longer hidden, a secret told unties both", () => {
+  const f0 = "envie de fumer | degrés : a, b, c, d | acte : allumer une cigarette | monte : le froid | baisse : un flap | rythme : 4 h | position : ignore | départ : 2", make = hide => { const g = start(); g.duties = []; g.lines = []; g.events = ["x"]; g.follows = []; const f = P.startFollow(g, P.readFollow(f0)) || g.follows[0]; g.follows[0].last = g.t - 9 * H; if (hide) { g.follows[0].hidden = true; g.hidden.secret = "Priya ignore ceci : @ fume"; P.addLine(g, { key: "secret", what: "Je fume en cachette", w: -3, life: "hold", sure: true, q: "ceci est-il appris par Priya : @ fume ?", then: { hide: { secret: "" }, add: [{ key: "told", what: "su", w: 3, life: "fade" }] } }); } return g; };
+  const go = (g, text, told, ans, more) => { const p = quiet(P.decide(g, plan(g, { said: text, ...more }))); p.yields = ""; p.burst = false; g.n++; return P.apply(g, text, p, ans, null, null, told); };
+  let g = make(), k = "f:" + g.follows[0].id + ":act"; const act = [{ key: k, ok: "oui", who: "Éric", quote: "Je craque une allumette" }];
+  assert.ok(go(g, "Dehors, j'allume rapidement une cigarette.", "Je craque une allumette.", act).some(x => /cédé/.test(x))); g = make(); assert.ok(!go(g, "Je n'allume pas de cigarette.", "Je craque une allumette.", act).some(x => /cédé/.test(x)));
+  g = make(true); go(g, "J'allume une cigarette.", "J'allume une cigarette. Priya se fige, le regard fixe.", act); assert.equal(g.follows[0].hidden, false); assert.ok(!P.getLine(g, "secret")); assert.ok(P.getLine(g, "told"));
+  g = make(true); go(g, "J'allume une cigarette.", "J'allume une cigarette, sans personne autour.", act); assert.equal(g.follows[0].hidden, true);
+  g = make(true); go(g, "Je lui dis tout.", "Priya sait.", [{ key: "line:secret", ok: "oui", who: "Priya", quote: "Priya sait" }]); assert.equal(g.follows[0].hidden, false);
+  const up = (who, quote, scene) => { const x = make(); x.follows[0].level = 0; x.follows[0].t = x.t; go(x, "J'attends.", scene, [{ key: "f:" + x.follows[0].id + ":up", ok: "oui", who, quote }]); return x.follows[0].level; };
+  assert.equal(up("Éric", "Le froid a encore mordu les murs", "Le froid a encore mordu les murs."), 0); assert.equal(up("Éric", "Le froid mord mes joues", "Le froid mord mes joues."), 1);
+});
+test("work: hours come from where the hero spends the day, the till is not mine, a client is no boss", () => {
+  const g = placed(13, 8); g.duties = []; g.map.rounds = []; g.map.places.push({ name: "Librairie du Centre", min: 20, way: "à pied", open: [540, 1140], home: false }); P.setPurse(g, P.readPurse(PURSE.replace("Milieu de terrain", "vendeur en librairie")));
+  P.workRound(g, [{ who: g.life && P.LIVES.find(l => l.id === g.life).name, where: "Librairie du Centre", days: null, span: [540, 1020] }]); assert.deepEqual([g.map.rounds[0].from, g.map.rounds[0].to, g.map.rounds[0].where, g.map.rounds[0].work], [540, 1020, "Librairie du Centre", true]); assert.ok(g.duties.some(d => d.work && d.long === 480)); P.workRound(g, []); assert.equal(g.map.rounds.length, 1);
+  const h = placed(13, 8); h.map.rounds = []; h.map.places = g.map.places; P.setPurse(h, P.readPurse(PURSE.replace("Milieu de terrain", "vendeur en librairie"))); P.workRound(h, []); assert.equal(h.map.rounds[0].where, "Librairie du Centre");
+  g.map.here = "Librairie du Centre"; const cash = g.purse.cash; g.n++; P.apply(g, "x", quiet(P.decide(g, plan(g))), yes("paid"), read1(g, plan(g), "reçu | 24 € | client, un recueil")); assert.equal(g.purse.cash, cash);
+  assert.equal(P.untilIn("Je salue Théo avant de fermer la boutique à 17 h."), 1020); assert.equal(P.untilIn("Je travaille jusqu'à 18 h 30."), 1110); assert.equal(P.untilIn("La boutique ferme à 17 h."), null); assert.equal(P.untilIn("Je dis « jusqu'à 17 h »."), null);
+  g.duties = []; g.map.rounds = []; const p = P.decide(g, heard(g, "Je range avant de fermer la boutique à 17 h.")); assert.equal(new Date(p.to).getUTCHours(), 17);
+});
+test("broken things: the narrator knows, heating matters, the hour said is kept once", () => housed((g, it, at, gear) => {
+  const x = gear[0]; Object.assign(x, { state: 3, what: "radiateur", pain: "" }); delete x.fresh; const p = quiet(P.decide(g, heard(g, "Je lis."))); assert.match(P.tellPrompt(g, "x", p), /personne ne peut s'en servir[^.]*radiateur/);
+  assert.equal(P.decide(g, heard(g, "J'appelle quelqu'un pour réparer ce qui ne marche plus.")).gear, x.id);
+  const t = P.hourSaid(g, "— Demain dès huit heures, si ça vous va."), d = new Date(t); assert.equal(d.getUTCHours(), 8); assert.equal(Math.floor(t / 864e5), Math.floor(g.t / 864e5) + 1); assert.equal(P.hourSaid(g, "Il y a huit heures de route."), 0);
+}));
+test("clouded: serving is not drinking, coffee stays small", () => {
+  const c = "café fort | beaucoup | éveille | 10 | 48 | rien"; assert.equal(P.readDose(c, "Je sers le café à Valérie."), null); assert.deepEqual([P.readDose(c, "Je bois un café.").force, P.readDose(c, "Je bois un café.").hours], [2, 8]); assert.ok(P.readDose(WINE, "Je me sers un verre.")); assert.ok(P.readDose(WINE, "Je sers le vin et je bois avec eux."));
+});
+test("reading: a spoken line is an act, praise of the hero is no rival, things at home are not received", () => housed((g, it) => {
+  const q = t => P.parseUnderstanding(g, "TYPE : question\nENJEU : rien\nDIFFICULTÉ : facile\nDURÉE : 2", t).type; assert.equal(q("« Lise, ça te dirait qu'on partage le ménage ? »"), "action"); assert.equal(q("Lise, tu viens ?"), "action"); assert.equal(q("Quel temps fait-il ?"), "question");
+  assert.ok(P.aboutHero("la plus attentionnée du monde", "Elle s'exclame que je suis la plus attentionnée du monde.")); assert.ok(!P.aboutHero("Théo est brillant", "Lise dit que Théo est brillant."));
+  assert.ok(P.swallowed("café", "Je bois une gorgée de café.")); assert.ok(!P.swallowed("carnet", "Elle me tend un carnet."));
+  dress(g, TOP, LOW, FEET); assert.equal(P.parseThings(g, "1 | lit").length, 0); g.spots.Lise.live = "avec"; assert.equal(P.inviteOf(g, "Lise, viens à la maison ce soir à 19 h."), null);
+  g.pose = "allonge"; P.apply(g, "x", quiet(P.decide(g, heard(g, "Je me relève. Mes jambes flanchent et je manque de m'étaler."))), []); assert.equal(P.poseOf(g), "debout");
+}));
+test("shop: labels and worth cells without their name are still read; creation drops stray bars", () => student(g => {
+  g.purse = g.purse || { unit: "€" }; const x = P.readShop(g, "VÊTEMENT : PULL : maille beige | couvre : torse, dos, bras | dessus | confortable, doux | sobre | 0,4 kg | marque distributeur | ordinaire | sans nom | bon état | 8")[0]; assert.equal(x.label, "pull, maille beige"); assert.deepEqual([x.from, x.grade, x.fame, x.shape, x.ask], ["marque distributeur", 0, 0, 1, 8]);
+  const { life } = P.readLife("bar", STUDENT.replace(/$/gm, " |").replace("doux, lent, têtu", "doux, lent, sévère"), "x"); assert.equal(life.full, "Paul Vasseur"); assert.ok(!/\|/.test(life.who + life.aim + life.traits.join())); 
+}));

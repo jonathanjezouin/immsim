@@ -1,5 +1,5 @@
 "use strict";
-FILES.trouble = "3.16.0";
+FILES.trouble = "3.16.1";
 // ───── Les états qui changent le héros : ce qu'il prend, le manque de sommeil ─────
 // L'IA dit ce qu'une chose fait, avec les mots de EFFECTS ; l'app en tire les conséquences. Aucune substance n'est connue d'avance.
 // g.hazes = [{name, force 0,5 à 4, fx: [effets], on, end, after, peak}]
@@ -21,9 +21,11 @@ function readDose(raw, text) {
   var c = (raw || "").split("|").map(function(x) { return x.trim().replace(/\.$/, ""); }), n = norm((text || "").replace(/«[^»]*»/g, " ")).replace(/’/g, "'"), num = function(s, or) { var m = (s || "").match(/\d+(?:[.,]\d+)?/); return m ? Number(m[0].replace(",", ".")) : or; };
   if(!c[0] || c.length < 3 || /^(rien|aucune?|non|0)\b/.test(norm(c[0]))) return null;
   if(/\b(refuse|repousse|sans (boire|prendre|toucher)|(ne|n')\s?(bois|prends|touche|avale|fume)|au lieu de (boire|prendre))\b/.test(n)) return null;
+  // Servir un verre à quelqu'un n'est pas le boire.
+  if(/\b(?<!me )(sers|servir|verse|verser|prepare|preparer|offre|offrir|tends|tendre|apporte|apporter)\b/.test(n) && !/\b(bois|boire|avale\w*|prends|prendre|goute\w*|sirote\w*|fume\w*|trinque\w*|vide|termine|finis|gorgees?|me (sers|verse|prepare)|m'en)\b/.test(n)) return null;
   var fx = Object.keys(EFFECTS).filter(function(k) { return norm(c[2]).indexOf(norm(k)) >= 0; }).slice(0, 4), wait = num(c[3], 15); if(!fx.length) return null;
-  if(/\d\s*h(eures?)?\b/.test(norm(c[3]))) wait *= 60;
-  return {name: short(c[0], 40), force: /beaucoup|fortement|trop/.test(norm(c[1])) ? 3 : /nettement/.test(norm(c[1])) ? 2 : 1, fx: fx, wait: Math.max(1, Math.min(240, wait)), hours: Math.max(0.5, Math.min(48, num(c[4], 4))), after: !c[5] || /^(rien|aucun)/.test(norm(c[5])) ? "" : short(c[5], 70)};
+  if(/\d\s*h(eures?)?\b/.test(norm(c[3]))) wait *= 60; var mild = fx.length === 1 && fx[0] === "éveille"; // ce qui tient seulement éveillé n'assomme pas et ne dure pas deux jours
+  return {name: short(c[0], 40), force: /beaucoup|fortement|trop/.test(norm(c[1])) ? (mild ? 2 : 3) : /nettement/.test(norm(c[1])) ? 2 : 1, fx: fx, wait: Math.max(1, Math.min(240, wait)), hours: Math.max(0.5, Math.min(mild ? 8 : 24, num(c[4], 4))), after: !c[5] || /^(rien|aucun)/.test(norm(c[5])) ? "" : short(c[5], 70)};
 }
 function hazeForce(h, t) { return t < h.on || t >= h.end ? 0 : h.force * (1 - (t - h.on) / (h.end - h.on)); }
 // Le manque de sommeil est un trouble comme un autre, tiré des heures de veille.
@@ -60,7 +62,7 @@ function decideSlips(g, p, text) {
   var dose = doseIn(g, p), then = dose ? stateOf(g, Math.max(p.to, dose.on), dose) : null; if(then && then.load > 4.2) p.over = true;
   var s = p.haze; if(!s || p.sleep) return;
   if((s.fx.endort || 0) >= 2 && !p.duty && !p.trip && !p.gesture && p.min >= 45 && rnd() < 0.2 * s.fx.endort) p.nod = true;
-  if((s.fx["désinhibe"] || 0) >= 2 && rnd() < 0.15 * s.fx["désinhibe"] && (p.facing || present(g, text || "").length || castOf(g, p, text || "").here.length)) p.blurt = pick(Object.keys(g.hidden).map(function(k) { return g.hidden[k]; }).concat(g.lines.filter(function(l) { return !l.unnamed && l.w <= -7 && l.key !== "haze"; }).map(function(l) { return l.what; }))) || "";
+  if((s.fx["désinhibe"] || 0) >= 2 && rnd() < 0.15 * s.fx["désinhibe"] && (p.facing || present(g, text || "").length || castOf(g, p, text || "").here.length)) p.blurt = pick(Object.keys(g.hidden).map(function(k) { return g.hidden[k]; }).concat(g.lines.filter(function(l) { return !l.unnamed && l.w <= -7 && !/^haze/.test(l.key); }).map(function(l) { return l.what; }))) || "";
 }
 function stateFacts(g, p) {
   var out = [], dose = doseIn(g, p), s = p.haze, soon = dose && dose.on < p.to;

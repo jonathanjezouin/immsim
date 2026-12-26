@@ -1,5 +1,5 @@
 "use strict";
-FILES.vies = "3.16.0";
+FILES.vies = "3.16.1";
 // ───── Une vie tirée d'une phrase ─────
 // L'IA remplit une fiche en lignes « CLÉ : valeur », en trois fois ; l'app en fait une vie. Le joueur peut relire et corriger la même fiche.
 // Chaque ligne attendue est écrite : l'IA suit le modèle, elle oublie « deux lignes RÈGLE ». {A} : une initiale tirée au sort, sinon les mêmes prénoms reviennent toujours.
@@ -61,10 +61,11 @@ function ownTrait(c, id) {
 // La fiche devient une vie. missing dit ce qui manque pour jouer ; le reste a une valeur de repli.
 function readLife(id, source, opening) {
   var v = {}, kept = [], follows = [];
-  dropOwn(source || "").replace(/[\u2E80-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]+/g, "").replace(/ ?(?<![A-Za-zÀ-ÿ])(?:own[a-zà-ÿ]+|[a-z]{4,}ly)(?![A-Za-zÀ-ÿ])/g, "").replace(/\|\s*(?:nothing|none)\s*(?=\||$)/gim, "| rien ").split("\n").forEach(function(line) {
+  dropOwn(source || "").replace(/[\u2E80-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]+/g, "").replace(/ ?(?<![A-Za-zÀ-ÿ])(?:own[a-zà-ÿ]+|[a-z]{4,}ly|[a-z]{4,}(?<!pi)ed)(?![A-Za-zÀ-ÿ])/g, "").replace(/\|\s*(?:nothing|none)\s*(?=\||$)/gim, "| rien ").split("\n").forEach(function(line) {
     var m = line.replace(/[*#@~{}[\]]/g, "").match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/), key = m && norm(m[1]);
     if(!m || KEYS.indexOf(key) < 0) return;
     if(key === "suivi") follows.push(m[2]); else if(follows.length && INFOLLOW.indexOf(key) >= 0) follows[follows.length - 1] += "\n" + m[1] + " : " + m[2];
+    m[2] = m[2].replace(/(?:\s*\|)+\s*$/, "").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{4,})ity(?![A-Za-zÀ-ÿ])/g, "$1ité"); if(!m[2].trim()) return;
     m[2] = m[2].replace(/\s*[,|]\s*(?:sans suite|à la première personne|en peu de mots)(?=\s*(?:\.?$|\|))/gi, "");
     // L'IA se met parfois à répéter la même clé sans fin.
     if((v[key] || []).length >= (ASKED[key] ? ASKED[key] + 3 : 40)) return;

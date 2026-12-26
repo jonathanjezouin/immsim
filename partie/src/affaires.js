@@ -1,5 +1,5 @@
 "use strict";
-FILES.affaires = "3.14.0";
+FILES.affaires = "3.16.1";
 // ───── Ce que le héros porte, montre et transporte ─────
 // L'app ne connaît aucun vêtement : elle ne connaît que des propriétés, écrites par l'IA ou par le joueur, une chose par ligne.
 // g.things reste la liste des choses ; g.kit dit de chacune (label) où elle est et ce qu'elle fait.
@@ -271,6 +271,12 @@ function applyKit(g, p, moves, say, scene) {
     if(m.at !== "away" || !g.map) return; var site = placeNamed(g, m.spot), told = norm(scene || ""), word = (norm(m.label).match(/[a-z]{4,}/) || [""])[0], early = p.trip && !p.trip.cut && placeNamed(g, p.trip.from) && told.indexOf(word) < told.length * 0.4;
     m.spot = site ? site.name : early ? p.trip.from : spotName(g); if(g.atHome && m.spot === g.map.here) { m.at = "home"; m.spot = ""; }
   });
+  // Le conteur seul a ôté le haut ou le bas, sans rien mettre à la place : par habitude, le héros l'a gardé.
+  var own = p.whole || p.said || "", strip = /\b(deshabill\w*|devet\w*|nue?s?|torse|douche\w*|bain|baign\w*|couche\w*|lit|dor[st]|dormir|pyjama|lave\w*|lessive)\b/.test(norm(own));
+  if(!strip && !p.sleep) moves = (moves || []).filter(function(m) {
+    var x = m.at !== "worn" && !m.clean && g.kit.find(function(y) { return y.label === m.label; }); if(!x || x.at !== "worn" || x.layer !== 2 || takesOff(x.label, own, x)) return true;
+    return ["torse", "bassin"].every(function(z) { return x.zones.indexOf(z) < 0 || g.kit.some(function(y) { if(y === x || !y.wear || y.layer !== 2 || y.zones.indexOf(z) < 0) return false; var to = moves.filter(function(q) { return q.label === y.label && !q.clean; }).pop(); return to ? to.at === "worn" : y.at === "worn"; }); });
+  });
   (moves || []).forEach(function(m) { if(p.prep && p.prep.some(function(s) { return s.label === m.label; })) return; if(m.clean) { var x = g.kit.find(function(y) { return y.label === m.label; }); if(x) { washed(g, x, false); say("lavé : " + x.label); } } else if(moveThing(g, m.label, m.at, m.spot)) {
     var on = g.kit.find(function(y) { return y.label === m.label; }), whole = on.zones && on.zones.indexOf("torse") >= 0 && on.zones.indexOf("jambes") >= 0; // un habit d'une pièce remplace aussi le haut
     if(m.at === "worn" && on.layer === 1) wornNow(g).forEach(function(y) { if(y !== on && sameRank(y, on) && y.zones[0] === on.zones[0]) moveThing(g, y.label, "home"); });
@@ -366,7 +372,7 @@ function movesFrom(g, raw) {
     if(/^(lave|propre)e?s?\b/.test(n)) return {label: label, clean: true};
     if(/^(enleve|retire|ote)e?s?\b/.test(n)) { var where = placeIn(cell.replace(/^[^,;:]*[,;:]?\s*/, ""), g.look.spots); return Object.assign({label: label}, where && where.at !== "worn" ? where : {at: "home", spot: "par terre"}); }
     var left = cell.match(/^laissée?s?\s*:?\s*(.*)$/i), place = placeIn(cell, g.look.spots);
-    return place ? Object.assign({label: label}, place) : left ? {label: label, at: "away", spot: short(left[1] || g.place, 40)} : /^(range|pose|glisse|mis|laisse)?e?s? ?:? ?(sous|sur|derriere|contre|pres d|au pied|a cote)\b/.test(n) ? Object.assign({label: label}, g.atHome ? {at: "home", spot: short(cell.replace(/^(?:rangé|posé|glissé|mis)e?s?\s*:?\s*/i, ""), 40)} : {at: "away", spot: short(cell, 40)}) : null;
+    return place ? Object.assign({label: label}, place) : left ? {label: label, at: "away", spot: short(left[1] || g.place, 40)} : /^(range|pose|glisse|mis|laisse)?e?s? ?:? ?(sous|sur|derriere|contre|pres d|au pied|a cote)\b/.test(n) || FURNISH.test(n) ? Object.assign({label: label}, g.atHome ? {at: "home", spot: short(cell.replace(/^(?:rangé|posé|glissé|mis)e?s?\s*:?\s*/i, ""), 40)} : {at: "away", spot: short(cell, 40)}) : null;
   }).filter(Boolean).slice(0, 8);
 }
 

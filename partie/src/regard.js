@@ -1,5 +1,5 @@
 "use strict";
-FILES.regard = "3.14.0";
+FILES.regard = "3.16.1";
 // ───── Ce qu'on voit, ce qu'on devine, ce qui reste caché ; la position du corps ; l'ordre des affaires ─────
 // Le corps est découpé plus finement que les zones de la fiche : une jupe couvre les cuisses, pas forcément les mollets.
 var FINE = {
@@ -104,10 +104,10 @@ function feelSeen(g, p, others, say) {
 
 // ───── La position : debout, assis, accroupi, allongé ─────
 var POSES = {debout: "debout", assis: "assis~e", accroupi: "accroupi~e", allonge: "allongé~e"};
-var POSEWORDS = [["allonge", /\b(?:m'(?:allong|etend|etal)\w*|me (?:re)?couch\w*|je (?:suis|reste) (?:encore |toujours )?(?:allonge|etendu|couche)e?)\b/g], ["assis", /\b(?:m'(?:assois|assoit|assoie|assieds|asseoir|assoir|affale\w*)|m'installer? (?:a|au|sur|dans)|me (?:rassois|rassieds|rasseoir)|je (?:suis|reste) (?:encore |toujours )?assise?)\b/g], ["accroupi", /\b(?:m'(?:accroupi\w*|agenouill\w*)|je (?:suis|reste) (?:accroupie?|a genoux))\b/g], ["debout", /\b(?:me (?:re)?lev\w*|me mets debout|me mettre debout|me remets (?:debout|sur (?:mes )?pieds)|je (?:suis|reste) debout|je (?:marche|cours|danse|sors|pars|m'avance))\b/g]];
+var POSEWORDS = [["allonge", /\b(?:m'(?:allong|etend|etal)\w*|me (?:re)?couch\w*|je (?:suis|reste) (?:encore |toujours )?(?:allonge|etendu|couche)e?)\b/g], ["assis", /\b(?:m'(?:assois|assoit|assoie|assieds|asseoir|assoir|affale\w*)|m'installer? (?:a|au|sur|dans)|me (?:rassois|rassieds|rasseoir)|je (?:suis|reste) (?:encore |toujours )?assise?)\b/g], ["accroupi", /\b(?:m'(?:accroupi\w*|agenouill\w*)|je (?:suis|reste) (?:accroupie?|a genoux))\b/g], ["debout", /\b(?:me (?:re)?lev\w*|me mets debout|me mettre debout|me remets (?:debout|sur (?:mes )?pieds)|je (?:suis|reste) debout|je (?:marche|cours|danse|sors|pars|bondis|titube|m'avance|me dirige|me releve)|traine (?:mes|les) pieds|d'un pied sur l'autre)\b/g]];
 function poseIn(text) { // la dernière dite l'emporte ; « sans me lever » ne lève personne
   var n = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ").replace(/^\s*[—–].*$/gm, " ")).replace(/’/g, "'"), last = {i: -1, pose: ""};
-  POSEWORDS.forEach(function(w) { var m; w[1].lastIndex = 0; while((m = w[1].exec(n))) { var before = n.slice(Math.max(0, m.index - 28), m.index), after = n.slice(m.index + m[0].length, m.index + m[0].length + 6); if(/\b(?:ne|sans|avant de|au lieu de|pas a|failli|voudrais|demain)(?: [a-z]+)? $/.test(before) || /^ pas\b/.test(after)) continue; if(m.index > last.i) last = {i: m.index, pose: w[0]}; } });
+  POSEWORDS.forEach(function(w) { var m; w[1].lastIndex = 0; while((m = w[1].exec(n))) { var before = n.slice(Math.max(0, m.index - 28), m.index), after = n.slice(m.index + m[0].length, m.index + m[0].length + 6); if(/\b(?:ne|sans|avant de|au lieu de|pas a|manque de|risque de|empecher de|evite de|failli|voudrais|demain)(?: [a-z]+)? $/.test(before) || /^ pas\b/.test(after)) continue; if(m.index > last.i) last = {i: m.index, pose: w[0]}; } });
   return last.pose;
 }
 function poseOf(g) { return POSES[g.pose] ? g.pose : "debout"; }

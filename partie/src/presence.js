@@ -1,5 +1,5 @@
 "use strict";
-FILES.presence = "3.13.1";
+FILES.presence = "3.16.1";
 // ───── Qui est où ─────
 // Une ligne HABITE par personne, et des lignes PASSAGE pour les endroits où on la trouve d'habitude. Sans cela, l'IA fait entrer n'importe qui n'importe quand.
 // g.spots[nom] = {live: "avec" | "pres" | "ville" | "loin" | "", home: où, at: [{where, days, span}]}
@@ -119,7 +119,7 @@ function pullOf(g, text) {
 }
 // « Je marche jusqu'à chez Elsa » : chacun habite quelque part, même si la carte ne le dit pas encore.
 function homeTo(g, text) {
-  var m = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")).match(/\bchez (?!moi|nous|lui|elle|soi)(.{2,40})/); if(!g.map || !m || !MOVES.test(norm(text))) return null;
+  var m = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")).match(/(?<!\bde )\bchez (?!moi|nous|lui|elle|soi)(.{2,40})/); if(!g.map || !m || !MOVES.test(norm(text))) return null;
   var said = m[1].split(/[.,;:!?]| et | pour | puis /)[0], x = folkOf(g).find(function(y) { return named(y.name, said) || byFirst(g, y, said) || called(g, y, said) || placeWords(y.name).some(function(w) { return w.length > 2 && placeWords(said).indexOf(w) >= 0; }); }), s = x && (g.spots || {})[x.name]; if(!s || s.live === "avec") return null;
   var had = g.map.places.find(function(p) { return !p.home && /^chez /.test(norm(p.name)) && ownsPlace(g, x, p.name); }) || addPlace(g, {name: "Chez " + x.name, min: {pres: 4, loin: 180}[s.live] || 35, way: s.live === "loin" ? "" : "à pied", ease: 0, trip: "", open: null, home: false, found: true});
   return had.name === g.map.here ? null : {name: had.name};
@@ -139,7 +139,8 @@ function inviteOf(g, text) {
   var near = around(g), x = folkOf(g).find(function(y) { return named(y.name, n) || byFirst(g, y, text) || called(g, y, text); }) || (near.length === 1 && /[«"“]|^\s*[—–]/m.test(text) ? near[0] : null); if(!x) return null;
   var h = Number(hourly[1]), m = Number(hourly[2] || 0); if(h > 23 || m > 59) return null; if(h < 12 && h > 0 && /\bsoir\b/.test(n)) h += 12;
   var today = Math.floor(g.t / DAY), wd = DAYS.findIndex(function(d) { return new RegExp("\\b" + norm(d) + "\\b").test(n); }), add = /apres-demain/.test(n) ? 2 : /\bdemain\b/.test(n) ? 1 : wd >= 0 ? (wd - new Date(g.t).getUTCDay() + 7) % 7 || 7 : 0, at = (today + add) * DAY + h * H + m * M; if(at <= g.t + 5 * M) { if(add) return null; at += DAY; }
-  var s = (g.spots || {})[x.name] || {}, tie = (g.ties[x.name] || {w: 0}).w; if(tie <= -2 || s.live === "loin" && at - g.t < 12 * H) return {who: x.name, no: true};
+  var s = (g.spots || {})[x.name] || {}; if(s.live === "avec" && !g.map.places.some(function(p) { return !p.home && placeWords(p.name).length && placeWords(p.name).every(function(w) { return new RegExp("\\b" + w + "\\b").test(n); }); })) return null; // on n'invite pas chez soi quelqu'un qui y vit
+  var tie = (g.ties[x.name] || {w: 0}).w; if(tie <= -2 || s.live === "loin" && at - g.t < 12 * H) return {who: x.name, no: true};
   var home = g.map.places.find(function(p) { return p.home; }), spot = g.map.places.find(function(p) { return !p.home && placeWords(p.name).length && placeWords(p.name).every(function(w) { return new RegExp("\\b" + w + "\\b").test(n); }); }), mine = /\bchez (moi|nous)\b/.test(n) || home && placeWords(home.name).length && placeWords(home.name).every(function(w) { return new RegExp("\\b" + w + "\\b").test(n); });
   var to = mine || !spot ? home : spot; return to ? {who: x.name, at: at, where: to.name, home: !!to.home} : null;
 }

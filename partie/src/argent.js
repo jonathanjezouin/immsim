@@ -1,5 +1,5 @@
 "use strict";
-FILES.argent = "3.11.0";
+FILES.argent = "3.16.1";
 // ───── L'argent et le métier : ce qu'on a, ce qui rentre, ce qui sort, ce qu'on doit, et une place qu'on peut perdre ─────
 // g.purse = {unit, cash, saved, where, gains: [{what, sum, every, next, hand}], costs: [{what, sum, every, next, auto, who}], debts: [{who, sum, due, why, mine}], log}. every : mois, semaine, an, travail (à chaque journée faite) ou un nombre de jours.
 // g.job = {what, boss, next, w, run, missed, log, warned, out}. w va de -6 à 5 ; le héros sent où il en est, jamais un chiffre.
@@ -55,6 +55,8 @@ function readPurse(text) {
   return out;
 }
 function isCash(label, unit) { var m = label.match(SUM); var alias = {"€": "euro", "£": "livr", "$": "doll", eur: "euro", gbp: "livr", usd: "doll", frf: "fran", chf: "fran", bef: "fran", itl: "lire"}, stem = function(x) { return alias[norm(x)] || norm(x).slice(0, 4); }; return !!m && (stem(m[2]) === stem(unit) && !/^\s*(de|d'|du|sur)\b/.test(norm(label.slice(m.index + m[0].length))) || /\b(argent|economies|bourse|billets|monnaie|liasse|pieces)\b/.test(norm(label))); }
+// Une cliente ou un élève ne décide pas de la place du héros.
+function bossLike(g, n) { var x = folkOf(g).find(function(y) { return y.name === n; }), a = x ? norm(x.about) : ""; return !/\b(cliente?|patiente?|eleve|neveu|niece|locataire)\b/.test(a.split(/[,;]/).slice(0, 3).join(",")) || /\b(patronn?e?|responsable|gerante?|cheff?e?|employeu\w+|direct\w+|proprietaire)\b/.test(a); }
 function setPurse(g, made) {
   if(!made.seen) return false;
   var old = g.purse, was = g.job, who = function(n) { return (present(g, n)[0] || {name: n}).name; };
@@ -72,7 +74,7 @@ function setPurse(g, made) {
     g.things = g.things.filter(function(t) { return !isCash(t, g.purse.unit); }); if(g.kit) syncKit(g);
     g.duties = g.duties.filter(function(d) { return !(d.cost && d.own); }); g.duties.forEach(function(d) { delete d.cost; });
   }
-  g.job = made.job ? Object.assign({run: 0, missed: 0, log: [], warned: 0}, was && !was.out ? was : {}, made.job, {boss: made.job.boss ? who(made.job.boss) : ""}, was && !was.out ? {w: was.w} : {}) : made.unit && was && was.out ? was : null;
+  g.job = made.job ? Object.assign({run: 0, missed: 0, log: [], warned: 0}, was && !was.out ? was : {}, made.job, {boss: made.job.boss && bossLike(g, who(made.job.boss)) ? who(made.job.boss) : ""}, was && !was.out ? {w: was.w} : {}) : made.unit && was && was.out ? was : null;
   if(g.job && !g.job.out) dropLine(g, "jobless");
   markWork(g); billDuties(g); feelPurse(g, function() {});
   return true;
@@ -183,6 +185,12 @@ function promised(g, p, told, came) {
   }); });
   return out && out.sum > 0 ? out : null;
 }
+// Ce que paie un client pendant le service va au commerce, sauf un pourboire, ou si l'affaire est à soi.
+function tillMoney(g, r, quote) {
+  if(!g.job || g.job.out || !g.map || g.map.road || g.purse.gains.some(function(x) { return x.every === "travail"; }) || /\b(independant\w*|proprietaire|patronn?e?|a son compte|artisane?|gerante?)\b/.test(norm(g.job.what + " " + L(g).who))) return false;
+  var n = norm(r.what + " " + quote), here = g.map.here, work = g.map.rounds.some(function(x) { return x.work && x.where === here; }) || placeWords(here).some(function(w) { return w.length > 4 && norm(g.job.what).indexOf(w.slice(0, 6)) >= 0; });
+  return work && /\b(cliente?s?|vends|vendu\w*|vente|encaisse\w*|caisse)\b/.test(n) && !/\b(pourboires?|paie|salaire|prime|avance|pour (toi|vous|moi))\b/.test(n);
+}
 function applyMoney(g, p, got, rows, kept, lost, say, told) {
   var u = g.purse, yes = function(k) { return got[k] && got[k].ok && got[k].ok !== "non"; }, done = []; if(!u) return;
   var like = function(list, text, sum) { return list.find(function(x) { return x.who && named(x.who, text); }) || list.find(function(x) { return (norm((x.what || "") + " " + (x.why || "")).match(/[a-z]{5,}/g) || []).some(function(w) { return norm(text).indexOf(w) >= 0; }); }) || null; };
@@ -201,6 +209,7 @@ function applyMoney(g, p, got, rows, kept, lost, say, told) {
       if(cost && r.sum < (cost.sum - (cost.got || 0)) * 0.9) { cost.got = (cost.got || 0) + paid; addLine(g, {key: "part", what: "J'ai payé une partie de ceci : " + cost.what, w: 3, life: "fade"}); }
       else if(cost && done.indexOf(cost) < 0) { done.push(cost); settle(g, cost, Math.max(paid, r.sum - paid < 0.5 ? cost.sum : paid)); } else if(paid >= had * 0.3 && paid > 0) addLine(g, {key: "spent", what: "J'ai beaucoup dépensé : " + (r.what || "trop"), w: -3, life: "fade"});
     } else if(r.kind === "in" || r.kind === "back") {
+      if(tillMoney(g, r, got.paid.quote)) return void say("en caisse, pas à moi : " + coins(g, r.sum));
       if(/\b(cheque|virement)\b/.test(norm(got.paid.quote))) r.bank = true;
       var due = (u.due || []).find(function(x) { return Math.abs(x.sum - r.sum) < 1; }); if(due) { u.due = u.due.filter(function(x) { return x !== due; }); r.what = r.what || due.who; }
       else if(u.log.some(function(x) { return /^promis par /.test(x.what) && Math.abs(x.sum - r.sum) < 1 && g.t - x.t < 36 * H; })) return; // déjà arrivé

@@ -1,5 +1,5 @@
 "use strict";
-FILES.climat = "3.14.0";
+FILES.climat = "3.16.1";
 // ───── Le temps qu'il fait, et ce que le corps en sent ─────
 // g.clim = {lo, hi, skies: du plus au moins fréquent, inside: {endroit: degrés, ou null si c'est dehors}, month}
 // Le temps se calcule depuis la date : le même jour a toujours le même ciel, même si on refait le tour.
@@ -46,9 +46,12 @@ function weather(g, t) {
   return {sky: sky, deg: Math.round(out)};
 }
 function outside(g, name, still) { if(g.out && !still && g.map && name === g.map.here) return true; var p = name && placeNamed(g, name), v = p && (g.clim.inside || {})[p.name]; return !p || v === null || v === undefined && !p.home && OPENAIR.test(norm(p.name)); }
+var HEATER = /\b(radiateurs?|chauffage|chaudiere|poele|cheminee|brasero|foyer|convecteur|thermostat)\b/;
 function degAt(g, name, t) { // la température d'un endroit ; un toit garde un peu du dehors
   var out = weather(g, t).deg; if(outside(g, name)) return out;
-  var p = placeNamed(g, name), v = g.clim.inside[p.name]; return Math.round(Math.max(v === undefined ? (p.home ? 19 : 20) : v, out - 4));
+  var p = placeNamed(g, name), v = g.clim.inside[p.name], warm = Math.max(v === undefined ? (p.home ? 19 : 20) : v, out - 4);
+  // Sans feu ni chauffage, le froid du dehors entre peu à peu.
+  if(warm > out && gearAt(g, name).some(function(x) { return x.state === 3 && HEATER.test(norm(x.what)); })) warm -= (warm - out) * 0.35; return Math.round(warm);
 }
 function degWord(d) { return d < -5 ? "glacial" : d < 3 ? "très froid" : d < 9 ? "froid" : d < 15 ? "frais" : d < 21 ? "doux" : d < 27 ? "chaud" : "très chaud"; }
 // ───── Les vêtements contre le temps ─────
@@ -67,8 +70,10 @@ function easeDeg(g, indoor) {
 function feltAt(g, deg, indoor, warm) { if(!g.kit) return 0; var d = deg + (warm || 0) - easeDeg(g, indoor && deg >= 15); return d < -19 ? -3 : d < -12 ? -2 : d < -8 ? -1 : d > 13 ? 2 : d > 8 ? 1 : 0; }
 function dryNow(g) { return (g.kit || []).some(function(x) { return withMe(g, x) && DRY.test(norm(x.label)); }); }
 // ───── Dehors, et ce qu'on prend en sortant ─────
-var OUTING = /\b(dehors|trottoir|ruelle|prendre l'air|en plein air|dans la (rue|neige|cour)|sous la (pluie|neige)|dans le froid)\b|\bje (sors|m'eclipse)\b(?! (mon|ma|mes|un|une|des|les?|la|deux|trois|quelques|ce|cette|son|sa|ses|tout|du|avec)\b| l'| (de|d'|a) ?(la |l'|ma |mon |mes |une? )?(douche|salle|chambre|cuisine|lit|bain|couette|poche|sac|armoire|tiroir|placard|toilettes|reunion|torpeur|reve)\w*)/, INSIDE = /\b(rentre|rentrer|retourne|reviens|remonte|a l'interieur|au chaud)\b/;
-function outing(text) { var n = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")).replace(/’/g, "'"); return {out: OUTING.test(n) && !INSIDE.test(n) && !/\b(regarde|vois|voir|entends|temps fait)[a-z' ]{0,20}dehors\b/.test(n), back: INSIDE.test(n)}; }
+var OUTING = /\b(dehors|trottoir|ruelle|prendre l'air|en plein air|dans la (rue|neige|cour)|sous la (pluie|neige)|dans le froid|(?:marche\w*|cour[st]|courir|promen\w*|balad\w*|tour) [^.!?;]{0,30}(?:dans le|autour du) (?:quartier|village|bourg|pate de maisons)|(?:quitte|m'enfuis|m'echappe|file) (?:[a-z]+ment )?(?:de )?(?:l'appartement|la maison|l'immeuble|chez moi))\b|\bje (sors|m'eclipse)\b(?! (mon|ma|mes|un|une|des|les?|la|deux|trois|quelques|ce|cette|son|sa|ses|tout|du|avec)\b| l'| (de|d'|a) ?(la |l'|ma |mon |mes |une? )?(douche|salle|chambre|cuisine|lit|bain|couette|poche|sac|armoire|tiroir|placard|toilettes|reunion|torpeur|reve)\w*)/, INSIDE = /\b(rentre|rentrer|retourne|reviens|remonte|a l'interieur|au chaud)\b|\bj'entre\b/;
+// Se demander quel temps il fait dehors, ce n'est pas sortir.
+var WONDER = /\b(?:me demande|voudrais savoir|me renseigne)\b.*?(?=[.!?;]|,? (?:et |puis )?j(?:e |')(?!suis\b|vais\b|ai\b)|$)/g;
+function outing(text) { var n = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")).replace(/’/g, "'").replace(/\s+/g, " ").replace(WONDER, " "); return {out: OUTING.test(n) && !INSIDE.test(n) && !/\b(regarde|vois|voir|entends|temps (?:qu'il |il )?fait)[a-z' ]{0,20}dehors\b/.test(n), back: INSIDE.test(n)}; }
 function cosy(x) { return x.wear && (x.layer === 3 || x.layer === 0 && x.zones.some(function(z) { return /^(cou|mains|tête)$/.test(z); }) && WARM.test(norm(x.label + " " + x.says))); }
 // Nul ne sort en chemise dans la neige sans le vouloir : par habitude, on prend son manteau et son sac. Le joueur peut dire « sans ».
 function decideLeave(g, p, text) {
@@ -76,8 +81,14 @@ function decideLeave(g, p, text) {
   var bare = norm(text).match(/\bsans (?!un mot|bruit|attendre)[^.!?]*/g) || [], n = bare.join(" "), all = /\brien (de chaud|d'autre|sur (moi|le dos))\b/.test(n), on = wornNow(g);
   p.doff = on.filter(function(x) { return cosy(x) && (all || mentioned([x], n).length || x.layer === 3 && /\b(manteau|veste|blouson|cape)\b/.test(n)); }).map(function(x) { return x.label; });
   var bag = bagOf(g); if(bag && bag.at === "home" && !/\bsac\b/.test(n) && p.trip) p.don.push(bag.label);
+  var near = g.kit.filter(function(x) { return x.at === "home" && !dirty(x) && !(x.dry > g.t); }), told = mentioned(g.kit, norm(text));
+  // Personne ne sort sans haut ni bas sans le vouloir.
+  if(!all) ["torse", "bassin"].forEach(function(z) {
+    var has = function(x) { return x.wear && x.layer === 2 && x.zones.indexOf(z) >= 0; }; if(on.some(has) || told.some(has) || (z === "torse" ? /\b(haut|chemis\w*|pull|torse)\b/ : /\b(bas|pantalon|jupe)\b/).test(n)) return;
+    var it = near.filter(function(x) { return has(x) && !/\b(pyjama|nuit|peignoir)\b/.test(norm(x.label)) && (z === "bassin" || x.zones.indexOf("bassin") < 0); }).sort(function(a, b) { return g.clim ? heatOf(b) - heatOf(a) : 0; })[0]; if(it) p.don.push(it.label);
+  });
   if(!g.clim || all || /\b(manteau|veste|blouson|cape)\b/.test(n)) return;
-  var deg = weather(g, g.t).deg, rain = RAINY.test(weather(g, g.t).sky), near = g.kit.filter(function(x) { return x.at === "home" && !dirty(x) && !(x.dry > g.t); }), cold = function() { return feltAt(dressedFor(g, p, true), deg, false, 6); };
+  var deg = weather(g, g.t).deg, rain = RAINY.test(weather(g, g.t).sky), cold = function() { return feltAt(dressedFor(g, p, true), deg, false, 6); };
   if(!on.some(function(x) { return x.layer === 3; }) && cold() < 0) { var coat = near.filter(function(x) { return x.wear && x.layer === 3; }).sort(function(a, b) { return heatOf(b) - heatOf(a); })[0]; if(coat) p.don.push(coat.label); }
   near.filter(function(x) { return cosy(x) && x.layer === 0; }).forEach(function(x) { if(cold() < 0 && !on.some(function(y) { return y.layer === 0 && y.zones.some(function(z) { return x.zones.indexOf(z) >= 0 && /^(cou|mains|tête)$/.test(z); }); })) p.don.push(x.label); });
   if(rain && !dryNow(dressedFor(g, p, true))) { var dry = near.find(function(x) { return !x.wear && DRY.test(norm(x.label)); }); if(dry) p.don.push(dry.label); }
@@ -97,9 +108,9 @@ function applyLeave(g, p, say) {
 function shed(g) { g.kit.forEach(function(x) { if(x.at === "away" && (g.map && (placeNamed(g, x.spot) || {}).home)) { x.at = "home"; x.spot = homeFor(g, x); } if(x.at === "worn" && cosy(x) || x.holds && x.at !== "home" && x.at !== "away") { x.at = "home"; x.spot = homeFor(g, x); } }); }
 // Ce que ce tour fait subir : le chemin d'abord, puis l'endroit.
 function exposure(g, p) {
-  var t = p.trip, foot = t && onFoot(t.way), road = t ? foot ? t.min : Math.min(10, t.min) : 0, here = t ? t.cut ? "" : t.to : g.map && g.map.road ? "" : g.map ? g.map.here : "", w = weather(g, p.from), end = weather(g, p.to), out = !!p.out && !t, open = out || outside(g, here, true), stay = t && t.after ? 0 : Math.max(0, (p.to - p.start) / M); g = dressedFor(g, p, !!t || out);
+  var t = p.trip, foot = t && onFoot(t.way), road = t ? foot ? t.min : Math.min(10, t.min) : 0, here = t ? t.cut ? "" : t.to : g.map && g.map.road ? "" : g.map ? g.map.here : "", w = weather(g, p.from), end = weather(g, p.to), out = !!p.out && !t || !!p.shut && !!t && !t.after, open = out || outside(g, here, true), stay = t && t.after ? 0 : Math.max(0, (p.to - p.start) / M); g = dressedFor(g, p, !!t || out);
   var moving = /^(courir|grimper|se battre|porter lourd|nager)$/.test(p.gesture || "") || p.effort >= 2 ? 6 : 0, soft = function(v, min) { return min < 10 && Math.abs(v) > 0 ? v - Math.sign(v) : v; };
-  var way = road ? soft(feltAt(g, w.deg - (w.sky === "vent" ? 3 : 0), false, foot ? p.hurry ? 8 : 6 : 0), road) : 0, inner = open ? end.deg : degAt(g, here, p.to), at = feltAt(g, inner - (open && end.sky === "vent" ? 3 : 0), !open, out && /\b(march|cour|promen|balad)/.test(norm(p.said)) ? 6 : stay >= 10 ? moving : 0); if(open) at = soft(at, stay + road);
+  var way = road ? soft(feltAt(g, w.deg - (w.sky === "vent" ? 3 : 0), false, foot ? p.hurry ? 8 : 6 : 0), road) : 0, inner = open ? end.deg : degAt(g.out ? Object.assign({}, g, {out: false}) : g, here, p.to), at = feltAt(g, inner - (open && end.sky === "vent" ? 3 : 0), !open, out && /\b(march|cour|promen|balad)/.test(norm(p.said)) ? 6 : stay >= 10 ? moving : 0); if(open) at = soft(at, stay + road);
   var wetRoad = road >= 5 && foot && RAINY.test(w.sky) || open && stay >= 5 && RAINY.test(end.sky);
   return {sky: w.sky, deg: w.deg, here: inner, open: open, way: way, at: at, rain: wetRoad, wet: wetRoad && !!g.kit && !dryNow(g), end: end};
 }

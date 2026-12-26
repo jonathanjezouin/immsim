@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.13.1";
+FILES.lieux = "3.16.1";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -135,6 +135,13 @@ function addPlace(g, p) {
   if(g.map.places.length >= FULL + 4) { var i = g.map.places.findIndex(function(x) { return x.found && x.name !== g.map.here && !g.duties.some(function(d) { return d.where === x.name; }); }); if(i >= 0) g.map.places.splice(i, 1); }
   g.map.places.push(p); return p;
 }
+// La fiche dit parfois où le héros passe ses journées sans en faire une habitude : son métier a quand même des heures.
+function workRound(g, rows) {
+  if(!g.map || !g.job || g.job.out || g.map.rounds.some(function(r) { return r.from !== null && ((r.to - r.from + 1440) % 1440) >= 120; })) return;
+  var away = function(p) { return p && !p.home ? p : null; }, row = (rows || []).find(function(r) { return !r.live && r.span && isHero(g, r.who) && away(placeNamed(g, r.where)); }), at = row && placeNamed(g, row.where), span = row && row.span;
+  if(!at) { at = g.map.places.find(function(p) { return away(p) && p.open && (norm(g.job.what).match(/[a-z]{5,}/g) || []).some(function(w) { return placeWords(p.name).some(function(v) { return v.slice(0, 6) === w.slice(0, 6); }); }); }); if(!at) return; span = [at.open[0], Math.min(at.open[1] <= at.open[0] ? at.open[1] + 1440 : at.open[1], at.open[0] + 480) % 1440]; }
+  g.map.rounds.push({what: "travailler", days: row && row.days || [1, 2, 3, 4, 5], every: 1, from: span[0], to: span[1], where: at.name, miss: "J'ai manqué une journée de travail", w: -7}); keepRounds(g, true);
+}
 function placeList(g) { return (g.map.road ? "en chemin vers " + g.map.road.to + ", encore " + g.map.road.left + " min ; " : "") + g.map.places.map(function(p, i) { return (i + 1) + ". " + p.name + (p.name === g.map.here ? (g.map.road ? " (d'où ~il vient)" : " (ici)") : ", à " + travel(g, herePlace(g), p, g.t) + " min" + (wayTo(herePlace(g), p) ? " " + wayTo(herePlace(g), p) : "") + (openAt(p, g.t) ? "" : ", fermé")); }).join(" ; "); }
 // Entrer dans une boutique, c'est changer d'endroit, même si l'IA répond « ici ».
 var SHOP = /\b(boutique|magasin|agence|banque|mairie|cabinet|librairie|bijouterie|galerie|musee|bibliotheque|pharmacie|antiquaire|coiffeur|notaire|garage)s?\b/, VENUE = new RegExp(SHOP.source + "|\\b(cafe|restaurant|hotel|gare|hopital|eglise|temple|taverne|auberge|marche|epicerie|boulangerie|cinema|theatre|casino|commissariat)s?\\b");
@@ -155,7 +162,7 @@ function readDest(g, said, place, text) {
   if(i && Number(i[1]) === 0 || /^(meme|rien|ici)\b/.test(n)) return newDoor(g, place, text);
   // L'IA se trompe parfois de numéro : le nom qu'elle écrit, ou celui que dit le joueur, passe avant.
   if(i) {
-    to = g.map.places[i[1] - 1]; var says = c[1] && !/^(en|a|à|au|par)\s/i.test(c[1]) && !/\d/.test(c[1]) && !/^(rien|nom|meme|le nom)\b/.test(norm(c[1])) ? c[1] : "", by = says && placeNamed(g, says), told = norm(text), all = function(p) { var w = placeWords(p.name); return w.length && w.every(function(x) { return told.indexOf(x) >= 0; }); };
+    to = g.map.places[i[1] - 1]; var says = c[1] && !/^(en|a|à|au|par)\s/i.test(c[1]) && !/\d/.test(c[1]) && !/^(rien|nom|meme|le nom)\b/.test(norm(c[1])) ? c[1] : "", by = says && placeNamed(g, says), told = norm(text).replace(/\bde chez [a-z-]+/g, " "), all = function(p) { var w = placeWords(p.name); return w.length && w.every(function(x) { return told.indexOf(x) >= 0; }); };
     if(by) to = by;
     else if(says && to && !placeWords(says).some(function(w) { return placeWords(to.name).indexOf(w) >= 0; }) && placeWords(says).some(function(w) { return w.length > 3 && told.indexOf(w) >= 0; })) return {name: short(says.replace(/^(?:le |la |les |l'|un |une )/i, ""), 45), fresh: true, min: mins, way: chosen ? way : ""};
     if(!by && !says && to && !to.home && !all(to) || !by && !says && to && to.home && !/\b(chez moi|maison|rentre\w*|appartement|studio|chambre|lit)\b/.test(told)) { var other = g.map.places.filter(function(p) { return p !== to && p.name !== g.map.here && all(p); }); if(other.length === 1) to = other[0]; }
@@ -208,7 +215,7 @@ function applyTrip(g, p, say) {
   if(t.cut) { var gone = Math.round((p.to - p.from) / M), was = g.map.road && g.map.road.to === t.to ? g.map.road.done : 0; g.map.road = {to: t.to, way: t.way, done: was + gone, left: Math.max(1, t.min - gone)}; if(g.kit) g.atHome = false; g.place = "en chemin, " + t.to; say("en chemin vers " + t.to); return; }
   delete g.map.road;
   if(t.add && !placeNamed(g, t.add.name)) { addPlace(g, t.add); say("endroit découvert : " + t.add.name); }
-  g.map.here = (placeNamed(g, t.to) || herePlace(g)).name; g.map.trips = (g.map.trips || 0) + 1; if(!p.place) g.place = g.map.here;
+  g.map.here = (placeNamed(g, t.to) || herePlace(g)).name; g.map.trips = (g.map.trips || 0) + 1; if(!p.place) g.place = g.map.here; if(p.shut && !t.after) { g.out = true; g.place = "devant la porte fermée, " + g.map.here; say("resté dehors, c'est fermé"); }
   say("trajet : " + t.from + " → " + t.to + ", " + t.min + " min" + (t.crowd ? ", dans la foule" : ""));
   if(t.crowd) addLine(g, {key: "trip", what: "En route : " + t.crowd, w: -3, life: "fade"});
   else if(t.ease < 0 && t.min >= 15) addLine(g, {key: "trip", what: "En route : " + (t.note || "le chemin est pénible"), w: -3, life: "fade"});
