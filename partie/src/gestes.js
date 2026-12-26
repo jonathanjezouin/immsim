@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.10.0";
+FILES.gestes = "3.10.1";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -21,9 +21,17 @@ document.querySelector(".jeu").addEventListener("click", function(e) {
   var x = e.target.closest ? e.target.closest("button") : null, d = x && x.dataset; if(!d) return;
   if(d.tab) { showTab(d.tab); if(small()) d.tab === "pTale" ? toLast() : window.scrollTo(0, 0); }
   else if(d.life && !busy && !auto) { save(); choose(d.life); }
+  else if(d.kill && !busy && !auto) dropGame(d.kill);
   else if("openfile" in d && !busy && !auto) el("pPick").click();
   else if("older" in d) { var end = document.documentElement.scrollHeight - window.pageYOffset; shownTurns += PAGE; renderStory(); window.scrollTo(0, document.documentElement.scrollHeight - end); }
 });
+// Supprimer une partie, et la vie créée avec elle. Les autres ne bougent pas.
+function dropGame(id) {
+  var x = LIVES.find(function(y) { return y.id === id; }); if(!x || !confirm("Supprimer définitivement " + x.full + " et sa partie ?")) return;
+  if(x.source) { LIVES = LIVES.filter(function(y) { return y.id !== id; }); saveLives(); } forget(id);
+  if(game.life === id) { game = blankGame(); try { localStorage.removeItem(SAVE); } catch(e) { console.error(e); } }
+  showHome(true); render();
+}
 el("pLives").addEventListener("click", function() { if(busy || auto) return; save(); showHome(true); });
 el("pCancel").addEventListener("click", function() { if(!busy && !auto) choose(game.life); });
 ["pHidePick", "pMorePick"].forEach(function(id) {
@@ -60,7 +68,7 @@ el("pCreate").addEventListener("click", async function() {
   catch(e) { console.error(e); say("La vie n'a pas pu être créée : " + (e.message || e) + ". Ta phrase est gardée, réessaie.", true); }
   busy = false; el("pMaking").hidden = true;
   if(!made) { render(); return; }
-  if(started()) save(); LIVES.push(made); saveLives(); el("pSeed").value = ""; choose(made.id);
+  save(); LIVES.push(made); saveLives(); el("pSeed").value = ""; choose(made.id);
 });
 el("pApply").addEventListener("click", function() {
   if(busy || auto || !L(game).source) return;
@@ -69,10 +77,7 @@ el("pApply").addEventListener("click", function() {
   if(game.n && !confirm("Appliquer la fiche recommence cette partie. Continuer ?")) return;
   LIVES = LIVES.map(function(x) { return x.id === id ? made.life : x; }); saveLives(); forget(id); choose(id);
 });
-el("pDelete").addEventListener("click", function() {
-  if(busy || auto || !L(game).source || !confirm("Effacer cette vie et sa partie ?")) return;
-  var id = game.life; LIVES = LIVES.filter(function(x) { return x.id !== id; }); saveLives(); forget(id); game = newGame(LIVES[0].id); showHome(true); render();
-});
+el("pDelete").addEventListener("click", function() { if(!busy && !auto && L(game).source) dropGame(game.life); });
 function forget(id) { try { localStorage.removeItem(SAVE + id); } catch(e) { console.error(e); } }
 el("pLines").addEventListener("click", function(e) {
   var d = e.target.dataset || {};
@@ -259,5 +264,6 @@ el("pCopy").addEventListener("click", function() { copy(el("pCopy"), report(game
 el("pAutoCopy").addEventListener("click", function() { copy(el("pAutoCopy"), autoText); });
 loadLives();
 showTab("pMe"); // le panneau ouvert à côté du récit, sur grand écran
-if(started()) choose((load() || newGame()).life); else { game = newGame(); render(); showHome(true); }
+var kept = load();
+if(kept && (kept.n || L(kept).source)) choose(kept.life); else { game = blankGame(); showHome(true); render(); }
 })();

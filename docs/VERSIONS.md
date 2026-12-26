@@ -8,6 +8,12 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.10.1 — 26 décembre 2026 : l'accueil
+
+- **Le test automatique** est aussi sur l'accueil : on peut le lancer sans avoir de partie.
+- **Supprimer une partie** : un bouton par vie sur l'accueil, avec confirmation.
+- **Éric et Anselme** ne sont plus proposés. Une partie déjà commencée avec eux reste jouable, et se supprime comme les autres.
+
 ## 3.10.0 — 26 décembre 2026 : l'écran refait
 
 Les parties en cours continuent.

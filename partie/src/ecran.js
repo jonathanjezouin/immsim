@@ -1,5 +1,5 @@
 "use strict";
-FILES.ecran = "3.10.0";
+FILES.ecran = "3.10.1";
 // ───── L'écran ─────
 function el(id) { return document.getElementById(id); }
 function note(s, bad) { ["pNote", "pSay"].forEach(function(id) { el(id).textContent = s; el(id).className = "note" + (bad ? " bad" : ""); }); }
@@ -23,14 +23,17 @@ function picked(id) {
   return {n: Number(el(id).querySelector("select").value), names: traitList(text)};
 }
 // ───── L'accueil : reprendre, créer, ou essayer une vie prête ─────
-function started() { try { return !!localStorage.getItem(SAVE); } catch(e) { console.error(e); return true; } }
-function showHome(on) { el("pHome").hidden = !on; el("pPlay").hidden = on; if(on) { renderHome(); drawPick("pHidePick", 1); } window.scrollTo(0, 0); }
+// Sans partie en cours, l'écran repose sur une partie vide, jamais gardée ni montrée.
+function blankGame() { return Object.assign(newGame(), {blank: true}); }
+function showHome(on) { el("pHome").hidden = !on; el("pPlay").hidden = on; el(on ? "pHome" : "pGame").append(el("pTry"), el("pVersion")); if(on) { renderHome(); drawPick("pHidePick", 1); } window.scrollTo(0, 0); }
 function renderHome() {
-  var off = auto || busy ? " disabled" : "", was = {}; LIVES.forEach(function(x) { var g = started() && (x.id === game.life ? game : load(x.id)); if(g && g.n) was[x.id] = g; });
-  var card = function(x) { var g = was[x.id]; return "<div class='life'><div><strong>" + esc(x.full) + "</strong><small>" + esc(x.about) + "</small>" + (g ? "<small>" + esc(when(g.t) + ", " + g.place + ". Moral " + mood(g) + ", " + g.n + (g.n > 1 ? " tours joués" : " tour joué")) + "</small>" : "") + "</div><button data-life='" + esc(x.id) + "'" + (g ? " class='main'" : "") + off + ">" + (g ? "Reprendre" : "Vivre") + "</button></div>"; };
-  var on = LIVES.filter(function(x) { return was[x.id]; }).sort(function(a, b) { return (b.id === game.life) - (a.id === game.life); }), rest = LIVES.filter(function(x) { return !was[x.id]; });
-  el("pResume").innerHTML = on.length ? "<h2>Reprendre</h2>" + on.map(card).join("") : ""; el("pReady").innerHTML = rest.length ? "<h2>Des vies prêtes à vivre</h2>" + rest.map(card).join("") : "";
-  el("pCancel").hidden = !started(); el("pCancel").disabled = el("pCreate").disabled = !!(auto || busy);
+  var off = auto || busy ? " disabled" : "", was = {};
+  var all = LIVES.filter(function(x) { return x.id !== "essai"; }); all.forEach(function(x) { var g = !game.blank && x.id === game.life ? game : load(x.id); if(g && g.n) was[x.id] = g; });
+  var card = function(x) { var g = was[x.id]; return "<div class='life'><div><strong>" + esc(x.full) + "</strong><small>" + esc(x.about) + "</small>" + (g ? "<small>" + esc(when(g.t) + ", " + g.place + ". Moral " + mood(g) + ", " + g.n + (g.n > 1 ? " tours joués" : " tour joué")) + "</small>" : "") + "</div><div class='row'><button data-life='" + esc(x.id) + "'" + (g ? " class='main'" : "") + off + ">" + (g ? "Reprendre" : "Vivre") + "</button><button data-kill='" + esc(x.id) + "' aria-label='Supprimer " + esc(x.full) + "'" + off + ">Supprimer</button></div></div>"; };
+  // Les vies écrites à la main ne sont plus proposées : elles ne se montrent que si une partie y est en cours.
+  var on = all.filter(function(x) { return was[x.id]; }).sort(function(a, b) { return (b.id === game.life) - (a.id === game.life); }), rest = all.filter(function(x) { return !was[x.id] && x.source; });
+  el("pResume").innerHTML = on.length ? "<h2>Reprendre</h2>" + on.map(card).join("") : ""; el("pReady").innerHTML = rest.length ? "<h2>Créées, pas encore commencées</h2>" + rest.map(card).join("") : "";
+  el("pCancel").hidden = el("pMine").hidden = !!game.blank; el("pCancel").disabled = el("pCreate").disabled = !!(auto || busy);
 }
 function departText(g, d) { var to = g.map && d.at && d.at - g.t < 12 * H && d.where && placeNamed(g, d.where), out = to && to !== herePlace(g) ? leaveAt(g, d) : null; return dutyText(d) + (out ? ", partir à " + hour(out) : ""); }
 function dutyText(d) { return d.what + (d.goal ? " (vers mon but)" : "") + (d.at ? ", " + when(d.at) : d.body ? "" : ", avant " + when(d.due)) + (d.where ? ", à cet endroit : " + d.where : ""); }
@@ -69,7 +72,7 @@ function renderStory() {
 }
 function showLive(t) { var x = document.getElementById("pLive"); if(x) x.innerHTML = paras(t); }
 // Le début du dernier tour vient en haut de l'écran, sous l'en-tête.
-function toLast() { var me = el("pStory").querySelectorAll(".me"), x = me[me.length - 1]; if(x) window.scrollTo(0, x.getBoundingClientRect().top + window.pageYOffset - document.querySelector(".jeu .top").offsetHeight - 14); }
+function toLast() { if(el("pPlay").hidden) return; var me = el("pStory").querySelectorAll(".me"), x = me[me.length - 1]; if(x) window.scrollTo(0, x.getBoundingClientRect().top + window.pageYOffset - document.querySelector(".jeu .top").offsetHeight - 14); }
 function g0(t) { return Math.floor(t / DAY) === Math.floor(game.t / DAY); }
 function lineHtml(l) {
   var v = Math.round(lineValue(l, game.t)), name = esc(l.what), tr = traitAt(game, l.key) || game.trait;

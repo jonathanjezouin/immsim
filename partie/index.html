@@ -20,7 +20,7 @@
   /* Accueil : quelle vie ? */
   .jeu .home { max-width: 760px; margin: 0 auto; padding: 28px 0 32px; } .jeu .home section { margin-top: 26px; } .jeu .home .lead { font-size: 1.05rem; }
   .jeu .life { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
-  .jeu .maker { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; } .jeu #pSeed { font-size: 1.05rem; }
+  .jeu .life .row { margin: 0; justify-content: flex-end; } .jeu .maker { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; } .jeu #pSeed { font-size: 1.05rem; }
   .jeu .pickt { margin: 10px 0; font-size: .93rem; } .jeu .pickt textarea { margin: 8px 0; } .jeu .chips { display: flex; flex-wrap: wrap; gap: 6px; } .jeu .chips button { padding: 4px 10px; font-size: .84rem; }
   .jeu .steps { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 10px 0 6px; } .jeu .steps i { display: block; height: 100%; width: 0; background: var(--accent); }
 
@@ -59,6 +59,7 @@
     .jeu { padding: 0 14px 84px; } .jeu .cols { display: block; } .jeu .away #pSay:not(:empty) { display: block; } .jeu .side-col { position: static; max-height: none; overflow: visible; padding: 0; }
     .jeu .pane.side, .jeu .pane.tale { display: none; } .jeu .pane.on { display: block; }
     .jeu .last { min-height: calc(100vh - 340px); } .jeu .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; margin: 0; padding: 0 2px env(safe-area-inset-bottom); background: var(--card); border: 0; border-top: 1px solid var(--line); }
+    .jeu .life { grid-template-columns: minmax(0, 1fr); } .jeu .life .row { justify-content: flex-start; margin-top: 6px; }
     .jeu .tabs button { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 4px 1px; font-size: .84rem; border-bottom: 0; border-top: 3px solid transparent; } .jeu .tabs [data-tab=pTale] { display: block; }
     .jeu .tabs button.side { color: var(--soft); font-weight: 400; } .jeu .tabs button[aria-pressed=true] { color: var(--ink); font-weight: 600; border-top-color: var(--accent); }
     .jeu .write { bottom: 52px; bottom: calc(52px + env(safe-area-inset-bottom)); max-width: none; } .jeu #pGo { flex: 1 1 auto; }
@@ -199,11 +200,11 @@
             <textarea id="pOpening" rows="6" aria-label="Le début du récit"></textarea>
             <div class="row"><button id="pApply">Appliquer</button><button id="pDelete">Effacer cette vie</button></div>
             <div class="note" id="pSheetNote" role="status"></div></details>
-          <details id="pTry"><summary>Essais</summary>
+          <details id="pTry"><summary>Essais : le test automatique</summary>
             <p class="note">Une IA joue à ta place une vie tirée d'une phrase, pendant une vingtaine de tours. Compte une dizaine de minutes, puis copie le rapport. Ta partie n'est pas touchée.</p>
             <div class="row"><button id="pAutoRun">Lancer le test</button><button id="pAutoStop" hidden>Arrêter le test</button><button id="pAutoCopy" hidden>Copier le rapport du test</button></div>
             <div class="note" id="pAutoNote" role="status"></div>
-            <div class="row"><button id="pCopy">Copier le rapport de ma partie</button><label><input type="checkbox" id="pDebug"> Tout montrer (révèle les secrets)</label></div>
+            <div class="row" id="pMine"><button id="pCopy">Copier le rapport de ma partie</button><label><input type="checkbox" id="pDebug"> Tout montrer (révèle les secrets)</label></div>
             <pre id="pReport" hidden></pre></details>
           <p class="note" id="pVersion"></p>
         </section>
@@ -231,7 +232,7 @@ var WAS = {}; Object.getOwnPropertyNames(window).forEach(function(k) { var d = O
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.10.0", gens: "3.10.0", affaires: "3.10.0", lieux: "3.10.0", argent: "3.10.0", tour: "3.10.0", suivis: "3.10.0", vies: "3.10.0", essais: "3.10.0", ecran: "3.10.0", gestes: "3.10.0"}, have = window.FILES || {};
+  var want = {base: "3.10.1", gens: "3.10.0", affaires: "3.10.0", lieux: "3.10.0", argent: "3.10.0", tour: "3.10.0", suivis: "3.10.0", vies: "3.10.1", essais: "3.10.0", ecran: "3.10.1", gestes: "3.10.1"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;
