@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.13.0";
+FILES.gestes = "3.14.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -145,7 +145,8 @@ el("pAimOk").addEventListener("click", function() {
 el("pWear").addEventListener("change", function(e) {
   var d = e.target.dataset || {}, v = (e.target.value || "").split("|");
   if(busy || auto || !game.kit) return;
-  if(d.move) planMove(game, d.move, {at: v[0], spot: v.slice(1).join("|")});
+  if(d.kind) { game.look.kinds = game.look.kinds || {}; if(e.target.value) game.look.kinds[d.kind] = e.target.value; else delete game.look.kinds[d.kind]; game.last = null; }
+  else if(d.move) planMove(game, d.move, {at: v[0], spot: v.slice(1).join("|")});
   else if(d.care) { var q = game.prep = game.prep || {moves: {}, cares: []}; q.cares = q.cares.filter(function(n) { return n !== d.care; }).concat(e.target.checked ? d.care : []); }
   else return;
   save(); render();
@@ -157,9 +158,12 @@ el("pWearIn").addEventListener("click", function(e) {
   if(!g.kit) return;
   if(d.deed === "open") { openPiece = openPiece === d.piece ? "" : d.piece; return render(); }
   if(d.deed) return doDeed(d);
+  if(d.say) { el("pInput").value = (el("pInput").value.trim() + " " + d.say).trim(); showTab(small() ? "pTale" : "pWear"); el("pInput").focus(); return note("Ajoute ce que tu veux, ou envoie tel quel."); }
   if(d.prep === "go") return play();
   if(d.prep === "no") g.prep = null;
   else if(d.prep === "keep") { var name = (prompt("Un nom pour cette tenue :") || "").trim(); if(!name) return; g.outfits = g.outfits.filter(function(o) { return o.name !== name; }).concat({name: short(name, 30), labels: wornNow(g).map(function(x) { return x.label; })}).slice(-8); g.last = null; }
+  else if(d.by) g.wornBy = d.by;
+  else if(d.spot) { spotDeed(g, d); g.last = null; }
   else if(d.fit) planOutfit(g, g.outfits[d.fit].labels);
   else if(d.unfit) { g.outfits.splice(Number(d.unfit), 1); g.last = null; }
   else return;

@@ -1,5 +1,5 @@
 "use strict";
-FILES.climat = "3.13.1";
+FILES.climat = "3.14.0";
 // ───── Le temps qu'il fait, et ce que le corps en sent ─────
 // g.clim = {lo, hi, skies: du plus au moins fréquent, inside: {endroit: degrés, ou null si c'est dehors}, month}
 // Le temps se calcule depuis la date : le même jour a toujours le même ciel, même si on refait le tour.
@@ -59,7 +59,7 @@ function heatOf(x) { // ce qu'une pièce garde de chaleur
 }
 // La température où l'on est bien, habillé ainsi. À l'intérieur, on ouvre son manteau.
 function easeDeg(g, indoor) {
-  var on = wornNow(g).filter(function(x) { return !(indoor && x.layer === 3); }), sum = function(z) { return on.reduce(function(s, x) { return s + (x.zones.indexOf(z) >= 0 ? heatOf(x) : 0); }, 0); };
+  var on = wornNow(g).filter(function(x) { return !(indoor && x.layer === 3); }), sum = function(z) { return on.reduce(function(s, x) { return s + (x.zones.indexOf(z) >= 0 ? heatOf(x) * (z === "jambes" ? [0.2, 0.45, 0.7, 1][cutOf(x).long] : z === "torse" && x.ajar ? 0.6 : 1) : 0); }, 0); };
   var ends = ["cou", "mains", "tête"].reduce(function(s, z) { return s + Math.min(1, sum(z)); }, 0), clo = 0.55 * sum("torse") + 0.3 * Math.max(sum("jambes"), sum("bassin") * 0.4) + 0.1 * sum("pieds") + 0.25 * ends;
   return 26 - 4.5 * clo * (g.wet ? 0.6 : 1);
 }
@@ -88,13 +88,13 @@ function dressedFor(g, p, out) {
 }
 function applyLeave(g, p, say) {
   if(!g.kit) return; var get = function(l) { return g.kit.find(function(x) { return x.label === l; }); };
-  (p.doff || []).forEach(function(l) { var x = get(l); if(x) { x.at = "home"; x.spot = g.look.spots[0]; } });
+  (p.doff || []).forEach(function(l) { var x = get(l); if(x) { x.at = "home"; x.spot = homeFor(g, x); } });
   if((p.don || []).length) { p.don.forEach(function(l) { var x = get(l); if(x) { x.at = x.wear ? "worn" : x.holds ? "pocket" : "hand"; x.spot = ""; x.since = g.t; } }); say("pris en sortant : " + p.don.join(", ")); }
   if(p.wait || p.trip && p.trip.cut) return;
   g.out = !!p.out && !p.trip;
   if(p.trip ? p.trip.home : p.home && (p.sleep || p.back || !g.atHome)) shed(g);
 }
-function shed(g) { g.kit.forEach(function(x) { if(x.at === "away" && (g.map && (placeNamed(g, x.spot) || {}).home)) { x.at = "home"; x.spot = g.look.spots[0]; } if(x.at === "worn" && cosy(x) || x.holds && x.at !== "home" && x.at !== "away") { x.at = "home"; x.spot = g.look.spots[0]; } }); }
+function shed(g) { g.kit.forEach(function(x) { if(x.at === "away" && (g.map && (placeNamed(g, x.spot) || {}).home)) { x.at = "home"; x.spot = homeFor(g, x); } if(x.at === "worn" && cosy(x) || x.holds && x.at !== "home" && x.at !== "away") { x.at = "home"; x.spot = homeFor(g, x); } }); }
 // Ce que ce tour fait subir : le chemin d'abord, puis l'endroit.
 function exposure(g, p) {
   var t = p.trip, foot = t && onFoot(t.way), road = t ? foot ? t.min : Math.min(10, t.min) : 0, here = t ? t.cut ? "" : t.to : g.map && g.map.road ? "" : g.map ? g.map.here : "", w = weather(g, p.from), end = weather(g, p.to), out = !!p.out && !t, open = out || outside(g, here, true), stay = t && t.after ? 0 : Math.max(0, (p.to - p.start) / M); g = dressedFor(g, p, !!t || out);

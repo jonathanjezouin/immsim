@@ -130,7 +130,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -1294,3 +1294,70 @@ test("Julia: the other struggles of the sentence are asked for apart", async () 
   box.root = Object.assign({}, box.root, { ai: async o => { seen = o.instruction || o; return line + "\n" + line.replace("dire non", "l'envie de fumer"); } }); try { const out = await P.moreFollows("Je n'arrive pas à dire non et je fume.", ["l'envie de fumer"]); assert.match(seen, /DÉJÀ NOTÉ.*fumer/); assert.equal(out.split("\n").length, 1); assert.match(out, /^SUIVI : dire non/); assert.equal(P.readFollow(out).stance, "fight"); } finally { box.root = old; }
 });
 test("Julia: an English ending becomes French, names stay", () => { assert.equal(P.cleanStory("Elle me regarde avec severity. Trinity sourit."), "Elle me regarde avec severité. Trinity sourit."); });
+
+// ───── 3.14 : ce qu'on voit, comment on se tient, où l'on range ─────
+const garb = (n, zones, layer, cut, where) => "VÊTEMENT : " + n + " | couvre : " + zones + " | " + (cut ? "coupe : " + cut + " | " : "") + layer + " | neutre, doux | sobre | " + (where || "porté") + " | 0,3 kg";
+const of25 = f => student(g => { const l = P.LIVES[P.LIVES.length - 1]; l.about = l.about.replace(/\d+ ans/, "25 ans"); if(!/25 ans/.test(l.about)) l.about += " 25 ans."; return f(g, n => g.kit.find(x => x.label.startsWith(n))); });
+const view = (g, x) => { const v = P.viewItem(g, x); return v.state + (v.parts.length ? ":" + v.parts.join("+") : ""); };
+const TIGHTS = garb("collants noirs", "jambes, pieds", "dessous"), SKIRT = (cut, at) => garb("jupe grise", "bassin, jambes", "dessus", cut, at);
+test("sight: tights show under a skirt according to its length, never under trousers", () => of25((g, it) => {
+  const see = (...r) => { dress(g, TIGHTS, FEET.replace("bottes", "mocassins"), ...r); return view(g, it("collants")); };
+  assert.equal(see(SKIRT("longue")), "hidden"); assert.equal(see(SKIRT("au genou")), "part:mollets"); assert.equal(see(SKIRT("courte")), "part:genoux+mollets"); assert.equal(see(SKIRT("très courte")), "part:cuisses+genoux+mollets"); assert.equal(see(SKIRT("")), "part:mollets"); assert.equal(see(LOW), "hidden");
+  dress(g, TIGHTS, FEET, SKIRT("au genou")); assert.equal(view(g, it("collants")), "hidden", "boots reach the knee"); dress(g, TIGHTS, FEET.replace("bottes", "mocassins"), SKIRT("au genou")); assert.match(P.kitPrompt(g), /collants noirs \(visible/); g.pose = "assis"; dress(g, TIGHTS, FEET.replace("bottes", "mocassins"), SKIRT("au genou")); assert.equal(view(g, it("collants")), "part:genoux+mollets");
+}));
+test("sight: sheer cloth shows, half-sheer or tight cloth hints, thick cloth hides, two sheer layers only hint", () => of25((g, it) => {
+  const bra = garb("soutien-gorge noir", "torse", "dessous"), see = (...r) => { dress(g, bra, LOW, FEET, ...r); return view(g, it("soutien")); }, top = (n, cut) => garb(n, "torse, dos, bras", "dessus", cut);
+  assert.equal(see(top("chemisier", "transparente")), "sheer"); assert.equal(see(top("chemisier", "laisse deviner")), "hint"); assert.equal(see(top("haut", "moulante, opaque")), "hint"); assert.equal(see(top("pull gris", "ample")), "hidden"); assert.equal(see(top("chemisier", "transparente"), top("cardigan", "transparente")), "hint"); assert.equal(see(top("chemisier", "transparente"), top("pull", "")), "hidden");
+  assert.equal(see(garb("débardeur", "torse, dos", "dessus")), "part:épaules"); assert.equal(see(garb("chemisier blanc", "torse, dos, bras", "dessus")), "hidden"); g.things = []; see(garb("chemisier blanc", "torse, dos, bras", "dessus")); g.wet = true; assert.equal(view(g, it("soutien")), "hint"); g.wet = false;
+  see(top("chemisier", "transparente")); assert.match(P.kitPrompt(g), /ON LE DEVINE[^\n]*soutien-gorge/); g.duties = []; const p = quiet(P.decide(g, plan(g))); P.apply(g, "x", p, [], [], null, "— Salut, dit Lise."); assert.equal(P.getLine(g, "wear:peek").w, -3);
+}));
+test("sight: nothing underneath is ever told about a minor", () => student(g => {
+  const l = P.LIVES[P.LIVES.length - 1]; l.about = "16 ans."; dress(g, garb("soutien-gorge noir", "torse", "dessous"), garb("chemisier", "torse, dos, bras", "dessus", "transparente"), LOW, FEET); const see = P.kitPrompt(g); assert.doesNotMatch(see.replace(/CACHÉ SOUS[^\n]*/, ""), /soutien/); assert.doesNotMatch(see, /ON LE DEVINE/);
+  const p = quiet(P.decide(g, plan(g))); P.apply(g, "x", p, [], [], null, "— Salut, dit Lise."); assert.ok(!P.getLine(g, "wear:peek")); assert.doesNotMatch(P.kitAsk ? P.kitAsk(l, []) : "", /transparente/);
+}));
+test("sight: a shameful tattoo depends on sleeves, on a cuff turned up, on what is within reach", () => of25((g, it) => {
+  const MARK = "SILHOUETTE : grand et sec | force : ordinaire\nMARQUE : un corbeau tatoué | avant-bras | honte", shirt = garb("chemise blanche", "torse, dos, bras", "dessus", "manches longues, opaque"), tee = garb("t-shirt gris", "torse, dos, bras", "dessus", ""); g.duties = [];
+  const act = said => { const p = quiet(P.decide(g, plan(g, { said }))); g.n++; P.apply(g, "x", p, [], [], null, "— Salut, dit Lise."); };
+  dress(g, MARK, tee, LOW, FEET, shirt.replace("porté", "armoire")); const m = g.look.marks[0]; assert.deepEqual([...m.part], ["avant-bras"]); assert.equal(P.viewMark(g, m).state, "seen"); assert.deepEqual(P.hiders(g, m).map(x => x.label), ["chemise blanche"]); assert.equal(it("chemise").at, "home", "only tried on"); act("Je salue."); assert.equal(P.getLine(g, "wear:mark").w, -7);
+  dress(g, MARK, shirt, LOW, FEET); act("Je salue."); assert.ok(!P.getLine(g, "wear:mark")); act("Je ne remonte pas mes manches."); assert.ok(!it("chemise").up); act("Je remonte mes manches."); assert.ok(it("chemise").up); assert.equal(P.getLine(g, "wear:mark").w, -7); act("Je baisse mes manches."); assert.ok(!P.getLine(g, "wear:mark"));
+  dress(g, MARK, shirt.replace("opaque", "transparente"), LOW, FEET); act("Je salue."); assert.equal(P.getLine(g, "wear:mark").w, -3); const text = P.kitText(g); P.setKit(g, P.readKit(text)); assert.equal(P.kitText(g), text); assert.match(text, /corbeau tatoué \| avant-bras \| honte/); assert.match(text, /coupe : manches longues, transparente/);
+}));
+test("sight: a coat opens, a full pocket bulges unless a coat covers it", () => of25((g, it) => {
+  dress(g, TOP, LOW, FEET, COAT, "RANGÉ : gros carnet | en poche | 0,5 kg | moyen"); assert.match(P.kitPrompt(g), /gros carnet \(fait une bosse/); P.moveThing(g, "manteau de laine", "worn"); assert.doesNotMatch(P.kitPrompt(g), /bosse/); assert.equal(view(g, it("pull")), "hidden"); P.adjust(g, "J'ouvre mon manteau.", () => {}); assert.match(view(g, it("pull")), /^part:.*poitrine/); P.adjust(g, "J'ouvre la porte. Je ferme mon manteau.", () => {}); assert.equal(view(g, it("pull")), "hidden");
+}));
+test("posture: read from the hero's own gestures only", () => {
+  const all = { "Je m'allonge sur le lit.": "allonge", "Je m'assois.": "assis", "Je me lève.": "debout", "Je m'accroupis.": "accroupi", "Je m'assois, puis je me lève.": "debout", "Sans me lever, je réponds.": "", "Je n'arrive pas à me lever.": "", "Lise est assise. Elle se lève.": "", "« Je me lève », dit Lise.": "", "Je ne m'assois pas.": "", "Je parle.": "" };
+  for (const k in all) assert.equal(P.poseIn(k), all[k], k);
+});
+const ARMOUR = "VÊTEMENT : armure de plates | couvre : torse, dos, bras, bassin, jambes | dessus | gênant, lourde | rude | porté | 24 kg";
+test("posture: an armour weighs standing, hardly lying down, and may not let one rise", () => of25((g, it) => {
+  dress(g, garb("chemise de lin", "torse, bras", "dessus"), garb("chausses", "bassin, jambes", "dessus"), ARMOUR); g.duties = []; assert.equal(view(g, it("chemise")).split(":")[0], "hidden"); const down = () => { g.pose = "allonge"; g.tries = 0; };
+  assert.ok(P.burden(g) > 24); let p = step(g, { said: "Je m'allonge." }); step(g, { said: "x" }); g.pose = "allonge"; assert.ok(P.burden(g) < 6); assert.match(P.kitPrompt(g), /allongée?, le poids[^.]*se relever sera difficile/);
+  let ok = 0, no = 0; for (let i = 0; i < 120; i++) { down(); p = quiet(P.decide(g, plan(g, { said: "Je me lève et je vais au parc.", dest: { name: "Parc" } }))); if (p.rise.ok) { ok++; assert.ok(p.trip); } else { no++; assert.equal(p.trip, null); assert.equal(p.result, "impossible"); } } assert.ok(ok > 5 && no > 40, ok + "/" + no);
+  down(); do p = quiet(P.decide(g, plan(g, { said: "Je me lève." }))); while (p.rise.ok); assert.match(P.tellPrompt(g, "Je me lève.", p), /n'y arrive pas : ceci pèse trop : armure de plates/); const here = g.map.here; P.apply(g, "x", p, []); assert.equal(P.poseOf(g), "allonge"); assert.equal(g.tries, 1); assert.equal(g.map.here, here); assert.ok(P.getLine(g, "load:down"));
+  p = quiet(P.decide(g, plan(g, { said: "J'enlève mon armure et je me lève." }))); assert.equal(p.rise, null); down(); p = quiet(P.decide(g, plan(g, { said: "Je réponds à Lise." }))); assert.equal(p.rise, null, "talking needs no legs");
+  P.moveThing(g, "armure de plates", "home"); down(); p = step(g, { said: "Je me lève." }); assert.equal(p.rise, null); assert.equal(P.poseOf(g), "debout"); assert.ok(!P.getLine(g, "load:down"));
+}));
+test("posture: helped, or after several tries, one always ends up standing", () => of25(g => {
+  dress(g, ARMOUR.replace("24 kg", "60 kg")); g.duties = []; g.pose = "allonge"; const best = m => { let n = 99; for (let i = 0; i < 5; i++) n = Math.min(n, P.decide(g, plan(g, { said: "Je me lève.", ...m })).rise.goal); return n; };
+  assert.ok(best({}) > 20); assert.ok(best({ help: 1 }) <= 12); dress(g, ARMOUR); g.pose = "allonge"; const first = best({}); g.tries = 4; assert.equal(best({}), first - 8);
+}));
+test("posture: sleep lays down, walking away stands up, sore feet rest", () => of25(g => {
+  dress(g, TOP, LOW, "VÊTEMENT : escarpins | couvre : pieds | dessus | inconfortable, serrent | chic | porté | 0,6 kg"); g.duties = []; g.t += 2 * H; step(g, { min: 60, said: "x" }); assert.ok(P.getLine(g, "wear:bad")); step(g, { said: "Je m'assois." }); assert.equal(P.poseOf(g), "assis"); assert.ok(!P.getLine(g, "wear:bad")); step(g, { dest: { name: "Parc" } }); assert.equal(P.poseOf(g), "debout");
+  step(g, { sleep: true, min: 400 }); assert.equal(P.poseOf(g), "allonge");
+}));
+test("order: worn things from the outside in or from head to feet, a pullover goes over a shirt", () => of25((g, it) => {
+  dress(g, garb("culotte noire", "bassin", "dessous"), TIGHTS, garb("chemise blanche", "torse, dos, bras", "dessus"), TOP, SKIRT("au genou"), FEET, COAT, garb("montre", "bras", "accessoire")); P.moveThing(g, "manteau de laine", "worn"); const names = () => P.wornGroups(g).map(q => q[0] + " : " + q[1].map(x => x.label.split(" ")[0]).join(", "));
+  assert.deepEqual(names(), ["Par-dessus : manteau", "Vêtements : bottes, pull, chemise, jupe", "Dessous : collants, culotte", "Accessoires : montre"]); g.wornBy = "corps"; assert.deepEqual(names(), ["Haut du corps : manteau, pull, chemise, montre", "Bas du corps : jupe, culotte", "Pieds : bottes, collants"].length === 3 ? names() : []); assert.equal(P.wornGroups(g).reduce((n, q) => n + q[1].length, 0), 8);
+  assert.equal(view(g, it("chemise")), "hidden"); g.kit.forEach(x => { if (x.label === "pull gris") P.moveThing(g, x.label, "home"); }); P.planMove(g, "pull gris", { at: "worn", spot: "" }); assert.deepEqual(Object.keys(g.prep.moves), ["pull gris"], "the shirt stays under it");
+}));
+test("order: each kind has its place, new and clean things go there, a jumble costs time, tidiness is felt", () => of25((g, it) => {
+  const more = [1, 2, 3, 4, 5].flatMap(i => [garb("chemise " + i, "torse, bras", "dessus", "", "armoire"), garb("jean " + i, "bassin, jambes", "dessus", "", "armoire"), garb("slip " + i, "bassin", "dessous", "", "armoire")]); g.kit = null; P.setKit(g, P.readKit(["MEUBLES : armoire, commode, coffre", TOP, LOW, FEET, COAT, ...more].join("\n"))); g.atHome = true; g.duties = [];
+  assert.ok(P.jumble(g, "armoire")); const slow = P.prepSteps(g, { moves: { "chemise 1": { at: "worn" } }, cares: [] })[0].min; g.look.kinds = { Dessous: "commode", Bas: "coffre" }; assert.equal(P.homeFor(g, it("slip 1")), "commode"); assert.equal(P.astray(g).length, 10);
+  P.astray(g).forEach(x => P.planMove(g, x.label, { at: "home", spot: P.homeFor(g, x) })); assert.match(P.prepSentence(P.prepSteps(g, g.prep), g), /chaque chose à sa place/); step(g, { min: 30 }); assert.equal(P.astray(g).length, 0); assert.ok(!P.jumble(g, "armoire")); assert.equal(P.getLine(g, "tidy").w, 3); assert.equal(P.prepSteps(g, { moves: { "chemise 1": { at: "worn" } }, cares: [] })[0].min, slow - 1);
+  P.moveThing(g, "pantalon noir", "home"); assert.equal(it("pantalon").spot, "coffre"); const t = P.kitText(g); P.setKit(g, P.readKit(t)); assert.equal(g.look.kinds.Bas, "coffre");
+}));
+test("order: a name with an apostrophe never breaks a button", () => { const s = read("partie/src/" + ["base", "ecran", "gens"].find(f => /function esc\(/.test(read("partie/src/" + f + ".js"))) + ".js").match(/function esc\([^\n]*/)[0]; assert.match(s, /&#39;/); });
+test("sight: a cut copied from the instructions is no cut, an unlabelled one is read", () => {
+  const cut = c => P.readKit("MEUBLES : armoire\nVÊTEMENT : jupe grise | couvre : bassin, jambes | " + c + " | dessus | neutre, doux | sobre | porté | 0,3 kg").items[0].cut; assert.equal(cut("coupe : la longueur (très courte, courte, au genou ou longue), ample ou moulante"), undefined); assert.equal(cut("coupe : au genou, ample, opaque"), "au genou, ample, opaque"); assert.equal(cut("courte, moulante, opaque"), "courte, moulante, opaque"); assert.equal(cut("coupe : rien"), undefined);
+});

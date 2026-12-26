@@ -1,8 +1,8 @@
 "use strict";
 var FILES = {}; // chaque fichier s'annonce avec sa version : index.html signale un fichier absent ou trop vieux
-FILES.base = "3.13.1";
+FILES.base = "3.14.0";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.13.1";
+var VERSION = "3.14.0";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -159,7 +159,7 @@ var TRAITS = [
 
 // ───── Outils ─────
 function norm(s) { return (s || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’‘]/g, "'").replace(/…/g, "...").replace(/[«»“”"*_]/g, " ").replace(/\s+/g, " ").trim(); }
-function esc(s) { return (s || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function esc(s) { return (s || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function short(s, n) { s = (s || "").toString().replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trim() + "…" : s; }
 function hour(t) { var d = new Date(t); return d.getUTCHours() + " h " + String(d.getUTCMinutes()).padStart(2, "0"); }
 // Un monde sans notre calendrier vit en l'an NOWHERE, et compte ses jours.

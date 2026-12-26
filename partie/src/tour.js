@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.13.1";
+FILES.tour = "3.14.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -118,7 +118,7 @@ function decide(g, p) {
   if(far && far.at !== null && far.at - g.t > 6 * H) { p.ahead = p.min >= 30 && !far.round ? far.id : ""; p.duty = ""; } // relire ses fiches n'emmène pas au rendez-vous du lendemain
   // Une tâche à faire ici, que personne n'attend, se fait maintenant : pas trois heures d'attente devant les verres à polir.
   else if(far && far.at !== null && far.at - g.t > 45 * M && !far.long && !far.round && g.map && far.where === g.map.here && !folkOf(g).some(function(x) { return named(x.name, far.what); }) && !/\battend/.test(norm(p.said || ""))) { p.ahead = far.id; p.duty = ""; }
-  planTrip(g, p);
+  planTrip(g, p); decideRise(g, p);
   var duty = g.duties.find(function(d) { return d.id === p.duty; }), arrive = g.t + (p.trip && !p.trip.after ? p.trip.min * M : 0), start = Math.max(arrive, duty && duty.at !== null && duty.at > g.t ? duty.at : g.t);
   // On ne sert personne dans le vide.
   p.absent = absentOf(g, p, p.said); if(p.absent) { p.hard = "impossible"; p.min = Math.min(p.min, 3); p.price = 0; p.facing = ""; }

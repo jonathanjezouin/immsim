@@ -8,6 +8,14 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.14.0 — 26 décembre 2026 : ce qu'on voit, comment on se tient, où l'on range
+
+- **Longueur, manches, coupe, transparence** : chaque vêtement a une coupe, qu'on peut corriger dans la fiche. Des collants se voient sous une jupe au genou, pas sous un pantalon ; un tissu fin ou trempé laisse deviner ; une poche pleine fait une bosse.
+- **On voit, on devine, c'est caché** : trois listes au lieu de deux. Un tatouage honteux qui se voit pèse beaucoup, deviné il pèse un peu ; l'app dit quel vêtement le cacherait. On peut remonter ses manches, ouvrir ou fermer.
+- **Position** : debout, assis, accroupi ou allongé. Le poids porté se sent moins assis ou couché, mais se relever trop chargé peut échouer. Assis, une jupe remonte et les pieds se reposent.
+- **Ordre** : ce qu'on porte se trie de l'extérieur vers la peau, ou de la tête aux pieds. L'armoire se range par meuble et par genre ; le joueur crée ses rangements et choisit où va chaque genre de chose. Un meuble où tout se mélange fait perdre du temps.
+- Nouveau fichier : `regard.js`.
+
 ## 3.13.1 — 26 décembre 2026 : corrections du test de Julia
 
 - **Travail** : arriver à l'heure compte, même si la scène ne le dit pas ; « je travaille, puis je pars » fait partir à la fin, pas au début.

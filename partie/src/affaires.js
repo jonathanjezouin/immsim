@@ -1,5 +1,5 @@
 "use strict";
-FILES.affaires = "3.13.1";
+FILES.affaires = "3.14.0";
 // ───── Ce que le héros porte, montre et transporte ─────
 // L'app ne connaît aucun vêtement : elle ne connaît que des propriétés, écrites par l'IA ou par le joueur, une chose par ligne.
 // g.things reste la liste des choses ; g.kit dit de chacune (label) où elle est et ce qu'elle fait.
@@ -31,7 +31,7 @@ function kgIn(text) { var m = norm(text).match(/(\d+(?:[.,]\d+)?)\s*(kg|kilos?|g
 function readKit(text) {
   var out = {items: [], cards: [], marks: [], cares: [], spots: [], tastes: {}, body: {size: "", force: "ordinaire", sign: "", presence: "ordinaire"}, home: true}, none = function(x) { return !x || /^(rien|aucune?|non|neant)\b/.test(norm(x)); };
   var rows = dropOwn(text || "").replace(/\b(nothing|none)\b/gi, "rien").replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/); return m && {k: norm(m[1]), c: m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }).filter(Boolean)}; }).filter(Boolean);
-  rows.forEach(function(r) { if(r.k === "meubles") { r.c.forEach(function(x) { if(/^(ou commence|commence|depart|chez|ailleurs|oui|non)/.test(norm(x))) out.home = !/ailleurs|non/.test(norm(x)); else x.split(/[,;]/).forEach(function(y) { if(y.trim() && out.spots.length < 5) out.spots.push(short(y.trim().toLowerCase(), 30)); }); }); } });
+  rows.forEach(function(r) { if(r.k === "meubles") { r.c.forEach(function(x) { if(/^(ou commence|commence|depart|chez|ailleurs|oui|non)/.test(norm(x))) out.home = !/ailleurs|non/.test(norm(x)); else x.split(/[,;]/).forEach(function(y) { if(y.trim() && out.spots.length < 8) out.spots.push(short(y.trim().toLowerCase(), 30)); }); }); } });
   if(!out.spots.length) out.spots = ["rangé chez moi"];
   rows.forEach(function(r) {
     var c = r.c.slice(1), tag = function(re) { var i = c.findIndex(function(x) { return re.test(norm(x)); }); return i < 0 ? "" : c.splice(i, 1)[0].replace(/^[^:]{0,24}:\s*/, ""); };
@@ -42,8 +42,8 @@ function readKit(text) {
       out.body.force = /faible/.test(f) ? "faible" : /grande|forte/.test(f) ? "grande" : "ordinaire"; out.body.presence = /effac/.test(p) ? "effacée" : /forte/.test(p) ? "forte" : "ordinaire";
       out.body.sign = short(c.find(function(x) { return !/^(faible|ordinaire|grande|forte|effacee)$/.test(norm(x)); }) || "", 90);
     } else if(r.k === "marque") {
-      var zone = c.map(zonesIn).find(function(z) { return z.length; }) || zonesIn(r.c[0]), n = norm(c.join(" | "));
-      if(zone.length) out.marks.push({what: short(r.c[0], 80), zones: zone.slice(0, 2), feel: /hont|cache/.test(n) ? -1 : /fier/.test(n) ? 1 : 0});
+      var part = c.map(fineIn).find(function(z) { return z.length; }) || fineIn(r.c[0]), zone = c.map(zonesIn).find(function(z) { return z.length; }) || zonesIn(r.c[0]); if(!zone.length) zone = part.map(function(k) { return FINE[k][0]; }); var n = norm(c.join(" | "));
+      if(zone.length) out.marks.push({what: short(r.c[0], 80), zones: zone.slice(0, 2), feel: /hont|cache/.test(n) ? -1 : /fier/.test(n) ? 1 : 0}); if(zone.length && part.length && part.length < 3 && !(part.length === 1 && part[0] === zone[0])) out.marks[out.marks.length - 1].part = part;
     } else if(r.k === "soin") {
       var hours = c.join(" | ").match(/(\d+)\s*(h|heures?|j|jours?)\b/i), mins = c.join(" | ").match(/(\d+)\s*(min|minutes?)\b/i), off = /enlever|demaquill|retirer/.test(norm(c.join(" "))), bare = c.filter(function(x) { return /^\d+$/.test(x); });
       if(!hours && bare.length) hours = [0, bare.shift(), "h"]; if(!mins && bare.length) mins = [0, bare.shift()];
@@ -55,6 +55,7 @@ function readKit(text) {
     } else if(r.k === "vetement" || r.k === "objet" || r.k === "range") {
       var x = {label: short(r.c[0], 90), at: "home", spot: out.spots[0], kg: null, size: 1}, wear = r.k === "vetement", notes = []; if(wear) takeWorth(x, c, out.spots);
       var slip = tag(/^(glisse|decouvre|bouge)/), stop = tag(/^(empeche|gene pour|interdit)/), min = c.findIndex(function(y) { return /^\d+\s*min/i.test(y); });
+      var cut = wear ? tag(/^coupe\b/) || tag(/^(?!.*:)(?=.*\b(opaque|transparente?|moulante?|laisse deviner|manches (courtes|longues)|sans manches)\b)(?!(tres |in)?confortable|neutre|penible)/) : ""; if(!none(cut) && !/\bou (longues?|transparente|moulante)\b/.test(norm(cut))) x.cut = short(cut, 90); min = c.findIndex(function(y) { return /^\d+\s*min/i.test(y); });
       if(min >= 0) x.min = Math.min(60, Number(c.splice(min, 1)[0].match(/\d+/)[0]));
       if(!none(stop)) x.stops = stop.split(/[,;]| et /).map(gestureIn).filter(Boolean).slice(0, 3);
       if(!none(slip) && gestureIn(slip) && !none(slip.replace(/^[^,:]{0,30}[,:]\s*/, ""))) x.slip = {on: gestureIn(slip), what: short(slip.replace(/^[^,:]{0,30}[,:]\s*/, ""), 90)};
@@ -91,8 +92,8 @@ function readKit(text) {
 function kitText(g) {
   var w = g.look, line = function(k, c) { return k + " : " + c.filter(function(x) { return x !== "" && x !== null && x !== undefined; }).join(" | "); }, spot = function(x) { return x.at === "home" ? x.spot : x.at === "worn" ? "porté" : x.at === "pocket" && x.holds ? "à l'épaule" : x.at === "away" ? "laissé : " + x.spot : PLACES[x.at]; };
   return [line("SILHOUETTE", [w.body.size, "force : " + w.body.force, w.body.sign, "présence : " + w.body.presence]), line("MEUBLES", [w.spots.join(", ")])]
-    .concat(w.marks.map(function(m) { return line("MARQUE", [m.what, m.zones.join(", "), m.feel < 0 ? "honte" : m.feel ? "fierté" : "neutre"]); }), w.cares.map(function(c) { return line("SOIN", [c.name, c.done, c.undone, c.hours + " heures", c.min + " minutes", c.off ? "à enlever avant de dormir" : ""]); }),
-      g.kit.map(function(x) { return line(x.wear ? "VÊTEMENT" : "OBJET", x.wear ? [x.label, "couvre : " + (x.zones.join(", ") || "rien"), ["accessoire", "dessous", "dessus", "manteau"][x.layer], FEELS[x.feel + 2] + (x.says ? ", " + x.says : ""), x.style ? "allure : " + x.style : "", spot(x), x.kg + " kg", x.min + " min", x.stops.length ? "empêche : " + x.stops.join(", ") : "", x.slip ? "glisse : " + x.slip.on + ", " + x.slip.what : ""].concat(worthCells(x)) : [x.label, spot(x), ["petit", "moyen", "encombrant"][x.size], x.kg + " kg", x.holds ? "sert à porter des choses" : ""]); })).join("\n");
+    .concat(w.marks.map(function(m) { return line("MARQUE", [m.what, (m.part || m.zones).join(", "), m.feel < 0 ? "honte" : m.feel ? "fierté" : "neutre"]); }), w.cares.map(function(c) { return line("SOIN", [c.name, c.done, c.undone, c.hours + " heures", c.min + " minutes", c.off ? "à enlever avant de dormir" : ""]); }),
+      g.kit.map(function(x) { return line(x.wear ? "VÊTEMENT" : "OBJET", x.wear ? [x.label, "couvre : " + (x.zones.join(", ") || "rien"), x.cut ? "coupe : " + x.cut : "", ["accessoire", "dessous", "dessus", "manteau"][x.layer], FEELS[x.feel + 2] + (x.says ? ", " + x.says : ""), x.style ? "allure : " + x.style : "", spot(x), x.kg + " kg", x.min + " min", x.stops.length ? "empêche : " + x.stops.join(", ") : "", x.slip ? "glisse : " + x.slip.on + ", " + x.slip.what : ""].concat(worthCells(x)) : [x.label, spot(x), ["petit", "moyen", "encombrant"][x.size], x.kg + " kg", x.holds ? "sert à porter des choses" : ""]); })).join("\n");
 }
 // Les noms sont la clé : jamais deux choses au même nom.
 function setKit(g, made) {
@@ -104,10 +105,10 @@ function setKit(g, made) {
     var plain = norm(t.replace(/ \([^()]*\)$/, "")), x = items.find(function(y) { return !y.own && (norm(y.label) === norm(t) || norm(y.label) === plain) || !y.own && !old.length && y.row !== "vetement" && alike(y.label, plain); }) || items.find(function(y) { if(y.own || old.length) return false; var a = placeWords(y.label), b = placeWords(plain), few = a.length < b.length ? a : b, all = few === a ? b : a; return few.length > 1 && a[0] === b[0] && few.every(function(w) { return all.indexOf(w) >= 0; }); }) || items.find(function(y) { return !y.own && !old.length && norm(y.label).length > 5 && (plain.indexOf(norm(y.label)) >= 0 || norm(y.label).indexOf(plain) >= 0); });
     if(x) { x.own = true; x.label = t; } else if(!old.length) items.push(made.home ? {label: t, own: true, at: "home", spot: made.spots[0], kg: 0.5, size: 1} : {label: t, own: true, at: "pocket", spot: "", kg: 0.2, size: 0});
   });
-  items.forEach(function(x) { var was = old.find(function(y) { return y.label === x.label; }); delete x.own; delete x.row; x.since = was && was.at === "worn" && x.at === "worn" ? was.since : g.t; x.days = was && !(dirty(was) && !x.soil) ? was.days || 0 : 0; if(was) ["worn", "dry"].forEach(function(k) { if(was[k] !== undefined) x[k] = was[k]; }); });
+  items.forEach(function(x) { var was = old.find(function(y) { return y.label === x.label; }); delete x.own; delete x.row; x.since = was && was.at === "worn" && x.at === "worn" ? was.since : g.t; x.days = was && !(dirty(was) && !x.soil) ? was.days || 0 : 0; if(was) ["worn", "dry", "up", "ajar", "used"].forEach(function(k) { if(was[k] !== undefined) x[k] = was[k]; }); });
   var cares = made.cares.map(function(c) { var was = g.look && g.look.cares.find(function(y) { return y.name === c.name; }); c.t = was ? was.t : g.t; return c; });
   g.kit = items; g.things = items.map(function(x) { return x.label; });
-  g.look = {body: made.body, marks: made.marks, cares: cares, spots: made.spots}; g.tastes = Object.assign({}, g.tastes, made.tastes); g.outfits = g.outfits || []; g.please = g.please || []; g.clues = g.clues || {};
+  var kinds = g.look && g.look.kinds; g.look = {body: made.body, marks: made.marks, cares: cares, spots: made.spots}; if(kinds) { g.look.kinds = {}; Object.keys(kinds).forEach(function(k) { if(made.spots.indexOf(kinds[k]) >= 0) g.look.kinds[k] = kinds[k]; }); } g.tastes = Object.assign({}, g.tastes, made.tastes); g.outfits = g.outfits || []; g.please = g.please || []; g.clues = g.clues || {};
   // Au départ, si la fiche n'habille pas le héros, il met ce qu'il a de plus simple.
   if(!old.length && undressed(g)) g.kit.filter(function(x) { return x.wear && x.layer >= 2 && x.at === "home"; }).sort(function(a, b) { return b.feel - a.feel; }).forEach(function(x) { if(x.zones.some(function(z) { return /^(torse|bassin|jambes|pieds)$/.test(z) && !covered(g, z, 1); })) { x.at = "worn"; x.spot = ""; } });
   if(g.atHome === undefined) g.atHome = made.home;
@@ -125,8 +126,6 @@ function reach(g, x) { return withMe(g, x) || (x.at === "home" || x.at === "bag"
 function covered(g, zone, above) { return wornNow(g).some(function(x) { return x.layer > above && x.zones.indexOf(zone) >= 0; }); }
 // Pas habillé : le bassin n'est pas couvert, alors qu'il a de quoi. Dans un monde où l'on vit ainsi, rien ne le relève.
 function undressed(g) { return !!g.kit && !covered(g, "bassin", 1) && g.kit.some(function(x) { return x.wear && x.layer >= 2 && x.zones.indexOf("bassin") >= 0; }); }
-function seenItem(g, x) { return !x.zones.length || x.zones.some(function(z) { return !covered(g, z, x.layer ? x.layer : 1); }); }
-function seenMark(g, m) { return m.zones.some(function(z) { return !covered(g, z, 0); }); }
 function fresh(g, c) { return c.t !== null && g.t - c.t < c.hours * H; }
 function dirty(x) { return x.wear && (!!x.soil || x.layer === 1 && x.days >= 2 || x.layer === 2 && x.days >= 4); }
 // Le corps qui change, lentement, par ce qu'on vit. Trois choses : la force, le souffle, la corpulence. Des mots, jamais un poids ; rien pour un héros mineur ou d'âge inconnu.
@@ -200,12 +199,12 @@ function allure(g) {
 function charm(g, name) { var t = (g.tastes || {})[name], now = g.kit ? allure(g) : []; if(!t || !g.kit) return 0; return t.no.some(function(w) { return now.indexOf(w) >= 0; }) ? -1 : t.likes.some(function(w) { return now.indexOf(w) >= 0; }) ? 1 : 0; }
 function itemNote(g, x) { return x.label + (dirty(x) ? ", à laver" : "") + lookNote(x); }
 function lookText(g) {
-  var w = g.look, on = wornNow(g), see = on.filter(function(x) { return seenItem(g, x) && (x.layer !== 1 || adult(g)); }), marks = w.marks.filter(function(m) { return seenMark(g, m); }), away = w.marks.filter(function(m) { return !seenMark(g, m); }), hid = on.filter(function(x) { return !seenItem(g, x); });
-  return {seen: [w.body.size, w.body.sign, w.body.presence === "ordinaire" ? "" : "présence " + w.body.presence, undressed(g) && adult(g) ? fill(L(g), "pas habillé~e") : ""].concat(formNotes(g).filter(function(x) { return !/souffle/.test(x); }), see.map(function(x) { return itemNote(g, x); }), w.cares.map(function(c) { return c.name + " : " + (fresh(g, c) ? c.done : c.undone); }), marks.map(function(m) { return m.what; })).filter(Boolean), hidden: hid.map(function(x) { return x.label; }).concat(away.map(function(m) { return m.what; })), marks: marks, words: allure(g)};
+  var w = g.look, on = wornNow(g), see = on.filter(function(x) { return seenItem(g, x) && (x.layer !== 1 || adult(g)); }), marks = w.marks.filter(function(m) { return seenMark(g, m); }), away = w.marks.filter(function(m) { return viewMark(g, m).state === "hidden"; }), hid = on.filter(function(x) { return viewItem(g, x).state === "hidden"; });
+  return {seen: [w.body.size, w.body.sign, w.body.presence === "ordinaire" ? "" : "présence " + w.body.presence, undressed(g) && adult(g) ? fill(L(g), "pas habillé~e") : ""].concat(formNotes(g).filter(function(x) { return !/souffle/.test(x); }), see.map(function(x) { var v = viewItem(g, x); return itemNote(g, x) + (x.layer === 1 && v.state === "part" ? " (" + viewText(v) + ")" : "") + (x.ajar ? " (ouvert)" : "") + (x.up ? " (manches remontées)" : ""); }), w.cares.map(function(c) { return c.name + " : " + (fresh(g, c) ? c.done : c.undone); }), marks.map(function(m) { return m.what; })).filter(Boolean), guessed: guessed(g), hidden: hid.map(function(x) { return x.label; }).concat(away.map(function(m) { return m.what; })), marks: marks, words: allure(g)};
 }
 function kitPrompt(g) {
   var by = function(at) { return g.kit.filter(function(x) { return x.at === at; }).map(function(x) { return x.label; }); }, look = lookText(g), bag = bagOf(g), inBag = by("bag"), far = g.kit.filter(function(x) { return !withMe(g, x); }), near = far.filter(function(x) { return reach(g, x); }), rest = far.filter(function(x) { return !reach(g, x); }), list = function(k, x) { return x.length ? "\n" + k + " : " + x.join(" ; ") + "." : ""; };
-  return list("CE QU'ON VOIT DU HÉROS", look.seen) + (look.words.length ? " Allure : " + look.words.join(", ") + "." : "") + list("CACHÉ SOUS SES VÊTEMENTS, personne ne le voit", look.hidden) + list("EN MAIN", by("hand")) + list("DANS SES POCHES", g.kit.filter(function(x) { return x.at === "pocket" && !x.holds; }).map(function(x) { return x.label; })) + list("À L'ÉPAULE", g.kit.filter(function(x) { return x.at === "pocket" && x.holds; }).map(function(x) { return x.label; }))
+  return list("CE QU'ON VOIT DU HÉROS", look.seen) + (look.words.length ? " Allure : " + look.words.join(", ") + "." : "") + list("ON LE DEVINE seulement, à dire au plus une fois, avec pudeur", look.guessed) + list("CACHÉ SOUS SES VÊTEMENTS, personne ne le voit", look.hidden) + fill(L(g), "\nPOSITION DU HÉROS : " + poseNote(g) + ".") + list("EN MAIN", by("hand")) + list("DANS SES POCHES", g.kit.filter(function(x) { return x.at === "pocket" && !x.holds; }).map(function(x) { return x.label; })) + list("À L'ÉPAULE", g.kit.filter(function(x) { return x.at === "pocket" && x.holds; }).map(function(x) { return x.label; }))
     + (bag && withMe(g, bag) || !bag ? list("DANS SON SAC", inBag) : "") + list("À PORTÉE, PAS SUR SOI", near.map(function(x) { return x.label + (x.spot ? ", " + x.spot : ""); })) + list("RESTÉ AILLEURS, inutilisable ici", rest.filter(function(x) { return !x.wear || rest.length <= 8; }).map(function(x) { return x.label; }).concat(rest.length > 8 ? rest.filter(function(x) { return x.wear; }).length + " vêtements" : []));
 }
 
@@ -215,7 +214,7 @@ function prepSteps(g, prep) {
   Object.keys(prep.moves || {}).forEach(function(k) {
     var x = g.kit.find(function(y) { return y.label === k; }), to = prep.moves[k];
     if(!x || !reach(g, x) || to.at === x.at && (to.spot || "") === (x.spot || "")) return;
-    var step = {label: k, at: to.at, spot: to.spot || "", min: to.at === "worn" || x.at === "worn" ? x.min || 1 : 0.5, layer: x.layer || 0};
+    var step = {label: k, at: to.at, spot: to.spot || "", min: (to.at === "worn" || x.at === "worn" ? x.min || 1 : 0.5) + (x.at === "home" && to.at !== "home" && jumble(g, x.spot) ? 1 : 0), layer: x.layer || 0};
     if(x.at === "worn") off.push(step); else if(to.at === "worn") on.push(step); else put.push(step);
   });
   off.sort(function(a, b) { return b.layer - a.layer; }); on.sort(function(a, b) { return (a.layer || 9) - (b.layer || 9); });
@@ -226,17 +225,17 @@ function prepMinutes(steps) { return Math.ceil(steps.reduce(function(s, x) { ret
 function prepSentence(steps, g) {
   var of = function(f) { return steps.filter(f).map(function(x) { return (x.label || x.care).replace(/ \([^()]*\)$/, "").replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(c) { return c.toLowerCase(); }); }); }, was = function(s) { return (g.kit.find(function(y) { return y.label === s.label; }) || {}).at; }, out = [], add = function(verb, list) { if(list.length) out.push(verb + " " + list.join(", ")); };
   add("j'enlève :", of(function(s) { return s.label && was(s) === "worn"; })); add("j'enfile :", of(function(s) { return s.at === "worn"; })); add("je m'occupe de :", of(function(s) { return s.care && !s.off; })); add("j'enlève :", of(function(s) { return s.care && s.off; }));
-  add("je mets dans mon sac :", of(function(s) { return s.at === "bag"; })); add("je prends en main :", of(function(s) { return s.at === "hand"; })); add("je mets en poche :", of(function(s) { return s.at === "pocket"; })); add("je range :", of(function(s) { return s.at === "home" && was(s) !== "worn" && !FLOOR.test(norm(s.spot)); })); add("je laisse par terre :", of(function(s) { return s.at === "home" && was(s) !== "worn" && FLOOR.test(norm(s.spot)); }));
+  add("je mets dans mon sac :", of(function(s) { return s.at === "bag"; })); add("je prends en main :", of(function(s) { return s.at === "hand"; })); add("je mets en poche :", of(function(s) { return s.at === "pocket"; })); var put = of(function(s) { return s.at === "home" && was(s) !== "worn" && !FLOOR.test(norm(s.spot)); }); if(put.length > 5) out.push("je range mes affaires, chaque chose à sa place"); else add("je range :", put); add("je laisse par terre :", of(function(s) { return s.at === "home" && was(s) !== "worn" && FLOOR.test(norm(s.spot)); }));
   var s = out.join(" ; "); return s ? s.charAt(0).toUpperCase() + s.slice(1) + "." : "";
 }
 function moveThing(g, label, at, spot) {
   var x = g.kit.find(function(y) { return y.label === label; });
   if(!x || at === "worn" && !x.wear || at === "bag" && x.holds) return false;
-  if(at === "away" && g.atHome && g.map && (placeNamed(g, spot) || {}).home) { at = "home"; spot = g.look.spots[0]; }
+  if(at === "away" && g.atHome && g.map && (placeNamed(g, spot) || {}).home) { at = "home"; spot = homeFor(g, x); }
   if(at === "home" && !g.atHome) { at = "away"; spot = spotName(g); }
   if(x.at === at && (x.spot || "") === (spot || "")) return false;
-  var was = x.at; x.at = at; x.spot = at === "home" || at === "away" ? spot || g.look.spots[0] : "";
-  if(at === "worn") x.since = g.t;
+  var was = x.at; x.at = at; x.spot = at === "home" || at === "away" ? spot || homeFor(g, x) : "";
+  if(at === "worn") x.since = g.t; else { delete x.up; delete x.ajar; }
   // Enlever ce qui serrait ou pesait soulage, d'autant plus qu'on l'a gardé longtemps.
   if(was === "worn" && x.feel < 0 && g.t - x.since >= H) addLine(g, {key: "wear:relief", what: "Enfin enlevé : " + bareName(x), w: x.feel < -1 && g.t - x.since >= 3 * H ? 7 : 3, life: "fade"});
   return true;
@@ -244,11 +243,12 @@ function moveThing(g, label, at, spot) {
 function bareName(x) { return x.label.replace(/ \([^()]*\)$/, "").replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(c) { return c.toLowerCase(); }); }
 // Ce que le corps sent de ce qu'il porte. Une seule gêne et un seul confort à la fois : les plus forts.
 function feelKit(g, say) {
-  var on = wornNow(g), pain = function(x) { var h = (g.t - x.since) / H, f = dirty(x) ? Math.min(-1, x.feel) : x.feel; return f <= -2 ? h >= 3 ? 7 : 3 : f === -1 && h >= 1 ? 3 : 0; }, worst = on.filter(pain).sort(function(a, b) { return pain(b) - pain(a) || a.since - b.since; })[0], best = on.filter(function(x) { return x.feel === 2; })[0];
+  // Assis, les pieds se reposent et ce qui serre la taille mord.
+  var on = wornNow(g), pain = function(x) { var h = (g.t - x.since) / H, f = dirty(x) ? Math.min(-1, x.feel) : x.feel, pose = poseOf(g); if(pose !== "debout" && x.zones.indexOf("pieds") >= 0 && f < 0) f++; if(pose === "assis" && x.stops.indexOf("s'asseoir") >= 0) { f = Math.min(-1, f); h++; } return f <= -2 ? h >= 3 ? 7 : 3 : f === -1 && h >= 1 ? 3 : 0; }, worst = on.filter(pain).sort(function(a, b) { return pain(b) - pain(a) || a.since - b.since; })[0], best = on.filter(function(x) { return x.feel === 2; })[0];
   var hold = function(key, what, w) { var l = getLine(g, key); if(!what) return dropLine(g, key); what = fill(L(g), what); if(l && l.what === what && l.w === w) return; addLine(g, {key: key, what: what, w: w, life: "hold", fixed: true}); say(what); };
   hold("wear:bad", worst && (dirty(worst) && worst.feel >= 0 ? "À laver : " : "") + (worst ? bareName(worst) + (worst.says && worst.feel < 0 ? " : " + worst.says : dirty(worst) ? "" : " : ça gêne") : ""), worst ? -pain(worst) : 0);
   hold("wear:good", best && bareName(best) + " : " + (best.says || "je suis bien dedans"), 3);
-  var kg = weight(g), max = room(g); hold("load", kg > max && "Je suis trop chargé~e", kg > 1.6 * max ? -7 : -3);
+  var kg = burden(g), max = room(g); hold("load", kg > max && "Je suis trop chargé~e", kg > 1.6 * max ? -7 : -3);
   var mess = g.kit.filter(function(x) { return x.at === "home" && FLOOR.test(norm(x.spot)); }).length, was = getLine(g, "mess");
   hold("mess", g.atHome && mess >= 4 && "Tout traîne chez moi", mess >= 8 ? -7 : -3);
   if(was && g.atHome && mess < 4) addLine(g, {key: "tidy", what: "C'est rangé chez moi", w: 3, life: "fade"});
@@ -260,6 +260,7 @@ function applyKit(g, p, moves, say, scene) {
   syncKit(g);
   var others = !!present(g, scene || "").length || /[«"“]|^\s*[—–]/m.test(scene || "");
   if(p.home !== undefined && !p.wait) g.atHome = p.home;
+  if(!p.wait) adjust(g, p.whole || p.said, say);
   if(p.prep) {
     var time = (p.to - p.start) / M, spent = 0, late = [], home = g.atHome; g.atHome = p.wasHome;
     p.prep.forEach(function(s) { spent += s.min; if(spent > time + 1) return late.push(s.label || s.care); if(s.care) { var c = g.look.cares.find(function(y) { return y.name === s.care; }); if(c) { c.t = s.off ? null : p.start + spent * M; if(s.off) dropLine(g, "care:" + c.name); } } else moveThing(g, s.label, s.at, s.spot); });
@@ -268,27 +269,24 @@ function applyKit(g, p, moves, say, scene) {
   // Un meuble ou un comptoir n'est pas un endroit de la carte : la chose reste là où l'on était en la posant.
   (moves || []).forEach(function(m) {
     if(m.at !== "away" || !g.map) return; var site = placeNamed(g, m.spot), told = norm(scene || ""), word = (norm(m.label).match(/[a-z]{4,}/) || [""])[0], early = p.trip && !p.trip.cut && placeNamed(g, p.trip.from) && told.indexOf(word) < told.length * 0.4;
-    m.spot = site ? site.name : early ? p.trip.from : spotName(g); if(g.atHome && m.spot === g.map.here) { m.at = "home"; m.spot = g.look.spots[0]; }
+    m.spot = site ? site.name : early ? p.trip.from : spotName(g); if(g.atHome && m.spot === g.map.here) { m.at = "home"; m.spot = ""; }
   });
   (moves || []).forEach(function(m) { if(p.prep && p.prep.some(function(s) { return s.label === m.label; })) return; if(m.clean) { var x = g.kit.find(function(y) { return y.label === m.label; }); if(x) { washed(g, x, false); say("lavé : " + x.label); } } else if(moveThing(g, m.label, m.at, m.spot)) {
     var on = g.kit.find(function(y) { return y.label === m.label; }), whole = on.zones && on.zones.indexOf("torse") >= 0 && on.zones.indexOf("jambes") >= 0; // un habit d'une pièce remplace aussi le haut
-    if(m.at === "worn" && on.layer === 1) wornNow(g).forEach(function(y) { if(y !== on && y.layer === 1 && y.zones[0] === on.zones[0]) moveThing(g, y.label, "home", g.look.spots[0]); });
-    if(m.at === "worn" && on.layer >= 2) wornNow(g).forEach(function(y) { if(y !== on && y.layer === on.layer && y.zones.some(function(z) { return (whole ? /^(torse|bassin|jambes|pieds)$/ : /^(bassin|jambes|pieds)$/).test(z) && on.zones.indexOf(z) >= 0; })) moveThing(g, y.label, "home", g.look.spots[0]); });
+    if(m.at === "worn" && on.layer === 1) wornNow(g).forEach(function(y) { if(y !== on && sameRank(y, on) && y.zones[0] === on.zones[0]) moveThing(g, y.label, "home"); });
+    if(m.at === "worn" && on.layer >= 2) wornNow(g).forEach(function(y) { if(y !== on && sameRank(y, on) && y.zones.some(function(z) { return (whole ? /^(torse|bassin|jambes|pieds)$/ : /^(bassin|jambes|pieds)$/).test(z) && on.zones.indexOf(z) >= 0; })) moveThing(g, y.label, "home"); });
     say("déplacé : " + m.label + " → " + (m.at === "home" || m.at === "away" ? m.spot || "rangé" : PLACES[m.at])); } });
   g.prep = null;
   // Un sous-vêtement propre remplace celui qu'on portait.
-  if(p.freshen && g.atHome) wornNow(g).filter(function(x) { return x.layer === 1; }).forEach(function(x) { var z = x.zones[0], twin = wornNow(g).find(function(y) { return y !== x && y.layer === 1 && y.zones.indexOf(z) >= 0 && y.since === g.t; }), alt = twin || g.kit.find(function(y) { return y.wear && y.layer === 1 && y.at === "home" && y.zones.indexOf(z) >= 0 && !dirty(y) && !(y.dry > g.t); }); if(!alt || x.since === g.t) return; if(!twin) moveThing(g, alt.label, "worn"); moveThing(g, x.label, "home", g.look.spots[0]); x.soil = true; say("changé pour du propre : " + alt.label); });
+  if(p.freshen && g.atHome) wornNow(g).filter(function(x) { return x.layer === 1; }).forEach(function(x) { var z = x.zones[0], twin = wornNow(g).find(function(y) { return y !== x && y.layer === 1 && y.zones.indexOf(z) >= 0 && y.since === g.t; }), alt = twin || g.kit.find(function(y) { return y.wear && y.layer === 1 && y.at === "home" && y.zones.indexOf(z) >= 0 && !dirty(y) && !(y.dry > g.t); }); if(!alt || x.since === g.t) return; if(!twin) moveThing(g, alt.label, "worn"); moveThing(g, x.label, "home"); x.soil = true; say("changé pour du propre : " + alt.label); });
   // Ce qu'on tenait et dont on ne parle plus se range tout seul.
-  g.kit.forEach(function(x) { if(x.at !== "hand" || p.don && p.don.indexOf(x.label) >= 0 || !(x.since < p.from) || inScene(x.label, scene || "")) return; var bag = bagOf(g); if(g.atHome) { x.at = "home"; x.spot = g.look.spots[0]; } else if(bag && bag !== x && withMe(g, bag) && x.size < 2) { x.at = "bag"; x.spot = ""; } else if(x.size === 0) { x.at = "pocket"; x.spot = ""; } });
+  g.kit.forEach(function(x) { if(x.at !== "hand" || p.don && p.don.indexOf(x.label) >= 0 || !(x.since < p.from) || inScene(x.label, scene || "")) return; var bag = bagOf(g); if(g.atHome) { x.at = "home"; x.spot = homeFor(g, x); } else if(bag && bag !== x && withMe(g, bag) && x.size < 2) { x.at = "bag"; x.spot = ""; } else if(x.size === 0) { x.at = "pocket"; x.spot = ""; } });
   if(p.sleep && p.to - p.from >= 3 * H) {
     wearOut(g, say);
     wornNow(g).forEach(function(x) { x.days = (x.days || 0) + 1; x.since = g.t; }); // au matin, faute de mieux, on remet la même chose
     g.look.cares.forEach(function(c) { if(c.off && fresh(g, c)) addLine(g, {key: "care:" + c.name, what: "J'ai dormi sans l'enlever : " + c.name, w: -3, life: "fade"}); if(c.hours < 24 || c.off) c.t = null; });
   }
-  // Une marque dont on a honte pèse quand quelqu'un peut la voir.
-  var shame = others && !p.sleep && g.look.marks.find(function(m) { return m.feel < 0 && seenMark(g, m); }), proud = others && !p.sleep && g.look.marks.find(function(m) { return m.feel > 0 && seenMark(g, m); });
-  if(shame) { if((getLine(g, "wear:mark") || {w: 0}).w >= 0) addLine(g, {key: "wear:mark", what: "On peut voir ceci : " + shame.what, w: -7, life: "fade"}) && say("visible : " + shame.what); } else if(!others || g.look.marks.every(function(m) { return m.feel >= 0 || !seenMark(g, m); })) { var l = getLine(g, "wear:mark"); if(l && l.w < 0) dropLine(g, "wear:mark"); }
-  if(proud && !shame) addLine(g, {key: "wear:mark", what: "On remarque ceci, et j'en suis content~e : " + proud.what, w: 3, life: "fade"});
+  feelSeen(g, p, others, say);
   if(!p.sleep) feelWorth(g, others, say);
   if(p.slip && others) { addLine(g, {key: "wear:slip", what: "On a vu : " + p.slip, w: -3, life: "fade"}); say("glissé : " + p.slip); }
   if(p.fit && others && !(g.fitAt && g.t - g.fitAt < 4 * H && g.fit === p.fit)) { g.fit = p.fit; g.fitAt = g.t; addLine(g, {key: "wear:fit", what: (p.fit > 0 ? "Ma tenue est la bonne, ici" : "Ma tenue détonne, ici") + (p.fitWhy ? " : " + p.fitWhy : ""), w: p.fit > 0 ? 3 : p.duty ? -7 : -3, life: "fade"}); say(p.fit > 0 ? "tenue idéale" : "tenue déplacée"); }
@@ -299,6 +297,7 @@ function applyKit(g, p, moves, say, scene) {
     if(c && want) { var had = getLine(g, "please:" + x.name); if(!had || Math.sign(had.w) !== c) { addLine(g, {key: "please:" + x.name, what: (c > 0 ? "Je crois faire bonne impression à " : "Je crois déplaire, comme je suis, à ") + x.name, w: c > 0 ? 7 : -7, life: "fade"}); say("impression sur " + x.name + " : " + (c > 0 ? "bonne" : "mauvaise")); } }
     if(c && p.look === x.name) { var clue = c > 0 ? "sensible à une allure " + herWord(t.likes.find(function(w) { return allure(g).indexOf(w) >= 0; })) : "n'aime pas une allure " + herWord(t.no[0]), known = g.clues[x.name] = g.clues[x.name] || []; if(known.indexOf(clue) < 0) { known.push(clue); say("remarqué, " + x.name + " : " + clue); } }
   });
+  applyPose(g, p, scene, say); feelOrder(g, say);
   if(p.sleep && g.atHome) dropLine(g, "wear:bad"); else feelKit(g, say); // on ne dort pas dans ses chaussures
 }
 // Les gestes, les mains et la tenue, tels que Comprendre les a lus, deviennent des empêchements.
@@ -321,6 +320,7 @@ function kitFacts(g, p, text) {
   if(!said.length) said = folkOf(g).filter(function(x) { return g.please.indexOf(x.name) >= 0 && !(gone && gone.indexOf(x.name) >= 0); });
   var out = [], who = undressed(g) ? null : said.filter(function(x) { return charm(g, x.name); })[0], bad = getLine(g, "wear:bad");
   if(p.prep) out.push("@ se prépare pendant " + Math.min(prepMinutes(p.prep), Math.round((p.to - p.start) / M)) + " minutes : choisis un seul moment précis de cette préparation, sans énumérer.");
+  out = out.concat(riseFacts(g, p));
   if(p.hinder) out.push("Ceci gêne @ pour " + p.gesture + ", montre-le : " + p.hinder + ".");
   if(p.full) out.push("@ a les mains prises par ceci : " + p.full + ". ~il doit d'abord le poser, le coincer ou s'en débrouiller mal, montre-le.");
   if(p.slip) out.push("Pendant ce geste, sans que @ le veuille : " + p.slip + ". Dis-le simplement, avec pudeur" + ".");
@@ -371,11 +371,11 @@ function movesFrom(g, raw) {
 }
 
 function kitAsk(life, things, about) {
-  var looks = ALLURES.join(", "), wear = function(role, layer, at) { return "VÊTEMENT : " + role + " | couvre : parties du corps couvertes, parmi tête, visage, cou, bras, mains, torse, dos, bassin, jambes, pieds | " + layer + " | " + FEELS.slice().reverse().join(", ").replace(/, ([^,]*)$/, " ou $1") + ", et ce qu'on sent en le portant | allure : un ou deux mots de cette liste : " + looks + " | " + at + " | poids en kg | empêche : un geste de la liste GESTES, ou rien | glisse : un geste de la liste GESTES, puis ce que ce geste découvre ou déplace, ou rien"; };
+  var looks = ALLURES.join(", "), young = /\b(?:[1-9]|1[0-7]) ans\b/.test(life.about), wear = function(role, layer, at) { return "VÊTEMENT : " + role + " | couvre : parties du corps couvertes, parmi tête, visage, cou, bras, mains, torse, dos, bassin, jambes, pieds | " + (young ? "coupe : la longueur (très courte, courte, au genou ou longue), les manches (sans, courtes ou longues)" : "coupe : la longueur (très courte, courte, au genou ou longue), les manches (sans, courtes ou longues), ample ou moulante, opaque, laisse deviner ou transparente") + " | " + layer + " | " + FEELS.slice().reverse().join(", ").replace(/, ([^,]*)$/, " ou $1") + ", et ce qu'on sent en le portant | allure : un ou deux mots de cette liste : " + looks + " | " + at + " | poids en kg | empêche : un geste de la liste GESTES, ou rien | glisse : un geste de la liste GESTES, puis ce que ce geste découvre ou déplace, ou rien"; };
   return "Tu prépares un récit de vie. Décris le corps, les vêtements et les affaires du héros, tels qu'ils comptent dans une journée : ce qui serre, ce qui pèse, ce qu'on montre, ce qu'on cache.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(ATTENTE|ÉVÈNEMENT|CONSTATS?|GÊNE|PLAISIR|EXCLURE)/.test(l); }).join("\n")
     + "\n\nGESTES : " + GESTURES.join(", ") + ".\n\nRespecte l'époque, le métier, l'argent et la phrase de cette vie. Sois concret : chaque chose a un nom court et précis, avec sa couleur ou sa matière. Une ligne VÊTEMENT décrit une seule pièce, jamais deux ensemble. Ce qu'il porte convient à la saison. Décris sans sensualité. Si rien ne convient à une ligne, écris rien après la clé.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + ["MEUBLES : trois endroits où le héros range ses affaires chez lui, séparés par des virgules | commence : chez lui ou ailleurs", "SILHOUETTE : taille et corpulence, en peu de mots | force : faible, ordinaire ou grande | un trait du visage ou du corps qu'on remarque, beau ou non | présence : effacée, ordinaire ou forte",
-      "MARQUE : un tatouage, une cicatrice, un piercing ou une autre marque, seulement si cela va avec cette vie | la partie du corps | honte, fierté ou neutre", "SOIN : sa coiffure | son aspect quand c'est fait | son aspect quand c'est négligé | heures que cela tient | minutes que cela prend", "SOIN : un autre soin de son apparence (barbe, maquillage, ongles, toilette) | son aspect quand c'est fait | quand c'est négligé | heures | minutes | à enlever avant de dormir, si c'est le cas",
+      "MARQUE : un tatouage, une cicatrice, un piercing ou une autre marque, seulement si cela va avec cette vie | la partie du corps, précise, comme avant-bras, omoplate, mollet ou bas du dos | honte, fierté ou neutre", "SOIN : sa coiffure | son aspect quand c'est fait | son aspect quand c'est négligé | heures que cela tient | minutes que cela prend", "SOIN : un autre soin de son apparence (barbe, maquillage, ongles, toilette) | son aspect quand c'est fait | quand c'est négligé | heures | minutes | à enlever avant de dormir, si c'est le cas",
       wear("son sous-vêtement du bas, une seule pièce", "dessous", "porté"), wear("son sous-vêtement du haut, une seule pièce, sinon rien", "dessous", "porté"), wear("ses chaussettes ou ses collants, sinon rien", "dessous", "porté"), wear("ce qu'il porte en haut aujourd'hui", "dessus", "porté"), wear("ce qu'il porte en bas aujourd'hui", "dessus", "porté"), wear("ses chaussures d'aujourd'hui", "dessus", "porté"), wear("un bijou, une montre ou un accessoire", "accessoire", "porté"), wear("de quoi affronter le froid", "manteau", "un de ces MEUBLES, par son nom, ou porté si le récit commence dehors"), wear("ce qui le protège de la pluie ou du grand froid (imperméable, écharpe, bonnet, ce qui existe dans ce monde)", "accessoire ou manteau", "un de ces MEUBLES, par son nom"),
       wear("ce qu'il met chez lui pour être bien", "dessus", "un de ces MEUBLES, par son nom"), wear("sa tenue pour les grandes occasions, belle mais contraignante", "dessus", "un de ces MEUBLES, par son nom"), wear("les chaussures qui vont avec, qui font payer leur allure", "dessus", "un de ces MEUBLES, par son nom"), "OBJET : son sac, ou ce qui en tient lieu | poids en kg | sert à porter des choses | un de ces MEUBLES, par son nom, en main ou porté"].join("\n") + "\n"
     + things.map(function(t) { return "RANGÉ : " + t.replace(/ \([^()]*\)$/, "") + " | où c'est maintenant : en poche, dans le sac, en main, un de ces MEUBLES, par son nom ou par terre | poids en kg | petit, moyen ou encombrant"; }).join("\n") + (things.length ? "\nSi une de ces choses RANGÉ se porte sur le corps, écris pour elle une ligne VÊTEMENT complète, avec le même nom, à la place de la ligne RANGÉ." : "") + "\n"
