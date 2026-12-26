@@ -267,3 +267,4 @@ Le fil commun de ce qui suit : **chaque système n'existe que s'il se ressent**,
 4. **3.7, plusieurs traits cachés tirés d'une liste** (fait) : à la création et en jeu.
 5. **3.8, le corps qui change** (fait) : corpulence, musculature, forme, lentement et par ce qu'on vit. Des mots, pas des chiffres imposés ; aucun conseil, aucun objectif de poids proposé par le jeu, et rien de tel pour un héros mineur.
 6. **3.9, les compétences** (fait) : nées de ce qu'on fait, elles progressent par la pratique et rouillent ; le joueur peut créer les siennes.
+7. **3.10, l'écran refait** (fait) : pensé depuis le parcours du joueur (choisir une vie, vivre un tour, voir ce qu'il a changé, consulter sa vie). Rien n'est caché, sauf ce qui l'est exprès : traits cachés, secrets des gens, évènements qui se préparent, nombre de pas jusqu'au but. Le code est découpé par sujet dans `partie/src/`.

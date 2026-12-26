@@ -1,0 +1,223 @@
+"use strict";
+FILES.lieux = "3.10.0";
+// ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
+// g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
+// g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
+var MOVES = /\b(vais|vas|va|aller|allons|rends|rendre|rentre|rentrer|retourne|reviens|pars|partir|sors|sortir|quitte|rejoins|marche|marcher|cours|courir|file|fonce|avance|monte|descends|traverse|direction|vers|jusqu\w*|en route|prends le|prends la|prends un)\b/;
+var MAPKEYS = /^(endroit|foule|habituel)$/, WEEKDAYS = DAYS.map(function(d) { return d.slice(0, 3); }), FULL = 14;
+// Un mot entier : « Merde » n'est pas mercredi.
+function dayIn(i, n) { return new RegExp("\\b" + WEEKDAYS[i] + "(?:" + DAYS[i].slice(3) + "s?)?(?![a-z])").test(n); }
+function minsIn(text) {
+  var n = norm(text), m = n.match(/(\d+)\s*(?:h|heures?)\b\s*(\d{1,2})?/), d = n.match(/(\d+)\s*jours?\b/), x = n.match(/(\d+)\s*(?:min|minutes?|mn)\b/);
+  return d ? Number(d[1]) * 1440 : m ? Number(m[1]) * 60 + Number(m[2] || (x && x[1]) || 0) : x ? Number(x[1]) : /^\d{1,3}$/.test(n) ? Number(n) : null;
+}
+function spansIn(text) {
+  var out = [], re = /(\d{1,2})\s*(?:[h:]\s*(\d{2})?)?\s*(?:a|-|–|et|jusqu'a)\s*(\d{1,2})\s*[h:]\s*(\d{2})?/g, n = norm(text), m;
+  while((m = re.exec(n))) if(Number(m[1]) <= 24 && Number(m[3]) <= 24) out.push([Number(m[1]) * 60 + Number(m[2] || 0), Number(m[3]) * 60 + Number(m[4] || 0)]);
+  return out;
+}
+function inSpan(s, t) { var d = new Date(t), x = d.getUTCHours() * 60 + d.getUTCMinutes(); return s[0] <= s[1] ? x >= s[0] && x < s[1] : x >= s[0] || x < s[1]; }
+function clockText(m) { m = m % 1440; return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); }
+function clockSay(m) { return clockText(m).replace(":", " h "); }
+function placeWords(s) { return (norm(s).match(/[a-z0-9]+/g) || []).filter(function(w) { return !/^(le|la|les|l|un|une|des|de|du|d|a|au|aux|en|dans|chez|sur|son|sa|ses|mon|ma|mes|et)$/.test(w); }); }
+function placeNamed(g, text) {
+  var list = g.map ? g.map.places : [], w = placeWords(text), has = function(a, b) { return a.length && a.every(function(x) { return b.indexOf(x) >= 0; }); };
+  if(/^(chez (moi|lui|elle|soi)|(a )?(la |ma |sa )?maison)$/.test(norm(text).replace(/\.$/, ""))) return list.find(function(p) { return p.home; }) || null;
+  return list.find(function(p) { return norm(p.name) === norm(text); }) || list.find(function(p) { var v = placeWords(p.name); return has(w, v) && has(v, w); }) || list.find(function(p) { return has(w, placeWords(p.name)); }) || list.find(function(p) { return !p.home && has(placeWords(p.name), w); }) || null;
+}
+function herePlace(g) { return g.map ? g.map.places.find(function(p) { return p.name === g.map.here; }) || g.map.places[0] : null; }
+function spotName(g) { return g.map ? g.map.here : g.place; }
+function onFoot(way) { return /\bpied|march|cour(s|ant|ir)/.test(norm(way)); }
+function crowdAt(g, t, way) { return !!(g.map && g.map.rush && !onFoot(way) && g.map.rush.spans.some(function(s) { return inSpan(s, t); })); }
+// Sans vraie carte : deux endroits sont en général dans deux directions différentes.
+function apart(a, b) { if(!a || !b || a === b || a.name === b.name) return 0; if(a.home || b.home) return Math.max(1, a.home ? b.min : a.min); var x = Math.sqrt(a.min * a.min + b.min * b.min); return Math.max(2, x < 10 ? Math.round(x) : 5 * Math.round(x / 5)); }
+function wayTo(a, b) { return b.home ? a.way : b.way; }
+function travel(g, a, b, t) { var m = apart(a, b); return m && crowdAt(g, t, wayTo(a, b)) ? Math.ceil(m * 1.25) : m; }
+function openAt(p, t) { return !p.open || inSpan(p.open, t); }
+function leaveAt(g, d, from) { var to = d.where && placeNamed(g, d.where); return to ? d.at - travel(g, from || herePlace(g), to, d.at) * M : d.at; }
+
+function readMap(text) {
+  var out = {places: [], rush: null, rounds: [], start: "", serves: {}};
+  dropOwn(text || "").replace(/[*#@~{}[\]<>]/g, "").split("\n").forEach(function(l) {
+    var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/), k = m && norm(m[1]); if(!m || !MAPKEYS.test(k)) return;
+    var c = m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }).filter(Boolean), none = function(x) { return !x || /^(rien|aucune?|neant)\b/.test(norm(x)); };
+    if(!c.length || none(c[0])) return;
+    if(k === "foule") { var spans = spansIn(c[0]); if(!spans.length) spans = spansIn(c.join(" ")); if(spans.length) out.rush = {spans: spans.slice(0, 3), what: short(c.slice(1).filter(function(x) { return !none(x) && !spansIn(x).length; })[0] || "tout le monde se déplace en même temps", 90)}; return; }
+    if(k === "habituel") {
+      if(c.slice(1).some(function(x) { return /\bdu mois\b|\b(tous les|par|chaque) mois\b|\bmensuel/.test(norm(x)); })) return; // une fois par mois : les échéances s'en chargent
+      var r = {what: short(c[0].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(x) { return x.toLowerCase(); }), 80), days: null, every: 1, from: null, to: null, where: "", miss: "", w: -3};
+      c.slice(1).forEach(function(x) {
+        var n = norm(x), s = spansIn(x)[0], days = WEEKDAYS.map(function(d, i) { return dayIn(i, n) ? i : -1; }).filter(function(i) { return i >= 0; }), every = n.match(/(?:un jour sur|tous les) (\d+|deux|trois|quatre|cinq)/);
+        if(s && r.from === null) { r.from = s[0]; r.to = s[1]; if(!days.length && !every) return; }
+        if(/^(un peu|nettement|beaucoup)$/.test(n)) r.w = /beaucoup/.test(n) ? -12 : /nettement/.test(n) ? -7 : -3;
+        else if(/^du .+ au /.test(n) && days.length === 2) { var a = n.indexOf(WEEKDAYS[days[0]]) < n.indexOf(WEEKDAYS[days[1]]) ? days : days.reverse(); r.days = []; for(var i = a[0]; ; i = (i + 1) % 7) { r.days.push(i); if(i === a[1]) break; } }
+        else if(days.length && !r.days) r.days = days;
+        else if(every) r.every = Math.max(1, Number(every[1]) || {deux: 2, trois: 3, quatre: 4, cinq: 5}[every[1]]);
+        else if(/en semaine|jours ouvr/.test(n)) r.days = [1, 2, 3, 4, 5]; else if(/week-?end|fin de semaine/.test(n)) r.days = [6, 0];
+        else if(/^(tous les (jours|soirs|matins|midis|apres-midis?)|toutes les nuits|chaque )/.test(n)) r.days = null;
+        else if(/^(je|j'|me|mon|ma|on)\b/.test(n) && !r.miss) r.miss = short(x, 90);
+        else if(!r.where && !none(x) && x.length < 60) r.where = x.replace(/^(?:où|endroit|lieu)\s*:\s*/i, "");
+        else if(r.where && !r.miss && !none(x)) r.miss = short(x, 90);
+      });
+      if(r.from !== null && out.rounds.length < 4 && !/^(une obligation|obligation) qui revient/.test(norm(r.what))) out.rounds.push(r);
+      return;
+    }
+    var home = c.some(function(x, i) { return i && /^chez (lui|elle|moi|soi)$/.test(norm(x)); }) || /^chez (lui|elle|moi|soi)$/.test(norm(c[0])), p = {name: short(c[0].replace(/\s*\([^()]*\)/g, ""), 45), min: null, way: "", ease: 0, trip: "", open: null, home: home}, serves = [], start = false;
+    if(/^(l'endroit|le lieu|un endroit|son chez-soi|l'endroit ou)\b/.test(norm(p.name))) { if(!home) return; p.name = "chez moi"; }
+    if(/^chez (lui|elle|soi)$/.test(norm(p.name))) p.name = "chez moi";
+    c.slice(1).forEach(function(x) {
+      var n = norm(x), bare = x.replace(/^(?:trajet|moyen|en route|on y va)\s*:\s*/i, ""), b = norm(bare);
+      if(/^chez (lui|elle|moi|soi)$/.test(n) || none(x)) return;
+      if(/^depart\b|^c'est la que/.test(n)) { start = !/\bsi\b/.test(n); return; }
+      if(/^(pour|attentes?)\b/.test(n) || p.min !== null && /^\d( ?[,;] ?\d)*$/.test(n)) { serves = (n.match(/\d+/g) || []).map(Number); return; }
+      if(/^(ouvert|toujours|ferme|horaires?)/.test(n) || spansIn(x).length) { p.open = spansIn(x)[0] || null; if(p.open && (p.open[1] - p.open[0] + 1440) % 1440 >= 1430 || p.open && p.open[0] === p.open[1] % 1440) p.open = null; return; }
+      if(p.min === null && minsIn(x) !== null) { p.min = minsIn(x); var by = x.replace(/^.*?\d+\s*(?:min\w*|h\w*|jours?)?\s*(?:de chez (?:lui|elle|moi|soi))?[\s,]*/i, ""); if(by.length > 3 && !p.way) p.way = short(by, 40); return; }
+      if(/^(penible|neutre|agreable)/.test(b)) { p.ease = /^p/.test(b) ? -1 : /^a/.test(b) ? 1 : 0; p.trip = short(bare.replace(/^[^,:;]*[,:;]?\s*/, ""), 90); return; }
+      if(!p.way && bare.length < 45) p.way = short(bare, 40); else if(!p.trip) p.trip = short(bare, 90);
+    });
+    var same = out.places.find(function(q) { return norm(q.name) === norm(p.name) || p.home && q.home; });
+    if(same) p = same; else { p.min = p.home ? 0 : Math.max(1, Math.min(4320, p.min === null ? 15 : p.min)); if(!p.way && !p.home) p.way = p.min <= 30 ? "à pied" : ""; if(out.places.length < FULL) out.places.push(p); }
+    if(start) out.start = p.name; serves.forEach(function(i) { if(!out.serves[i]) out.serves[i] = p.name; });
+  });
+  if(out.places.length && !out.places.some(function(p) { return p.home; })) out.places.unshift({name: "chez moi", min: 0, way: "", ease: 0, trip: "", open: null, home: true});
+  return out;
+}
+function daysText(r) { return r.days ? r.days.map(function(i) { return DAYS[i]; }).join(", ") : r.every > 1 ? "un jour sur " + r.every : "tous les jours"; }
+function mapText(g) {
+  return g.map.places.map(function(p) { return "ENDROIT : " + (p.home ? [p.name, "chez moi"] : [p.name, p.min + " min", p.way, (p.ease < 0 ? "pénible" : p.ease ? "agréable" : "neutre") + (p.trip ? ", " + p.trip : ""), p.open ? "ouvert de " + clockText(p.open[0]) + " à " + clockText(p.open[1]) : "toujours ouvert"]).filter(Boolean).join(" | "); })
+    .concat(g.map.rush ? "FOULE : " + g.map.rush.spans.map(function(s) { return clockText(s[0]) + " à " + clockText(s[1]); }).join(", ") + " | " + g.map.rush.what : [], g.map.rounds.map(function(r) { return "HABITUEL : " + [r.what, daysText(r), clockText(r.from) + " à " + clockText(r.to), r.where, r.miss, r.w <= -12 ? "beaucoup" : r.w <= -7 ? "nettement" : "un peu"].filter(Boolean).join(" | "); })).join("\n");
+}
+// list : les attentes, dans l'ordre où l'IA les a numérotées.
+function setMap(g, made, list) {
+  var old = g.map; if(!made.places.length) return false;
+  g.map = {places: made.places, rush: made.rush, rounds: made.rounds, here: "", road: undefined, trips: old ? old.trips : 0};
+  var here = old ? placeNamed(g, old.here) : made.start ? placeNamed(g, made.start) : placeNamed(g, g.place), home = made.places.find(function(p) { return p.home; });
+  if(!here && !old && g.kit && g.atHome) here = home;
+  if(!here && !old && g.place && made.places.length < FULL + 1) g.map.places.push(here = {name: short(g.place, 45), min: 15, way: "à pied", ease: 0, trip: "", open: null, home: false});
+  g.map.here = (here || home).name; if(g.kit) g.atHome = !!(here || home).home;
+  Object.keys(made.serves).forEach(function(i) { var d = (list || [])[i - 1]; if(d) g.duties.concat(d).forEach(function(x) { if(x === d || !x.where && x.what === d.what) x.where = made.serves[i]; }); });
+  // « payer Valérie » se fait chez Valérie : le nom passe avant le numéro que donne l'IA.
+  g.duties.forEach(function(d) {
+    if(d.body || !Object.keys(made.serves).length || !d.where) return; var hit = function(p) { return placeWords(p.name).some(function(w) { return w.length > 3 && new RegExp("\\b" + w + "\\b").test(norm(d.what)); }); }, all = g.map.places.filter(hit);
+    if(all.length === 1) d.where = all[0].name;
+  });
+  g.duties.forEach(function(d) { if(d.where && !placeNamed(g, d.where)) delete d.where; });
+  g.map.rounds.forEach(function(r) { if(r.where && !placeNamed(g, r.where) && r.where.length < 40 && !/^(je|j'|on|tu|rien)\b/.test(norm(r.where))) g.map.places.push({name: r.where, min: 20, way: "à pied", ease: 0, trip: "", open: null, home: false}); var p = r.where && placeNamed(g, r.where); r.where = p ? p.name : ""; });
+  g.duties = g.duties.filter(function(d) { return !(d.round && d.at > g.t); });
+  keepRounds(g, !old && !g.n); return true;
+}
+// Une obligation qui revient devient une attente la veille ; elle ne se met pas en travers d'un rendez-vous déjà pris.
+function keepRounds(g, begun) {
+  if(!g.map) return;
+  var midnight = g.t - ((g.t % DAY) + DAY) % DAY;
+  g.map.rounds.forEach(function(r, i) {
+    for(var k = 0; k < 2; k++) {
+      var day = midnight + k * DAY, at = day + r.from * M;
+      var long = (r.to - r.from + 1440) % 1440 || 60, on = at <= g.t && begun && long >= 60 && r.where && r.where === g.map.here && at + long * M > g.t + 20 * M; // la partie commence en plein service
+      if(at <= g.t && !on || at > g.t + 30 * H || r.last !== undefined && at <= r.last || r.days && r.days.indexOf(new Date(day).getUTCDay()) < 0 || r.every > 1 && Math.round(day / DAY) % r.every) continue;
+      r.last = at;
+      var twin = g.duties.find(function(d) { return d.at && (Math.abs(d.at - at) < H || on && d.where === r.where && d.at < at + long * M); });
+      if(twin) { if(!twin.long && twin.where && twin.where === r.where) twin.long = Math.max(30, Math.round((at + long * M - twin.at) / M)); continue; } g.ids = (g.ids || 0) + 1;
+      g.duties.push({id: "r" + g.ids, round: true, what: r.what, at: at, due: on ? at + long * M : at + 20 * M, lead: 20, long: long, spent: on ? Math.max(1, Math.round((g.t - at) / M)) : undefined, where: r.where, q: "@ a-t-~il pris part à ceci : " + r.what + " ?", miss: [r.miss || "J'ai manqué ceci : " + r.what, r.w]});
+    }
+  });
+  markWork(g);
+}
+function addPlace(g, p) {
+  if(g.map.places.length >= FULL + 4) { var i = g.map.places.findIndex(function(x) { return x.found && x.name !== g.map.here && !g.duties.some(function(d) { return d.where === x.name; }); }); if(i >= 0) g.map.places.splice(i, 1); }
+  g.map.places.push(p); return p;
+}
+function placeList(g) { return (g.map.road ? "en chemin vers " + g.map.road.to + ", encore " + g.map.road.left + " min ; " : "") + g.map.places.map(function(p, i) { return (i + 1) + ". " + p.name + (p.name === g.map.here ? (g.map.road ? " (d'où ~il vient)" : " (ici)") : ", à " + travel(g, herePlace(g), p, g.t) + " min" + (wayTo(herePlace(g), p) ? " " + wayTo(herePlace(g), p) : "") + (openAt(p, g.t) ? "" : ", fermé")); }).join(" ; "); }
+// Entrer dans une boutique, c'est changer d'endroit, même si l'IA répond « ici ».
+var SHOP = /\b(boutique|magasin|agence|banque|mairie|cabinet|librairie|bijouterie|galerie|musee|bibliotheque|pharmacie|antiquaire|coiffeur|notaire|garage)s?\b/, VENUE = new RegExp(SHOP.source + "|\\b(cafe|restaurant|hotel|gare|hopital|eglise|temple|taverne|auberge|marche|epicerie|boulangerie|cinema|theatre|casino|commissariat)s?\\b");
+function newDoor(g, place, text) {
+  // Le joueur nomme la porte qu'il pousse, même si l'IA croit qu'il n'a pas bougé.
+  var push = norm(text).match(new RegExp("\\b(?:r?entre|pousse la porte|vais|file|fonce|cours|me rends|franchis|passe)\\b (?:vite |aussitot |vers |a |au |dans |de |chez )*(?:l'|le |la |les |un |une )?((?:[a-z-]+ )?" + VENUE.source.split("|\\b(")[0] + "(?: (?:de |d')[a-z]+)?)"));
+  if(push && !norm(place).match(VENUE)) { place = push[1]; }
+  var name = short((place || "").replace(/\.$/, "").replace(/^(?:à |a |dans )?(?:le |la |les |l'|un |une )/i, ""), 45), told = norm(text), kind = norm(name).match(VENUE), here = norm(g.place + " " + g.map.here);
+  if(!kind || told.indexOf(kind[0]) < 0 || here.indexOf(kind[0]) >= 0 || !/\b(r?entre|pousse|passe|franchis|file|fonce|cours|vais|traverse|me rends|rejoins)\b/.test(told)) return null;
+  var to = placeNamed(g, name); return to ? (to.name === g.map.here ? null : {name: to.name}) : {name: name, fresh: true, min: 3, way: ""};
+}
+// Où l'action se termine, d'après Comprendre. Rien n'est inventé : dans le doute, on ne bouge pas.
+function readDest(g, said, place, text) {
+  if(!g.map) return null;
+  var go = text.match(/je me rends ici : ([^.\n]+)/i), sure = go && placeNamed(g, go[1]), c = (said || "").split("|").map(function(x) { return x.trim().replace(/\.$/, ""); }), n = norm(c[0]), i = n.match(/^\D{0,12}(\d+)/), to = null, rest = c.slice(1).join(" ");
+  var mins = minsIn((c.slice(1).filter(function(x) { return /\d/.test(x); })[0] || "")), way = (rest.match(/\b(?:en|à|au|par)\s+[A-Za-zÀ-ÿ]+/i) || [""])[0], chosen = way && placeWords(way).length && placeWords(way).every(function(w) { return norm(text).indexOf(w.slice(0, 5)) >= 0; });
+  if(sure) return {name: sure.name};
+  if(i && Number(i[1]) === 0 || /^(meme|rien|ici)\b/.test(n)) return newDoor(g, place, text);
+  // L'IA se trompe parfois de numéro : le nom qu'elle écrit, ou celui que dit le joueur, passe avant.
+  if(i) {
+    to = g.map.places[i[1] - 1]; var says = c[1] && !/^(en|a|à|au|par)\s/i.test(c[1]) && !/\d/.test(c[1]) && !/^(rien|nom|meme|le nom)\b/.test(norm(c[1])) ? c[1] : "", by = says && placeNamed(g, says), told = norm(text), all = function(p) { var w = placeWords(p.name); return w.length && w.every(function(x) { return told.indexOf(x) >= 0; }); };
+    if(by) to = by;
+    else if(says && to && !placeWords(says).some(function(w) { return placeWords(to.name).indexOf(w) >= 0; }) && placeWords(says).some(function(w) { return w.length > 3 && told.indexOf(w) >= 0; })) return {name: short(says.replace(/^(?:le |la |les |l'|un |une )/i, ""), 45), fresh: true, min: mins, way: chosen ? way : ""};
+    if(!by && !says && to && !to.home && !all(to) || !by && !says && to && to.home && !/\b(chez moi|maison|rentre\w*|appartement|studio|chambre|lit)\b/.test(told)) { var other = g.map.places.filter(function(p) { return p !== to && p.name !== g.map.here && all(p); }); if(other.length === 1) to = other[0]; }
+  }
+  else if(n) to = placeNamed(g, /^nouveau/.test(n) ? c[1] || "" : c[0]);
+  else to = placeNamed(g, place || "");
+  if(to) return to.name === g.map.here ? null : Object.assign({name: to.name}, chosen ? {way: way, min: mins} : {});
+  var name = short((/^nouveau/.test(n) ? c[1] || "" : "").replace(/^(?:le |la |les |l'|un |une )/i, ""), 45);
+  return name && !/^\d+$/.test(name) && !/^(nom|rien|si nouveau)\b/.test(norm(name)) ? {name: name, fresh: true, min: mins, way: chosen ? way : ""} : null;
+}
+// Le trajet de ce tour : combien de temps, comment, et ce qu'il fait subir.
+function planTrip(g, p) {
+  p.trip = p.shut = null; if(!g.map) return;
+  var d = g.duties.find(function(x) { return x.id === p.duty; }), from = herePlace(g), want = d && d.where && !p.went ? {name: d.where} : p.dest;
+  if(d && d.where && p.dest && p.dest.name === d.where) want = p.dest;
+  var road = g.map.road;
+  if(road && want && want.name === from.name) { p.trip = {from: "la route", to: from.name, min: Math.max(1, road.done), way: road.way, crowd: "", ease: 0, note: "", home: from.home, add: null, cut: false}; if(p.only) p.min = 1; return; }
+  if(!want || want.name === from.name) return;
+  var to = placeNamed(g, want.name), min;
+  if(!to || want.fresh && norm(to.name) !== norm(want.name)) { min = Math.max(1, Math.min(600, want.min || 10)); to = {name: want.name, min: from.home ? min : Math.max(1, Math.round(Math.sqrt(from.min * from.min + min * min))), way: want.way || (min <= 30 ? "à pied" : ""), ease: 0, trip: "", open: SHOP.test(norm(want.name)) ? [540, 1140] : null, home: false, found: true}; }
+  if(to.name === from.name) return;
+  var way = want.way || wayTo(from, to), usual = min || apart(from, to), crowd = crowdAt(g, g.t, way);
+  min = want.way && want.min ? Math.max(1, Math.min(3 * usual, Math.max(0.2 * usual, want.min))) : crowd ? usual * 1.25 : usual;
+  if(p.hurry && onFoot(way)) min *= 0.65;
+  var side = to.home ? from : to;
+  p.trip = {from: from.name, to: to.name, min: Math.max(1, Math.ceil(min)), way: way, crowd: crowd ? g.map.rush.what : "", ease: want.way ? 0 : side.ease, note: want.way ? "" : side.trip, home: to.home, add: g.map.places.indexOf(to) < 0 ? to : null, cut: false};
+  if(road && road.to === to.name) p.trip.min = Math.max(1, road.left);
+  if(onFoot(way) && !p.gesture && g.kit) p.gesture = p.hurry ? "courir" : p.trip.min >= 20 ? "marcher longtemps" : "";
+  var there = g.t + p.trip.min * M;
+  if(p.only || p.timed && onFoot(way) && p.min <= p.trip.min + 5 && p.min >= p.trip.min - 10 && /\b(march|trajet|route|promen)/.test(norm(p.stake + " " + (p.said || "")))) p.min = 1; // « je marche dix minutes jusqu'au parc » : c'est le trajet
+  if(!openAt(to, there) && !g.duties.some(function(x) { return x.at && x.where === to.name && Math.abs(x.at - there) < 2 * H; })) { p.shut = {name: to.name, opens: clockSay(to.open[0])}; if(!p.only) { p.hard = "impossible"; p.min = Math.min(p.min, 5); } }
+}
+function longDay(g, p) { var d = g.duties.find(function(x) { return x.id === p.duty; }); return !!d && d.long >= 300 && !p.wait && !p.sleep && p.to - p.start >= 5 * H; }
+function starts(g, p, d) { return !!(d.round && d.long >= 60 && !d.spent && d.id !== p.duty && !p.sleep && !p.trip && g.map && !g.map.road && d.where === g.map.here && d.at > p.from && d.at <= p.to); }
+function tripFacts(g, p) {
+  var t = p.trip, out = []; if(!t) return out;
+  if(t.cut) return ["@ est encore en chemin vers ceci : " + t.to + ". ~il n'est pas arrivé~e : arrête-toi en route."];
+  out.push("@ va d'abord jusqu'ici : " + t.to + ". Le trajet dure " + t.min + " minutes" + (t.way ? ", " + t.way : "") + (p.hurry ? ", en se pressant" : "") + " : une ou deux phrases, puis la suite se passe là-bas.");
+  if(t.home) out.push("@ est arrivé~e chez ~lui, à l'intérieur, la porte refermée.".replace("~lui", L(g).she ? "elle" : "lui"));
+  if(t.crowd) out.push("C'est l'heure où tout le monde se déplace : " + t.crowd + ". Montre ce que son corps en subit" + (g.kit && (held(g) || weight(g) > room(g) / 2) ? ", encombré~e par ce qu'~il porte" : "") + ".");
+  else if(t.note && t.ease) out.push("En route, son corps sent ceci : " + t.note + ".");
+  if(p.only) out.push("@ ne fait que venir jusqu'ici : arrête-toi à l'arrivée. ~il n'y commence rien, ne signe rien, ne règle rien.");
+  var back = g.duties.find(function(d) { return d.left && d.where === t.to; }); if(back) out.push("@ revient après être parti~e en plein milieu, à " + hour(back.left) + ", de ceci : " + back.what + ". Quelqu'un sur place l'a remarqué, et le montre.");
+  if(p.shut) out.push("C'est fermé à cette heure, montre-le : " + p.shut.name + ", qui ouvre à " + p.shut.opens + ". Personne n'est là pour lui ouvrir.");
+  return out;
+}
+function applyTrip(g, p, say) {
+  var t = p.trip; if(!g.map || !t) return;
+  if(t.cut) { var gone = Math.round((p.to - p.from) / M), was = g.map.road && g.map.road.to === t.to ? g.map.road.done : 0; g.map.road = {to: t.to, way: t.way, done: was + gone, left: Math.max(1, t.min - gone)}; if(g.kit) g.atHome = false; g.place = "en chemin, " + t.to; say("en chemin vers " + t.to); return; }
+  delete g.map.road;
+  if(t.add && !placeNamed(g, t.add.name)) { addPlace(g, t.add); say("endroit découvert : " + t.add.name); }
+  g.map.here = (placeNamed(g, t.to) || herePlace(g)).name; g.map.trips = (g.map.trips || 0) + 1; if(!p.place) g.place = g.map.here;
+  say("trajet : " + t.from + " → " + t.to + ", " + t.min + " min" + (t.crowd ? ", dans la foule" : ""));
+  if(t.crowd) addLine(g, {key: "trip", what: "En route : " + t.crowd, w: -3, life: "fade"});
+  else if(t.ease < 0 && t.min >= 15) addLine(g, {key: "trip", what: "En route : " + (t.note || "le chemin est pénible"), w: -3, life: "fade"});
+  else if(t.ease > 0 && t.min >= 5 && !(g.map.calm && g.t - g.map.calm < 12 * H)) { g.map.calm = g.t; addLine(g, {key: "trip", what: "En route : " + (t.note || "le chemin me fait du bien"), w: 3, life: "fade"}); }
+}
+function mapAsk(life, duties, about) {
+  var trip = " | minutes depuis chez lui, comme 20 min | comment il y va d'habitude, comme à pied | pénible, neutre ou agréable, et ce que son corps sent pendant ce trajet | ouvert de HH:MM à HH:MM, ou toujours ouvert", named = life.year < NOWHERE;
+  return "Tu prépares un récit de vie. Décris les endroits où va le héros, et ce qui revient dans ses journées : les distances et les trajets comptent, ils prennent du temps et fatiguent.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|ÉVÈNEMENT|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES)/.test(l); }).join("\n")
+    + "\n\nATTENTES, avec leur numéro :\n" + duties.map(function(d, i) { return (i + 1) + ". " + d.what; }).join("\n")
+    + "\n\nRespecte l'époque, le monde et l'argent de cette vie : les distances et les moyens de se déplacer en dépendent. Chaque endroit a un nom court et précis, en 1 à 4 mots. Les distances varient : certains endroits sont tout près, un ou deux sont loin. Si deux attentes ont lieu au même endroit, écris une seule ligne pour les deux, avec leurs numéros. Si une attente a lieu chez le héros, mets son numéro sur la ligne de chez lui. Une attente sans endroit n'a pas de ligne.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
+    + ["ENDROIT : là où il vit, en 1 à 4 mots | chez lui | départ, seulement si le récit commence là | pour : numéros, ou rien", "ENDROIT : là où le récit commence, seulement si ce n'est pas chez lui, sinon rien | départ" + trip + " | pour : numéros, ou rien"]
+      .concat(duties.map(function(d, i) { return duties.findIndex(function(x) { return x.what === d.what; }) === i && d.what !== "rien" ? "ENDROIT : là où se passe ceci : " + d.what + trip + " | pour : " + (i + 1) : ""; }).filter(Boolean).slice(0, 6), ["ENDROIT : là où il trouve de quoi manger ou ce qui lui manque" + trip, "ENDROIT : un endroit où il se sent bien" + trip,
+        "FOULE : les heures où tout le monde se déplace dans ce monde, comme 7:30 à 9:00, 17:00 à 19:00 | ce qu'on subit alors en route, en peu de mots. Si cela n'existe pas dans ce monde, rien",
+        "HABITUEL : une obligation qui revient (travail, cours, soin, service), si cette vie en a une, sinon rien | " + (named ? "les jours, comme lundi, mardi, jeudi" : "tous les jours, ou un jour sur 2") + " | de HH:MM à HH:MM | le nom de l'endroit, pris plus haut | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup",
+        "HABITUEL : une autre chose qui revient, avec un proche ou pour lui-même, sinon rien | " + (named ? "les jours" : "tous les jours, ou un jour sur 3") + " | de HH:MM à HH:MM | le nom de l'endroit | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup"]).join("\n");
+}
+async function makeMap(life, duties, about) {
+  for(var i = 0; i < 2; i++) { var raw = keepMap(await ask(mapAsk(life, duties, about))); if(readMap(raw).places.length >= 3) return raw; }
+  throw new Error("aucun endroit lisible");
+}
+function keepMap(raw) { return raw.replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/); return m && MAPKEYS.test(norm(m[1])) ? m[1].toUpperCase() + " : " + m[2].trim() : ""; }).filter(Boolean).join("\n"); }

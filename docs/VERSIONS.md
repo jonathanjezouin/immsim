@@ -1,12 +1,26 @@
 # Versions du jeu (`partie/`)
 
-Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se change dans `partie/index.html` (`VERSION`), avec une entrée en tête de ce journal.
+Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se change dans `partie/src/base.js` (`VERSION`), avec une entrée en tête de ce journal. Chaque fichier de `partie/src/` porte aussi la version où il a changé pour la dernière fois : `partie/index.html` la compare à sa liste et signale un fichier oublié.
 
 - **Premier nombre** : les parties gardées ne marchent plus, ou le jeu change de nature.
 - **Deuxième** : une nouveauté pour le joueur.
 - **Troisième** : des corrections seulement.
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
+
+## 3.10.0 — 26 décembre 2026 : l'écran refait
+
+Les parties en cours continuent.
+
+- **Un accueil** : reprendre une vie, en créer une (avec l'avancement pendant l'attente), essayer une vie prête, ou ouvrir un fichier.
+- **En jeu, l'essentiel reste en vue** : l'heure, le lieu, l'argent sur soi, le moral, ce qui pèse le plus et le prochain départ.
+- **Après chaque tour, ce qui s'est passé** : ce qui était tenté, la difficulté, le dé demandé et obtenu, ce qui gênait, et chaque conséquence en clair. Les tours d'avant se rouvrent d'un geste, les questions posées au jeu restent dans le récit.
+- **Six onglets** : Récit, Moi, Gens, Temps, Argent, Affaires. En bas de l'écran sur téléphone, à côté du récit sur ordinateur.
+- **Ce qui était caché sans raison se voit** : toutes les lignes du moral, depuis quand et comment elles évoluent ; le corps (faim, sommeil, blessure et ce qu'on en sait, silhouette, charge) ; ce que les autres ignorent ; l'argent promis.
+- **Restent secrets, exprès** : les traits cachés, ce que les gens taisent, ce qui se prépare, le nombre de pas jusqu'au but.
+- **Mode sombre** selon l'appareil.
+- **La page est découpée** : l'écran dans `index.html`, les règles dans onze fichiers de `src/`, par sujet.
+- **Corrections (test de Milo)** : un achat payé « une pièce » est compté ; un suivi ne bouge plus pour un simple mot du décor ; les caractères étrangers sont ôtés de la fiche ; « jusqu'à la fermeture » dure jusqu'à la fin du service.
 
 ## 3.9.1 — 26 décembre 2026 : corrections (test de Bastien)
 

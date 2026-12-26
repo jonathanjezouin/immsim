@@ -5,7 +5,7 @@ const H = 3600000, M = 60000;
 function load() {
   const box = { console, localStorage: { getItem: () => null, setItem() {} }, document: { getElementById: () => null }, setTimeout, clearTimeout };
   box.window = box; vm.createContext(box);
-  vm.runInContext(read("partie/index.html").match(/<script>([\s\S]*)<\/script>/)[1], box);
+  for (const m of read("partie/index.html").matchAll(/<script src="(src\/\w+\.js)"/g)) vm.runInContext(read("partie/" + m[1]), box, { filename: m[1] });
   return box;
 }
 const box = load(), P = box.Partie;
@@ -130,7 +130,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = read("partie/index.html"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -1063,4 +1063,24 @@ test("a sheet that loops is cut, and seen as such", () => {
 test("a bag under the counter is put down", () => {
   const g = dressed(); g.atHome = false; const bag = item(g, "ampli"); bag.at = "hand"; const n = g.things.indexOf(bag.label) + 1; assert.ok(n); const m = P.movesFrom(g, n + " | sous le comptoir"); assert.equal(m.length, 1); assert.equal(m[0].at, "away"); assert.equal(P.parseThings(g, n + " | " + bag.label.replace(/ \([^()]*\)$/, "") + ", sous le comptoir").length, 0);
   P.apply(g, "Je pose l'ampli.", quiet(P.decide(g, plan(g, { home: false }))), [], Object.assign([], { moves: m }), null, "Je glisse l'ampli sous le comptoir."); assert.notEqual(item(g, "ampli").at, "hand");
+});
+
+// From Milo's test, and the screen made anew.
+test("until closing time is until the shift ends", () => {
+  const g = worker(); g.map.here = "Centre d'entraînement"; g.t = at(15, 9, 5); const p = P.parseUnderstanding(g, "TYPE : action\nENJEU : tenir le poste\nDIFFICULTÉ : facile\nDURÉE : 240\nATTENTE : 0", "Je ne quitte pas mon poste jusqu'à la fermeture.");
+  P.decide(g, p); assert.equal(P.when(p.to), P.when(at(15, 17))); const q = P.parseUnderstanding(g, "TYPE : action\nENJEU : tenir le poste\nDIFFICULTÉ : facile\nDURÉE : 60\nATTENTE : 0", "Je tiens le poste."); assert.ok(!q.closing);
+});
+test("a sheet loses its foreign characters", () => { assert.doesNotMatch(JSON.stringify(P.readLife("x", "NOM : Milo Varga\nTRAITS : 率直, têtu\nLIEU : à l'atelier 工房 du port")), /[\u4E00-\u9FFF]/); });
+test("the player sees what a turn changed, but no secret", () => {
+  const g = start(), say = c => (P.sayChange(g, c) || {}).text;
+  for (const c of ["trait touché", "trait nourri", "trait apaisé", "lien, Priya : lui en veut", "à venir, caché : une lettre", "mémoire : x", "noté : Priya", "suite de la vie : échec, nouvel essai plus tard"]) assert.equal(say(c), undefined, c);
+  assert.equal(say("souvenir, Priya : -2, tu l'as blessée"), "Priya m'en veut : tu l'as blessée"); assert.equal(say("pas vers le but, 3"), "Un pas de plus vers mon but"); assert.equal(say("examiné : sa cheville"), "Examiné : ma cheville"); assert.equal(say("courbatures"), "Courbatures");
+});
+test("each file of the page says its version, and the page asks for it", () => {
+  const html = read("partie/index.html"), want = JSON.parse(html.match(/want = (\{[^}]*\})/)[1].replace(/(\w+):/g, '"$1":')), listed = [...html.matchAll(/<script src="src\/(\w+)\.js"/g)].map(m => m[1]);
+  assert.deepEqual(Object.keys(want), listed); assert.deepEqual({ ...P.FILES }, want); assert.ok(Object.values(want).includes(P.VERSION)); assert.deepEqual(require("fs").readdirSync(require("path").join(__dirname, "../partie/src")).sort(), listed.map(n => n + ".js").sort());
+});
+test("under each turn: what was tried, the die, and no trace of the hidden trait", () => {
+  const g = start(), html = box.traceHtml(g, { at: g.t, mood: 47, changes: ["trait touché", "argent : −12 €, un repas"], plan: { from: g.t, to: g.t + 10 * M, stake: "convaincre Priya", hard: "difficile", goal: 12, roll: 14, result: "réussi de justesse" } }, 50, true);
+  assert.match(html, /réussi de justesse · moral 47 \(−3\)/); assert.match(html, /convaincre Priya, difficile\. Il fallait 12 ou plus sur 20, le dé a donné 14\./); assert.match(html, /Argent : −12 €, un repas/); assert.doesNotMatch(html, /trait/i);
 });
