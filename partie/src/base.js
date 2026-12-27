@@ -1,8 +1,8 @@
 "use strict";
 var FILES = {}; // chaque fichier s'annonce avec sa version : index.html signale un fichier absent ou trop vieux
-FILES.base = "3.16.1";
+FILES.base = "3.17.0";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.16.1";
+var VERSION = "3.17.0";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -229,6 +229,20 @@ function mood(g) { return Math.max(0, Math.min(100, Math.round(50 + g.lines.redu
 function moodWord(m) { return m < 20 ? "au plus bas" : m < 35 ? "abattu~e" : m < 48 ? "maussade" : m < 60 ? "ça va" : m < 75 ? "bien" : "porté~e"; }
 function getLine(g, key) { return g.lines.find(function(l) { return l.key === key; }); }
 function dropLine(g, key) { g.lines = g.lines.filter(function(l) { return l.key !== key; }); }
+// Ce qui parle de la même chose se lit ensemble : un sujet, un seul chiffre.
+var TOPICS = [["clothes", /^wear:/, "Ce que je porte"], ["weather", /^(wet|cold|chill|hot)$/, "Le temps qu'il fait"], ["place", /^(site:|gear:|tidy$)/, "L'état des lieux"], ["money", /^(purse|owe:|paid|part|spent|got|pay|unpaid|relief)/, "Mon argent"], ["work", /^(job|lostjob|jobless|newjob|warned|offer|left)$/, "Mon travail"], ["haze", /^haze/, "Ce qui me trouble"], ["body", /^(eat|sleep|night|sore|rest|body|healed|form:|load:)/, "Mon corps"]];
+function topicOf(g, l) {
+  var m = l.key.match(/^(?:f|hide|shame|proud|relief|will|seen):(.+)$/), f = m && g.follows.find(function(x) { return x.id === m[1]; }); if(f) return {id: "f:" + f.id, name: f.name};
+  if((m = l.key.match(/^(?:kind|learn|please|hurt):(.+)$/))) return {id: "who:" + m[1], name: m[1]};
+  var t = !l.unnamed && TOPICS.find(function(x) { return x[1].test(l.key); }); return t ? {id: t[0], name: t[2]} : {id: l.key, name: ""};
+}
+// Un même moment ne compte pas deux fois : sur un même sujet, dans un même tour, seul le plus fort reste ; et une réussite se dit par ce qu'elle a donné.
+function onceOnly(g) {
+  var now = g.lines.filter(function(l) { return l.t === g.t && l.life === "fade" && !l.unnamed; }), gone = [];
+  now.forEach(function(l, i) { var a = topicOf(g, l); if(!a.name || /^(f|who):/.test(a.id)) return; now.forEach(function(k, j) { if(k !== l && gone.indexOf(k) < 0 && gone.indexOf(l) < 0 && topicOf(g, k).id === a.id && k.w * l.w > 0 && (Math.abs(k.w) > Math.abs(l.w) || k.w === l.w && j > i)) gone.push(l); }); });
+  var act = now.find(function(l) { return l.key === "act" + g.n && l.w > 0; }), fruit = act && now.find(function(l) { return l.w > 0 && gone.indexOf(l) < 0 && /^(goal|won|owe:|paid|part|kept|newjob|gear:ok|site:done)/.test(l.key); }); if(fruit) { fruit.w = Math.max(fruit.w, act.w); gone.push(act); }
+  g.lines = g.lines.filter(function(l) { return gone.indexOf(l) < 0; });
+}
 function addLine(g, l) {
   l.what = fill(L(g), l.what);
   dropLine(g, l.key);

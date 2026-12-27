@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.16.1";
+FILES.tour = "3.17.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -10,7 +10,7 @@ function sheet(g, teller, near) {
     + "\nPERSONNES :\n" + folkOf(g).map(function(p) {
       if(full && full.indexOf(p.name) < 0) return "- " + p.name + " : " + short(p.about, 60) + "." + (spotNote(g, p.name) ? " Présence : " + spotNote(g, p.name) + "." : "");
       var tie = g.ties[p.name], log = tie ? tie.log.slice(-3) : [];
-      return "- " + p.name + " : " + p.about + "." + (spotNote(g, p.name) ? " Présence : " + spotNote(g, p.name) + "." : "") + soulNote(g, p.name, teller) + (tieWord(g, p.name) ? " En ce moment, " + p.name + " " + tieWord(g, p.name, life.name) + "." : "") + (teller && g.bonds[p.name] ? " Pense maintenant : " + g.bonds[p.name].replace(/\.$/, "") + "." : "")
+      return "- " + p.name + " : " + (teller ? plainAbout(p.about).fact : p.about) + "." + (spotNote(g, p.name) ? " Présence : " + spotNote(g, p.name) + "." : "") + soulNote(g, p.name, teller) + (tieWord(g, p.name) ? " En ce moment, " + p.name + " " + tieWord(g, p.name, life.name) + "." : "") + (teller && g.bonds[p.name] ? " Pense maintenant : " + g.bonds[p.name].replace(/\.$/, "") + "." : "")
         + (teller && log.length ? " Ce qu'il y a eu entre eux : " + log.map(function(x) { return x.what + " (" + dayOf(x.t) + ")"; }).join(" ; ") + "." : "") + (teller && p.truth ? " Le héros l'ignore, ne le dis pas à sa place : " + p.truth + "." : ""); }).join("\n");
 }
 function traitName(g, t) { return fill(L(g), traitOf(g, t).name); }
@@ -260,6 +260,9 @@ function decide(g, p) {
 // ───── 3. Raconter : l'IA ne reçoit ni le trait caché ni sa cause ─────
 function eventOf(g, p) { return eventsOf(g).find(function(e) { return e.id === p.event.id; })[p.event.out]; }
 // Ce que l'IA ressert d'une scène à l'autre : mots et personnages des derniers récits.
+// Les mimiques que le conteur ressort sans cesse, relevées dans les quatre dernières scènes.
+var TICS = /(?<![A-Za-zÀ-ÿ])(?:nerveu(?:x|ses?|sement)|(?:tritur|tripot|tortill|mordill|froiss)[a-zà-ÿ]+|se mord[a-z]* la lèvre|(?:baiss|détourn)[a-zà-ÿ]+ (?:brusquement |vite |soudain )?(?:les yeux|le regard)|regard fuyant|brusquement|s'anim[a-zà-ÿ]+|sursaut[a-zà-ÿ]*|(?:petit )?sourire (?:tendre|gêné|timide|en coin)|fronc[a-zà-ÿ]+ les sourcils|hauss[a-zà-ÿ]+ les épaules|s'exclam[a-zà-ÿ]+|soupir[a-zà-ÿ]*|yeux [a-zà-ÿ]+(?:ants|eurs|lés))(?![A-Za-zÀ-ÿ])/gi;
+function ticsOf(g) { var all = g.story.slice(1).filter(function(x) { return !x.me && x.text; }).slice(-4).map(function(x) { return x.text; }).join(" ").replace(/’/g, "'").match(TICS) || []; return all.map(function(x) { return x.toLowerCase(); }).filter(function(x, i, l) { return l.indexOf(x) === i; }).slice(-12); }
 function worn(g) {
   var told = g.story.slice(1).filter(function(x) { return !x.me && x.text; }).slice(-3).map(function(x) { return x.text; }), count = {}, plain = {}, life = L(g), people = folkOf(g), usual = norm([life.who, life.place, life.things, life.body ? life.body.of : ""].join(" ")), names = people.map(function(x) { return norm(x.name); });
   told.forEach(function(t) { new Set(norm(t).match(/[a-z]{6,}/g) || []).forEach(function(w) { count[w] = (count[w] || 0) + 1; }); });
@@ -279,10 +282,10 @@ function nowOnly(text, next) {
 }
 function tellPrompt(g, text, p) {
   var life = L(g), body = life.body;
-  var how = {facile: "@ fait ce qu'~il voulait, sans difficulté. La réaction des autres reste libre.", "réussi": "@ réussit, pleinement. Si cela visait quelqu'un, cela marche sur cette personne, et sa réaction le montre.", "réussi de justesse": "@ réussit de justesse, ou avec un petit prix.",
+  var how = {facile: "@ fait ce qu'~il voulait, sans difficulté. La réaction des autres reste libre.", "réussi": "@ réussit, pleinement. Si cela visait quelqu'un, cela marche sur cette personne, et on le comprend à ce qu'elle fait ou répond.", "réussi de justesse": "@ réussit de justesse, ou avec un petit prix.",
     "raté": "@ échoue, malgré un effort réel. L'échec change la situation. Ce n'est pas un renoncement.", "désastre": "@ échoue nettement, avec une conséquence fâcheuse mais crédible. Ce n'est pas un renoncement.", impossible: "C'est impossible. @ essaie peut-être, mais le corps ou le monde l'en empêche, avec une suite crédible."}[p.result];
   var facts = [], secrets = Object.keys(g.hidden).map(function(k) { return g.hidden[k]; });
-  var old = worn(g), tired = old.people.filter(function(n) { return norm(text).indexOf(norm(n)) < 0; }), span = (p.to - p.start) / M;
+  var tics = ticsOf(g), old = worn(g), tired = old.people.filter(function(n) { return norm(text).indexOf(norm(n)) < 0; }), span = (p.to - p.start) / M;
   if(p.wait) facts.push("Arrête-toi à l'instant où cela va commencer : l'effort lui-même n'a pas commencé.");
   else if(p.manner) facts.push("Comment @ s'y prend : " + p.manner + ".");
   facts = facts.concat(tripFacts(g, p));
@@ -299,7 +302,7 @@ function tellPrompt(g, text, p) {
   if(task && task.job) facts.push(/^réussi/.test(p.result) ? (task.job === "rise" ? "La réponse est oui, et elle est claire." : "L'explication est entendue.") : "La réponse est non, ou l'explication passe mal.");
   else if(g.job && !g.job.out && (task && task.work || present(g, text).some(function(x) { return x.name === g.job.boss; }))) facts.push("Personne ne renvoie @ et personne ne change sa place dans son métier, sauf si le joueur s'en va de lui-même ou l'obtient par ce qu'il tente ici.");
   if(p.ask) facts.push("Ne réponds pas à cette question, elle ne fait pas partie du récit : " + p.ask);
-  if(p.harsh && !p.wait) facts.push("Ces mots visent " + p.harsh + " et lui font mal, même dits sur le ton de la plaisanterie : montre-le tout de suite, dans son visage, sa voix ou ce que cette personne fait ensuite. Elle n'en rit pas de bon cœur.");
+  if(p.harsh && !p.wait) facts.push("Ces mots visent " + p.harsh + " et lui font mal, même dits sur le ton de la plaisanterie : montre-le tout de suite, dans son visage, sa voix ou ce que cette personne fait ensuite, à la mesure des mots, sans éclat de théâtre. Elle n'en rit pas de bon cœur.");
   // Une facture ne se règle pas parce que le conteur y pense.
   var bills = g.duties.filter(function(d) { return d.cost && d.id !== p.duty && !paysFor(g, p, d.cost, ((g.purse || {costs: []}).costs.find(function(c) { return c.what === d.cost; }) || {}).who); }); if(bills.length && !p.sleep) facts.push((p.price ? "En dehors de cet achat, rien n'est payé ni remis" : "Rien n'est payé ni remis dans cette scène") + " ; ceci reste à payer, plus tard : " + bills.map(function(d) { return d.cost; }).join(", ") + ".");
   if(p.sleep && !p.rested && !p.event) facts.push("La scène s'arrête au réveil, là où @ a dormi : ~il ne sort pas, ne va nulle part et ne commence pas sa journée.");
@@ -332,7 +335,7 @@ function tellPrompt(g, text, p) {
   p.news = !!(g.form && g.form.news && !p.wait && !p.sleep);
   if(p.news) facts.push("Le corps de @ a changé ces derniers temps, montre-le par un geste ordinaire qui n'est plus tout à fait le même : " + g.form.news + ". Si un proche est là, il peut le remarquer d'un mot, sans juger ni conseiller.");
   facts = facts.concat(kitFacts(g, p, text));
-  if(p.show) facts.push("Si " + p.show.name + " est là, un geste ou une parole laisse deviner ceci de son caractère, sans jamais le nommer ni l'expliquer" + (p.show.shame ? " ; c'est un signe vite caché, car cette personne en a honte" : "") + " : " + p.show.trait + ".");
+  facts = facts.concat(soulFacts(g, p));
   g.duties.filter(function(d) { return starts(g, p, d); }).forEach(function(d) { facts.push("À " + hour(d.at) + ", sans quitter les lieux, @ commence ceci : " + d.what + ". Dis-le en passant."); });
   if(p.tardy) facts.push("@ arrive avec " + p.tardy.min + " minutes de retard pour ceci : " + p.tardy.what + ". On le lui fait sentir.");
   if(p.event) facts.push("À " + hour(p.to) + ", à la fin de la scène : " + eventOf(g, p).text + " Si cette personne ne peut pas se trouver là, @ en voit seulement la trace ou l'apprend. Arrête-toi là.");
@@ -346,7 +349,7 @@ function tellPrompt(g, text, p) {
     + "\n\nCE QUE LE HÉROS TENTE MAINTENANT :\n" + nowOnly(text, p.next)
     + "\n\nCE QUI EST DÉCIDÉ (à respecter, sans parler de dé ni de jeu) :\n- " + how + "\n- La scène va de " + hour(p.from) + " à " + hour(p.to) + ", " + daypart(p.to) + (p.to - p.from > 12 * H ? ", " + when(p.to) : "") + ". Le joueur voit déjà l'heure : ne l'écris pas.\n" + facts.map(function(f) { return "- " + f; }).join("\n")
     + "\n\nRÈGLES :\n"
-    + "- Le joueur vient d'écrire sa phrase, déjà affichée au-dessus du récit : ne la recopie pas, même en changeant quelques mots, et ne redis pas ses paroles. Montre l'acte en train de se faire en une courte phrase, puis raconte surtout ce qui en découle. Si le joueur a écrit ce que fait quelqu'un d'autre, ce n'est qu'un espoir : cette personne réagit selon son caractère et le résultat décidé.\n"
+    + "- Le joueur vient d'écrire sa phrase, déjà affichée au-dessus du récit : ne la recopie pas, même en changeant quelques mots, et ne redis pas ses paroles. Montre l'acte en train de se faire en une courte phrase, puis raconte surtout ce qui en découle. Si le joueur a écrit ce que fait quelqu'un d'autre, ce n'est qu'un espoir : cette personne réagit comme quelqu'un d'ordinaire, selon ses raisons et le résultat décidé.\n"
     + "- N'ajoute à @ aucune décision, aucune parole importante, aucune tâche que le joueur n'a pas écrite, aucune pensée en mots : « je » dit ce qu'~il fait, perçoit et sent, sans s'analyser ni commenter sa vie. « Je » ne sait pas ce que les autres pensent ou cachent : montre leurs gestes, leurs paroles, rien de plus. Son corps et son humeur peuvent réagir d'eux-mêmes : montre-le sans l'expliquer.\n"
     + "- Une seule sensation, précise et nouvelle" + (p.sense ? ", plutôt par " + p.sense : "") + ", liée à ce qui change dans cette scène. Pas de décor d'ambiance.\n"
     + "- Une ou deux personnes agissent, pas plus, et seulement si elles sont là ; si @ est seul~e, ~il reste seul~e. Quelqu'un d'inconnu ne porte pas le nom de famille de @ et ne connaît pas son prénom. Ne passe pas le groupe en revue : ceux qui n'ont rien à faire ne sont pas cités.\n"
@@ -355,14 +358,16 @@ function tellPrompt(g, text, p) {
     + "- Quelqu'un vu plus tôt n'est là que s'il a une raison d'y être à cette heure. S'il est tard, ou si du temps a passé, il est parti.\n"
     + "- Il se passe quelque chose de concret : un geste, une phrase, un résultat. Ne répète pas ce qui a déjà été montré.\n"
     + "- Nomme toujours qui agit ou parle quand il y a plusieurs personnes.\n"
+    + "- Les autres sont des gens ordinaires, plutôt retenus, pris par leur propre journée. À un geste banal, une réponse banale : courte, parfois distraite. Personne n'incarne un trait de caractère. Ni tic nerveux, ni objet tripoté, ni regard fuyant, ni élan soudain, ni compliment, ni émotion visible, sauf si un évènement de cette scène le justifie vraiment.\n"
+    + (tics.length ? "- Réactions déjà trop vues, à ne pas reprendre : " + tics.join(", ") + ".\n" : "")
     + "- Les gens ont leurs raisons. Ils ne savent que ce qu'ils ont vu ou entendu, et ne devinent pas le reste. Ils ne pardonnent pas vite. " + life.talk + "\n"
     + (g.follows.length ? "- Ce qui travaille @ n'est ni une faute ni une leçon : montre-le sans juger. Aucun chiffre sur le corps, aucun conseil.\n" : "")
-    + (Object.keys(g.ties).length ? "- Chacun se conduit selon ce qu'il pense maintenant de @ et ce qu'il y a eu entre eux : cela se voit à ses gestes et à son ton, sans être rappelé ni résumé.\n" : "")
+    + (Object.keys(g.ties).length ? "- Chacun se conduit selon ce qu'il pense maintenant de @ et ce qu'il y a eu entre eux : cela se sent dans ce que cette personne accepte, dit ou tait, sans être rappelé, appuyé ni résumé.\n" : "")
     + (g.purse ? "- L'argent se dit en " + g.purse.unit + ", avec des prix crédibles. @ ne paie rien et ne reçoit rien que le joueur n'ait voulu.\n" : "")
     + "- N'invente aucun drame. Une scène calme est une bonne scène.\n"
     + "- Longueur : " + (p.wait || span <= 5 ? "40 à 80" : span <= 30 ? "60 à 120" : "100 à 180") + " mots.\n"
     + (g.kit ? "- Les vêtements et l'allure n'apparaissent que s'ils changent quelque chose dans cette scène. Personne ne voit ni ne commente ce qui est caché. @ n'a en main, en poche et dans son sac que ce qui est écrit.\n" : "")
-    + (Object.keys(g.souls).length ? "- Chacun agit selon son caractère, sans que tu le nommes. Son apparence tient en un détail, quand il entre en scène ou si elle change quelque chose ; ne la redis pas ensuite.\n" : "")
+    + (Object.keys(g.souls).length ? "- L'apparence de quelqu'un tient en un détail, quand il entre en scène ou si elle change quelque chose ; ne la redis pas ensuite.\n" : "")
     + "- Si @ ou une autre personne a moins de dix-huit ans : ni séduction, ni trouble, ni regard sur son corps.\n"
     + "- Finis simplement, sans question au joueur, sans choix proposé, sans morale. Écris seulement le récit.");
 }
@@ -629,11 +634,11 @@ function apply(g, text, p, answers, things, met, told) {
       tr.sum = 0;
       var there = getLine(g, key);
       if(!there && !tr.known && !(tr.good && g.t - tr.good < 20 * H)) {
-        tr.good = g.t; tr.goods = (tr.goods || 0) + 1; tr.locked = false; tr.choices = null;
+        if(tr.first === undefined) tr.first = g.t; tr.good = g.t; tr.goods = (tr.goods || 0) + 1; tr.locked = false; tr.choices = null;
         addLine(g, {key: key, unnamed: true, what: "Quelque chose me fait du bien", w: 3, life: "fade"}); say("trait nourri");
       } else if(there && there.w < 0) { dropLine(g, key); addLine(g, {key: "eased" + end.slice(1), what: tr.known ? "Un poids en moins" : "Quelque chose s'allège en moi", w: 7, life: "fade"}); say("trait apaisé"); }
     } else if(hit) {
-      tr.hitAt = g.n; var prev = tr.hits[tr.hits.length - 1];
+      if(tr.first === undefined) tr.first = g.t; tr.hitAt = g.n; var prev = tr.hits[tr.hits.length - 1];
       if(!prev || g.t - prev.t >= H) { tr.hits.push({t: g.t, who: def.hit.mine ? "" : personName(g, got[hitKey].who), place: g.place}); tr.locked = false; tr.choices = null; }
       addLine(g, {key: key, unnamed: !tr.known, what: tr.known ? def.cause : "Quelque chose me pèse", w: tr.known || stung ? -3 : -7, life: "fade"}); stung = true; // une même scène n'écrase pas deux fois
       tr.act = def.acts[tr.hits.length % def.acts.length]; if(tr.act === lastAct) tr.act = def.acts.find(function(x) { return x !== lastAct; }) || ""; say("trait touché");
@@ -659,11 +664,12 @@ function apply(g, text, p, answers, things, met, told) {
     if(d.spent) { if(!d.left) { addLine(g, {key: "miss:" + d.id, what: "Je n'ai fait qu'une partie de ceci : " + d.what, w: -3, life: "fade"}); say("fait en partie : " + d.what); } part.push(d); return false; }
     addLine(g, {key: "miss:" + d.id, what: d.miss[0], w: d.miss[1], life: "fade"}); lost.push(d); say("manqué : " + d.what); return false;
   });
-  applyPeople(g, p, got, say, kept, lost, born, met);
+  applyPeople(g, p, got, say, kept, lost, born, met, told);
   applyMoney(g, p, got, rows, kept, lost, say, told); applyJob(g, p, got, rows, kept, lost, part, bossWas, say);
   keepRounds(g);
   if(p.stake) g.past.push(hour(p.from) + " " + p.stake + (p.roll ? " (" + p.result + ")" : p.result === "impossible" ? " (impossible)" : ""));
   g.past = g.past.slice(-30);
+  onceOnly(g);
   // Une manière annoncée vaut jusqu'à ce que le rendez-vous soit passé.
   var big = p.manner && !p.wait && soon(g).find(function(d) { return d.big && names(d, text); });
   if(big) g.intent = {text: p.manner, duty: big.id};
@@ -697,10 +703,15 @@ function guessChoices(g, t) {
   }
   return t.choices;
 }
+// On ne se connaît pas en une fois : il faut l'avoir senti trois fois, et avoir dormi dessus. Dit ce qui manque, ou rien.
+function traitLacks(g, t) {
+  var felt = t.hits.length + (t.goods || 0), first = t.first !== undefined ? t.first : (t.hits[0] || {t: t.good || g.t}).t, n = 3 - felt, d = g.t - first < 20 * H;
+  return n <= 0 && !d ? "" : "Je l'ai senti " + (felt < 2 ? "une seule fois" : felt + " fois") + ". Pour y mettre un nom, il faut " + [n > 0 ? "que cela revienne encore " + (n === 1 ? "une fois" : n + " fois") : "", d ? "un jour de recul" : ""].filter(Boolean).join(", et ") + ".";
+}
 function guessText(g, t, id) { var d = traitBy(g, id); return fill(L(g), (t.pool ? d.name.charAt(0).toUpperCase() + d.name.slice(1) + " : " : "") + d.cause); }
 function guess(g, id, t) {
   t = t || g.trait; var l = getLine(g, traitKey(t));
-  if(!l || t.known || t.locked) return false;
+  if(!l || t.known || t.locked || traitLacks(g, t)) return false;
   g.guesses = (g.guesses || []).concat(id === t.id ? "juste" : "faux");
   if(id !== t.id) { t.locked = true; t.wrong = (t.wrong || []).concat(id).slice(-20); return false; }
   t.known = true; l.unnamed = false; l.what = fill(L(g), traitOf(g, t).cause); if(l.w < 0) l.w = notch(l.w, -1);

@@ -48,6 +48,7 @@
   .jeu .line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.35; } .jeu .line b { font-variant-numeric: tabular-nums; }
   .jeu .line button, .jeu .who button, .jeu .follow button, .jeu .mini { padding: 2px 9px; font-size: .84rem; }
   .jeu .line .ask { all: unset; cursor: pointer; text-decoration: underline dotted; } .jeu .line .ask:focus-visible { outline: 2px solid var(--accent); }
+  .jeu .guess li { margin: 6px 0; } .jeu .guess li small { display: block; } .jeu .fx { font-size: .88rem; } .jeu .fx ul { margin: 4px 0; padding-left: 18px; } .jeu:has(#pMe.side) .now .tops { display: none; }
   .jeu .guess, .jeu .prep { padding: 10px; background: var(--tint); border-radius: 8px; margin: 8px 0; } .jeu .guess > button { display: block; width: 100%; text-align: left; margin: 6px 0; }
   .jeu .follow { padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.35; } .jeu .follow .row { margin: 6px 0 0; font-size: .88rem; }
   .jeu .who { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .95rem; line-height: 1.45; overflow-wrap: anywhere; } .jeu .who > button { float: right; } .jeu .who ul { color: var(--soft); font-size: .9rem; }
@@ -58,7 +59,7 @@
 
   @media (max-width: 860px) {
     .jeu { padding: 0 14px 84px; } .jeu .cols { display: block; } .jeu .away #pSay:not(:empty) { display: block; } .jeu .side-col { position: static; max-height: none; overflow: visible; padding: 0; }
-    .jeu .pane.side, .jeu .pane.tale { display: none; } .jeu .pane.on { display: block; }
+    .jeu .pane.side, .jeu .pane.tale { display: none; } .jeu .pane.on { display: block; } .jeu:not(:has(#pMe.on)) .now .tops { display: inline; }
     .jeu .last { min-height: calc(100vh - 340px); } .jeu .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; margin: 0; padding: 0 2px env(safe-area-inset-bottom); background: var(--card); border: 0; border-top: 1px solid var(--line); }
     .jeu .life { grid-template-columns: minmax(0, 1fr); } .jeu .life .row { justify-content: flex-start; margin-top: 6px; }
     .jeu .tabs button { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 4px 1px; font-size: .84rem; border-bottom: 0; border-top: 3px solid transparent; } .jeu .tabs [data-tab=pTale] { display: block; }
@@ -242,7 +243,7 @@
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.16.1", gens: "3.12.0", affaires: "3.16.1", lieux: "3.16.1", argent: "3.16.1", presence: "3.16.1", climat: "3.16.1", armoire: "3.16.1", regard: "3.16.1", etats: "3.16.1", trouble: "3.16.1", tour: "3.16.1", suivis: "3.16.1", vies: "3.16.1", essais: "3.16.0", ecran: "3.16.1", gestes: "3.15.0"}, have = window.FILES || {};
+  var want = {base: "3.17.0", gens: "3.17.0", affaires: "3.16.1", lieux: "3.16.1", argent: "3.16.1", presence: "3.16.1", climat: "3.16.1", armoire: "3.16.1", regard: "3.16.1", etats: "3.16.1", trouble: "3.16.1", tour: "3.17.0", suivis: "3.17.0", vies: "3.17.0", essais: "3.17.0", ecran: "3.17.0", gestes: "3.17.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

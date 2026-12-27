@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.15.0";
+FILES.gestes = "3.17.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -82,7 +82,8 @@ function forget(id) { try { localStorage.removeItem(SAVE + id); } catch(e) { con
 el("pLines").addEventListener("click", function(e) {
   var d = e.target.dataset || {};
   if(busy || auto) return;
-  if(d.guess) openGuess = openGuess === d.guess ? false : d.guess;
+  if(d.topic) openTopic = openTopic === d.topic ? "" : d.topic;
+  else if(d.guess) openGuess = openGuess === d.guess ? false : d.guess;
   else if(d.crave) {
     if(!guessCrave(game, d.crave)) { openGuess = false; save(); note("Non. Ce n'est pas ça qui te manque."); render(); return; }
     return run(async function() { note("Tu commences à comprendre…"); var f = await nameCrave(game, d.crave); game.last = null; save(); note("Oui. C'est devenu un besoin : " + f.name + ". À toi de choisir ta position."); }, function() {});
@@ -103,6 +104,7 @@ function followBox(on, f) {
 }
 function onLines(s) { return s.split(" | ").join("\n"); }
 function followOf(id) { return game.follows.find(function(f) { return f.id === id; }); }
+el("pFollows").addEventListener("toggle", function(e) { var id = (e.target.dataset || {}).fx; if(!id) return; if(e.target.open) openFx = id; else if(openFx === id) openFx = ""; }, true);
 el("pFollows").addEventListener("change", function(e) {
   var d = e.target.dataset || {}, f = followOf(d.stance || d.hide);
   if(busy || auto || !f) return;

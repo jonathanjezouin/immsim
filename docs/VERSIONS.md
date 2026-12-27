@@ -8,6 +8,14 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.17.0 — 27 décembre 2026 : des gens ordinaires, et du temps pour les connaître
+
+- **Les proches sont plus naturels** : le conteur ne reçoit plus la liste des traits de chacun à chaque tour. Un caractère ne joue que lorsqu'il y a quelque chose à décider, sur le fond et pas dans les gestes. La plupart des scènes ne montrent aucun trait. Les mimiques déjà vues sont relevées et interdites aux scènes suivantes.
+- **Connaître quelqu'un prend du temps** : un trait est marqué, net ou discret. Il faut plusieurs signes et des heures ensemble pour un trait marqué, des jours pour les autres. L'écran dit ce qui manque encore.
+- **Se connaître aussi** : un trait caché du héros se devine après l'avoir senti trois fois, sur plus d'un jour.
+- **Moral** : un seul chiffre par sujet, et leur somme donne le moral. Un même moment ne compte plus deux fois. Toucher une ligne montre d'où elle vient, et permet de la retirer ou dit pourquoi elle ne se retire pas.
+- **Laisser faire, assumer, lutter, cacher** : chaque position montre ses effets réels, avec les chiffres du jeu, et ce que changeraient les autres.
+
 ## 3.16.1 — 26 décembre 2026 : corrections du test de Faustine
 
 - **Chez quelqu'un** : « Je me rends chez Margaux » mène chez Margaux, plus chez soi. Rembourser ce qu'on a en poche ne demande plus de dé.

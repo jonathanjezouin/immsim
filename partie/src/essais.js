@@ -1,5 +1,5 @@
 "use strict";
-FILES.essais = "3.16.0";
+FILES.essais = "3.17.0";
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
 var auto = null, force = 0, AUTO = SAVE + "test";
 function playerPrompt(g, order) {
@@ -18,13 +18,13 @@ async function nameCrave(g, name) {
 async function autoGuess() {
   var g = game;
   for(var x of folkOf(g)) { // l'IA devine aussi les gens, sur les mêmes indices que le joueur
-    var clue = openClue(g, x.name), soul = g.souls[x.name]; if(!clue || soul.locked) continue;
+    var clue = openClue(g, x.name), soul = g.souls[x.name]; if(!clue || soul.locked || clueLacks(g, x.name, clue).length) continue;
     var picks = soulChoices(g, x.name), reply = await ask("Voici ce que tu as remarqué chez " + x.name + " (" + x.about + ") :\n" + soul.clues.filter(function(y) { return y.trait === clue.trait; }).map(function(y) { return "- " + y.text; }).join("\n") + "\n\nQu'est-ce que cela dit de son caractère ?\n" + picks.map(function(y, i) { return (i + 1) + ". " + y; }).join("\n") + "\n\nRéponds par un seul numéro."), k = reply.match(/[1-4]/);
     if(k && picks[k[0] - 1]) aside("Deviner " + x.name + " : " + picks[k[0] - 1], soulGuess(g, x.name, picks[k[0] - 1]) ? "juste" : "faux");
   }
   if(getLine(g, "crave") && g.crave) { var what = g.crave.name, x = await nameCrave(g, what); aside("Ce qui me manque : " + what, x ? "suivi créé : " + followText(x) : "échec"); }
   for(var t of traitsOf(g)) {
-    var line = getLine(g, traitKey(t)); if(!line || t.known || t.locked || t.hits.length + (t.goods || 0) < 2) continue;
+    var line = getLine(g, traitKey(t)); if(!line || t.known || t.locked || traitLacks(g, t)) continue;
     var list = guessChoices(g, t), said = await ask("Voici un récit dont tu es la conscience du héros. Quelque chose " + (line.w > 0 ? "lui fait du bien, parce que cela répond à une chose à laquelle il tient" : "lui pèse") + (traitHint(g, t) ? " (" + traitHint(g, t) + ")" : "") + ".\n\n" + storyTail(g, 6000) + "\n\nQu'est-ce que cela dit de lui ?\n" + list.map(function(id, i) { return (i + 1) + ". " + guessText(g, t, id); }).join("\n") + "\n\nRéponds par un seul numéro.");
     var m = said.match(/[1-4]/);
     if(m && list[m[0] - 1]) aside("Ce qui " + (line.w > 0 ? "me fait du bien" : "me pèse") + " : " + traitBy(g, list[m[0] - 1]).name.replace(/~e/g, "") + ", parmi " + list.length, guess(g, list[m[0] - 1], t) ? "juste" : "faux");
@@ -46,9 +46,9 @@ function autoGo(g, kind) {
 function soulHtml(g, name) {
   var s = g.souls[name]; if(!s) return "";
   var known = s.traits.filter(function(t) { return t.known; }), dark = s.traits.filter(function(t) { return !t.known && !t.shame; }).length, clue = openClue(g, name), off = auto || busy ? " disabled" : "";
-  return "<div>" + esc(soulLook(s)) + "</div><div>Caractère : " + (esc(known.map(function(t) { return t.name + (t.shame ? " (en a honte)" : ""); }).join(", ")) || "je ne sais pas encore") + (known.length && dark ? ", et autre chose que je ne saisis pas" : "") + "</div>"
+  return "<div>" + esc(soulLook(s)) + "</div><div>Caractère : " + (esc(known.map(function(t) { return t.name + " (" + (t.shame ? "en a honte" : MARKS[markOf(s, t)]) + ")"; }).join(", ")) || "je ne sais pas encore") + (known.length && dark ? ", et autre chose que je ne saisis pas" : "") + "</div>"
     + (readable(s) ? (s.hurt ? "<div>Ce qui blesse : " + esc(s.hurt) + "</div>" : "") + (s.ease ? "<div>Ce qui touche : " + esc(s.ease) + "</div>" : "") : "")
-    + (clue ? "<div class='guess'>J'ai remarqué ceci :<ul>" + s.clues.filter(function(c) { return c.trait === clue.trait; }).map(function(c) { return "<li>" + esc("« " + c.text + " »") + "</li>"; }).join("") + "</ul>" + (s.locked ? "Ce n'était pas ça. Attends un autre signe." : openSoul === name ? "Qu'est-ce que cela dit de son caractère ?" + soulChoices(g, name).map(function(t) { return "<button data-soul='" + esc(name) + "' data-pick='" + esc(t) + "'" + off + ">" + esc(t) + "</button>"; }).join("") : "<button data-soul='" + esc(name) + "'" + off + ">Deviner</button>") + "</div>" : "");
+    + (clue ? "<div class='guess'>J'ai remarqué ceci :<ul>" + s.clues.filter(function(c) { return c.trait === clue.trait; }).map(function(c) { return "<li>" + esc("« " + c.text + " »") + "</li>"; }).join("") + "</ul>" + (clueLacks(g, name, clue).length ? "C'est trop tôt pour conclure. Il me faut encore : " + clueLacks(g, name, clue).join(", ") + "." : s.locked ? "Ce n'était pas ça. Attends un autre signe." : openSoul === name ? "Qu'est-ce que cela dit de son caractère ?" + soulChoices(g, name).map(function(t) { return "<button data-soul='" + esc(name) + "' data-pick='" + esc(t) + "'" + off + ">" + esc(t) + "</button>"; }).join("") : "<button data-soul='" + esc(name) + "'" + off + ">Deviner</button>") + "</div>" : "");
 }
 function autoPrep(g, kind) {
   if(kind === "#dirty" || kind === "#break") { // comme après deux semaines sans rien faire, ou une panne

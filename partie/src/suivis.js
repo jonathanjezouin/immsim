@@ -1,11 +1,12 @@
 "use strict";
-FILES.suivis = "3.16.1";
+FILES.suivis = "3.17.0";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
 // stance : ignore, assume ou fight ; hidden : le héros le cache. En jeu : level, t (dernier degré), last (dernier acte), since (début de la lutte), told (qui le sait).
-var STANCES = {ignore: "je laisse faire", assume: "je l'accepte", fight: "je me bats contre"}, MAXF = 5,
-  STANCESAYS = {ignore: "Cela monte et retombe tout seul.", assume: "Cela pèse moins, mais ne passera pas.", fight: "Tenir redonne confiance, craquer fait honte. Avec le temps, l'envie s'éteint."};
+var STANCES = {ignore: "je laisse faire", assume: "je l'assume", fight: "je lutte contre"}, MAXF = 5,
+  WEIGHS = {ignore: [0, 3, 7, 12], assume: [0, 3, 3, 7], fight: [0, 3, 7, 12]}, // ce que chaque degré pèse, selon la position
+  HIDING = "Le cacher : −3 tant que cela dure. Si quelqu'un le découvre : −7. Si je le dis moi-même : +3, et je n'ai plus à le cacher.";
 var FOLLOW = ["DEGRÉS : quatre mots ou groupes de mots séparés par des virgules, du plus calme au plus fort ; le premier est tranquille, sans gêne", "CÈDE : ce que fait le héros quand il cède, à l'infinitif, ou rien ; ajoute « malgré soi » si c'est le corps qui le fait sans qu'on le décide, comme pleurer, rougir ou trembler", "AGGRAVE : une ou deux choses courantes qui l'aggravent", "APAISE : une ou deux choses courantes qui l'apaisent, sans céder",
   "RYTHME : nombre d'heures pour monter seul d'un degré si c'est un besoin qui revient, sinon jamais", "POSITION : ignore, assume ou lutte ; ajoute cache si le héros le cache"];
 var FIELDS = {degre: "degres", cede: "acte", aggrave: "monte", apaise: "baisse"};
@@ -64,7 +65,7 @@ function stopFollow(g, f) { ["f:", "hide:", "shame:", "proud:", "relief:", "will
 // Les mots changent, le vécu reste.
 function changeFollow(g, f, next) { ["name", "levels", "act", "reflex", "up", "down", "pace"].forEach(function(k) { f[k] = next[k]; }); setStance(g, f, next.stance, next.hidden); }
 function showFollow(g, f) {
-  var w = (f.stance === "assume" ? [0, 3, 3, 7] : [0, 3, 7, 12])[f.level];
+  var w = WEIGHS[f.stance][f.level];
   if(w) addLine(g, {key: "f:" + f.id, what: f.name + " : " + f.levels[f.level], w: -w, life: "hold"}); else dropLine(g, "f:" + f.id);
   if(f.hidden) { g.hidden["f:" + f.id] = "personne ne sait ceci de " + L(g).name + " : " + f.name; if(!getLine(g, "hide:" + f.id)) addLine(g, {key: "hide:" + f.id, what: "Je le cache : " + f.name, w: -3, life: "hold", fixed: true}); }
   else { delete g.hidden["f:" + f.id]; dropLine(g, "hide:" + f.id); }
@@ -79,6 +80,19 @@ function setStance(g, f, to, hidden) {
   }
   f.stance = to; if(hidden !== undefined) f.hidden = hidden;
   showFollow(g, f);
+}
+// Ce que chaque position change vraiment, avec les chiffres du jeu.
+function stanceEffects(g, f, to) {
+  var w = WEIGHS[to], out = ["Pèse " + (to === "assume" ? "moins" : "") + " sur mon moral : " + [1, 2, 3].map(function(i) { return f.levels[i] + " −" + w[i]; }).join(", ") + "."], each = function(k) { return Math.max(1, Math.round(f.pace * k)) + " h"; };
+  out[0] = out[0].replace("  ", " ");
+  if(f.pace) out.push(to === "fight" ? "L'envie monte plus vite au début, toutes les " + each(0.7) + " pendant trois jours, puis toutes les " + each(1.5) + ", puis toutes les " + each(3) + " après une semaine." : "L'envie monte d'un degré toutes les " + each(1) + ".");
+  if(to === "assume" && f.up) out.push("Une fois sur deux, ce qui le fait monter me laisse tranquille.");
+  if(f.act) out.push(to === "fight" ? "Céder soulage (+3), mais fait honte : −3 le premier jour, −7 ensuite, −12 après trois jours tenus." : "Céder soulage (+3) et ne fait pas honte" + (f.hidden ? ", sauf si mon corps lâche sans prévenir (−3)" : "") + ".");
+  else if(f.up) out.push(to === "fight" ? "Quand cela monte, j'ai honte : " + (f.hidden ? "−7" : "−3") + "." : f.hidden ? "Quand cela monte, j'ai honte (−3), parce que je le cache." : "Quand cela monte, je n'ai pas honte.");
+  if(to === "fight" && f.act) out.push("Chaque jour tenu rend fier : +3, puis +7 à partir du troisième.", "Au plus haut (" + f.levels[3] + "), je peux craquer sans le vouloir.", "Après 14 jours de lutte, c'est fini : cela disparaît (+7). Une rechute efface la moitié du chemin." + (f.stance === "fight" ? " Il me reste " + Math.max(1, Math.ceil(14 - (g.t - f.since) / DAY)) + " jours." : ""));
+  else out.push("Cela ne disparaît pas tout seul.");
+  if(to === "assume" && f.stance === "fight" && f.level < 2) out.push("Cesser de lutter soulage tout de suite (+7), une fois par semaine au plus.");
+  return out;
 }
 // La lutte est plus dure les trois premiers jours, puis l'envie revient de moins en moins vite.
 function paceOf(f, t) { var d = (t - f.since) / DAY; return f.pace * H * (f.stance !== "fight" ? 1 : d < 3 ? 0.7 : d < 7 ? 1.5 : 3); }

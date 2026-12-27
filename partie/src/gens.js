@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.12.0";
+FILES.gens = "3.17.0";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -43,7 +43,7 @@ function peopleQuestions(g, scene, p) {
     if(!p.only) out.push({key: "good:" + x.name, mine: true, q: "@ a-t-~il fait quelque chose de bon pour " + x.name + ", au-delà d'une politesse, d'une présence ou de son travail habituel" + (soul.ease ? ", ou ceci, qui touche beaucoup cette personne : " + soul.ease : "") + " ?"});
     if(!p.only) out.push({key: "bad:" + x.name, mine: true, q: "@ a-t-~il fait du tort à " + x.name + " (l'insulter, lui mentir et être découvert~e, le trahir, abîmer ce qui est à lui ; un refus poli ou une maladresse sans suite ne compte pas)" + (soul.hurt ? ", ou ceci, qui blesse beaucoup cette personne : " + soul.hurt : "") + " ?"});
     if(soul.hurt && p.harsh === x.name) out.push({key: "sore:" + x.name, mine: true, q: "@ a-t-~il fait ou dit à " + x.name + " une chose de ce genre : " + soul.hurt + " ?"});
-    if(p.show && p.show.name === x.name) out.push({key: "shown:" + x.name, other: true, secret: true, q: "La scène laisse-t-elle voir ceci du caractère de " + x.name + ", par un de ses gestes ou une de ses paroles : " + p.show.trait + " ?"});
+    if(p.show && p.show.name === x.name) out.push({key: "shown:" + x.name, other: true, secret: true, q: "La scène laisse-t-elle voir, même discrètement, ceci du caractère de " + x.name + ", par un de ses gestes ou une de ses paroles : " + p.show.trait + " ?"});
   });
   if(here.length || p.meet || /[«"“]|^\s*[—–-]\s/m.test(scene)) out.push({key: "new", other: true, q: "Quelqu'un dont la scène donne le prénom ou le nom, et qui n'est pas dans cette liste (" + folkOf(g).map(function(x) { return x.name; }).join(", ") + "), parle-t-il ou agit-il avec @ ?"});
   return out.map(function(x) { x.q = fill(L(g), x.q); return x; });
@@ -83,7 +83,7 @@ function setSouls(g, made, manual) {
     if(!x.traits) return;
     s.close = (p.met === undefined || !!p.mine) && (!!x.close || (x.close === false ? /(^|, ?)(sa |son )?(petite? |grande? |demi-)?(s(oe|œ)ur|frere|mere|pere|epouse|epoux|mari|femme|compagn(on|e))( d[eu'][^,]*)?(,|$)/ : KIN).test(norm(p.about).split(" ; ")[0].split(",").slice(0, 3).join(",")));
     var dark = old.traits.filter(function(t) { return !t.known && !t.shame; }), veil = old.traits.find(function(t) { return t.shame; });
-    s.traits = x.traits.map(function(t) { if(t === "?") return dark.shift(); var was = old.traits.find(function(y) { return !y.shame && norm(y.name) === norm(t); }); return was ? Object.assign({}, was, {known: was.known || !!manual || s.close}) : {name: t, shame: false, known: !!manual || s.close}; }).filter(Boolean);
+    s.traits = x.traits.map(function(t) { if(t === "?") return dark.shift(); var said = t.match(/^(.*?)\s*\((discret|net|marqu)[a-zà-ÿ]*\)$/), mark = said ? {discret: 1, net: 2, marqu: 3}[said[2]] : 0; if(said) t = said[1]; var was = old.traits.find(function(y) { return !y.shame && norm(y.name) === norm(t); }); var y = was ? Object.assign({}, was, {known: was.known || !!manual || s.close}) : {name: t, shame: false, known: !!manual || s.close}; if(mark) y.mark = mark; return y; }).filter(Boolean);
     if(x.shame === "?") { if(veil) s.traits.push(veil); } else if(x.shame && !s.traits.some(function(t) { return norm(t.name) === norm(x.shame); })) s.traits.push(veil && norm(veil.name) === norm(x.shame) ? veil : {name: x.shame, shame: true, known: !!manual});
     s.hurt = x.hurt === "?" ? old.hurt : x.hurt; s.ease = x.ease === "?" ? old.ease : x.ease;
     s.clues = old.clues.filter(function(y) { return s.traits.some(function(t) { return t.name === y.trait; }); }); delete s.choices;
@@ -94,23 +94,24 @@ function readable(s) { return s.close || s.traits.some(function(t) { return t.kn
 function soulText(g, all) {
   return folkOf(g).filter(function(p) { return g.souls[p.name]; }).map(function(p) {
     var s = g.souls[p.name], open = s.traits.filter(function(t) { return !t.shame; }), veil = s.traits.find(function(t) { return t.shame; }), see = all || readable(s);
-    return "APPARENCE : " + [p.name, s.look || "rien", s.style || "rien", "présence " + s.poise, "beauté " + s.beauty].join(" | ") + "\nCARACTÈRE : " + [p.name, s.close ? "proche" : "connaissance", open.map(function(t) { return all || t.known ? t.name : "?"; }).join(", ") || "rien", "cache : " + (all ? (veil ? veil.name : "rien") : veil && veil.known ? veil.name : "?"), "blessé par : " + (see ? s.hurt || "rien" : "?"), "touché par : " + (see ? s.ease || "rien" : "?")].join(" | ");
+    return "APPARENCE : " + [p.name, s.look || "rien", s.style || "rien", "présence " + s.poise, "beauté " + s.beauty].join(" | ") + "\nCARACTÈRE : " + [p.name, s.close ? "proche" : "connaissance", open.map(function(t) { return all || t.known ? t.name + (t.mark ? " (" + MARKS[t.mark] + ")" : "") : "?"; }).join(", ") || "rien", "cache : " + (all ? (veil ? veil.name : "rien") : veil && veil.known ? veil.name : "?"), "blessé par : " + (see ? s.hurt || "rien" : "?"), "touché par : " + (see ? s.ease || "rien" : "?")].join(" | ");
   }).join("\n");
 }
 function soulLook(s) { return [s.look, s.style, s.poise === "ordinaire" ? "" : "présence " + s.poise, s.beauty === "ordinaire" ? "" : "beauté " + s.beauty].filter(Boolean).join(" ; "); }
-// Ce qu'en lit l'IA. Le conteur sait tout ; les autres lectures n'ont que ce que le héros sait.
+// Ce qu'en lit l'IA : ce que le héros sait, pour les lectures ; presque rien, pour le conteur.
 function soulNote(g, name, teller) {
   var s = g.souls[name]; if(!s) return "";
-  var known = s.traits.filter(function(t) { return t.known; }), dark = s.traits.filter(function(t) { return !t.known; }), tell = function(k, v) { return v ? " " + k + " : " + v + "." : ""; };
-  return tell("Apparence", soulLook(s)) + tell("Caractère", known.map(function(t) { return t.name + (t.shame ? " (en a honte)" : ""); }).join(", ")) + (teller || readable(s) ? tell("Blessé par ceci", s.hurt) + tell("Touché par ceci", s.ease) : "")
-    + (teller && dark.length ? tell("Caractère que le héros n'a pas compris, à jouer sans jamais le nommer", dark.map(function(t) { return t.name + (t.shame ? " (en a honte et le cache)" : ""); }).join(", ")) : "");
+  // Le conteur ne reçoit pas la liste des traits, voir soulFacts ; ni l'apparence de qui il vient déjà de montrer.
+  if(teller) return g.story.filter(function(x) { return !x.me; }).slice(-3).some(function(x) { return named(name, x.text); }) ? "" : " Apparence : " + (soulLook(s) || "ordinaire") + ".";
+  var known = s.traits.filter(function(t) { return t.known; }), tell = function(k, v) { return v ? " " + k + " : " + v + "." : ""; };
+  return tell("Apparence", soulLook(s)) + tell("Caractère", known.map(function(t) { return t.name + (t.shame ? " (en a honte)" : ""); }).join(", ")) + (readable(s) ? tell("Blessé par ceci", s.hurt) + tell("Touché par ceci", s.ease) : "");
 }
 function soulAsk(life, people, about) {
-  return "Tu prépares un récit de vie. Décris le caractère et l'apparence de chaque personne qui entoure le héros : des gens ordinaires, tous différents, ni parfaits ni méchants.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|ÉVÈNEMENT|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES|OBJET|ENDROIT|HABITUEL|FOULE)/.test(l); }).join("\n")
+  return "Tu prépares un récit de vie. Décris le caractère et l'apparence de chaque personne qui entoure le héros : des gens ordinaires, tous différents, ni parfaits ni méchants, sans rien d'extrême.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|ÉVÈNEMENT|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES|OBJET|ENDROIT|HABITUEL|FOULE)/.test(l); }).join("\n")
     + "\n\nReste fidèle à ce qui est déjà dit de chacun. Les traits sont des noms, comme patience, orgueil ou humour, jamais des adjectifs. Personne n'a les mêmes traits qu'un autre. Pour une personne de moins de dix-huit ans, la beauté est ordinaire.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n" + soulLines(people.map(function(p) { return p.name; }));
 }
 function soulLines(names) {
-  return names.map(function(n, i) { return "CARACTÈRE : " + n + " | proche (le héros connaît bien cette personne) ou connaissance | trois traits de caractère, dont un défaut, séparés par des virgules | cache : " + (i % 3 !== 1 ? "un trait dont cette personne a honte et que le héros ignore, ordinaire et crédible, en 1 à 3 mots" : "rien") + " | blessé par : ce que le héros pourrait lui faire ou lui dire, et qui blesse cette personne plus qu'une autre, à l'infinitif | touché par : ce que le héros pourrait faire, et qui touche cette personne plus qu'une autre, à l'infinitif\nAPPARENCE : " + n + " | silhouette et un détail du visage, en peu de mots | sa façon de s'habiller, en peu de mots | présence effacée, ordinaire ou forte | beauté ingrate, ordinaire, agréable ou frappante"; }).join("\n");
+  return names.map(function(n, i) { return "CARACTÈRE : " + n + " | proche (le héros connaît bien cette personne) ou connaissance | trois traits de caractère, du plus visible au plus discret, dont un défaut ordinaire, séparés par des virgules | cache : " + (i % 3 !== 1 ? "un trait dont cette personne a honte et que le héros ignore, ordinaire et crédible, en 1 à 3 mots" : "rien") + " | blessé par : ce que le héros pourrait lui faire ou lui dire, et qui blesse cette personne plus qu'une autre, à l'infinitif | touché par : ce que le héros pourrait faire, et qui touche cette personne plus qu'une autre, à l'infinitif\nAPPARENCE : " + n + " | silhouette et un détail du visage, en peu de mots | sa façon de s'habiller, en peu de mots | présence effacée, ordinaire ou forte | beauté ingrate, ordinaire, agréable ou frappante"; }).join("\n");
 }
 async function makeSouls(life, people, about) {
   for(var i = 0; i < 2; i++) { var raw = (await ask(soulAsk(life, people.slice(0, 8), about))).replace(/[*#@~{}[\]<>]/g, "").split("\n").filter(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:/); return m && SOULKEYS.test(norm(m[1])); }).map(function(l) { return l.replace(/^[\s\-•\d.)]*/, "").trim(); }).join("\n"), made = readSouls(raw); if(Object.keys(made).filter(function(k) { return made[k].traits && made[k].traits.length; }).length >= Math.min(2, people.length)) return raw; }
@@ -129,20 +130,64 @@ function around(g) {
 }
 // « Je sors de chez Samuel » : il n'est plus là.
 function leaves(x, text) { return new RegExp("\\b(?:sors|pars|quitte|reviens|viens|laisse|m'eloigne)\\b (?:de )?(?:chez )?" + norm(x.name).split(" ")[0].replace(/[^a-z0-9-]/g, "") + "(?![a-z0-9])").test(norm(text)); }
+// Un trait n'a pas la même force chez chacun : 3, il se remarque ; 2, il se devine ; 1, il est discret. Sans précision, le premier de la fiche est le plus visible ; une honte se cache toujours.
+var MARKS = ["", "discret", "net", "marqué"];
+function markOf(s, t) { return t.shame ? 1 : t.mark || [3, 2][s.traits.filter(function(y) { return !y.shame; }).indexOf(t)] || 1; }
+// Connaître quelqu'un prend du temps. n : signes vus ; h : heures passées ensemble ; d : jours depuis le premier signe ; gap : heures entre deux signes ; odds : chance qu'un signe passe.
+var PACES = {3: {n: 2, h: 3, d: 0, gap: 0.75, odds: 0.3}, 2: {n: 3, h: 8, d: 1, gap: 5, odds: 0.15}, 1: {n: 4, h: 12, d: 4, gap: 16, odds: 0.08}};
+function signs(s, trait) { return s.clues.filter(function(c) { return c.trait === trait; }); }
+// Ce qui manque encore pour se prononcer sur un trait ; sure : pour le comprendre sans deviner, il en faut nettement plus.
+function soulLacks(g, s, t, sure) {
+  var need = PACES[markOf(s, t)], seen = signs(s, t.name), first = seen.length ? seen[0].t : g.t, more = sure ? 2 : 0, out = [], n = need.n + more - seen.length, h = Math.ceil(need.h * (sure ? 1.6 : 1) - (s.time || 0) / 60), d = Math.ceil(need.d * (sure ? 2 : 1) - (g.t - first) / DAY);
+  if(n > 0) out.push(n === 1 ? "un autre signe" : n + " autres signes"); if(h > 0) out.push((h === 1 ? "une heure" : h + " heures") + " de plus ensemble"); if(d > 0) out.push(d === 1 ? "un jour de recul" : d + " jours de recul");
+  return out;
+}
 function pickShow(g, p) {
   if(p.wait || p.sleep || p.only || p.harsh) return null; // blessé, on ne montre pas son meilleur côté
-  var duty = g.duties.find(function(d) { return d.id === p.duty; }), last = g.story.filter(function(x) { return !x.me; }).slice(-1)[0], near = present(g, [p.said, p.stake].join(" ")).filter(function(x) { return !leaves(x, p.said || ""); }), pry = PRYING.test(norm(p.said));
-  if(!near.length && duty) near = present(g, duty.what);
-  // Personne n'est nommé : on continue avec la dernière personne de la scène d'avant.
-  if(!near.length && !p.trip && last) near = around(g).sort(function(a, b) { return norm(last.text).lastIndexOf(norm(b.name)) - norm(last.text).lastIndexOf(norm(a.name)); }).slice(0, 1);
+  var pry = PRYING.test(norm(p.said)), near = facedBy(g, p);
   for(var x of near) {
-    var dark = ((g.souls[x.name] || {}).traits || []).filter(function(t) { return !t.known; }); if(!dark.length) continue;
-    var last2 = (g.souls[x.name].clues.slice(-1)[0] || {}).trait, veil = dark.find(function(y) { return y.shame; }), t = pry && veil || dark.find(function(y) { return y.name === last2; }) || dark.find(function(y) { return !y.shame; }) || dark[0]; // on creuse d'abord ce qu'on a commencé à voir
-    if(rnd() < (t.shame ? (pry ? 0.75 : 0.25) : 0.65)) return {name: x.name, trait: t.name, shame: t.shame};
+    var s = g.souls[x.name], dark = s ? s.traits.filter(function(t) { return !t.known; }) : [], veil = dark.find(function(y) { return y.shame; });
+    if(pry && veil && rnd() < 0.75 && rested(g, s, veil, 3)) return {name: x.name, trait: veil.name, shame: true, mark: 1};
+    dark = dark.sort(function(a, b) { return markOf(s, b) - markOf(s, a); });
+    for(var t of dark) { var k = markOf(s, t); if(rested(g, s, t, PACES[k].gap) && rnd() < PACES[k].odds * (p.min >= 120 ? 1.5 : 1)) return {name: x.name, trait: t.name, shame: t.shame, mark: k}; }
   }
   return null;
 }
-function openClue(g, name) { var s = g.souls[name], c = s && s.clues.slice(-1)[0], t = c && s.traits.find(function(y) { return y.name === c.trait; }); return t && !t.known ? c : null; }
+function rested(g, s, t, gap) { var last = signs(s, t.name).pop(); return !last || g.t - last.t >= gap * H; }
+// « 45 ans, cliente, hautaine, méprise la timidité du héros » : l'âge, le lien et les buts d'un côté ; de l'autre, l'adjectif et l'avis, que le conteur jouerait à chaque geste.
+var OPINION = /^(?:(?:il|elle) )?(?:l'|le |la )?(?:admire|meprise|adore|aime|deteste|envie|jalouse|voit|trouve|considere|juge|craint|respecte|s'inquiete|s'agace|pense|croit|doute|se mefie|apprecie|prend)\b/;
+function plainAbout(about) {
+  var out = {fact: [], view: []}; (about || "").split(/\s*[,;]\s*/).filter(Boolean).forEach(function(c, i) { var n = norm(c); if(OPINION.test(n)) out.view.push(c); else if(KIN.test(n) || !(i && /^[a-z-]+ et [a-z-]+$/.test(n)) && (i < 2 || /[\s'’-]/.test(c))) out.fact.push(c); });
+  return {fact: out.fact.join(", "), view: out.view.join(", ")};
+}
+// Avec qui le héros est aux prises : nommé par le joueur, sinon par l'attente, sinon la dernière personne de la scène d'avant.
+function facedBy(g, p) {
+  var duty = g.duties.find(function(d) { return d.id === p.duty; }), last = g.story.filter(function(x) { return !x.me; }).slice(-1)[0], near = present(g, [p.said, p.stake].join(" ")).filter(function(x) { return !leaves(x, p.said || ""); });
+  if(!near.length && duty) near = present(g, duty.what);
+  if(!near.length && !p.trip && last) near = around(g).sort(function(a, b) { return norm(last.text).lastIndexOf(norm(b.name)) - norm(last.text).lastIndexOf(norm(a.name)); }).slice(0, 1);
+  return near;
+}
+// Le caractère oriente ce que quelqu'un choisit, et seulement quand il y a quelque chose à choisir. Le reste du temps, le conteur n'en sait rien : il le jouerait à chaque geste.
+function soulFacts(g, p) {
+  if(p.sleep || p.wait) return [];
+  var out = [], near = facedBy(g, p).filter(function(x) { return g.souls[x.name] && p.absent !== x.name; }), x = near[0], s = x && g.souls[x.name], said = (p.said || "") + " " + (p.stake || "");
+  if(s && (p.roll || p.harsh === x.name)) {
+    var deep = s.traits.filter(function(t) { return !t.shame; }).sort(function(a, b) { return markOf(s, b) - markOf(s, a); }).slice(0, 2).map(function(t) { return t.name; });
+    if(deep.length) out.push("Fond de " + x.name + " : " + deep.join(", ") + ". Cela joue un peu sur ce que cette personne accepte, refuse ou préfère ici, jamais sur ses gestes, son ton ou sa façon de parler. Ne le nomme pas.");
+    var view = plainAbout(x.about).view; if(view) out.push("Ce que " + x.name + " pense du héros au fond, sans le dire : " + view + ".");
+  }
+  if(s && s.hurt && (p.harsh === x.name || sameMatter(said, s.hurt))) out.push("Point sensible de " + x.name + ", seulement si le joueur y touche vraiment : " + s.hurt + ".");
+  if(s && s.ease && !p.harsh && sameMatter(said, s.ease)) out.push("Ceci touche " + x.name + ", si le joueur le fait vraiment : " + s.ease + ". Un mot ou un silence suffit à le montrer.");
+  if(p.show) out.push("Si " + p.show.name + " est là et si la situation s'y prête, une seule chose que cette personne choisit, dit ou laisse de côté peut venir de ceci : " + p.show.trait + ". " + (p.show.shame ? "Elle en a honte : à peine une réponse à côté ou un sujet changé, sans trouble visible. " : p.show.mark < 3 ? "C'est presque invisible. " : "") + "Comme dans la vie, cela passe vite et pourrait s'expliquer autrement : ni nommé, ni souligné, ni accompagné d'un geste nerveux.");
+  else if(x || present(g, said).length) out.push("Rien dans cette scène ne fait remarquer le caractère de quelqu'un : des réactions simples, à la mesure de ce qui se passe.");
+  return out;
+}
+// L'indice dont on parle : celui sur lequel on peut déjà se prononcer, sinon le dernier.
+function openClue(g, name) {
+  var s = g.souls[name]; if(!s) return null; var dark = s.clues.filter(function(c) { return s.traits.some(function(t) { return t.name === c.trait && !t.known; }); }).reverse();
+  return dark.find(function(c) { return !clueLacks(g, name, c).length; }) || dark[0] || null;
+}
+function clueLacks(g, name, c) { var s = g.souls[name]; return soulLacks(g, s, s.traits.find(function(t) { return t.name === c.trait; })); }
 function soulChoices(g, name) {
   var s = g.souls[name], c = openClue(g, name); if(!c) return [];
   if(!s.choices || s.choices.indexOf(c.trait) < 0) {
@@ -155,6 +200,7 @@ function soulChoices(g, name) {
 function learn(g, name, trait) { var s = g.souls[name], t = s.traits.find(function(y) { return y.name === trait; }); t.known = true; s.locked = false; delete s.choices; addLine(g, {key: "learn:" + name, what: (t.shame ? "Je sais ce que cache " : "Je comprends mieux ") + name, w: 3, life: "fade"}); }
 function soulGuess(g, name, pick) {
   var s = g.souls[name], c = openClue(g, name); if(!c || s.locked) return false;
+  if(clueLacks(g, name, c).length) return false;
   if(pick !== c.trait) { s.locked = true; return false; }
   learn(g, name, c.trait); return true;
 }
@@ -181,7 +227,9 @@ function meet(g, name, about) {
 }
 function dropFolk(g, name) { g.folk = g.folk.filter(function(x) { return x.name !== name; }); delete g.ties[name]; delete g.bonds[name]; delete g.souls[name]; if(g.spots) delete g.spots[name]; }
 // kept, lost : les attentes tenues ou manquées pendant ce tour. Ce qui porte le nom de quelqu'un le concerne.
-function applyPeople(g, p, got, say, kept, lost, born, met) {
+function applyPeople(g, p, got, say, kept, lost, born, met, told) {
+  // Le temps passé avec quelqu'un, éveillé et au même endroit.
+  if(!p.sleep) present(g, told || "").forEach(function(x) { var s = g.souls[x.name]; if(s && p.absent !== x.name && (g.afar || []).indexOf(x.name) < 0) s.time = (s.time || 0) + Math.max(0, Math.min(240, (p.to - p.from) / M)); });
   var yes = function(k) { return got[k] && got[k].ok === "oui"; }, note = function(name, w, what, always) { if(tie(g, name, w, what, always) && w) say("souvenir, " + name + " : " + (w > 0 ? "+" : "") + w + ", " + what); };
   if(met && meet(g, met.name, met.about) && (setSouls(g, readSouls(met.raw)), true)) say("rencontre : " + met.name + ", " + met.about);
   var failed = /^(raté|désastre|impossible)$/.test(p.result), act = p.stake + (failed ? " (raté)" : "");
@@ -201,8 +249,8 @@ function applyPeople(g, p, got, say, kept, lost, born, met) {
   });
   var seen = p.show && yes("shown:" + p.show.name) && g.souls[p.show.name], trait = seen && seen.traits.find(function(t) { return t.name === p.show.trait && !t.known; });
   if(trait) {
-    seen.clues = seen.clues.concat({trait: trait.name, text: short(got["shown:" + p.show.name].quote, 140), t: g.t}).slice(-8); seen.locked = false; say("indice, " + p.show.name + " : " + seen.clues.slice(-1)[0].text);
-    if(seen.clues.filter(function(c) { return c.trait === trait.name; }).length >= 3) { learn(g, p.show.name, trait.name); say("compris, " + p.show.name + " : " + trait.name); } // à force de fréquenter quelqu'un
+    seen.clues = seen.clues.concat({trait: trait.name, text: short(got["shown:" + p.show.name].quote, 140), t: g.t}).slice(-24); seen.locked = false; say("indice, " + p.show.name + " : " + seen.clues.slice(-1)[0].text);
+    if(!soulLacks(g, seen, trait, true).length) { learn(g, p.show.name, trait.name); say("compris, " + p.show.name + " : " + trait.name); } // à force de fréquenter quelqu'un
   }
   // Une petite froideur passe avec les jours ; une vraie rancune, non.
   if(p.sleep) Object.keys(g.ties).forEach(function(n) { var x = g.ties[n], last = x.log.length ? x.log[x.log.length - 1].t : g.t; if(x.w < 0 && x.w > -3 && g.t - Math.max(last, x.eased || -Infinity) >= 3 * DAY) { x.w++; x.eased = g.t; } });

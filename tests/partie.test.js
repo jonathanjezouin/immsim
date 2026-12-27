@@ -14,6 +14,8 @@ const start = (trait = "loyal", level = 1, life = "eric") => { const x = P.newGa
 const plan = (g, more) => ({ type: "action", stake: "agir", hard: "facile", min: 10, effort: 0, help: 0, duty: "", place: "", manner: "à fond", next: "", exam: false, ...more });
 const quiet = p => Object.assign(p, { air: "calm", worse: false });
 const yes = (...keys) => keys.map(k => Array.isArray(k) ? { key: k[0], ok: "oui", who: k[1], quote: k[2] || "x" } : { key: k, ok: "oui", who: "Éric", quote: "x" });
+// As if the hero had already felt it three times, the first one the day before.
+const ripen = (g, t = g.trait) => { t.first = g.t - 30 * H; while (t.hits.length + (t.goods || 0) < 3) t.hits.unshift({ t: t.first, who: "", place: "" }); };
 const step = (g, more, answers) => { const p = quiet(P.decide(g, plan(g, more))); g.n++; P.apply(g, "x", p, answers || []); return p; };
 
 test("understanding: read, bounded, and usable when the AI answers badly", () => {
@@ -62,6 +64,7 @@ test("the hidden trait: unnamed line, circumstance the second time, wrong then r
   step(g, {}, yes(["hit", "Moore"])); assert.equal(g.trait.hits.length, 1, "it rests two turns"); g.n += 2;
   step(g, { min: 90 }, yes(["hit", "Priya"])); assert.equal(P.traitHint(g), "encore avec Priya");
   const list = P.guessChoices(g); assert.equal(new Set(list).size, 4); assert.ok(list.includes("fier"));
+  assert.equal(P.guess(g, "fier"), false, "felt twice in an hour: too early"); assert.match(P.traitLacks(g, g.trait), /senti 2 fois.*une fois, et un jour de recul/); assert.ok(!g.trait.locked); ripen(g); assert.equal(P.traitLacks(g, g.trait), "");
   assert.equal(P.guess(g, list.find(x => x !== "fier")), false); assert.equal(P.guess(g, "fier"), false, "locked until it comes back"); g.n += 3;
   step(g, { min: 90 }, yes(["hit", "Moore"])); assert.equal(P.guess(g, "fier"), true); l = P.getLine(g, "trait"); assert.ok(!l.unnamed && l.w === -3);
   step(g, {}, yes("ease")); assert.ok(!P.getLine(g, "trait"));
@@ -370,7 +373,7 @@ test("a habit is born in silence, then something is missing, without a name", ()
 test("a sheet may hold follows and a hidden trait written by the player", () => {
   const { life } = P.readLife("y", SHEET + "\nSUIVI : le vertige du vide | degrés : loin, près, là, partout | rythme : 6\nCACHÉ : Orgueil du métier | Je ne supporte pas qu'on refasse mon travail | quelqu'un refait son travail | quelqu'un loue son travail", "x");
   P.LIVES.push(life); const g = P.newGame("y"); assert.equal(g.follows[0].name, "le vertige du vide"); assert.equal(g.trait.id, "own"); assert.ok(P.guessChoices(g).includes("own")); const p = quiet(P.decide(g, plan(g)));
-  assert.ok(P.questionsFor(g, p).some(q => q.q.startsWith("S'est-il passé, pour Ysolde, quelque chose de ce genre : quelqu'un refait son travail, de quoi lui faire sentir ceci : « "))); step(g, {}, yes("hit")); assert.ok(P.getLine(g, "trait")); assert.ok(P.guess(g, "own")); assert.doesNotMatch(P.tellPrompt(g, "x", p) + P.openingPrompt(life), /undefined|[@~]/); P.LIVES.splice(P.LIVES.indexOf(life), 1);
+  assert.ok(P.questionsFor(g, p).some(q => q.q.startsWith("S'est-il passé, pour Ysolde, quelque chose de ce genre : quelqu'un refait son travail, de quoi lui faire sentir ceci : « "))); step(g, {}, yes("hit")); assert.ok(P.getLine(g, "trait")); ripen(g); assert.ok(P.guess(g, "own")); assert.doesNotMatch(P.tellPrompt(g, "x", p) + P.openingPrompt(life), /undefined|[@~]/); P.LIVES.splice(P.LIVES.indexOf(life), 1);
   assert.deepEqual([P.parseProposal("TRAIT : Rêveuse.").trait, !!P.parseProposal("bla\n**SUIVI** : x | acte : y").follow, P.parseProposal("PRÉCISER : quand ?").question], ["rêveuse", true, "quand ?"]);
 });
 test("a week with a need stays liveable, whatever the position", () => {
@@ -511,7 +514,7 @@ test("the version is shown, kept in the save and explained at the top of the jou
 // From the fourth four-day test.
 test("what feeds the hidden trait shows too, without its name", () => {
   const g = start("utile"), help = () => step(g, {}, yes("ease")); g.lines = []; help(); const l = P.getLine(g, "trait"); assert.ok(l.unnamed && l.w === 3); assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /me fait du bien/);
-  help(); assert.equal(g.trait.goods, 1, "once a day"); assert.ok(P.getLine(g, "trait")); assert.ok(P.guess(g, "utile")); assert.equal(P.getLine(g, "trait").w, 3); assert.equal(P.getLine(g, "trait").what, "Je me sens de trop quand je ne sers à rien.");
+  help(); assert.equal(g.trait.goods, 1, "once a day"); assert.ok(P.getLine(g, "trait")); ripen(g); assert.ok(P.guess(g, "utile")); assert.equal(P.getLine(g, "trait").w, 3); assert.equal(P.getLine(g, "trait").what, "Je me sens de trop quand je ne sers à rien.");
   const h = start("utile"); h.lines = []; step(h, {}, yes("ease")); step(h, {}, yes("hit")); assert.equal(P.getLine(h, "trait").w, -7); h.n += 3; step(h, {}, yes("ease")); assert.ok(P.getLine(h, "eased") && !P.getLine(h, "trait"));
 });
 test("a night counts even when the story does not reach the morning; a neglected wound calls for care", () => {
@@ -666,7 +669,7 @@ test("the wardrobe as the real AI writes it: comfort is no table, bare numbers c
 });
 test("nobody is impressed by someone undressed, and an absent person judges nothing", () => {
   const life = P.LIVES.find(l => l.id === "eric"), g = dressed(); g.please = ["Moore"]; g.tastes.Moore = { likes: ["rebelle"], no: [] }; ["jean troué", "débardeur déchiré"].forEach(l => P.moveThing(g, l, "home", "par terre")); const p = quiet(P.decide(g, plan(g)));
-  assert.match(P.tellPrompt(g, "Je parle à Moore.", p), /n'est pas habillé/); P.apply(g, "x", p, [], [], null, "— Salut, dit Moore."); assert.equal(P.getLine(g, "please:Moore"), undefined); assert.equal(P.getLine(g, "wear:bare").w, -3);
+  assert.match(P.tellPrompt(g, "Je parle à Moore.", p), /n'est pas habillé/); P.apply(g, "x", p, [], [], null, "— Salut, dit Moore."); assert.equal(P.getLine(g, "please:Moore"), undefined); assert.equal(g.lines.filter(l => /^wear:/.test(l.key) && l.life === "fade").length, 1, "said once"); assert.ok(g.lines.some(l => /^wear:/.test(l.key) && l.w < 0));
   const was = life.about; life.about = "17 ans."; try { const k = dressed(); P.moveThing(k, "jean troué", "home", "par terre"); const q = quiet(P.decide(k, plan(k))); assert.doesNotMatch(P.tellPrompt(k, "Je parle à Moore.", q), /habillé/); P.apply(k, "x", q, [], [], null, "— Salut, dit Moore."); assert.equal(P.getLine(k, "wear:bare"), undefined); } finally { life.about = was; }
 });
 test("late on the way is late; sleeping changes no stance; template scraps and secrets stay out", () => {
@@ -757,16 +760,43 @@ const SOULS = "CARACTÈRE : Priya | connaissance | patience, franchise, orgueil 
 const souled = () => { const g = start(); P.setSouls(g, P.readSouls(SOULS)); return g; };
 test("people have traits: close ones are known, shame is not, the narrator alone knows the rest", () => {
   const g = souled(), pr = g.souls.Priya, i = g.souls["Inès"]; assert.deepEqual([pr.traits.length, pr.traits.filter(t => t.known).length, pr.poise, pr.beauty], [4, 0, "forte", "ordinaire"]); assert.deepEqual([i.close, i.traits.every(t => t.known), i.traits.length, i.poise, i.beauty], [true, true, 3, "effacée", "frappante"]);
-  const hero = P.sheet(g), told = P.sheet(g, true); assert.ok(!/\bpatience|jalousie|remercier devant/.test(hero)); assert.match(hero, /cicatrice au menton/); assert.match(hero, /humour, impatience, tendresse/); assert.match(hero, /cuisiner pour elle/); assert.match(told, /jamais le nommer : patience, franchise, orgueil, jalousie \(en a honte/);
+  const hero = P.sheet(g); g.story = []; const told = P.sheet(g, true); assert.ok(!/\bpatience|jalousie|remercier devant/.test(hero)); assert.match(hero, /cicatrice au menton/); assert.match(hero, /humour, impatience, tendresse/); assert.match(hero, /cuisiner pour elle/); assert.ok(!/patience|franchise|orgueil|jalousie|humour|remercier devant/.test(told), "the narrator would act them out"); assert.match(told, /cicatrice au menton/);
   const kin = start(); P.setSouls(kin, P.readSouls(SOULS.replace("Inès | proche", "Inès | connaissance"))); assert.equal(typeof kin.souls["Inès"].close, "boolean"); assert.deepEqual(Object.keys(start().souls), []);
 });
-test("a trait shows in gestures, is guessed or understood in time", () => {
-  const g = souled(); let p; for (let k = 0; k < 60 && !(p && p.show); k++) p = quiet(P.decide(g, plan(g, { said: "Je parle à Priya.", stake: "parler à Priya" }))); assert.equal(p.show.name, "Priya"); assert.equal(p.show.shame, false);
-  assert.match(P.tellPrompt(g, "x", p), new RegExp("laisse deviner ceci de son caractère.*" + p.show.trait)); assert.ok(P.peopleQuestions(g, "Priya sourit.", p).some(q => q.key === "shown:Priya")); assert.match(P.peopleQuestions(g, "Priya sourit.", p).map(q => q.q).join(), /mentir sur une douleur/);
-  const see = [["shown:Priya", "Priya", "Priya attend sans un mot"]]; let c = P.apply(g, "x", p, yes(...see)); assert.match(c.join(), /indice, Priya/); const list = P.soulChoices(g, "Priya"); assert.equal(new Set(list).size, 4); assert.ok(list.includes(p.show.trait));
-  assert.equal(P.soulGuess(g, "Priya", list.find(x => x !== p.show.trait)), false); assert.equal(P.soulGuess(g, "Priya", p.show.trait), false, "locked after a mistake");
-  P.apply(g, "x", p, yes(...see)); assert.equal(P.soulGuess(g, "Priya", p.show.trait), true); assert.ok(g.souls.Priya.traits.find(t => t.name === p.show.trait).known); assert.match(P.sheet(g), /Blessé par ceci : lui mentir/);
-  const h = souled(); let q = quiet(P.decide(h, plan(h))); q.show = { name: "Priya", trait: "patience", shame: false }; for (let k = 0; k < 3; k++) c = P.apply(h, "x", q, yes(...see)); assert.match(c.join(), /compris, Priya : patience/);
+test("a trait shows now and then, and takes time to be understood", () => {
+  const g = souled(), s = g.souls.Priya, t = s.traits[0]; let shown = 0, p; for (let k = 0; k < 400; k++) { const q = quiet(P.decide(g, plan(g, { said: "Je parle à Priya.", stake: "parler à Priya" }))); if (q.show) { shown++; p = q; assert.equal(q.show.name, "Priya"); } } assert.ok(shown > 100 && shown < 240, String(shown));
+  assert.match(P.tellPrompt(g, "x", p), new RegExp("s'y prête, une seule chose.*" + p.show.trait)); assert.ok(P.peopleQuestions(g, "Priya sourit.", p).some(q => q.key === "shown:Priya")); assert.match(P.peopleQuestions(g, "Priya sourit.", p).map(q => q.q).join(), /mentir sur une douleur/);
+  const see = [["shown:Priya", "Priya", "Priya attend sans un mot"]], sign = (g, name, min) => { const q = quiet(P.decide(g, plan(g, { min: 5 }))); q.show = { name: "Priya", trait: name, shame: false, mark: 3 }; q.to = q.from + min * M; g.n++; const c = P.apply(g, "x", q, yes(...see), null, null, "Priya attend sans un mot."); return c.join(); };
+  assert.deepEqual(s.traits.map(x => P.markOf(s, x)), [3, 2, 1, 1]); assert.match(sign(g, "patience", 60), /indice, Priya/); assert.equal(s.time, 60); const list = P.soulChoices(g, "Priya"); assert.equal(new Set(list).size, 4);
+  assert.equal(P.soulGuess(g, "Priya", "patience"), false, "one sign is not enough"); assert.ok(!s.locked); assert.deepEqual(P.soulLacks(g, s, t).length, 2); sign(g, "patience", 60); assert.equal(P.soulGuess(g, "Priya", "patience"), false, "two hours"); sign(g, "patience", 60);
+  assert.equal(P.soulGuess(g, "Priya", list.find(x => x !== "patience")), false); assert.equal(P.soulGuess(g, "Priya", "patience"), false, "locked after a mistake");
+  s.locked = false; assert.equal(P.soulGuess(g, "Priya", "patience"), true, "a marked trait: a few hours"); assert.match(P.sheet(g), /Blessé par ceci : lui mentir/);
+  // Discreet: days, however many signs.
+  for (let k = 0; k < 6; k++) sign(g, "orgueil", 240); const o = s.traits.find(x => x.name === "orgueil"); assert.equal(P.soulGuess(g, "Priya", "orgueil"), false); assert.match(P.soulLacks(g, s, o).join(), /jours? de recul/); g.t += 4 * 24 * H; assert.ok(!P.soulLacks(g, s, o).length); assert.ok(P.soulLacks(g, s, o, true).length);
+  const h = souled(); let c = ""; for (let k = 0; k < 6 && !/compris/.test(c); k++) c = sign(h, "patience", 90); assert.match(c, /compris, Priya : patience/); assert.ok(h.souls.Priya.clues.length >= 4);
+  // The same trait does not come back at once.
+  const w = souled(); w.souls.Priya.clues = w.souls.Priya.traits.map(x => ({ trait: x.name, text: "x", t: w.t - 10 * M })); for (let k = 0; k < 100; k++) assert.equal(P.pickShow(w, { said: "Je parle à Priya.", stake: "", duty: "", min: 5 }), null);
+});
+test("people stay ordinary: no trait on a plain turn, a background when something is at stake", () => {
+  const g = souled(), tell = more => { const p = quiet(P.decide(g, plan(g, { said: "Je parle à Priya.", stake: "parler à Priya", ...more }))); p.show = null; return P.tellPrompt(g, "Je parle à Priya.", p); };
+  let t = tell({}); assert.match(t, /gens ordinaires/); assert.match(t, /Rien dans cette scène ne fait remarquer/); assert.doesNotMatch(t, /patience|orgueil|mentir sur une douleur|la remercier/);
+  t = tell({ hard: "limite" }); assert.match(t, /Fond de Priya : patience, franchise\. .*jamais sur ses gestes/); assert.doesNotMatch(t, /orgueil|jalousie/);
+  assert.match(tell({ said: "Je remercie Priya devant tout le monde.", stake: "remercier Priya" }), /Ceci touche Priya/);
+  assert.deepEqual({ ...P.plainAbout("45 ans, cliente régulière, hautaine, veut des dédicaces, méprise la timidité de @") }, { fact: "45 ans, cliente régulière, veut des dédicaces", view: "méprise la timidité de @" }); assert.equal(P.plainAbout("34 ans, colocataire, solaire").fact, "34 ans, colocataire"); assert.equal(P.plainAbout("kiné, douce et directe ; elle veut la vérité ; elle l'aime bien").fact, "kiné, elle veut la vérité");
+  g.story.push({ me: true, text: "x" }, { text: "Priya triture nerveusement une mèche, puis s'anime brusquement." }); t = tell({}); assert.match(t, /déjà trop vues[^\n]*triture, nerveusement, s'anime, brusquement/); assert.doesNotMatch(t, /cicatrice au menton/, "her looks were just told");
+  const m = start(); P.setSouls(m, P.readSouls("CARACTÈRE : Priya | connaissance | patience, orgueil (marqué) | cache : rien")); const s = m.souls.Priya; assert.deepEqual([s.traits[1].name, P.markOf(s, s.traits[1])], ["orgueil", 3]); assert.match(P.soulText(m, true), /orgueil \(marqué\)/);
+});
+test("mood: one subject, one number; one moment counts once", () => {
+  const g = withF({ stance: "fight", level: 2, hidden: true })[0], f = g.follows[0]; g.lines = []; P.setStance(g, f, "fight", true); P.addLine(g, { key: "wet", what: "a", w: -3, life: "hold", fixed: true }); P.addLine(g, { key: "cold", what: "b", w: -7, life: "hold", fixed: true }); P.addLine(g, { key: "joie", what: "c", w: 7, life: "hold" });
+  const rows = P.moodRows(g); assert.deepEqual([...rows.map(r => r.v)].sort((a, b) => a - b), [-10, -10, 7]); assert.equal(50 + rows.reduce((s, r) => s + r.v, 0), P.mood(g)); assert.equal(rows.length, 3);
+  g.n = 5; g.lines = []; for (const [key, w] of [["act5", 7], ["owe:Lise", 3], ["paid", 3], ["wear:new", 3], ["wear:fit", 3], ["kind:Lise", 3], ["learn:Lise", 3]]) P.addLine(g, { key, what: key, w, life: "fade" }); P.onceOnly(g);
+  assert.deepEqual(g.lines.map(l => l.key + l.w), ["paid7", "wear:fit3", "kind:Lise3", "learn:Lise3"]);
+});
+test("each position says what it changes, with the numbers the game uses", () => {
+  const [g, f] = withF({ stance: "fight", level: 2, pace: 10 }), say = to => P.stanceEffects(g, f, to).join(" ");
+  assert.match(say("ignore"), /−3.*−7.*−12.*toutes les 10 h.*ne fait pas honte.*ne disparaît pas/); assert.match(say("assume"), /Pèse moins.*−3.*−3.*−7/); assert.match(say("fight"), /toutes les 7 h.*toutes les 15 h.*toutes les 30 h.*fait honte.*14 jours.*reste 14 jours/);
+  for (const to of ["ignore", "assume", "fight"]) for (const level of [1, 2, 3]) { f.level = level; P.setStance(g, f, to); assert.ok(say(to).includes(f.levels[level] + " −" + Math.abs(P.getLine(g, "f:" + f.id).w))); }
+  f.act = ""; f.up = "un regard"; assert.doesNotMatch(say("fight"), /14 jours|craquer/); assert.match(say("fight"), /j'ai honte/); assert.doesNotMatch(say("fight") + say("assume"), /undefined|NaN/);
 });
 test("editing people keeps what is unknown unknown", () => {
   const g = souled(), t = P.soulText(g); assert.match(t, /Priya \| connaissance \| \?, \?, \? \| cache : \? \| blessé par : \?/); assert.ok(!/\bpatience|jalousie/.test(t)); P.setSouls(g, P.readSouls(t.replace("?, ?, ?", "?, ?, ?, humour noir")), true);
@@ -878,7 +908,7 @@ test("two hidden traits drawn from the list: secret, felt apart, guessed within 
   assert.match(P.questionsFor(g, p).map(q => q.q).join(), /manque de respect/); assert.match(P.secretQuestions(g).map(q => q.q).join(), /en hauteur/); assert.doesNotMatch(P.secretQuestions(g).map(q => q.q).join(), /[@~]|le héros/);
   P.apply(g, "x", p, yes(["hit", "Marthe"], ["hit:" + key, "Marthe"])); assert.equal(+!!P.getLine(g, "trait") + +!!P.getLine(g, key), 1, "one scene, one trait"); g.n += 1; P.apply(g, "x", quiet(P.decide(g, plan(g))), yes(["hit", "Marthe"], ["hit:" + key, "Marthe"])); assert.ok(P.getLine(g, "trait") && P.getLine(g, key), "the other one next"); assert.ok(P.getLine(g, key).unnamed);
   const list = P.guessChoices(g, g.more[0]); assert.deepEqual([...list].sort(), ["jaloux", "own1", "own2"]);
-  assert.equal(P.guess(g, "own1", g.more[0]), false, "true elsewhere, but not what weighs here"); assert.ok(g.more[0].locked); assert.ok(P.guess(g, "own1", g.trait)); assert.match(P.sheet(g), /rancune/); assert.doesNotMatch(P.sheet(g), /peur du vide/);
+  ripen(g); ripen(g, g.more[0]); assert.equal(P.guess(g, "own1", g.more[0]), false, "true elsewhere, but not what weighs here"); assert.ok(g.more[0].locked); assert.ok(P.guess(g, "own1", g.trait)); assert.match(P.sheet(g), /rancune/); assert.doesNotMatch(P.sheet(g), /peur du vide/);
   assert.match(P.report(g, false), /pas encore trouvé/); assert.doesNotMatch(P.report(g, false), /peur du vide/); unlist();
 });
 const withAi = async (reply, work) => { const was = box.ai; box.ai = o => Promise.resolve({ generatedText: reply(o.instruction) }); try { return await work(); } finally { box.ai = was; } };
@@ -1020,7 +1050,7 @@ test("tomorrow is not now", () => {
   for (const x of ["Je file à " + name + ". « On se voit demain ? »", "Je file à " + name + " pour préparer mes affaires pour demain.", "Je vais à " + name + " demander si je peux revenir demain.", "Je file à " + name + ", demain je me reposerai."]) assert.ok(!P.parseUnderstanding(g, raw, x).later, x);
 });
 test("a wrong answer is not offered twice, and a knotted stomach is no cause", () => {
-  const g = listed(); try { P.addLine(g, { key: "trait", what: "x", w: -7, life: "fade", unnamed: true }); const t = g.trait, bad = P.guessChoices(g, t).find(x => x !== t.id); P.guess(g, bad, t); for (let i = 0; i < 20; i++) { t.choices = null; assert.ok(!P.guessChoices(g, t).includes(bad)); }
+  const g = listed(); try { P.addLine(g, { key: "trait", what: "x", w: -7, life: "fade", unnamed: true }); const t = g.trait; ripen(g); const bad = P.guessChoices(g, t).find(x => x !== t.id); P.guess(g, bad, t); for (let i = 0; i < 20; i++) { t.choices = null; assert.ok(!P.guessChoices(g, t).includes(bad)); }
     const r = P.judge(g, [{ key: "hit", q: "?", other: true, secret: true }], P.parseReading("1 | oui | je | Mon ventre se noue"), "Mon ventre se noue soudain."); assert.equal(r[0].ok, ""); } finally { unlist(); }
 });
 test("a follow without its name is kept", () => { const { life } = P.readLife("zf", SHEET.replace(/\nSUIVI :[^\n]*/g, "") + "\nDEGRÉS : calme, agité, fébrile, explosif\nCÈDE : s'agiter malgré soi\nAGGRAVE : le bruit\nAPAISE : le silence", "x"); assert.ok(life.follows.some(f => f.name === "l'envie de s'agiter" && f.levels[3] === "explosif"), JSON.stringify(life.follows)); });
