@@ -1,0 +1,272 @@
+# Versions du jeu
+
+Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se change dans `src/base.js` (`VERSION`), avec une entrée en tête de ce journal. Chaque fichier de `src/` porte aussi la version où il a changé pour la dernière fois : `index.html` la compare à sa liste et signale un fichier oublié.
+
+- **Premier nombre** : les parties gardées ne marchent plus, ou le jeu change de nature.
+- **Deuxième** : une nouveauté pour le joueur.
+- **Troisième** : des corrections seulement.
+
+L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
+
+## 3.18.0 — 27 décembre 2026 : des corps en chiffres et des gens tirés au sort
+
+- **Les gens** : beauté, présence, taille, corpulence, traits et force de chaque trait sont tirés au sort par l'app ; la plupart sont ordinaires. L'IA ne fait plus qu'habiller ce tirage.
+- **Taille et poids en chiffres**, pour le héros et pour les autres. Ce que le joueur écrit dans sa phrase passe d'abord. Le mot qui décrit la silhouette découle des deux nombres, et le poids suit le corps qui change.
+- **Changer un nom** : dans Gens, toucher le nom de quelqu'un. Il change partout, même dans ce qui est déjà raconté.
+- **Ce dont j'ai la charge** : plus de lieux publics ni de bouton « Nettoyer » chez les autres ; seules mes affaires restées là-bas y figurent.
+
+## 3.17.0 — 27 décembre 2026 : des gens ordinaires, et du temps pour les connaître
+
+- **Les proches sont plus naturels** : le conteur ne reçoit plus la liste des traits de chacun à chaque tour. Un caractère ne joue que lorsqu'il y a quelque chose à décider, sur le fond et pas dans les gestes. La plupart des scènes ne montrent aucun trait. Les mimiques déjà vues sont relevées et interdites aux scènes suivantes.
+- **Connaître quelqu'un prend du temps** : un trait est marqué, net ou discret. Il faut plusieurs signes et des heures ensemble pour un trait marqué, des jours pour les autres. L'écran dit ce qui manque encore.
+- **Se connaître aussi** : un trait caché du héros se devine après l'avoir senti trois fois, sur plus d'un jour.
+- **Moral** : un seul chiffre par sujet, et leur somme donne le moral. Un même moment ne compte plus deux fois. Toucher une ligne montre d'où elle vient, et permet de la retirer ou dit pourquoi elle ne se retire pas.
+- **Laisser faire, assumer, lutter, cacher** : chaque position montre ses effets réels, avec les chiffres du jeu, et ce que changeraient les autres.
+
+## 3.16.1 — 26 décembre 2026 : corrections du test de Faustine
+
+- **Chez quelqu'un** : « Je me rends chez Margaux » mène chez Margaux, plus chez soi. Rembourser ce qu'on a en poche ne demande plus de dé.
+- **S'habiller** : le conteur ne retire plus un haut ou un bas que le joueur n'a pas ôté. Personne ne sort sans haut par oubli.
+- **Dehors, dedans** : se demander quel temps il fait n'est plus une sortie ; rentrer réchauffe ; devant une boutique fermée, on reste dehors.
+- **Suivis et secrets** : un acte écrit par le joueur compte toujours ; un acte vu par quelqu'un n'est plus caché ; un secret appris l'est aussi dans le suivi.
+- **Travail** : sans ligne HABITUEL, la journée de travail vient de l'endroit où le héros passe ses heures. « Avant de fermer à 17 h » mène à 17 h. L'argent des clients reste en caisse. Une cliente ne décide pas de la place du héros.
+- **Choses cassées** : le conteur sait qu'elles ne servent plus ; un chauffage en panne refroidit la pièce ; l'heure dite par le réparateur est la bonne, sans double rendez-vous.
+- **Alcool et café** : servir un verre n'est pas le boire ; un café n'assomme plus et ne dure pas deux jours.
+- **Lecture** : une réplique entre guillemets n'est plus une question au jeu ; un éloge du héros ne réveille plus la jalousie ; un verre pris chez soi n'est plus un objet reçu ; se relever et marcher remettent debout.
+- **Création** : plus de barres en trop, moins de mots anglais.
+
+## 3.16.0 — 26 décembre 2026 : ce qui trouble le jugement
+
+- **Alcool, drogues, remèdes, café** : l'IA dit ce que la chose fait, parmi neuf effets (désinhibe, ralentit, endort, excite, déforme, angoisse, euphorise, soulage, éveille), quand elle agit et combien de temps. L'app ne connaît aucune substance.
+- **Le joueur décide, ce corps-là exécute** : les gestes d'adresse ratent plus, on résiste moins à ce qui nous travaille, un secret peut échapper, on peut s'endormir malgré soi. Ce qu'on croit voir n'est pas compté comme arrivé.
+- **Ce qu'on ne sent plus** pèse moins un temps, sans disparaître. Trop, c'est le malaise ; ensuite viennent la retombée, la mauvaise nuit ou le trou de mémoire.
+- **Manque de sommeil** : à partir de vingt heures de veille, il agit comme le reste.
+- **Fierté du ménage** : elle dépend de ce que la propreté compte pour le héros.
+- Nouveau fichier : `trouble.js`.
+
+## 3.15.0 — 26 décembre 2026 : l'état des lieux
+
+- **Chaque lieu a un état** : propreté, ambiance, tenue attendue ou exigée, et quelqu'un qui l'entretient (moi, moi et un proche, une personne payée ou non, le personnel, personne). Il se dégrade quand on y vit et que personne ne s'en occupe.
+- **Le ressenti vient du héros** : indifférent, ordinaire ou exigeant, il réagit à la propreté de tout endroit, pas seulement de chez lui. Un besoin de propreté se nourrit du lieu où il se trouve. « Entretenir ma maison » n'est plus un suivi.
+- **À ma charge** : nettoyer prend du temps selon l'état ; on peut demander à un proche, partager ou payer quelqu'un. Un proche fâché ou une personne qu'on ne peut plus payer ne vient plus.
+- **Les choses s'usent et cassent** : on répare soi-même, on fait venir quelqu'un, on remplace, avec un prix et quelqu'un qui paie. En attendant, le corps le sent.
+- **Tenue** : l'app compare ce qui se voit à ce que le lieu attend. Si c'est exigé, on peut ne pas entrer.
+- Nouveau fichier : `etats.js`.
+
+## 3.14.0 — 26 décembre 2026 : ce qu'on voit, comment on se tient, où l'on range
+
+- **Longueur, manches, coupe, transparence** : chaque vêtement a une coupe, qu'on peut corriger dans la fiche. Des collants se voient sous une jupe au genou, pas sous un pantalon ; un tissu fin ou trempé laisse deviner ; une poche pleine fait une bosse.
+- **On voit, on devine, c'est caché** : trois listes au lieu de deux. Un tatouage honteux qui se voit pèse beaucoup, deviné il pèse un peu ; l'app dit quel vêtement le cacherait. On peut remonter ses manches, ouvrir ou fermer.
+- **Position** : debout, assis, accroupi ou allongé. Le poids porté se sent moins assis ou couché, mais se relever trop chargé peut échouer. Assis, une jupe remonte et les pieds se reposent.
+- **Ordre** : ce qu'on porte se trie de l'extérieur vers la peau, ou de la tête aux pieds. L'armoire se range par meuble et par genre ; le joueur crée ses rangements et choisit où va chaque genre de chose. Un meuble où tout se mélange fait perdre du temps.
+- Nouveau fichier : `regard.js`.
+
+## 3.13.1 — 26 décembre 2026 : corrections du test de Julia
+
+- **Travail** : arriver à l'heure compte, même si la scène ne le dit pas ; « je travaille, puis je pars » fait partir à la fin, pas au début.
+- **Dehors** : sortir devant la porte ou sur le trottoir donne froid comme un trajet. « Sans manteau » le laisse à la maison ; sinon on le prend en sortant, avec son sac, et on l'ôte en rentrant. Un manteau, un pull et un jean suffisent de nouveau par temps froid.
+- **Chez les gens** : on peut aller chez quelqu'un dont l'adresse n'est pas sur la carte.
+- **Armoire** : écrite en trois fois, elle n'est plus coupée ; trois culottes identiques restent trois ; une seule sous-couche à la fois ; l'origine est lue même sans étiquette ; la boutique est relue si elle paraît vide.
+- **Ce qui me travaille** : « je veux arrêter » veut dire lutter, « en cachette » cacher ; les autres difficultés de la phrase deviennent des suivis.
+- **Objets** : la cigarette sortie de sa poche ou les crayons du bureau ne sont plus « reçus » ; ce qu'on tenait finit rangé.
+
+## 3.13.0 — 26 décembre 2026 : une vraie armoire
+
+Les parties en cours continuent ; un bouton « Compléter ma garde-robe » leur donne le reste.
+
+- **D'où ça vient** : chaque vêtement a une origine (marque, artisan, région, proche), une qualité et un renom, selon le monde. Le conteur et les autres le voient.
+- **État et propreté** : chaque jour porté use, d'autant plus vite que c'est mal fait. La sueur et les taches salissent, une chute déchire. On lave (et il faut que ça sèche), on répare, on jette.
+- **Une armoire entière** à la création : rechanges, hauts, bas, nuit, mi-saison, chaussures ; peu de chose pour qui n'a rien.
+- **Argent** : une valeur de revente selon l'état et le renom ; vendre demande un acheteur. Dans un endroit qui en vend, l'onglet Affaires montre cinq vêtements et leur prix.
+- **Ce que ça fait** : être vu dans du beau ou du neuf, dans de l'abîmé, n'avoir plus rien de propre, se séparer de ce qu'on aimait.
+- **Correction** : un vêtement acheté ou reçu pendant la partie peut maintenant se porter.
+
+## 3.12.0 — 26 décembre 2026 : le temps qu'il fait
+
+Les parties en cours continuent, avec le temps habituel de leur saison.
+
+- **Un climat** par vie : froid, chaleur, pluie, neige, vent, selon la saison, l'heure et le lieu. Il fait plus ou moins bon dans chaque endroit, selon le monde et les moyens.
+- **Le corps le sent** : trop peu couvert, on a froid ; trop couvert, trop chaud ; sans rien contre la pluie, on est mouillé jusqu'à ce qu'on se change ou qu'on sèche. Marcher réchauffe, le vent refroidit.
+- **À l'écran** : le temps à côté de l'heure ; dans Affaires, ce qu'on sentirait dehors habillé ainsi, et le temps dans six heures.
+- **Une ligne, une pièce** : « culotte et soutien-gorge » devient deux vêtements, y compris dans les parties en cours.
+- **Ce qui me travaille** (ex-« Ce que je surveille en moi ») : jusqu'à cinq, avec ce qui les fait monter et retomber, et des choix écrits en clair. Une nouvelle vie ne commence plus toujours par « lutte, caché », et peut en avoir deux.
+- **La bonne chose du départ** n'est plus toujours à +7 : parfois absente (le souci du départ l'est alors aussi), +3 ou +7, et elle s'efface.
+- **Inviter quelqu'un** à une heure précise crée un rendez-vous, et cette personne vient.
+- **Corrections (test de Basile)** : agir sur un absent est un geste dans le vide, sans dé ni souvenir, et la scène reste où l'on est ; un lieu cité au téléphone n'emmène nulle part ; un billet rendu est compté même si la relecture cite mal ; l'argent ne « glisse » plus d'une poche ; deux habitudes ne tombent plus aux mêmes heures ; « dès demain » est retenu ; un absent n'a plus d'avis sur la tenue ; un inconnu ignore le prénom du héros.
+
+## 3.11.0 — 26 décembre 2026 : qui est où
+
+Les parties en cours continuent : elles apprennent une fois, au premier tour, où sont les gens.
+
+- **Chaque personne habite quelque part** (avec le héros, tout près, même ville, loin) et passe à certains endroits, certains jours, à certaines heures. On le voit dans l'onglet Gens.
+- **Le début** ne fait plus entrer quelqu'un de force : seul chez soi, on est seul, et le monde parvient par un signe.
+- **À chaque scène**, le conteur reçoit la liste de ceux qui peuvent être là et de ceux qui n'y sont pas. Un absent se joint de loin ; qui habite loin ne passe pas à l'improviste.
+- **Relecture** : si une scène montre quand même quelqu'un sans raison, elle est récrite une fois. Le rapport le dit.
+- **Servir ou retrouver quelqu'un** qui est à un endroit connu, c'est y aller.
+- **La phrase du joueur** est gardée et rappelée partout : si les parents paient le loyer, le héros ne le doit pas.
+- **Le test de l'app** porte sur ces confusions : un étudiant seul dans sa chambre de bonne, un lundi à 7 heures.
+- **Corrections (test de Roland)** : l'argent glissé dans la main est compté ; rendre ce qu'on doit n'est plus un coup de dé ; ce que fait quelqu'un d'autre ne devient plus une tâche ; « carnet » n'est plus coupé à « car » ; un lieu précis passe avant « chez soi » pour une attente ; les francs ne restent plus aussi un objet ; se déplacer ne fait de tort à personne ; « je ne t'oublie pas » n'est pas une promesse ; « dès demain, j'irai » devient une chose à faire ; qui m'en veut n'arrive pas en souriant ; quelques mots anglais de plus sont ôtés.
+
+## 3.10.1 — 26 décembre 2026 : l'accueil
+
+- **Le test automatique** est aussi sur l'accueil : on peut le lancer sans avoir de partie.
+- **Supprimer une partie** : un bouton par vie sur l'accueil, avec confirmation.
+- **Éric et Anselme** ne sont plus proposés. Une partie déjà commencée avec eux reste jouable, et se supprime comme les autres.
+
+## 3.10.0 — 26 décembre 2026 : l'écran refait
+
+Les parties en cours continuent.
+
+- **Un accueil** : reprendre une vie, en créer une (avec l'avancement pendant l'attente), essayer une vie prête, ou ouvrir un fichier.
+- **En jeu, l'essentiel reste en vue** : l'heure, le lieu, l'argent sur soi, le moral, ce qui pèse le plus et le prochain départ.
+- **Après chaque tour, ce qui s'est passé** : ce qui était tenté, la difficulté, le dé demandé et obtenu, ce qui gênait, et chaque conséquence en clair. Les tours d'avant se rouvrent d'un geste, les questions posées au jeu restent dans le récit.
+- **Six onglets** : Récit, Moi, Gens, Temps, Argent, Affaires. En bas de l'écran sur téléphone, à côté du récit sur ordinateur.
+- **Ce qui était caché sans raison se voit** : toutes les lignes du moral, depuis quand et comment elles évoluent ; le corps (faim, sommeil, blessure et ce qu'on en sait, silhouette, charge) ; ce que les autres ignorent ; l'argent promis.
+- **Restent secrets, exprès** : les traits cachés, ce que les gens taisent, ce qui se prépare, le nombre de pas jusqu'au but.
+- **Mode sombre** selon l'appareil.
+- **La page est découpée** : l'écran dans `index.html`, les règles dans onze fichiers de `src/`, par sujet.
+- **Corrections (test de Milo)** : un achat payé « une pièce » est compté ; un suivi ne bouge plus pour un simple mot du décor ; les caractères étrangers sont ôtés de la fiche ; « jusqu'à la fermeture » dure jusqu'à la fin du service.
+
+## 3.9.1 — 26 décembre 2026 : corrections (test de Bastien)
+
+- **Qui est là** : une personne quittée, ou dont on parle seulement, n'est plus tenue pour présente ; la nuit, personne ne vient frapper sans raison.
+- **Les lieux** : pousser la porte d'une boutique est un vrai déplacement, et elle est fermée la nuit. « Demain, j'irai… » attend demain, même sans lieu précis.
+- **L'argent** : une avance promise est retenue sur la paie, même dite en plusieurs phrases ; « passe la prendre au bureau » demande d'y aller ; un chèque va sur le compte ; une dette déjà connue ne crée plus une promesse en double.
+- **Ce qui n'a pas pu se faire** est marqué comme tel dans l'histoire : le récit ne croit plus aux 100 € jamais donnés.
+- **Les relevés** : le tort ou le bien fait à quelqu'un doit être un acte du héros ; le pain mangé n'emporte plus la boîte de tomates ; un sac « sous le comptoir » est posé, il n'encombre plus les mains.
+- **Les répétitions** : les chaussures qui font mal et l'allure remarquée ne reviennent plus à chaque scène.
+- **La fiche** : si l'IA se met à répéter une ligne sans fin, elle est redemandée.
+
+## 3.9.0 — 26 décembre 2026 : les savoir-faire, et corrections (test d'Oscar)
+
+- **Les savoir-faire** : ils naissent de ce qu'on fait, progressent par la pratique (surtout quand c'est difficile, même en ratant) et rouillent après dix jours sans s'en servir. Cinq mots, pas de chiffre : débutant, je me débrouille, à l'aise, la main sûre, un vrai talent. Ils aident les dés et se voient dans les gestes. La fiche en donne deux ; le joueur peut en ajouter et en retirer dans « Ma vie ».
+- **Les traits cachés** : une scène n'en réveille qu'un seul, et un même trait se repose deux tours ; un ventre qui se noue n'est plus une cause ; une réponse déjà donnée et fausse n'est plus proposée.
+- **L'argent** : on ne paie que ce que le joueur dit payer, et jamais avec un argent qu'on n'a pas ; un loyer écrit deux fois n'est dû qu'une fois ; une partie payée est retenue ; l'argent promis pour demain arrive demain.
+- **Le temps** : « demain matin, je file chez elle » ne s'y rend plus tout de suite ; un service déjà à l'emploi du temps n'est plus ajouté une deuxième fois.
+- **Les gens** : une vraie réussite se voit chez la personne visée ; un sourire aimable ne compte plus comme un tort ; « Bruno » est reconnu pour Bruno Valli.
+- **Le reste** : s'excuser ne blesse plus ; le blouson laissé au vestiaire y est ; un suivi dont l'IA oublie le nom n'est plus perdu.
+
+## 3.8.0 — 26 décembre 2026 : le corps qui change, et corrections (test de Victor)
+
+- **Le corps** : la force, le souffle et la corpulence changent lentement, par ce qu'on vit. Le corps a une habitude : bien au-delà, on a des courbatures le lendemain, puis on se renforce ; bien en deçà, pendant des semaines, on s'affaiblit. Cela se sent (une ligne, un geste raconté, un proche qui le remarque) et cela compte (ce qu'on peut porter, les gestes physiques). Des mots, jamais un poids ; aucun conseil ; rien pour un héros mineur.
+- **L'emploi du temps** : « Merde, je suis en retard » n'est plus lu comme « mercredi », et le service a de nouveau lieu tous les jours prévus. Ce qui revient une fois par mois n'est plus compté chaque jour.
+- **Les attentes** : un loyer n'est plus demandé trois fois ; « payer Valérie » se fait chez Valérie ; une tâche à faire sur place se fait tout de suite, sans attendre l'heure prévue.
+- **Les gens** : le secret, ce qui blesse et ce qui touche ne sont plus décalés d'une case quand l'IA oublie les étiquettes.
+- **Les traits cachés** : ce qui les réveille doit avoir un vrai rapport avec eux ; les occasions sont moins serrées ; le rapport dit combien ont été tentées.
+- **Le reste** : on ne sort plus de sa poche l'argent qui est à la banque ; « mes chaussures » vaut pour des baskets ; rentrer chez soi, c'est être à l'intérieur.
+
+## 3.7.1 — 26 décembre 2026 : le choix des traits cachés, et corrections (test de Cyprien)
+
+- **À la création** : de 0 à 3 traits cachés, 1 si on ne touche à rien. La liste est facultative ; sans elle, l'IA imagine des traits qui vont à cette vie, et l'app en tire. En jeu, même règle.
+- **Ils se font sentir** : ce qui réveille un trait est décrit de façon large, sans nommer personne, et une occasion le vise s'il ne s'est pas montré depuis quelques tours.
+- **Les lieux** : pousser la porte d'une boutique, c'est changer d'endroit, donc quitter son poste. Les boutiques découvertes ferment la nuit. L'endroit d'une obligation habituelle existe toujours sur la carte.
+- **L'argent** : un achat à crédit devient une dette, et ne s'obtient pas facilement ; une avance est reconnue même si l'IA ne dit pas le mot ; un loyer n'est plus à la fois prélevé et à payer.
+- **Les affaires** : regarder une montre n'enlève plus la sienne, sortir son portefeuille n'en crée pas un deuxième, un achat fait pendant le service est gardé.
+- **Le temps** : une très longue journée de travail compte une pause pour manger ; un rendez-vous d'une heure ailleurs arrête l'action ; une scène de deux minutes n'en raconte pas deux heures ; quelqu'un qui n'était pas là n'apparaît pas sans raison.
+
+## 3.7.0 — 25 décembre 2026 : plusieurs traits cachés, tirés d'une liste
+
+- **À la création** : combien de traits cachés (un à trois), et parmi lesquels. Les mots du joueur, des traits du jeu, ou les deux ; une liste vide laisse le jeu choisir. La demande peut aussi être dans la phrase : « deux traits cachés parmi jalousie, rancune et peur du vide ».
+- **En jeu** : « + Trait caché » en ajoute parmi une liste, quatre au plus. « Ma vie » dit combien il en reste à découvrir, sans dire lesquels, et permet de retirer ceux qu'on a ajoutés.
+- Chaque trait pèse ou fait du bien à sa façon, et se devine à part ; les réponses proposées viennent de la liste.
+- « Recommencer » retire au sort dans la même liste.
+- Corrections (test de Lucas) :
+  - l'endroit que nomme le joueur passe avant le numéro choisi par l'IA ;
+  - une facture n'est payée que si le joueur le veut ; une avance est retenue sur la prochaine paie ;
+  - une parole blessante blesse toujours, et ce qui blesse ou touche chacun est lu même sans étiquette ;
+  - un vêtement n'existe plus en double, une chose posée sur un comptoir n'en prend plus le nom, un outil pris au travail n'est pas à soi ;
+  - déjà sur place, le service commence sans couper l'action ; la nuit s'arrête au réveil ; les commerces ferment la nuit.
+
+## 3.6.0 — 25 décembre 2026 : l'argent et le métier
+
+- **L'argent** : ce qu'on a sur soi et de côté, ce qui rentre, ce qui sort, ce qu'on doit et à qui, dans la monnaie du monde. Le récit dit ce qui est payé, l'app tient les comptes. On ne paie pas avec ce qu'on n'a pas.
+- **Il se ressent** : une échéance qu'on ne sait pas payer pèse de plus en plus, une dette rendue soulage et touche la personne, une facture oubliée devient une dette.
+- **Le métier** : une place, quelqu'un qui en décide, et ce qu'on y pense du héros. Retards, absences, départs avant la fin et travail bien fait la font bouger, jusqu'à la perdre ou en obtenir une meilleure. Les absences se voient sur la paie.
+- Tout se modifie dans « Mon argent et mon métier » ; un bouton fait les comptes d'une vie déjà commencée.
+- **Les gens** (test de Léo) : une parole blessante compte à chaque fois, sans dé, et davantage si elle touche au point sensible. « Maman » ou « mon frère » désigne la bonne personne. Demander à quelqu'un ce qu'il cache en montre plus souvent un signe. Une demande n'est plus une promesse, des excuses ne sont plus un tort.
+- **Les lieux** (test de Clara) : une vie qui commence en plein service est au travail ; partir se sent tout de suite, et revenir reprend le service. Un texte qui agit et pose une question au jeu fait les deux.
+- **Les affaires** : une chose ne bouge que si la scène en parle ; les vêtements sont rangés dans une armoire plutôt que sur la table de nuit ; le sac est à l'épaule.
+- **Vitesse** : l'IA lit moins de texte pour comprendre, et les relevés se font en même temps.
+- Un seul test automatique, « Lancer le test », remplace les deux précédents.
+
+## 3.5.0 — 25 décembre 2026 : le caractère et l'apparence des gens
+
+- **Un caractère** : chacun a trois traits, et souvent un quatrième dont il a honte et qu'il cache. Ce qui le blesse ou le touche compte plus que le reste dans le lien avec le héros.
+- **Connu ou à deviner** : d'un proche, on connaît tout sauf ce qu'il cache. Les autres se devinent à leurs gestes, dans « Les gens » ; après trois signes, on a compris.
+- **Une apparence simple** : silhouette, façon de s'habiller, présence, beauté. Quelqu'un qui en impose se laisse moins convaincre.
+- Tout se modifie dans « Les gens » ; un bouton décrit ceux d'une vie déjà commencée.
+- Corrections (test d'Iris) : l'endroit nommé par le joueur passe avant celui de l'attente ; un service commencé une demi-heure après l'horaire habituel garde sa durée ; une habitude à la maison ne coupe plus la nuit ; « rien » ne glisse plus.
+- Les anciens tests automatiques sont retirés. Restent « Tester les proches » et « Tester le temps et les lieux ».
+
+## 3.4.1 — 25 décembre 2026 : corrections du test des trajets (Pauline)
+
+- Une réplique ou un geste bref n'emmène plus à un rendez-vous. « Y aller » s'arrête à l'arrivée : rien n'y est fait à ta place.
+- Un service de huit heures n'est plus « fait » en deux minutes : il commence, dure, et partir avant la fin se sent.
+- Un trajet interrompu reprend où il en était, et on n'est plus « chez soi » en chemin. Une petite habitude n'arrête plus une sortie.
+- Demander à quelle heure partir donne la vraie réponse.
+- Le même sac n'existe plus en trois exemplaires, et une chose rangée garde son nom.
+- À la création, ce que la phrase annonce devient une attente, et aucun proche ne porte le prénom du héros.
+
+## 3.4.0 — 25 décembre 2026 : le temps et les lieux
+
+- **Une carte** : chaque vie a ses endroits, à tant de minutes de chez soi, avec le moyen d'y aller, ce que le trajet fait au corps et les heures d'ouverture. Un endroit découvert en jouant s'y ajoute.
+- **Les trajets comptent** : l'app ajoute leur durée, plus longue aux heures où tout le monde se déplace. Un trajet dans la foule ou pénible pèse, un chemin agréable fait du bien. Courir raccourcit, si les vêtements le permettent.
+- **Partir à l'heure** : le jeu affiche quand partir et s'arrête un peu avant. En retard, on est encore attendu un moment, mais cela se voit. Une porte fermée reste fermée.
+- **Un emploi du temps** : « Mon temps et mes lieux » range rendez-vous, limites et obligations qui reviennent (travail, cours, soins), jour par jour.
+- Tout se corrige dans la fiche, et un bouton dessine la carte d'une vie déjà commencée. Test : « Tester le temps et les lieux ».
+
+## 3.3.2 — 25 décembre 2026 : corrections du test de la garde-robe (Julian)
+
+- « Confortable » était lu comme « table » : les habits confortables partaient sur la table de nuit et perdaient leur confort. Poids, durées et présence écrits sans leur étiquette sont maintenant lus.
+- Le même costume ne compte plus deux fois. Au départ, le héros est toujours habillé, et le début du récit montre ce qu'il porte vraiment.
+- L'allure est jugée par la personne qui est là, plus par une absente. Sans être habillé, on ne fait pas bonne impression, et être vu ainsi gêne.
+- Se rendre à un rendez-vous et arriver après l'heure : le récit fait sentir le retard.
+- Dormir ne change plus la position face à un suivi. Les secrets des proches et les bouts de modèle (« sans suite ») ne s'affichent plus.
+
+## 3.3.1 — 25 décembre 2026 : le corps n'attend pas la permission
+
+- Un suivi peut avoir un acte que le corps fait **malgré soi** (pleurer, rougir, trembler). Il arrive alors sans décision, au dé, d'autant plus souvent que le degré est haut. Il soulage, et ne pèse que si le héros lutte ou se cache. Fumer ou mentir reste une décision, ou une volonté vaincue.
+- Sans suivi, une émotion forte ou un moral très bas provoque parfois une réaction du corps, brève et sans explication.
+
+## 3.3.0 — 25 décembre 2026 : le corps habillé
+
+- **Garde-robe** : chaque vêtement, bijou ou accessoire dit ce qu'il couvre, sous quoi il se met, ce qu'on sent dedans, son allure, son poids, ce qu'il empêche et ce qu'il découvre quand on bouge. Aucune liste dans l'app : l'IA ou le joueur écrit chaque chose.
+- **Ce qu'on voit, ce qu'on cache** : tatouage, cicatrice ou piercing sous un vêtement n'existe pour personne. Une marque dont on a honte pèse dès qu'on peut la voir.
+- **Confort** : une gêne grandit tant qu'on garde la pièce, et l'enlever soulage.
+- **Se préparer prend du temps** : on choisit dans « Ce que je porte », l'app compte les minutes. Tenues gardées, coiffure et autres soins qui tiennent quelques heures.
+- **Une raison de s'habiller** : tenue idéale ou déplacée selon le lieu, et goûts cachés de chacun ; les deux comptent au dé. On peut choisir à qui faire bonne impression.
+- **Affaires** : sur soi, en main, en poche, dans le sac, dans un meuble, par terre, oubliées ailleurs. Ce qui est resté ailleurs ne sert pas. Poids, mains prises, désordre.
+- Corrigé d'après le test de la 3.2.0 : personne ne cède sur un mot mal lu, une scène ne se répète plus mot pour mot, se mettre au lit n'est plus une nuit de sommeil, « le capitaine » n'est plus une rencontre, un élan raté vers quelqu'un blesse moins, le secret d'un proche recopié au mauvais endroit reste caché.
+
+## 3.2.0 — 25 décembre 2026 : le confort
+
+- **Ma partie** : enregistrer sa partie dans un fichier, l'ouvrir ailleurs. Le fichier est vérifié en entier avant de remplacer quoi que ce soit.
+- **Téléphone** : l'heure et le moral restent visibles en haut, les boutons sont assez grands pour le doigt, la saisie ne fait plus zoomer la page.
+- « Recommencer la partie » quitte les outils d'essai.
+
+## 3.1.0 — 25 décembre 2026 : des gens qui comptent
+
+- **Chacun garde en mémoire ce que tu lui as fait**, en bien ou en mal, dès le tour même. Un même geste répété ne rapporte rien ; une petite froideur passe en trois jours, une vraie rancune demande plus.
+- Ce que quelqu'un garde de toi change son ton dans le récit, et la difficulté d'obtenir quelque chose de lui (deux points au dé, dans un sens ou dans l'autre).
+- **Rencontres** : quelqu'un de nommé qui parle ou agit avec toi rejoint « Les gens ». Le jeu provoque parfois une rencontre. Tu peux aussi ajouter ou retirer quelqu'un.
+- Une attente tenue ou manquée compte pour la personne qu'elle nomme.
+- La nuit, l'avis des deux personnes avec qui il s'est passé le plus de choses est réécrit, au lieu d'une au hasard.
+
+## 3.0.0 — 25 décembre 2026
+
+Première version numérotée. Ce que le jeu contient :
+
+- un tour complet : comprendre, trancher au dé, raconter, relever, appliquer ;
+- une vie entière tirée d'une phrase, dont la fiche se corrige ;
+- les suivis : besoins, habitudes, regard sur soi, avec une position (lutter, assumer, ignorer, cacher) ;
+- la vie qui continue : chaque nuit, des attentes nées de ce qui a été vécu, un but par petits pas, une mémoire datée ;
+- le récit à la première personne ;
+- quatre tests automatiques.
+
+Nouveau depuis la dernière livraison sans numéro :
+
+- **Trait caché** : ce qui le nourrit se remarque aussi. « Quelque chose me fait du bien » apparaît, sans nom, et peut être deviné comme ce qui pèse.
+- **Corps** : une douleur déjà connue n'occupe plus chaque scène. Une blessure grave jamais montrée amène, la nuit suivante, une occasion de se faire soigner.
+- **Sommeil** : une nuit compte même si le conteur n'a pas raconté le réveil.
+- **Fiche** : le secret d'un proche rangé au mauvais endroit n'est plus lisible par le joueur.
+- **Relevés** : retirer sa main n'est pas un geste d'affection ; la récolte faite pour un autre n'entre pas dans les affaires.
