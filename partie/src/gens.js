@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.17.0";
+FILES.gens = "3.18.0";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -62,7 +62,8 @@ function readSouls(text) {
     if(k === "apparence") {
       var poise = norm(take(/^presence\b|^(effacee?|forte)$/) || take(/^ordinaire$/)), looks = norm(take(/^(beaute|charme)\b|^(ingrate?|ordinaire|agreable|frappante?|belle?|beau)$/));
       x.poise = /effac/.test(poise) ? "effacée" : /fort/.test(poise) ? "forte" : "ordinaire"; x.beauty = /ingrat/.test(looks) ? "ingrate" : /frappant|^belle?$|^beau$/.test(looks) ? "frappante" : /agreabl/.test(looks) ? "agréable" : "ordinaire";
-      x.look = short(c[0] || "", 90); x.style = short((c[1] || "").replace(/^(s'habille|tenue)[^:]{0,20}:\s*/i, ""), 90);
+      var bare = function(y) { return y.replace(/(?:taille|poids)\s*:\s*/gi, "").replace(/\b[12]\s?m(?:ètres?)?\s?\d{0,2}\b|\b[12][.,]\d{1,2}\s?m\b|\b\d{2,3}\s?cm\b|\b\d{1,3}(?:[.,]\d+)?\s?(?:kg|kilos?)\b/gi, "").replace(/^[\s,;]+|[\s,;]+$/g, "").replace(/\s*,(?:\s*,)+/g, ","); };
+      x.cm = cmIn(c.join(" | ")); x.kg = kiloIn(c.join(" | ")); c = c.map(function(y) { return cmIn(y) || kiloIn(y) ? (bare(y).length > 14 ? bare(y) : "") : y; }).filter(Boolean); x.look = short(c[0] || "", 90); x.style = short((c[1] || "").replace(/^(s'habille|tenue)[^:]{0,20}:\s*/i, ""), 90);
     } else {
       var hid = c.some(function(y) { return /^(cache|honte|trait honteux)\b[^:]*:/.test(norm(y)); }), labels = {hurt: c.some(function(y) { return /^blesse\w*\b[^:]*:/.test(norm(y)); }), ease: c.some(function(y) { return /^touche\w*\b[^:]*:/.test(norm(y)); })}; x.shame = take(/^(cache|honte|trait honteux)\b[^:]*:/).toLowerCase(); x.hurt = take(/^blesse\w*\b[^:]*:/); x.ease = take(/^touche\w*\b[^:]*:/); ["shame", "hurt", "ease"].forEach(function(y) { if(none(x[y])) x[y] = ""; });
       var tie = c.findIndex(function(y) { return /^(proche|connaissance|peu connue?)\b/.test(norm(y)); }); if(tie >= 0) x.close = /^proche/.test(norm(c.splice(tie, 1)[0]));
@@ -79,6 +80,7 @@ function setSouls(g, made, manual) {
   Object.keys(made).forEach(function(k) {
     var p = folkOf(g).find(function(x) { return norm(x.name) === norm(k); }) || folkOf(g).find(function(x) { return named(x.name, k) || named(k, x.name); }), x = made[k]; if(!p) return;
     var old = g.souls[p.name] || {look: "", style: "", poise: "ordinaire", beauty: "ordinaire", close: false, traits: [], hurt: "", ease: "", clues: [], locked: false}, s = g.souls[p.name] = Object.assign({}, old); n++;
+    if(x.cm || x.kg) { var size = saneBody(x.cm || s.cm, x.kg || s.kg, ageIn(p.about), !!manual); s.cm = size.cm; s.kg = size.kg; }
     if(x.poise) { s.look = x.look; s.style = x.style; s.poise = x.poise; s.beauty = /\b(\d|1[0-7]) ans\b/.test(p.about) ? "ordinaire" : x.beauty; }
     if(!x.traits) return;
     s.close = (p.met === undefined || !!p.mine) && (!!x.close || (x.close === false ? /(^|, ?)(sa |son )?(petite? |grande? |demi-)?(s(oe|œ)ur|frere|mere|pere|epouse|epoux|mari|femme|compagn(on|e))( d[eu'][^,]*)?(,|$)/ : KIN).test(norm(p.about).split(" ; ")[0].split(",").slice(0, 3).join(",")));
@@ -94,27 +96,45 @@ function readable(s) { return s.close || s.traits.some(function(t) { return t.kn
 function soulText(g, all) {
   return folkOf(g).filter(function(p) { return g.souls[p.name]; }).map(function(p) {
     var s = g.souls[p.name], open = s.traits.filter(function(t) { return !t.shame; }), veil = s.traits.find(function(t) { return t.shame; }), see = all || readable(s);
-    return "APPARENCE : " + [p.name, s.look || "rien", s.style || "rien", "présence " + s.poise, "beauté " + s.beauty].join(" | ") + "\nCARACTÈRE : " + [p.name, s.close ? "proche" : "connaissance", open.map(function(t) { return all || t.known ? t.name + (t.mark ? " (" + MARKS[t.mark] + ")" : "") : "?"; }).join(", ") || "rien", "cache : " + (all ? (veil ? veil.name : "rien") : veil && veil.known ? veil.name : "?"), "blessé par : " + (see ? s.hurt || "rien" : "?"), "touché par : " + (see ? s.ease || "rien" : "?")].join(" | ");
+    return "APPARENCE : " + [p.name].concat(s.cm ? [cmText(s.cm), s.kg + " kg"] : [], [s.look || "rien", s.style || "rien", "présence " + s.poise, "beauté " + s.beauty]).join(" | ") + "\nCARACTÈRE : " + [p.name, s.close ? "proche" : "connaissance", open.map(function(t) { return all || t.known ? t.name + (t.mark ? " (" + MARKS[t.mark] + ")" : "") : "?"; }).join(", ") || "rien", "cache : " + (all ? (veil ? veil.name : "rien") : veil && veil.known ? veil.name : "?"), "blessé par : " + (see ? s.hurt || "rien" : "?"), "touché par : " + (see ? s.ease || "rien" : "?")].join(" | ");
   }).join("\n");
 }
-function soulLook(s) { return [s.look, s.style, s.poise === "ordinaire" ? "" : "présence " + s.poise, s.beauty === "ordinaire" ? "" : "beauté " + s.beauty].filter(Boolean).join(" ; "); }
+// kilos : pour l'écran ; le conteur n'a que la silhouette.
+function soulLook(s, kilos, about) { var age = ageIn(about); return [s.cm ? cmText(s.cm) + (kilos ? ", " + s.kg + " kg" : "") + (age !== null && age < 18 ? "" : ", " + buildWord(s.cm, s.kg).replace("un peu fort de corps", "un peu d'embonpoint")) : "", s.look, s.style, s.poise === "ordinaire" ? "" : "présence " + s.poise, {ingrate: "un visage peu avantageux", "agréable": "un visage agréable", frappante: "une vraie beauté"}[s.beauty] || ""].filter(Boolean).join(" ; "); }
 // Ce qu'en lit l'IA : ce que le héros sait, pour les lectures ; presque rien, pour le conteur.
 function soulNote(g, name, teller) {
   var s = g.souls[name]; if(!s) return "";
   // Le conteur ne reçoit pas la liste des traits, voir soulFacts ; ni l'apparence de qui il vient déjà de montrer.
-  if(teller) return g.story.filter(function(x) { return !x.me; }).slice(-3).some(function(x) { return named(name, x.text); }) ? "" : " Apparence : " + (soulLook(s) || "ordinaire") + ".";
+  if(teller) return g.story.filter(function(x) { return !x.me; }).slice(-3).some(function(x) { return named(name, x.text); }) ? "" : " Apparence : " + (soulLook(s, false, (folkOf(g).find(function(x) { return x.name === name; }) || {}).about) || "ordinaire") + ".";
   var known = s.traits.filter(function(t) { return t.known; }), tell = function(k, v) { return v ? " " + k + " : " + v + "." : ""; };
-  return tell("Apparence", soulLook(s)) + tell("Caractère", known.map(function(t) { return t.name + (t.shame ? " (en a honte)" : ""); }).join(", ")) + (readable(s) ? tell("Blessé par ceci", s.hurt) + tell("Touché par ceci", s.ease) : "");
+  return tell("Apparence", soulLook(s, false, (folkOf(g).find(function(x) { return x.name === name; }) || {}).about)) + tell("Caractère", known.map(function(t) { return t.name + (t.shame ? " (en a honte)" : ""); }).join(", ")) + (readable(s) ? tell("Blessé par ceci", s.hurt) + tell("Touché par ceci", s.ease) : "");
 }
 function soulAsk(life, people, about) {
   return "Tu prépares un récit de vie. Décris le caractère et l'apparence de chaque personne qui entoure le héros : des gens ordinaires, tous différents, ni parfaits ni méchants, sans rien d'extrême.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|ÉVÈNEMENT|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES|OBJET|ENDROIT|HABITUEL|FOULE)/.test(l); }).join("\n")
-    + "\n\nReste fidèle à ce qui est déjà dit de chacun. Les traits sont des noms, comme patience, orgueil ou humour, jamais des adjectifs. Personne n'a les mêmes traits qu'un autre. Pour une personne de moins de dix-huit ans, la beauté est ordinaire.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n" + soulLines(people.map(function(p) { return p.name; }));
+    + "\n\nReste fidèle à ce qui est déjà dit de chacun. Les traits, la taille, la corpulence, la présence et la beauté de chacun ont été tirés au sort : garde-les tels quels, et ne change que ce qui contredit la fiche. Un trait est un nom, comme patience ou humour, jamais un adjectif. Décris l'apparence sans flatter ni enlaidir.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n" + soulLines(people.map(function(p) { return p.name; }), people);
 }
-function soulLines(names) {
-  return names.map(function(n, i) { return "CARACTÈRE : " + n + " | proche (le héros connaît bien cette personne) ou connaissance | trois traits de caractère, du plus visible au plus discret, dont un défaut ordinaire, séparés par des virgules | cache : " + (i % 3 !== 1 ? "un trait dont cette personne a honte et que le héros ignore, ordinaire et crédible, en 1 à 3 mots" : "rien") + " | blessé par : ce que le héros pourrait lui faire ou lui dire, et qui blesse cette personne plus qu'une autre, à l'infinitif | touché par : ce que le héros pourrait faire, et qui touche cette personne plus qu'une autre, à l'infinitif\nAPPARENCE : " + n + " | silhouette et un détail du visage, en peu de mots | sa façon de s'habiller, en peu de mots | présence effacée, ordinaire ou forte | beauté ingrate, ordinaire, agréable ou frappante"; }).join("\n");
+// Laissée libre, l'IA donne à tous les mêmes visages et le caractère de leur rôle. Le sort décide donc, l'IA habille.
+var GIFTS = ["patience", "humour", "franchise", "générosité", "curiosité", "tendresse", "calme", "ténacité", "discrétion", "loyauté", "prudence", "gaieté", "bon sens", "indulgence", "minutie", "débrouillardise", "enthousiasme", "politesse", "rêverie", "sens pratique", "écoute", "pudeur", "fidélité", "légèreté", "sérieux", "modestie", "goût de l'ordre", "sociabilité", "réserve", "spontanéité", "douceur", "esprit d'équipe", "indépendance", "ponctualité"],
+  FLAWS = ["impatience", "étourderie", "bouderie", "orgueil", "bavardage", "entêtement", "avarice", "désordre", "susceptibilité", "paresse", "indécision", "jalousie", "méfiance", "rancune", "manque de tact", "pessimisme", "curiosité mal placée", "maladresse", "timidité", "autorité", "mauvaise foi", "retard chronique", "vanité", "crédulité", "brusquerie", "distraction", "inquiétude", "nostalgie"],
+  FACES = ["les cheveux", "les yeux", "le nez", "la bouche", "les mains", "le front", "la peau", "les sourcils", "le menton", "les oreilles", "la démarche", "la voix"];
+function odds(table) { var r = rnd() * 100, k; for(k in table) if((r -= table[k]) < 0) return k; return k; }
+function soulLines(names, people) {
+  var gifts = few(GIFTS, GIFTS.length), flaws = few(FLAWS, FLAWS.length), faces = few(FACES, FACES.length);
+  return names.map(function(n, i) {
+    var age = ageIn(((people || [])[i] || {}).about), kid = age !== null && age < 18, three = few([gifts.pop(), gifts.pop(), flaws.pop()], 3);
+    return "CARACTÈRE : " + n + " | proche (le héros connaît bien cette personne) ou connaissance | " + three.join(", ") + " | cache : " + (rnd() < 0.6 ? "un trait dont cette personne a honte et que le héros ignore, ordinaire et crédible, en 1 à 3 mots" : "rien") + " | blessé par : ce que le héros pourrait lui faire ou lui dire, et qui blesse cette personne plus qu'une autre, à l'infinitif | touché par : ce que le héros pourrait faire, et qui touche cette personne plus qu'une autre, à l'infinitif\nAPPARENCE : " + n
+      + " | taille en mètres, " + odds({"plutôt petite": 25, moyenne: 50, "plutôt grande": 25}) + " pour son âge | poids en kg, " + (kid ? "normal pour son âge" : "corpulence " + odds({maigre: 5, mince: 25, moyenne: 38, "un peu ronde": 22, forte: 10})) + " | " + faces[i % faces.length] + ", en 2 à 5 mots neutres | sa façon de s'habiller, en peu de mots | présence " + odds({"effacée": 20, ordinaire: 62, forte: 18}) + " | beauté " + (kid ? "ordinaire" : odds({ingrate: 8, ordinaire: 60, "agréable": 25, frappante: 7}));
+  }).join("\n");
+}
+// La force de chaque trait est tirée aussi : tout le monde n'a pas un trait qui saute aux yeux.
+function markSouls(raw) {
+  return (raw || "").split("\n").map(function(l) {
+    if(!/^[\s\-•\d.)]*caract[eè]re\s*:/i.test(l)) return l; var c = l.split("|"), i = c.findIndex(function(x, k) { return k && !/^(proche|connaissance|peu connue?)\b/.test(norm(x).trim()); }); if(i < 0 || /:/.test(c[i].replace(/^\s*traits?\s*:/i, ""))) return l;
+    c[i] = " " + c[i].split(/[,;\/]| et /).map(function(t) { t = t.trim(); return !t || /\)$/.test(t) ? t : t + " (" + MARKS[Number(odds({1: 45, 2: 37, 3: 18}))] + ")"; }).filter(Boolean).join(", ") + " "; return c.join("|");
+  }).join("\n");
 }
 async function makeSouls(life, people, about) {
-  for(var i = 0; i < 2; i++) { var raw = (await ask(soulAsk(life, people.slice(0, 8), about))).replace(/[*#@~{}[\]<>]/g, "").split("\n").filter(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:/); return m && SOULKEYS.test(norm(m[1])); }).map(function(l) { return l.replace(/^[\s\-•\d.)]*/, "").trim(); }).join("\n"), made = readSouls(raw); if(Object.keys(made).filter(function(k) { return made[k].traits && made[k].traits.length; }).length >= Math.min(2, people.length)) return raw; }
+  for(var i = 0; i < 2; i++) { var raw = (await ask(soulAsk(life, people.slice(0, 8), about))).replace(/[*#@~{}[\]<>]/g, "").split("\n").filter(function(l) { var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:/); return m && SOULKEYS.test(norm(m[1])); }).map(function(l) { return l.replace(/^[\s\-•\d.)]*/, "").trim(); }).join("\n"), made = readSouls(raw); if(Object.keys(made).filter(function(k) { return made[k].traits && made[k].traits.length; }).length >= Math.min(2, people.length)) return markSouls(raw); }
   throw new Error("aucune ligne lisible");
 }
 // Un trait inconnu se laisse voir de temps en temps ; celui dont on a honte, plus rarement, sauf si le héros cherche à savoir.
@@ -213,7 +233,7 @@ function newName(g, who, scene) {
   return !words.length || folkOf(g).some(function(x) { return norm(x.name).split(/[^a-z0-9]+/).some(function(w) { return w.length > 2 && words.indexOf(w) >= 0; }); }) ? "" : n;
 }
 function whoPrompt(g, scene, name) {
-  return "Lis la scène, puis présente " + name + ", que " + L(g).name + " vient de rencontrer (« je » dans la scène).\n\nLIEU ET MONDE : " + g.place + ". " + L(g).talk + "\n\nSCÈNE :\n" + scene + "\n\nÉcris seulement ces trois lignes, en français, sans rien d'autre :\nQUI : âge approximatif, ce que cette personne fait dans la vie, ce qu'elle veut, en moins de trente mots, sans dire son caractère\n" + soulLines([name]) + "\nLes traits sont des noms, comme patience ou orgueil. Reste fidèle à la scène ; ce qu'elle ne dit pas, choisis-le ordinaire et crédible.";
+  return "Lis la scène, puis présente " + name + ", que " + L(g).name + " vient de rencontrer (« je » dans la scène).\n\nLIEU ET MONDE : " + g.place + ". " + L(g).talk + "\n\nSCÈNE :\n" + scene + "\n\nÉcris seulement ces trois lignes, en français, sans rien d'autre :\nQUI : âge approximatif, ce que cette personne fait dans la vie, ce qu'elle veut, en moins de trente mots, sans dire son caractère\n" + soulLines([name]) + "\nLes traits, la corpulence, la présence et la beauté ont été tirés au sort : garde-les, sauf si la scène les contredit. Reste fidèle à la scène ; ce qu'elle ne dit pas, choisis-le ordinaire et crédible.";
 }
 function readWho(raw, name) {
   var lines = dropEnglish(raw || "").replace(/[*#@~{}[\]|]/g, "").split("\n").map(function(x) { return x.trim(); }).filter(Boolean), m = lines.find(function(x) { return /^qui\s*:/i.test(x); }) || lines[0] || "";
@@ -254,4 +274,23 @@ function applyPeople(g, p, got, say, kept, lost, born, met, told) {
   }
   // Une petite froideur passe avec les jours ; une vraie rancune, non.
   if(p.sleep) Object.keys(g.ties).forEach(function(n) { var x = g.ties[n], last = x.log.length ? x.log[x.log.length - 1].t : g.t; if(x.w < 0 && x.w > -3 && g.t - Math.max(last, x.eased || -Infinity) >= 3 * DAY) { x.w++; x.eased = g.t; } });
+}
+
+// ── Changer le nom de quelqu'un : partout, dans la fiche comme dans ce qui a été vécu.
+function nameSwap(from, to, keep) {
+  var a = from.split(/\s+/), b = to.split(/\s+/), map = {}, titled = TITLES.test(norm(a[0])), vow = function(x) { return /^([aeiouh]|y[^aeiou])/.test(norm(x)); }; map[from] = to;
+  if(a.length > 1) { if(!titled && /^[A-ZÀ-Ý]/.test(a[0]) && a[0].length > 2) map[a[0]] = b[0]; var z = a[a.length - 1]; if(/^[A-ZÀ-Ý]/.test(z) && z.length > 2 && !keep.some(function(k) { return norm(k).split(/\s+/).indexOf(norm(z)) >= 0; }) && (titled || b.length > 1)) map[z] = b[b.length - 1]; }
+  var list = Object.keys(map).sort(function(x, y) { return y.length - x.length; }).map(function(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); });
+  var re = new RegExp("(?:(?<![A-Za-zÀ-ÿ])([Dd]e |[Dd]['’]|[Qq]ue |[Qq]u['’])|(?<![A-Za-zÀ-ÿ-]))(" + list.join("|") + ")(?![A-Za-zÀ-ÿ]|-[A-ZÀ-Ý])", "g");
+  return function(s) { return s.replace(re, function(_, pre, n) { var x = map[n]; if(!pre || vow(n) === vow(x)) return (pre || "") + x; var head = pre.replace(/(e |['’])$/, ""); return head + (vow(x) ? "'" : "e ") + x; }); };
+}
+function renameFolk(g, from, to) {
+  to = short((to || "").replace(/[^A-Za-zÀ-ÿœŒ' ’-]/g, "").replace(/\s+/g, " ").trim(), 30); if(to.length < 2) return "Écris un nom.";
+  to = to.charAt(0).toUpperCase() + to.slice(1); if(to === from) return "C'est déjà son nom.";
+  var life = L(g), first = function(n) { return norm(n).split(" ")[0]; }, others = folkOf(g).filter(function(x) { return x.name !== from; }).map(function(x) { return x.name; }), base = life.people.some(function(x) { return x.name === from; });
+  if(isHero(g, to) || first(to) === first(life.full)) return "C'est ton propre prénom."; if(others.some(function(n) { return norm(n) === norm(to) || first(n) === first(to) && !TITLES.test(first(n)); })) return "Quelqu'un porte déjà ce prénom.";
+  if(base && !life.source) return "Le nom de cette personne fait partie de l'histoire de départ.";
+  var swap = nameSwap(from, to, others.concat(life.full)), deep = function(x) { if(typeof x === "string") return swap(x); if(Array.isArray(x)) return x.map(deep); if(!x || typeof x !== "object") return x; var o = {}; Object.keys(x).forEach(function(k) { o[swap(k)] = deep(x[k]); }); return o; };
+  if(life.source) { var made = readLife(life.id, swap(life.source), swap(life.opening || "")); if(made.missing.length || base && !made.life.people.some(function(x) { return x.name === to; })) return "Ce nom ne passe pas dans la fiche."; LIVES[LIVES.indexOf(life)] = made.life; }
+  g.last = null; var next = deep(g); Object.keys(g).forEach(function(k) { delete g[k]; }); Object.assign(g, next); return "";
 }

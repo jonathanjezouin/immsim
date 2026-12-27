@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.17.0";
+FILES.gestes = "3.18.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -248,6 +248,12 @@ el("pSoulOk").addEventListener("click", function() {
   if(busy || auto) return;
   if(!setSouls(game, readSouls(el("pSoulText").value), true)) { el("pSoulNote").textContent = "Aucune ligne lisible : rien n'a changé."; return; }
   el("pSoulEdit").open = false; el("pSoulNote").textContent = "C'est à jour."; touched();
+});
+el("pFolkIn").addEventListener("click", function(e) {
+  var b = e.target.closest("[data-who], [data-rename]"), d = b ? b.dataset : {}; if(d.who) { openWho = openWho === d.who ? "" : d.who; return render(); }
+  if(!d.rename || busy || auto) return;
+  var to = b.parentElement.querySelector("[data-name]").value, bad = renameFolk(game, d.rename, to); if(bad) return note(bad, true);
+  openWho = ""; saveLives(); touched(); note("C'est fait : le nom a changé partout.");
 });
 el("pFolkIn").addEventListener("click", function(e) { var n = (e.target.dataset || {}).forget; if(!n || busy || auto || !confirm("Retirer " + n + " de ta vie ?")) return; dropFolk(game, n); touched(); });
 el("pWhoOk").addEventListener("click", function() {

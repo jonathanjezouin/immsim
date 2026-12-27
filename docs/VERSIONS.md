@@ -8,6 +8,13 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.18.0 — 27 décembre 2026 : des corps en chiffres et des gens tirés au sort
+
+- **Les gens** : beauté, présence, taille, corpulence, traits et force de chaque trait sont tirés au sort par l'app ; la plupart sont ordinaires. L'IA ne fait plus qu'habiller ce tirage.
+- **Taille et poids en chiffres**, pour le héros et pour les autres. Ce que le joueur écrit dans sa phrase passe d'abord. Le mot qui décrit la silhouette découle des deux nombres, et le poids suit le corps qui change.
+- **Changer un nom** : dans Gens, toucher le nom de quelqu'un. Il change partout, même dans ce qui est déjà raconté.
+- **Ce dont j'ai la charge** : plus de lieux publics ni de bouton « Nettoyer » chez les autres ; seules mes affaires restées là-bas y figurent.
+
 ## 3.17.0 — 27 décembre 2026 : des gens ordinaires, et du temps pour les connaître
 
 - **Les proches sont plus naturels** : le conteur ne reçoit plus la liste des traits de chacun à chaque tour. Un caractère ne joue que lorsqu'il y a quelque chose à décider, sur le fond et pas dans les gestes. La plupart des scènes ne montrent aucun trait. Les mimiques déjà vues sont relevées et interdites aux scènes suivantes.

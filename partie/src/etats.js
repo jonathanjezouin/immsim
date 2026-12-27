@@ -1,5 +1,5 @@
 "use strict";
-FILES.etats = "3.16.1";
+FILES.etats = "3.18.0";
 // ───── L'état des lieux : propreté, ambiance, tenue attendue, choses qui s'usent, et qui s'en occupe ─────
 // L'état appartient au lieu ; ce qu'il fait ressentir dépend du héros, partout où il va.
 // g.sites = {care: 0 à 2, by: {endroit: {clean: 0 impeccable à 4 crasseux, base, keep, who, every, price, last, mood, feel, code}}, gear: [{id, what, where, state 0 neuf à 3 en panne, pain, w, fix, swap, payer, coming}]}
@@ -203,9 +203,10 @@ function sitesHtml(g, off) {
   var say = function(line, text) { return "<button data-chore='" + esc(line) + "'" + off + ">" + esc(text) + "</button>"; }, html = "<h3>Ce dont j'ai la charge</h3><p class='note'>Pour moi, la propreté d'un lieu compte : " + ["peu", "comme pour tout le monde", "beaucoup"][g.sites.care] + ".</p>", list = g.map.places.filter(function(p) { return p.home || mine(g.sites.by[p.name]) || gearAt(g, p.name).length; });
   list.forEach(function(p) {
     var x = g.sites.by[p.name];
-    if(x) html += "<div class='piece'><div>" + esc(p.name) + "<small" + (dirtOf(x) > 2 ? " class='down'" : "") + ">" + esc(DIRT[dirtOf(x)] + " · entretien : " + keeperText(x) + (x.help ? " · " + x.help.who + " s'en occupe bientôt" : "")) + "</small></div>" + (dirtOf(x) || x.clean > 0.3 ? say(p.name === g.map.here ? "Je fais le ménage." : goTo(p.name) + " Je fais le ménage.", "Nettoyer") : "<span></span>") + "</div>";
+    // Un lieu public ou celui d'un autre : le ménage n'est pas pour moi, seules mes affaires y figurent.
+    var own = p.home || mine(x); if(x && own) html += "<div class='piece'><div>" + esc(p.name) + "<small" + (dirtOf(x) > 2 ? " class='down'" : "") + ">" + esc(DIRT[dirtOf(x)] + " · entretien : " + keeperText(x) + (x.help ? " · " + x.help.who + " s'en occupe bientôt" : "")) + "</small></div>" + (dirtOf(x) || x.clean > 0.3 ? say(p.name === g.map.here ? "Je fais le ménage." : goTo(p.name) + " Je fais le ménage.", "Nettoyer") : "<span></span>") + "</div>";
     gearAt(g, p.name).forEach(function(y) {
-      html += "<div class='piece'><div>" + esc(y.what) + "<small" + (y.state === 3 ? " class='down'" : "") + ">" + esc([GEAR[y.state], y.state === 3 ? y.pain : "", y.coming ? y.coming.who + " vient " + when(y.coming.t) : "", y.state > 1 && g.purse ? [y.fix ? "réparer " + coins(g, y.fix) : "", y.swap ? "remplacer " + coins(g, y.swap) : ""].filter(Boolean).join(", ") : "", y.state > 1 && y.payer ? "payé par : " + y.payer : ""].filter(Boolean).join(" · ")) + "</small></div>" + (y.state > 1 && !y.coming ? "<div class='row'>" + (p.name === g.map.here ? say("Je répare ceci moi-même : " + y.what + ".", "Réparer") : "") + say("J'appelle quelqu'un pour faire réparer ceci : " + y.what + ".", "Faire réparer") + "</div>" : "<span></span>") + "</div>";
+      html += "<div class='piece'><div>" + esc(y.what) + "<small" + (y.state === 3 ? " class='down'" : "") + ">" + esc([GEAR[y.state], own ? "" : "là-bas : " + p.name, y.state === 3 ? y.pain : "", y.coming ? y.coming.who + " vient " + when(y.coming.t) : "", y.state > 1 && g.purse ? [y.fix ? "réparer " + coins(g, y.fix) : "", y.swap ? "remplacer " + coins(g, y.swap) : ""].filter(Boolean).join(", ") : "", y.state > 1 && y.payer ? "payé par : " + y.payer : ""].filter(Boolean).join(" · ")) + "</small></div>" + (y.state > 1 && !y.coming ? "<div class='row'>" + (p.name === g.map.here ? say("Je répare ceci moi-même : " + y.what + ".", "Réparer") : "") + say("J'appelle quelqu'un pour faire réparer ceci : " + y.what + ".", "Faire réparer") + "</div>" : "<span></span>") + "</div>";
     });
   });
   return html;

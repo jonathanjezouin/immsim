@@ -1,5 +1,5 @@
 "use strict";
-FILES.affaires = "3.16.1";
+FILES.affaires = "3.18.0";
 // ───── Ce que le héros porte, montre et transporte ─────
 // L'app ne connaît aucun vêtement : elle ne connaît que des propriétés, écrites par l'IA ou par le joueur, une chose par ligne.
 // g.things reste la liste des choses ; g.kit dit de chacune (label) où elle est et ce qu'elle fait.
@@ -38,7 +38,7 @@ function readKit(text) {
     if(none(r.c[0])) return;
     if(r.k === "fiche") { out.cards.push(r.c); return; }
     if(r.k === "silhouette") {
-      out.body.size = short(r.c[0].replace(/^[^:]{0,24}:\s*/, ""), 80); var f = norm(tag(/^force/) || c.find(function(x) { return /^(faible|ordinaire|grande)$/.test(norm(x)); })), p = norm(tag(/^presence/) || (c.length > 1 && /^(effacee?|ordinaire|forte)$/.test(norm(c[c.length - 1])) ? c.pop() : ""));
+      out.body.cm = cmIn(r.c.join(" | ")); out.body.kg = kiloIn(r.c.join(" | ")); out.body.size = short(r.c[0].replace(/^[^:]{0,24}:\s*/, ""), 80); c = c.filter(function(x) { return !(x.length < 40 && kiloIn(x) || x.length < 24 && cmIn(x)); }); var f = norm(tag(/^force/) || c.find(function(x) { return /^(faible|ordinaire|grande)$/.test(norm(x)); })), p = norm(tag(/^presence/) || (c.length > 1 && /^(effacee?|ordinaire|forte)$/.test(norm(c[c.length - 1])) ? c.pop() : ""));
       out.body.force = /faible/.test(f) ? "faible" : /grande|forte/.test(f) ? "grande" : "ordinaire"; out.body.presence = /effac/.test(p) ? "effacée" : /forte/.test(p) ? "forte" : "ordinaire";
       out.body.sign = short(c.find(function(x) { return !/^(faible|ordinaire|grande|forte|effacee)$/.test(norm(x)); }) || "", 90);
     } else if(r.k === "marque") {
@@ -91,12 +91,50 @@ function readKit(text) {
 }
 function kitText(g) {
   var w = g.look, line = function(k, c) { return k + " : " + c.filter(function(x) { return x !== "" && x !== null && x !== undefined; }).join(" | "); }, spot = function(x) { return x.at === "home" ? x.spot : x.at === "worn" ? "porté" : x.at === "pocket" && x.holds ? "à l'épaule" : x.at === "away" ? "laissé : " + x.spot : PLACES[x.at]; };
-  return [line("SILHOUETTE", [w.body.size, "force : " + w.body.force, w.body.sign, "présence : " + w.body.presence]), line("MEUBLES", [w.spots.join(", ")])]
+  return [line("SILHOUETTE", (w.body.cm && w.body.kg ? [cmText(w.body.cm), kgNow(g) + " kg"] : [w.body.size]).concat(["force : " + w.body.force, w.body.sign, "présence : " + w.body.presence])), line("MEUBLES", [w.spots.join(", ")])]
     .concat(w.marks.map(function(m) { return line("MARQUE", [m.what, (m.part || m.zones).join(", "), m.feel < 0 ? "honte" : m.feel ? "fierté" : "neutre"]); }), w.cares.map(function(c) { return line("SOIN", [c.name, c.done, c.undone, c.hours + " heures", c.min + " minutes", c.off ? "à enlever avant de dormir" : ""]); }),
       g.kit.map(function(x) { return line(x.wear ? "VÊTEMENT" : "OBJET", x.wear ? [x.label, "couvre : " + (x.zones.join(", ") || "rien"), x.cut ? "coupe : " + x.cut : "", ["accessoire", "dessous", "dessus", "manteau"][x.layer], FEELS[x.feel + 2] + (x.says ? ", " + x.says : ""), x.style ? "allure : " + x.style : "", spot(x), x.kg + " kg", x.min + " min", x.stops.length ? "empêche : " + x.stops.join(", ") : "", x.slip ? "glisse : " + x.slip.on + ", " + x.slip.what : ""].concat(worthCells(x)) : [x.label, spot(x), ["petit", "moyen", "encombrant"][x.size], x.kg + " kg", x.holds ? "sert à porter des choses" : ""]); })).join("\n");
 }
 // Les noms sont la clé : jamais deux choses au même nom.
+// ── Taille et poids : deux nombres ; le mot qui décrit la silhouette en découle, il ne peut pas les contredire.
+function cmIn(text) {
+  var m = norm(text).match(/\b([12]) ?m(?:etres?)? ?(\d{1,2})\b(?! ?(?:kg|kilo))|\b([12])[.,](\d{1,2}) ?m(?:etres?)?\b|\b(\d{2,3}) ?(?:cm|centimetres?)\b/); if(!m) return null;
+  var n = m[5] ? Number(m[5]) : Number(m[1] || m[3]) * 100 + Number((m[2] || m[4]).length < 2 ? (m[2] || m[4]) + "0" : m[2] || m[4]); return n >= 40 && n <= 260 ? n : null;
+}
+function kiloIn(text) { var m = norm(text).match(/\b(\d{1,3})(?:[.,]\d+)? ?(?:kg|kilos?|kilogrammes?)\b/); return m && Number(m[1]) > 1 ? Number(m[1]) : null; }
+function cmText(cm) { return Math.floor(cm / 100) + " m " + ("0" + cm % 100).slice(-2); }
+function ageIn(about) { var m = norm(about || "").match(/\b(\d{1,3}) ans\b/); return m ? Number(m[1]) : null; }
+var KIDCM = [50, 75, 87, 96, 103, 110, 116, 122, 128, 133, 138, 144, 150, 157, 164, 169, 172, 174];
+// Des nombres crédibles ensemble et pour l'âge ; ce qui manque est tiré. free : dit par le joueur, on ne corrige que l'impossible.
+function saneBody(cm, kg, age, free) {
+  var kid = age !== null && age < 18, mid = kid ? KIDCM[age] : 0, by = function(b) { return b * cm * cm / 10000; }, clip = function(x, a, b) { return Math.round(Math.max(a, Math.min(b, x))); };
+  if(!cm) cm = kid ? mid : 158 + die(11) + die(11); if(!free) cm = kid ? clip(cm, mid * 0.86, mid * 1.14) : clip(cm, 140, 212);
+  if(!kg) kg = by(kid ? 15.5 + Math.max(0, age - 8) * 0.55 : 18 + die(6) + die(5) * 0.8); return {cm: cm, kg: clip(kg, by(kid ? 12.5 : free ? 13 : 15), by(kid ? 28 : free ? 65 : 45))};
+}
+function buildWord(cm, kg, force) { var b = kg * 10000 / cm / cm; return b < 17 ? "maigre" : b < 20.5 ? "mince" : b < 25 ? "corpulence moyenne" : force === "grande" && b < 32 ? "carrure solide" : b < 29 ? "un peu fort de corps" : b < 35 ? "forte corpulence" : "très forte corpulence"; }
+// Ce que le joueur dit de son propre corps dans sa phrase, et pas de quelqu'un d'autre ni d'une valise.
+function bodySaid(phrase) {
+  var out = {cm: null, kg: null};
+  (phrase || "").split(/[!?;]|\.(?!\d)/).forEach(function(s) {
+    var n = norm(s).replace(/’/g, "'"), cut = n.search(/\b(?:mon|ma|mes|son|sa|ses|notre|un|une|le|la) (?!taille|poids|homme|femme|fille|garcon)[a-z'-]+(?: [a-z'-]+)? (?:qui )?(?:fait|mesure|pese)\b/), mine = cut < 0 ? n : n.slice(0, cut), cm = cmIn(mine), kg = kiloIn(mine);
+    if(cm && !/\b(?:de haut|table|mur|falaise|plafond)\b/.test(mine) && /\b(?:je|j'|mesure|moi|homme|femme|fille|garcon|ma taille)/.test(mine)) out.cm = out.cm || cm;
+    if(kg && (/\b(?:pese|mon poids|(?:homme|femme|fille|garcon)[a-z ]* de \d+ ?k)/.test(mine) || cm || /\bje fais \d+ ?k/.test(mine)) && !/\b(?:porte|souleve|transporte|sac|valise|colis|perdre|perdu)\b[^,]*\d+ ?k/.test(mine)) out.kg = out.kg || kg;
+  });
+  return out;
+}
+// À la création : les nombres du joueur d'abord, sinon ceux de l'IA, rendus cohérents.
+function fixBody(raw, life) {
+  var lines = raw.split("\n"), i = lines.findIndex(function(l) { return /^SILHOUETTE\s*:/.test(l); }), b = readKit(i < 0 ? "" : lines[i]).body, said = bodySaid(life.phrase), x = saneBody(said.cm || b.cm, said.kg || (said.cm && b.cm && b.kg ? b.kg * Math.pow(said.cm / b.cm, 2) : b.kg), ageIn(life.about), !!(said.cm || said.kg));
+  var line = "SILHOUETTE : " + [cmText(x.cm), x.kg + " kg", "force : " + b.force, b.sign, "présence : " + b.presence].filter(Boolean).join(" | "); if(i < 0) lines.push(line); else lines[i] = line; return lines.join("\n");
+}
+// Le poids suit le corps qui change : un cran de corpulence en vaut 5 %.
+function bodyDrift(g) { return g.form && adult(g) ? 1 + 0.05 * (g.form.level.corps + (g.form.sum.corps || 0) / 6) : 1; }
+function kgNow(g) { return g.look.body.kg ? Math.round(g.look.body.kg * bodyDrift(g)) : null; }
+function bodySize(g) { var b = g.look.body, age = ageIn(L(g).about); return b.cm && b.kg ? cmText(b.cm) + (age !== null && age < 18 ? "" : ", " + fill(L(g), buildWord(b.cm, kgNow(g), b.force).replace("fort de", L(g).she ? "forte de" : "fort de"))) : b.size; }
+// Une taille sans poids, dans une partie plus ancienne : le poids se déduit du mot qui l'accompagnait.
+function guessKg(b) { if(!b.cm) b.cm = cmIn(b.size || ""); if(b.cm && !b.kg) { var n = norm(b.size || ""), k = /maigr/.test(n) ? 17 : /minc|fin|elanc|svelt|menu|sec\b/.test(n) ? 19.5 : /rond|fort|massi|corpulen|trapu|lourd/.test(n) ? 28 : 22.5; b.kg = Math.round(k * b.cm * b.cm / 10000); } }
 function setKit(g, made) {
+  var had = g.look && g.look.body; guessKg(made.body); if(had && had.kg && made.body.kg) made.body.kg = made.body.kg === kgNow(g) ? had.kg : made.body.kg / bodyDrift(g);
   var used = {}, old = g.kit || [], items = [];
   if(!old.length) made.items = made.items.filter(function(x, i, all) { return !x.wear || all.findIndex(function(y) { return y.wear && norm(y.label) === norm(x.label); }) === i; }); // à la création, l'IA redit parfois le même vêtement
   made.items.forEach(function(x) { var n = x.label, i = 2; while(used[norm(n)]) n = x.label + " " + i++; used[norm(n)] = true; x.label = n; items.push(x); });
@@ -128,7 +166,7 @@ function covered(g, zone, above) { return wornNow(g).some(function(x) { return x
 function undressed(g) { return !!g.kit && !covered(g, "bassin", 1) && g.kit.some(function(x) { return x.wear && x.layer >= 2 && x.zones.indexOf("bassin") >= 0; }); }
 function fresh(g, c) { return c.t !== null && g.t - c.t < c.hours * H; }
 function dirty(x) { return x.wear && (!!x.soil || x.layer === 1 && x.days >= 2 || x.layer === 2 && x.days >= 4); }
-// Le corps qui change, lentement, par ce qu'on vit. Trois choses : la force, le souffle, la corpulence. Des mots, jamais un poids ; rien pour un héros mineur ou d'âge inconnu.
+// Le corps qui change, lentement, par ce qu'on vit. Trois choses : la force, le souffle, la corpulence. Des mots, et un poids qui suit ; rien pour un héros mineur ou d'âge inconnu.
 // usual : ce dont le corps a l'habitude. Au-delà, il a mal puis se renforce ; en deçà, il s'affaiblit. À sum = 6, un cran.
 var FORM = {
   force: {up: ["Je me sens plus fort~e : ce qui pesait pèse moins", 7, "les bras et le dos plus solides"], down: ["Mes bras se fatiguent plus vite qu'avant", -3, "les bras et le dos moins solides"]},
@@ -200,7 +238,7 @@ function charm(g, name) { var t = (g.tastes || {})[name], now = g.kit ? allure(g
 function itemNote(g, x) { return x.label + (dirty(x) ? ", à laver" : "") + lookNote(x); }
 function lookText(g) {
   var w = g.look, on = wornNow(g), see = on.filter(function(x) { return seenItem(g, x) && (x.layer !== 1 || adult(g)); }), marks = w.marks.filter(function(m) { return seenMark(g, m); }), away = w.marks.filter(function(m) { return viewMark(g, m).state === "hidden"; }), hid = on.filter(function(x) { return viewItem(g, x).state === "hidden"; });
-  return {seen: [w.body.size, w.body.sign, w.body.presence === "ordinaire" ? "" : "présence " + w.body.presence, undressed(g) && adult(g) ? fill(L(g), "pas habillé~e") : ""].concat(formNotes(g).filter(function(x) { return !/souffle/.test(x); }), see.map(function(x) { var v = viewItem(g, x); return itemNote(g, x) + (x.layer === 1 && v.state === "part" ? " (" + viewText(v) + ")" : "") + (x.ajar ? " (ouvert)" : "") + (x.up ? " (manches remontées)" : ""); }), w.cares.map(function(c) { return c.name + " : " + (fresh(g, c) ? c.done : c.undone); }), marks.map(function(m) { return m.what; })).filter(Boolean), guessed: guessed(g), hidden: hid.map(function(x) { return x.label; }).concat(away.map(function(m) { return m.what; })), marks: marks, words: allure(g)};
+  return {seen: [bodySize(g), w.body.sign, w.body.presence === "ordinaire" ? "" : "présence " + w.body.presence, undressed(g) && adult(g) ? fill(L(g), "pas habillé~e") : ""].concat(formNotes(g).filter(function(x) { return !/souffle/.test(x); }), see.map(function(x) { var v = viewItem(g, x); return itemNote(g, x) + (x.layer === 1 && v.state === "part" ? " (" + viewText(v) + ")" : "") + (x.ajar ? " (ouvert)" : "") + (x.up ? " (manches remontées)" : ""); }), w.cares.map(function(c) { return c.name + " : " + (fresh(g, c) ? c.done : c.undone); }), marks.map(function(m) { return m.what; })).filter(Boolean), guessed: guessed(g), hidden: hid.map(function(x) { return x.label; }).concat(away.map(function(m) { return m.what; })), marks: marks, words: allure(g)};
 }
 function kitPrompt(g) {
   var by = function(at) { return g.kit.filter(function(x) { return x.at === at; }).map(function(x) { return x.label; }); }, look = lookText(g), bag = bagOf(g), inBag = by("bag"), far = g.kit.filter(function(x) { return !withMe(g, x); }), near = far.filter(function(x) { return reach(g, x); }), rest = far.filter(function(x) { return !reach(g, x); }), list = function(k, x) { return x.length ? "\n" + k + " : " + x.join(" ; ") + "." : ""; };
@@ -377,10 +415,10 @@ function movesFrom(g, raw) {
 }
 
 function kitAsk(life, things, about) {
-  var looks = ALLURES.join(", "), young = /\b(?:[1-9]|1[0-7]) ans\b/.test(life.about), wear = function(role, layer, at) { return "VÊTEMENT : " + role + " | couvre : parties du corps couvertes, parmi tête, visage, cou, bras, mains, torse, dos, bassin, jambes, pieds | " + (young ? "coupe : la longueur (très courte, courte, au genou ou longue), les manches (sans, courtes ou longues)" : "coupe : la longueur (très courte, courte, au genou ou longue), les manches (sans, courtes ou longues), ample ou moulante, opaque, laisse deviner ou transparente") + " | " + layer + " | " + FEELS.slice().reverse().join(", ").replace(/, ([^,]*)$/, " ou $1") + ", et ce qu'on sent en le portant | allure : un ou deux mots de cette liste : " + looks + " | " + at + " | poids en kg | empêche : un geste de la liste GESTES, ou rien | glisse : un geste de la liste GESTES, puis ce que ce geste découvre ou déplace, ou rien"; };
+  var said = bodySaid(life.phrase), looks = ALLURES.join(", "), young = /\b(?:[1-9]|1[0-7]) ans\b/.test(life.about), wear = function(role, layer, at) { return "VÊTEMENT : " + role + " | couvre : parties du corps couvertes, parmi tête, visage, cou, bras, mains, torse, dos, bassin, jambes, pieds | " + (young ? "coupe : la longueur (très courte, courte, au genou ou longue), les manches (sans, courtes ou longues)" : "coupe : la longueur (très courte, courte, au genou ou longue), les manches (sans, courtes ou longues), ample ou moulante, opaque, laisse deviner ou transparente") + " | " + layer + " | " + FEELS.slice().reverse().join(", ").replace(/, ([^,]*)$/, " ou $1") + ", et ce qu'on sent en le portant | allure : un ou deux mots de cette liste : " + looks + " | " + at + " | poids en kg | empêche : un geste de la liste GESTES, ou rien | glisse : un geste de la liste GESTES, puis ce que ce geste découvre ou déplace, ou rien"; };
   return "Tu prépares un récit de vie. Décris le corps, les vêtements et les affaires du héros, tels qu'ils comptent dans une journée : ce qui serre, ce qui pèse, ce qu'on montre, ce qu'on cache.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(ATTENTE|ÉVÈNEMENT|CONSTATS?|GÊNE|PLAISIR|EXCLURE)/.test(l); }).join("\n")
     + "\n\nGESTES : " + GESTURES.join(", ") + ".\n\nRespecte l'époque, le métier, l'argent et la phrase de cette vie. Sois concret : chaque chose a un nom court et précis, avec sa couleur ou sa matière. Une ligne VÊTEMENT décrit une seule pièce, jamais deux ensemble. Ce qu'il porte convient à la saison. Décris sans sensualité. Si rien ne convient à une ligne, écris rien après la clé.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
-    + ["MEUBLES : trois endroits où le héros range ses affaires chez lui, séparés par des virgules | commence : chez lui ou ailleurs", "SILHOUETTE : taille et corpulence, en peu de mots | force : faible, ordinaire ou grande | un trait du visage ou du corps qu'on remarque, beau ou non | présence : effacée, ordinaire ou forte",
+    + ["MEUBLES : trois endroits où le héros range ses affaires chez lui, séparés par des virgules | commence : chez lui ou ailleurs", "SILHOUETTE : " + (said.cm ? cmText(said.cm) : "taille en mètres, " + pick(["plutôt petite", "moyenne", "moyenne", "plutôt grande"]) + " si rien ne la précise") + " | " + (said.kg ? said.kg + " kg" : "poids en kg, crédible pour cette taille, corpulence " + pick(["mince", "moyenne", "moyenne", "un peu ronde", "forte"]) + " si rien ne la précise") + " | force : faible, ordinaire ou grande | un trait du visage ou du corps qu'on remarque, beau ou non | présence : effacée, ordinaire ou forte",
       "MARQUE : un tatouage, une cicatrice, un piercing ou une autre marque, seulement si cela va avec cette vie | la partie du corps, précise, comme avant-bras, omoplate, mollet ou bas du dos | honte, fierté ou neutre", "SOIN : sa coiffure | son aspect quand c'est fait | son aspect quand c'est négligé | heures que cela tient | minutes que cela prend", "SOIN : un autre soin de son apparence (barbe, maquillage, ongles, toilette) | son aspect quand c'est fait | quand c'est négligé | heures | minutes | à enlever avant de dormir, si c'est le cas",
       wear("son sous-vêtement du bas, une seule pièce", "dessous", "porté"), wear("son sous-vêtement du haut, une seule pièce, sinon rien", "dessous", "porté"), wear("ses chaussettes ou ses collants, sinon rien", "dessous", "porté"), wear("ce qu'il porte en haut aujourd'hui", "dessus", "porté"), wear("ce qu'il porte en bas aujourd'hui", "dessus", "porté"), wear("ses chaussures d'aujourd'hui", "dessus", "porté"), wear("un bijou, une montre ou un accessoire", "accessoire", "porté"), wear("de quoi affronter le froid", "manteau", "un de ces MEUBLES, par son nom, ou porté si le récit commence dehors"), wear("ce qui le protège de la pluie ou du grand froid (imperméable, écharpe, bonnet, ce qui existe dans ce monde)", "accessoire ou manteau", "un de ces MEUBLES, par son nom"),
       wear("ce qu'il met chez lui pour être bien", "dessus", "un de ces MEUBLES, par son nom"), wear("sa tenue pour les grandes occasions, belle mais contraignante", "dessus", "un de ces MEUBLES, par son nom"), wear("les chaussures qui vont avec, qui font payer leur allure", "dessus", "un de ces MEUBLES, par son nom"), "OBJET : son sac, ou ce qui en tient lieu | poids en kg | sert à porter des choses | un de ces MEUBLES, par son nom, en main ou porté"].join("\n") + "\n"
@@ -388,7 +426,7 @@ function kitAsk(life, things, about) {
     + life.people.slice(0, 6).map(function(p) { return "GOÛT : " + p.name + " | ce qui lui fait bonne impression chez quelqu'un, deux mots de cette liste : " + looks + " | ce qui lui déplaît, un mot de la même liste"; }).join("\n") + (/\b(?:[1-9]|1[0-7]) ans\b/.test(life.about) ? "\n\nLe héros est mineur : écris rien pour ses sous-vêtements et pour les cases « glisse »." : "");
 }
 async function makeKit(life, things, about) {
-  for(var i = 0; i < 2; i++) { var raw = await ask(kitAsk(life, things, about)), made = readKit(raw); if(made.items.filter(function(x) { return x.wear; }).length >= 3) return keepKit(raw); }
+  for(var i = 0; i < 2; i++) { var raw = await ask(kitAsk(life, things, about)), made = readKit(raw); if(made.items.filter(function(x) { return x.wear; }).length >= 3) return fixBody(keepKit(raw), life); }
   throw new Error("aucun vêtement lisible");
 }
 var KITKEYS = /^(meubles|silhouette|marque|soin|vetement|range|gout|fiche)$/;

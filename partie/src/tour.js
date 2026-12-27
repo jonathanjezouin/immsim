@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.17.0";
+FILES.tour = "3.18.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -825,7 +825,7 @@ async function readScene(g, scene, p, said) {
   var met = null, others = [], late = async function(list, first) { if(!list.length) return; try { others = others.concat(await first || await read(list)); } catch(e) { console.error(e); } };
   jobs.push(late(more, side)); jobs.push(late(folk, other).then(async function() {
     await side; var fresh = others.find(function(a) { return a.key === "new" && a.ok === "oui"; }) || ((await side) || []).find(function(a) { return a.key === "new" && a.ok === "oui"; }), name = fresh && newName(g, fresh.who, scene);
-    if(name) { met = {name: name, about: ""}; try { met.raw = await ask(whoPrompt(g, scene, name)); met.about = readWho(met.raw, name); } catch(e) { console.error(e); } }
+    if(name) { met = {name: name, about: ""}; try { met.raw = markSouls(await ask(whoPrompt(g, scene, name))); met.about = readWho(met.raw, name); } catch(e) { console.error(e); } }
   }));
   await Promise.all(jobs); answers = answers.concat(others); things.money = cash;
   return {answers: answers, things: things, met: met};

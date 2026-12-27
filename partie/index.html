@@ -47,7 +47,7 @@
   .jeu .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-bottom: 8px; } .jeu .bar i { display: block; height: 100%; background: var(--accent); }
   .jeu .line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.35; } .jeu .line b { font-variant-numeric: tabular-nums; }
   .jeu .line button, .jeu .who button, .jeu .follow button, .jeu .mini { padding: 2px 9px; font-size: .84rem; }
-  .jeu .line .ask { all: unset; cursor: pointer; text-decoration: underline dotted; } .jeu .line .ask:focus-visible { outline: 2px solid var(--accent); }
+  .jeu .line .ask, .jeu .who .ask { all: unset; cursor: pointer; text-decoration: underline dotted; } .jeu .who .ask:focus-visible, .jeu .line .ask:focus-visible { outline: 2px solid var(--accent); }
   .jeu .guess li { margin: 6px 0; } .jeu .guess li small { display: block; } .jeu .fx { font-size: .88rem; } .jeu .fx ul { margin: 4px 0; padding-left: 18px; } .jeu:has(#pMe.side) .now .tops { display: none; }
   .jeu .guess, .jeu .prep { padding: 10px; background: var(--tint); border-radius: 8px; margin: 8px 0; } .jeu .guess > button { display: block; width: 100%; text-align: left; margin: 6px 0; }
   .jeu .follow { padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.35; } .jeu .follow .row { margin: 6px 0 0; font-size: .88rem; }
@@ -66,7 +66,7 @@
     .jeu .tabs button.side { color: var(--soft); font-weight: 400; } .jeu .tabs button[aria-pressed=true] { color: var(--ink); font-weight: 600; border-top-color: var(--accent); }
     .jeu .write { bottom: 52px; bottom: calc(52px + env(safe-area-inset-bottom)); max-width: none; } .jeu #pGo { flex: 1 1 auto; }
     .jeu textarea, .jeu select, .jeu input:not([type]) { font-size: 16px !important; } /* sinon l'iPhone zoome à chaque saisie */
-    .jeu button, .jeu select, .jeu .line button, .jeu .who button, .jeu .follow button, .jeu .mini { min-height: 40px; min-width: 40px; } .jeu .line .ask { min-height: 0; } .jeu summary { padding: 6px 0; }
+    .jeu button, .jeu select, .jeu .line button, .jeu .who button, .jeu .follow button, .jeu .mini { min-height: 40px; min-width: 40px; } .jeu .line .ask, .jeu .who .ask { min-height: 0; min-width: 0; } .jeu summary { padding: 6px 0; }
   }
   .jeu .follow .wide { display: block; } .jeu .follow .wide select { display: block; width: 100%; max-width: 100%; margin-top: 4px; } .jeu .follow p { margin: 4px 0; }
   .jeu .piece .name { border: 0; background: none; padding: 6px 0; min-height: 0; font: inherit; color: inherit; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; } .jeu .deeds { grid-column: 1 / -1; }
@@ -243,7 +243,7 @@
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.17.0", gens: "3.17.0", affaires: "3.16.1", lieux: "3.16.1", argent: "3.16.1", presence: "3.16.1", climat: "3.16.1", armoire: "3.16.1", regard: "3.16.1", etats: "3.16.1", trouble: "3.16.1", tour: "3.17.0", suivis: "3.17.0", vies: "3.17.0", essais: "3.17.0", ecran: "3.17.0", gestes: "3.17.0"}, have = window.FILES || {};
+  var want = {base: "3.18.0", gens: "3.18.0", affaires: "3.18.0", lieux: "3.16.1", argent: "3.16.1", presence: "3.16.1", climat: "3.16.1", armoire: "3.16.1", regard: "3.16.1", etats: "3.18.0", trouble: "3.16.1", tour: "3.18.0", suivis: "3.17.0", vies: "3.18.0", essais: "3.18.0", ecran: "3.18.0", gestes: "3.18.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

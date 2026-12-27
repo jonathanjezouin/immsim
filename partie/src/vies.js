@@ -1,5 +1,5 @@
 "use strict";
-FILES.vies = "3.17.0";
+FILES.vies = "3.18.0";
 // ───── Une vie tirée d'une phrase ─────
 // L'IA remplit une fiche en lignes « CLÉ : valeur », en trois fois ; l'app en fait une vie. Le joueur peut relire et corriger la même fiche.
 // Chaque ligne attendue est écrite : l'IA suit le modèle, elle oublie « deux lignes RÈGLE ». {A} : une initiale tirée au sort, sinon les mêmes prénoms reviennent toujours.
@@ -198,6 +198,7 @@ function save() { if(auto || game.blank) return; try { localStorage.setItem(SAVE
 function ok0(x) { return typeof x === "number" && isFinite(x); }
 // Une partie commencée avant une nouveauté reçoit ce qui lui manque.
 function upgrade(g) {
+  if(g.look && g.look.body) { var bd = g.look.body; ["cm", "kg"].forEach(function(k) { if(!(ok0(bd[k]) && bd[k] > 0)) delete bd[k]; }); guessKg(bd); }
   if(!g.bonds) Object.assign(g, {goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, news: [], renewed: g.t - DAY, late: false});
   if(Array.isArray(g.kit)) splitKit(g);
   ["follows", "habits", "traits", "folk", "more", "own"].forEach(function(k) { g[k] = g[k] || []; }); g.ties = g.ties || {}; g.souls = g.souls || {}; if(g.metAt === undefined) g.metAt = g.t - DAY; if(g.map === undefined) g.map = null; if(!g.purse) g.purse = null; if(!g.job) g.job = null; if(!g.sites || !g.sites.by || !Array.isArray(g.sites.gear)) g.sites = null; g.hazes = (Array.isArray(g.hazes) ? g.hazes : []).filter(function(h) { return h && typeof h.name === "string" && Array.isArray(h.fx) && h.fx.every(function(k) { return EFFECTS[k]; }) && [h.on, h.end, h.force].every(ok0); });
