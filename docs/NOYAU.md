@@ -1,9 +1,40 @@
 # Noyau du jeu
 
-Page de référence : ce que le jeu doit faire vivre, et les règles qui en découlent. Elle est pensée sans partir du code
-existant. Un système, un écran ou une donnée qui n'y sert pas peut être simplifié ou retiré.
+Tout le jeu tient dans deux cycles. Le premier dit ce que vit le héros, le second comment l'histoire avance.
 
-Le chapitre 9 distingue ce qui a été éprouvé en jouant de ce qui est seulement supposé.
+## Le cycle du ressenti
+
+> quelque chose **existe** → cela m'**atteint** → selon **qui je suis** → je le **ressens** → cela me **pousse** à agir → ce que je fais change ce qui existe
+
+| Étape | Question | Exemple |
+|---|---|---|
+| **existe** | qu'est-ce qui est là, que je le veuille ou non ? | un évier plein, une dette, un orage, un regard |
+| **m'atteint** | par où cela me touche-t-il ? | la peau, les sens quand j'y suis, la pensée où que je sois |
+| **qui je suis** | qu'est-ce qui règle la force ? | mes traits, mon corps, mon état : fatigue, ivresse, manque |
+| **je le ressens** | qu'est-ce que cela pèse ou porte ? | une ligne du moral, en plus ou en moins, parfois sans nom |
+| **me pousse** | qu'est-ce que j'en fais ? | c'est au joueur de décider ; le corps et l'esprit exécutent, plus ou moins |
+
+**Un système n'a sa place que s'il fait ce tour en entier.** Ce que le héros ne sentirait pas n'existe pas dans le jeu.
+
+## Le cycle du récit
+
+> des **pentes** glissent toutes seules → le **metteur en scène** choisit le moment et l'angle → le **joueur** essaie → le **hasard** tranche → l'**IA raconte** → on **relève** ce qui a changé → de nouvelles **pentes** se créent
+
+| Étape | Qui | Ce qui se passe |
+|---|---|---|
+| **les pentes** | le monde | ce qui avance sans le héros : la faim, une dette, une rancune, un lieu qui se salit, un évènement qui se prépare |
+| **la mise en scène** | l'IA propose, l'application choisit et date | après chaque nuit, ou quand plus grand-chose n'attend : une conséquence du vécu, une obligation qui tombe mal, un pas vers le but, un évènement caché |
+| **l'essai** | le joueur | ce qu'il veut, tente et dit ; jamais le résultat |
+| **le hasard** | l'application | réussite et gravité, tirées avant le récit |
+| **le récit** | l'IA | elle met en mots ce qui est déjà tranché, à la première personne, sans rien décider ni connaître les causes cachées |
+| **le relevé** | l'IA lit, l'application vérifie | des questions fermées, avec une citation ; si le récit contredit un fait établi, le fait gagne |
+
+**Le monde propose, le metteur en scène choisit. Il décide du moment et de l'angle, jamais de l'issue.**
+
+---
+
+La suite détaille les règles qui découlent de ces deux cycles. Un système, un écran ou une donnée qui n'y sert pas peut être simplifié ou retiré.
+Le chapitre 9 dit ce qui est construit et ce qui ne l'est pas.
 
 ## 1. Ce que le jeu fait vivre
 
@@ -252,31 +283,27 @@ Ce qui vient reste rare, découle du personnage et ne dicte jamais un acte, sauf
 | **Irène**, vampire | une nécessité extrême et un secret |
 | **Sœur Agnès**, veut devenir sainte | un défaut caché qui donne la force de tenir |
 
-## 9. Ce qui est sûr, ce qui ne l'est pas
+## 9. Où en est le jeu
 
-| Éprouvé en jouant (quelques tours) | Seulement pensé | Encore ouvert |
+Les règles sont **génériques** : l'application ne connaît aucun métier, vêtement, lieu ou produit en particulier. L'IA les décrit, l'application en tire les conséquences.
+
+| Construit | En bref | Fichier de `src/` |
 |---|---|---|
-| l'essai et les dés | la tenue qui pèse sur les choix | écrire la bonne question à la naissance d'une ligne ; annuler un tour, ou non |
-| le tirage de la gravité | le changement de voisinage | la mort et la fin d'une histoire |
-| la frontière entre joueur et monde | le trait caché qui se montre | ce que voit le joueur à l'écran |
-| le calme entre deux tensions | les trois couches | |
-| le relevé par questions fermées (quatre scènes écrites à la main, sur Perchance) | une scène à fort enjeu ; la nuit qui range | |
-| | le trait qui naît de décisions répétées, le cap qui se nomme | |
-| | la durée, sur des semaines | |
-| | la ligne sans nom dans le moral | |
-| | l'échelle choisie par le joueur (chances égales vérifiées par calcul) | |
+| le tour | comprendre, trancher, raconter, relever, appliquer | `tour.js` |
+| la création d'une vie | une phrase, puis une vie entière, corrigeable | `vies.js` |
+| les suivis et la vie qui continue | besoins, habitudes, luttes, regard sur soi ; la suite naît du vécu ; mémoire datée | `suivis.js` |
+| les gens | caractère et apparence tirés au sort, connus peu à peu, qui se souviennent | `gens.js` |
+| qui est où | présence de chacun, visages de passage | `presence.js` |
+| le corps et les affaires | taille, poids, forme qui change, sac, encombrement | `affaires.js` |
+| les vêtements | armoire, usure, propreté, valeur ; ce qui se voit, se devine ou se cache | `armoire.js`, `regard.js` |
+| le temps et les lieux | trajets, horaires, obligations qui reviennent | `lieux.js` |
+| la météo | chaud, froid, pluie, et ce que le corps en sent | `climat.js` |
+| l'état des lieux | propreté, ambiance, tenue attendue, choses qui s'usent | `etats.js` |
+| ce qui trouble le jugement | alcool, produits, manque de sommeil | `trouble.js` |
+| l'argent et le métier | revenus, charges, dettes, place qu'on garde ou qu'on perd | `argent.js` |
 
-Dix situations ordinaires ou lointaines ont été rangées sans notion nouvelle, mais par celui qui a proposé les notions : c'est un
-indice, pas une preuve.
+**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.16.0. Les versions 3.16.1 à 3.18.0 n'ont été vérifiées qu'avec une fausse IA.
 
-**Essai du relevé.** Un petit modèle, sans connaître nos échanges, avec un corrigé écrit d'avance :
-- *questions ouvertes*, scène de la cheville, deux lecteurs : 4 changements sur 10 trouvés, 3 à moitié, 3 ratés, tous
-  intérieurs ; un geste attribué à la mauvaise personne ;
-- *questions fermées*, même scène et une dispute, deux lecteurs chacune : 33 réponses justes sur 36. Une vraie erreur (le même
-  geste mal attribué) ; deux venaient d'une question double. Les questions avaient été écrites en connaissant la scène.
-- *sur Perchance*, avec `essai/`, quatre scènes lues quatre fois : 126 réponses justes sur 128, aucune citation inventée, 4 à 5
-  secondes par lecture. Une vraie erreur (« He's fine » lu comme si l'entraîneur apprenait la douleur), une question discutable.
-  Les lignes libres sont faibles : souvent ce qu'on sait déjà, ou une lessive.
+**Limites connues** : un lieu découvert en jeu n'a pas d'état ; un verre bu à l'initiative du conteur n'a pas d'effet ; l'armure n'est pas dans le test automatique.
 
-À ce rythme, avec dix questions par tour, environ un tour sur sept contiendrait une erreur. Les scènes étaient courtes, nettes et non
-écrites par l'IA du jeu : le vrai taux sera sans doute moins bon.
+**Pensé, pas construit** : une liste commune de sensibilités (propreté, regard des autres, confort, argent, ordre, solitude) que tous les systèmes consulteraient, à la troisième étape du cycle du ressenti ; la mort et la fin d'une histoire.

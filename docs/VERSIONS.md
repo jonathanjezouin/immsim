@@ -1,12 +1,12 @@
-# Versions du jeu (`partie/`)
+# Versions du jeu
 
-Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se change dans `partie/src/base.js` (`VERSION`), avec une entrée en tête de ce journal. Chaque fichier de `partie/src/` porte aussi la version où il a changé pour la dernière fois : `partie/index.html` la compare à sa liste et signale un fichier oublié.
+Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se change dans `src/base.js` (`VERSION`), avec une entrée en tête de ce journal. Chaque fichier de `src/` porte aussi la version où il a changé pour la dernière fois : `index.html` la compare à sa liste et signale un fichier oublié.
 
 - **Premier nombre** : les parties gardées ne marchent plus, ou le jeu change de nature.
 - **Deuxième** : une nouveauté pour le joueur.
 - **Troisième** : des corrections seulement.
 
-L'ancienne application s'arrête à la version 2.25.0 (`src/README.md`). Le jeu repensé de zéro commence donc à 3.0.0.
+L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
 ## 3.18.0 — 27 décembre 2026 : des corps en chiffres et des gens tirés au sort
 

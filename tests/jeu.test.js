@@ -1,11 +1,11 @@
-// The minimal version (partie/): rules of a turn, without AI and without page.
+// The game: rules of a turn, without AI and without page.
 const test = require("node:test"), assert = require("node:assert"), vm = require("vm");
-const { read } = require("./load-app.js");
+const read = f => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
 const H = 3600000, M = 60000;
 function load() {
   const box = { console, localStorage: { getItem: () => null, setItem() {} }, document: { getElementById: () => null }, setTimeout, clearTimeout };
   box.window = box; vm.createContext(box);
-  for (const m of read("partie/index.html").matchAll(/<script src="(src\/\w+\.js)"/g)) vm.runInContext(read("partie/" + m[1]), box, { filename: m[1] });
+  for (const m of read("index.html").matchAll(/<script src="(src\/\w+\.js)"/g)) vm.runInContext(read(m[1]), box, { filename: m[1] });
   return box;
 }
 const box = load(), P = box.Partie;
@@ -133,7 +133,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "etats", "trouble", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`partie/src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "etats", "trouble", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -168,7 +168,7 @@ test("a third life, a woman without ailment, event or appointment, plays by the 
   for (let i = 0; i < 40; i++) { const p = P.decide(g, plan(g, { min: 200, effort: 3, exam: i === 1, hard: "dur" })); text += P.understandPrompt(g, "y") + P.tellPrompt(g, "y", p) + P.questionsFor(g, p).map(q => q.q).join(" "); g.n++; P.apply(g, "y", p, yes("hit", ["hurt", "Tom"], "line:hurt:Tom")); }
   assert.match(text, /Nadia a-t-elle mangé/); assert.match(text, /de Nadia/); assert.doesNotMatch(text, /undefined|NaN|@|~|Nadia a-t-il/); assert.match(P.report(g, true), /Nadia Roche/); P.LIVES.pop();
 });
-test("the lists panel loads the AI plugin", () => { for (const f of ["partie/main.pjs", "essai/main.pjs"]) assert.match(read(f), /^ai = \{import:ai-text-plugin\}$/m, f); });
+test("the lists panel loads the AI plugin", () => { assert.match(read("main.pjs"), /^ai = \{import:ai-text-plugin\}$/m); });
 
 // From Anselme's first real game (24 December): dates before 1970 are negative numbers, and 0 stood for "no hour".
 test("an action lasts what it says, in any century", () => {
@@ -1107,8 +1107,8 @@ test("the player sees what a turn changed, but no secret", () => {
   assert.equal(say("souvenir, Priya : -2, tu l'as blessée"), "Priya m'en veut : tu l'as blessée"); assert.equal(say("pas vers le but, 3"), "Un pas de plus vers mon but"); assert.equal(say("examiné : sa cheville"), "Examiné : ma cheville"); assert.equal(say("courbatures"), "Courbatures");
 });
 test("each file of the page says its version, and the page asks for it", () => {
-  const html = read("partie/index.html"), want = JSON.parse(html.match(/want = (\{[^}]*\})/)[1].replace(/(\w+):/g, '"$1":')), listed = [...html.matchAll(/<script src="src\/(\w+)\.js"/g)].map(m => m[1]);
-  assert.deepEqual(Object.keys(want), listed); assert.deepEqual({ ...P.FILES }, want); assert.ok(Object.values(want).includes(P.VERSION)); assert.deepEqual(require("fs").readdirSync(require("path").join(__dirname, "../partie/src")).sort(), listed.map(n => n + ".js").sort());
+  const html = read("index.html"), want = JSON.parse(html.match(/want = (\{[^}]*\})/)[1].replace(/(\w+):/g, '"$1":')), listed = [...html.matchAll(/<script src="src\/(\w+)\.js"/g)].map(m => m[1]);
+  assert.deepEqual(Object.keys(want), listed); assert.deepEqual({ ...P.FILES }, want); assert.ok(Object.values(want).includes(P.VERSION)); assert.deepEqual(require("fs").readdirSync(require("path").join(__dirname, "../src")).sort(), listed.map(n => n + ".js").sort());
 });
 test("under each turn: what was tried, the die, and no trace of the hidden trait", () => {
   const g = start(), html = box.traceHtml(g, { at: g.t, mood: 47, changes: ["trait touché", "argent : −12 €, un repas"], plan: { from: g.t, to: g.t + 10 * M, stake: "convaincre Priya", hard: "difficile", goal: 12, roll: 14, result: "réussi de justesse" } }, 50, true);
@@ -1387,7 +1387,7 @@ test("order: each kind has its place, new and clean things go there, a jumble co
   P.astray(g).forEach(x => P.planMove(g, x.label, { at: "home", spot: P.homeFor(g, x) })); assert.match(P.prepSentence(P.prepSteps(g, g.prep), g), /chaque chose à sa place/); step(g, { min: 30 }); assert.equal(P.astray(g).length, 0); assert.ok(!P.jumble(g, "armoire")); assert.equal(P.getLine(g, "tidy").w, 3); assert.equal(P.prepSteps(g, { moves: { "chemise 1": { at: "worn" } }, cares: [] })[0].min, slow - 1);
   P.moveThing(g, "pantalon noir", "home"); assert.equal(it("pantalon").spot, "coffre"); const t = P.kitText(g); P.setKit(g, P.readKit(t)); assert.equal(g.look.kinds.Bas, "coffre");
 }));
-test("order: a name with an apostrophe never breaks a button", () => { const s = read("partie/src/" + ["base", "ecran", "gens"].find(f => /function esc\(/.test(read("partie/src/" + f + ".js"))) + ".js").match(/function esc\([^\n]*/)[0]; assert.match(s, /&#39;/); });
+test("order: a name with an apostrophe never breaks a button", () => { const s = read("src/" + ["base", "ecran", "gens"].find(f => /function esc\(/.test(read("src/" + f + ".js"))) + ".js").match(/function esc\([^\n]*/)[0]; assert.match(s, /&#39;/); });
 test("sight: a cut copied from the instructions is no cut, an unlabelled one is read", () => {
   const cut = c => P.readKit("MEUBLES : armoire\nVÊTEMENT : jupe grise | couvre : bassin, jambes | " + c + " | dessus | neutre, doux | sobre | porté | 0,3 kg").items[0].cut; assert.equal(cut("coupe : la longueur (très courte, courte, au genou ou longue), ample ou moulante"), undefined); assert.equal(cut("coupe : au genou, ample, opaque"), "au genou, ample, opaque"); assert.equal(cut("courte, moulante, opaque"), "courte, moulante, opaque"); assert.equal(cut("coupe : rien"), undefined);
 });
