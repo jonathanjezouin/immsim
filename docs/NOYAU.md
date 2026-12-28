@@ -163,7 +163,9 @@ une **manière** et une **portée** (un geste, une séquence, une période). Le 
   propre résultat et fait pencher l'enjeu ; un geste réussi aide d'autant moins qu'il était facile. Détailler ou résumer
   donne ainsi les mêmes chances, avec plus de relief en détail.
 - **Si la manière manque et qu'elle compte**, le récit s'arrête au seuil. Sinon il avance.
-- **Une longue intention n'est coupée que par ce qui la remet en cause**, et rarement : qui résume veut avancer.
+- **Une longue intention n'est coupée que par ce qui la remet en cause**, et rarement : qui résume veut avancer. Mais une longue obligation (un cours, un service) n'est faite d'une traite que si le joueur le dit ; sinon elle s'arrête en route, sur un moment où il peut agir.
+- **Une heure est stricte ou souple** : la stricte interrompt et se manque, la souple laisse de la marge.
+- **Le récit se lit seul**, sans les phrases du joueur : ce que le héros dit et fait y est toujours raconté.
 
 | Le joueur écrit | Le jeu |
 |---|---|
@@ -292,17 +294,17 @@ Les règles sont **génériques** : l'application ne connaît aucun métier, vê
 | le tour | comprendre, trancher, raconter, relever, appliquer | `tour.js` |
 | la création d'une vie | une phrase, puis une vie entière, corrigeable | `vies.js` |
 | les suivis et la vie qui continue | besoins, habitudes, luttes, regard sur soi ; la suite naît du vécu ; mémoire datée | `suivis.js` |
-| les gens | caractère et apparence tirés au sort, connus peu à peu, qui se souviennent | `gens.js` |
+| les gens | caractère et apparence tirés au sort, connus peu à peu, qui se souviennent ; passé commun et façon de parler | `gens.js` |
 | qui est où | présence de chacun, visages de passage | `presence.js` |
 | le corps et les affaires | taille, poids, forme qui change, sac, encombrement | `affaires.js` |
 | les vêtements | armoire, usure, propreté, valeur ; ce qui se voit, se devine ou se cache | `armoire.js`, `regard.js` |
-| le temps et les lieux | trajets, horaires, obligations qui reviennent | `lieux.js` |
+| le temps et les lieux | trajets, horaires, obligations qui reviennent, heures strictes ou souples, rendez-vous convenus en parlant | `lieux.js` |
 | la météo | chaud, froid, pluie, et ce que le corps en sent | `climat.js` |
 | l'état des lieux | propreté, ambiance, tenue attendue, choses qui s'usent | `etats.js` |
 | ce qui trouble le jugement | alcool, produits, manque de sommeil | `trouble.js` |
 | l'argent et le métier | revenus, charges, dettes, place qu'on garde ou qu'on perd | `argent.js` |
 
-**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.16.0. Les versions 3.16.1 à 3.18.0 n'ont été vérifiées qu'avec une fausse IA.
+**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.16.0. Les versions 3.16.1 à 3.19.0 n'ont été vérifiées qu'avec une fausse IA.
 
 **Limites connues** : un lieu découvert en jeu n'a pas d'état ; un verre bu à l'initiative du conteur n'a pas d'effet ; l'armure n'est pas dans le test automatique.
 

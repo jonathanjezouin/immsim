@@ -1,8 +1,8 @@
 "use strict";
 var FILES = {}; // chaque fichier s'annonce avec sa version : index.html signale un fichier absent ou trop vieux
-FILES.base = "3.18.0";
+FILES.base = "3.19.0";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.18.0";
+var VERSION = "3.19.0";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -158,6 +158,8 @@ var TRAITS = [
 // Phrases du test de création : des vies aussi différentes que possible.
 
 // ───── Outils ─────
+// Heure stricte (un cours, un train) : vingt minutes de grâce. Heure souple (un café, le sport) : on peut y arriver bien plus tard sans que cela compte.
+function slack(d) { return d.soft ? 90 : 20; }
 function norm(s) { return (s || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’‘]/g, "'").replace(/…/g, "...").replace(/[«»“”"*_]/g, " ").replace(/\s+/g, " ").trim(); }
 function esc(s) { return (s || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function short(s, n) { s = (s || "").toString().replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trim() + "…" : s; }
@@ -184,10 +186,10 @@ var game = null, busy = false, reading = false, queued = false, openGuess = fals
 function newGame(id) {
   var life = LIVES.find(function(x) { return x.id === id; }) || LIVES[0], T = function(x) { return clock(life, x); };
   var g = {v: 6, app: VERSION, life: life.id, t: T(life.start), place: life.place, story: [{text: life.opening}], n: 0, turns: [], past: [], unread: "", asked: {}, intent: null, airAt: T(life.start) - DAY, marks: {}, met: [], events: [],
-    body: life.body ? {g: drawLevel(life.body), known: false, cared: false} : null, things: life.things.slice(), hidden: Object.assign({}, life.hidden), lines: [], last: null, follows: [], habits: [], crave: null, traits: [], goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, folk: [], ties: {}, souls: {}, metAt: T(life.start) - DAY, news: [], kit: null, map: null, purse: null, job: null, prep: null, renewed: T(life.start), woke: T(life.start), late: false,
+    body: life.body ? {g: drawLevel(life.body), known: false, cared: false} : null, things: life.things.slice(), hidden: Object.assign({}, life.hidden), lines: [], last: null, follows: [], habits: [], crave: null, traits: [], goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, folk: [], ties: {}, souls: {}, pasts: {}, metAt: T(life.start) - DAY, news: [], kit: null, map: null, purse: null, job: null, prep: null, renewed: T(life.start), woke: T(life.start), late: false,
     trait: null, more: [], own: [], form: null, skills: [],
     duties: life.duties.map(function(d) { var at = d.at ? T(d.at) : null; // null, pas 0 : avant 1970, les heures sont des nombres négatifs
-      return Object.assign({}, d, {at: at, due: d.due ? T(d.due) : at + 20 * M, lead: d.lead || 20}); }).concat([
+      return Object.assign({}, d, {at: at, due: d.due ? T(d.due) : at + slack(d) * M, lead: d.lead || 20}); }).concat([
       {id: "eat", what: "manger", body: true, due: T(life.eat), q: "@ a-t-~il mangé de la nourriture ?", miss: ["J'ai faim", -3]},
       {id: "sleep", what: "dormir", body: true, due: T(life.sleep), q: "@ a-t-~il dormi ?", miss: ["Je suis fatigué~e", -3]}])};
   var hand = life.own && life.own.length ? life.own : TRAITS.filter(function(x) { return life.never.indexOf(x.id) < 0; }), pool = hand === life.own ? hand.map(function(x) { return x.id; }) : null;
@@ -197,6 +199,7 @@ function newGame(id) {
   (life.follows || []).forEach(function(f) { startFollow(g, f); });
   if(life.kit) setKit(g, readKit(life.kit));
   if(life.souls) setSouls(g, readSouls(life.souls));
+  if(life.pasts) setPasts(g, readPasts(life.pasts));
   if(life.map) { var made = readMap(life.map), byId = []; g.duties.forEach(function(d) { var i = d.id.match(/^d(\d+)$/); if(i) byId[i[1]] = d; }); setMap(g, made, byId); }
   // « vestiaire » : ce qui est resté là où la partie commence n'est pas rangé chez soi.
   if(g.kit && g.map && !(herePlace(g) || {}).home) g.kit.forEach(function(x) { if(x.at === "home" && x.note && (norm(g.place).match(/[a-z]{6,}/g) || []).indexOf(norm(x.note)) >= 0) { x.at = "away"; x.spot = g.map.here; delete x.note; } });

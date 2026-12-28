@@ -38,7 +38,7 @@
 
   .jeu .story { font: 1.09rem/1.65 Georgia, "Times New Roman", serif; max-width: 66ch; } .jeu .story p { margin: 0 0 14px; white-space: pre-wrap; }
   .jeu .story .day { font: 600 .92rem/1.4 system-ui, sans-serif; color: var(--soft); margin: 26px 0 12px; }
-  .jeu .story .me { color: var(--accent); font-weight: 600; margin-top: 22px; } .jeu .story .off { font: .88rem/1.4 system-ui, sans-serif; color: var(--down); margin-top: -10px; }
+  .jeu .story .me { font: 500 .93rem/1.45 system-ui, sans-serif; color: var(--accent); margin-top: 22px; } .jeu .story.alone :is(.me, .off, .aside, .trace) { display: none; } .jeu .story .off { font: .88rem/1.4 system-ui, sans-serif; color: var(--down); margin-top: -10px; }
   .jeu .story .aside { font: .93rem/1.5 system-ui, sans-serif; color: var(--soft); }
   .jeu .trace { font: .9rem/1.45 system-ui, sans-serif; margin: 0 0 18px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; } .jeu .trace summary { font-weight: 500; color: var(--soft); } .jeu .trace ul { margin: 6px 0 2px; } .jeu .trace p { margin: 6px 0 0; }
   .jeu .last { min-height: calc(100vh - 280px); } .jeu .write textarea { field-sizing: content; min-height: 62px; max-height: 40vh; }
@@ -156,7 +156,7 @@
           <div id="pFolkIn"></div>
           <div class="row"><input id="pWho" aria-label="Quelqu'un à ajouter" placeholder="Prénom, qui c'est" maxlength="240"><button id="pWhoOk">Ajouter quelqu'un</button></div>
           <details id="pSoulEdit"><summary>Modifier les gens</summary>
-            <p class="note">Une ligne CARACTÈRE et une ligne APPARENCE par personne. « ? » : ce que tu ne sais pas encore, laisse-le pour le découvrir en jouant.</p>
+            <p class="note">Une ligne CARACTÈRE, une ligne APPARENCE et une ligne PASSÉ (notre histoire, sa façon de parler) par personne. « ? » : ce que tu ne sais pas encore, laisse-le pour le découvrir en jouant.</p>
             <textarea id="pSoulText" rows="10" aria-label="Le caractère et l'apparence des gens"></textarea>
             <div class="row"><button id="pSoulOk">Appliquer</button></div></details>
         </section>
@@ -166,7 +166,7 @@
           <div class="note" id="pTimeNote" role="status"></div>
           <div id="pTimeIn"></div>
           <details id="pMapEdit"><summary>Modifier mes lieux et mes habitudes</summary>
-            <p class="note">Une ligne par endroit (ENDROIT), pour les heures de foule (FOULE) et pour chaque obligation qui revient (HABITUEL). Les minutes se comptent depuis chez moi.</p>
+            <p class="note">Une ligne par endroit (ENDROIT), pour les heures de foule (FOULE) et pour chaque obligation qui revient (HABITUEL), avec « stricte » ou « souple » pour son heure. Les minutes se comptent depuis chez moi.</p>
             <textarea id="pMapText" rows="10" aria-label="Mes lieux et mes habitudes"></textarea>
             <div class="row"><button id="pMapOk">Appliquer</button></div></details>
           <details id="pSiteEdit"><summary>Modifier l'état des lieux</summary>
@@ -199,6 +199,8 @@
           <h2>Ma partie</h2>
           <p id="pGameIs"></p>
           <div class="row"><button id="pLives">Changer de vie</button><button id="pNew">Recommencer celle-ci</button></div>
+          <h3>Lire le récit</h3>
+          <div class="row"><label><input type="checkbox" id="pAlone"> Le récit seul, sans mes phrases ni les détails</label><button id="pTaleCopy">Copier tout le récit</button></div>
           <h3>La garder</h3>
           <p class="note">Elle est gardée dans ce navigateur seulement. Un fichier te protège si ses données s'effacent, et te permet de continuer ailleurs.</p>
           <div class="row"><button id="pFile">Enregistrer dans un fichier</button><button id="pOpen" data-openfile>Ouvrir un fichier</button></div>
@@ -243,7 +245,7 @@
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.18.0", gens: "3.18.0", affaires: "3.18.0", lieux: "3.16.1", argent: "3.16.1", presence: "3.16.1", climat: "3.16.1", armoire: "3.16.1", regard: "3.16.1", etats: "3.18.0", trouble: "3.16.1", tour: "3.18.0", suivis: "3.17.0", vies: "3.18.0", essais: "3.18.0", ecran: "3.18.0", gestes: "3.18.0"}, have = window.FILES || {};
+  var want = {base: "3.19.0", gens: "3.19.0", affaires: "3.18.0", lieux: "3.19.0", argent: "3.16.1", presence: "3.19.0", climat: "3.16.1", armoire: "3.16.1", regard: "3.16.1", etats: "3.18.0", trouble: "3.16.1", tour: "3.19.0", suivis: "3.19.0", vies: "3.19.0", essais: "3.19.0", ecran: "3.19.0", gestes: "3.19.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

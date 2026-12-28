@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.18.0";
+FILES.gens = "3.19.0";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -35,6 +35,78 @@ function called(g, x, text) {
   var said = norm(text).replace(/œ/g, "oe"), pet = Object.keys(SAYKIN).find(function(k) { return SAYKIN[k] === kin; });
   return !!pet && new RegExp("\\b" + pet + "\\b").test(said) || new RegExp("\\b(?:ma|mon|petite?|grande?) " + kin + "(?![a-z-])").test(said);
 }
+// ───── Le passé commun ─────
+// g.pasts[nom] = {you: "tu" | "vous", call: surnom, voice: façon de parler, how: depuis quand, shared: [ce qu'ils ont vécu], open: ce qui n'est pas réglé, seen: dernière conversation}
+// Sans lui, chacun parle au héros comme à un inconnu poli. Le conteur ne le reçoit que pour ceux de la scène.
+var PASTCELLS = {surnom: "call", parle: "voice", connus: "how", suspens: "open"};
+function pastLine(name, fresh) {
+  return "PASSÉ : " + name + " | tu ou vous : comment cette personne s'adresse au héros | surnom : comment elle l'appelle, si ce n'est pas par son prénom, sinon rien | parle : sa façon de parler dans la vie de tous les jours, reconnaissable, en moins de quinze mots : longueur des phrases, tournures, un mot à elle" + (fresh ? " | connus : par cette rencontre" : " | connus : depuis quand et comment | souvenir : un moment précis vécu à deux, avec un détail concret | souvenir : un autre moment, drôle, gênant ou raté | suspens : une chose jamais réglée ou jamais dite clairement entre eux, sinon rien");
+}
+function readPasts(text) {
+  var out = {}, none = function(x) { return !x || /^(rien|aucune?|neant|non)\b/.test(norm(x)); };
+  dropOwn(text || "").replace(/[*#@~{}[\]<>]/g, "").split("\n").forEach(function(l) {
+    var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/); if(!m || norm(m[1]) !== "passe") return;
+    var c = m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }), name = c.shift(), x = {you: "", call: "", voice: "", how: "", shared: [], open: ""}; if(!name || !c.length) return;
+    c.forEach(function(y) {
+      var k = y.match(/^([A-Za-zÀ-ÿ ]{4,14}?)\s*:\s*(.+)$/), key = k ? norm(k[1]) : "", say = k ? k[2] : y;
+      if(PASTCELLS[key]) { if(!none(say)) x[PASTCELLS[key]] = short(say, key === "surnom" ? 30 : 150); }
+      else if(/^souvenir/.test(key)) { if(!none(say) && x.shared.length < 8) x.shared.push(short(say, 180)); }
+      else if(!x.you && /\b(tu|tutoie\w*|vous|vouvoie\w*)\b/.test(norm(y))) x.you = /\b(vous|vouvoie\w*)\b/.test(norm(k && /^tu ou vous$/.test(key) ? say : y)) ? "vous" : "tu";
+    });
+    if(x.you || x.voice || x.how || x.shared.length) out[name] = x;
+  });
+  return out;
+}
+function setPasts(g, made) {
+  var n = 0; g.pasts = g.pasts || {};
+  Object.keys(made).forEach(function(k) { var p = folkOf(g).find(function(x) { return norm(x.name) === norm(k); }) || folkOf(g).find(function(x) { return named(x.name, k) || named(k, x.name); }); if(!p) return; n++; g.pasts[p.name] = Object.assign({}, made[k], {seen: (g.pasts[p.name] || {}).seen}); });
+  return n;
+}
+function cleanPasts(all) {
+  var out = {}, s = function(x) { return typeof x === "string" ? x : ""; }; if(!all || typeof all !== "object" || Array.isArray(all)) return out;
+  Object.keys(all).forEach(function(k) { var x = all[k]; if(!x || typeof x !== "object") return; out[k] = {you: s(x.you), call: s(x.call), voice: s(x.voice), how: s(x.how), shared: (Array.isArray(x.shared) ? x.shared : []).filter(function(y) { return typeof y === "string"; }), open: s(x.open)}; if(typeof x.seen === "number") out[k].seen = x.seen; });
+  return out;
+}
+function pastText(g) { return folkOf(g).filter(function(p) { return g.pasts[p.name]; }).map(function(p) { var x = g.pasts[p.name]; return "PASSÉ : " + [p.name, x.you, x.call && "surnom : " + x.call, x.voice && "parle : " + x.voice, x.how && "connus : " + x.how].concat(x.shared.map(function(y) { return "souvenir : " + y; }), x.open && "suspens : " + x.open).filter(Boolean).join(" | "); }).join("\n"); }
+function pastHtml(g, name) {
+  var x = (g.pasts || {})[name]; if(!x || !(x.how || x.shared.length || x.open)) return "";
+  return "<details><summary>Notre histoire</summary>" + (x.how ? "<p>On se connaît : " + esc(x.how) + ".</p>" : "") + (x.shared.length ? "<ul>" + x.shared.map(function(y) { return "<li>" + esc(y) + "</li>"; }).join("") + "</ul>" : "") + (x.open ? "<p>Entre nous, jamais réglé : " + esc(x.open) + ".</p>" : "") + "</details>";
+}
+function pastsAsk(life, people, more) {
+  return "Tu prépares un récit de vie. Écris ce que le héros a déjà vécu avec chacune de ces personnes, et comment elle lui parle : leur histoire doit s'entendre dès la première conversation.\n\nHÉROS : " + life.full + ", " + life.who + ". " + life.about + " Traits : " + life.traits.join(", ") + ".\nCOMMENT ON PARLE ICI : " + life.talk + "\nPERSONNES :\n" + people.map(function(p) { return "- " + p.name + " : " + p.about + "."; }).join("\n") + (more ? "\nDEPUIS LE DÉBUT DU RÉCIT :\n" + more : "")
+    + "\n\nReste fidèle à ce qui est dit. Des faits ordinaires et précis, qu'ils se rappellent tous les deux : un lieu, un objet, une phrase, jamais « de bons moments ». Rien de spectaculaire, aucun secret que le héros ignore. Quelqu'un qu'il connaît à peine a peu de souvenirs avec lui : écris alors rien. Les façons de parler sont toutes différentes, selon l'âge, le milieu et l'époque.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n" + people.map(function(p) { return pastLine(p.name); }).join("\n");
+}
+async function makePasts(life, people, more) {
+  for(var i = 0; i < 2; i++) { var raw = (await ask(pastsAsk(life, people.slice(0, 8), more))).replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) { return l.replace(/^[\s\-•\d.)]*/, "").trim(); }).filter(function(l) { return /^pass[ée]\s*:/i.test(l); }).join("\n"); if(Object.keys(readPasts(raw)).length) return raw; }
+  throw new Error("aucun passé lisible");
+}
+// Une partie d'avant la 3.19, ou un proche ajouté par le joueur, reçoit son histoire une fois.
+async function learnPasts(g) {
+  if(!L(g).source) return; var tried = g.pastTry = g.pastTry || {}, left = folkOf(g).filter(function(x) { return !g.pasts[x.name] && !tried[x.name] && (x.met === undefined || x.mine); }).slice(0, 8); if(!left.length) return;
+  left.forEach(function(x) { tried[x.name] = true; });
+  try { setPasts(g, readPasts(await makePasts(L(g), left, g.memory))); } catch(e) { console.error(e); }
+}
+// Ce qu'ils viennent de vivre rejoint ce qu'ils avaient déjà : les deux premiers souvenirs restent, puis les derniers.
+function keepShared(g, name, text) {
+  var x = g.pasts[name] = g.pasts[name] || {you: "", call: "", voice: "", how: "", shared: [], open: ""}; if(x.shared.some(function(y) { return alike(y, text); })) return;
+  x.shared.push(dayOf(g.t) + " : " + short(text, 160)); if(x.shared.length > 8) x.shared.splice(2, 1);
+}
+function talked(g) { return Object.keys(g.pasts).filter(function(n) { return g.pasts[n].seen > g.renewed; }).sort(function(a, b) { return g.pasts[b].seen - g.pasts[a].seen; }).slice(0, 3); }
+function pastNotes(g, names) {
+  var rows = (names || []).filter(function(n) { return (g.pasts || {})[n]; }).slice(0, 3).map(function(n) {
+    var x = g.pasts[n]; return "- " + n + " : " + [x.you ? "dit « " + x.you + " » à " + L(g).name : "", x.call ? "l'appelle « " + x.call + " »" : "", x.voice ? "parle ainsi : " + x.voice : "", x.how ? "se connaissent : " + x.how : "", x.shared.length ? "ont vécu ensemble : " + x.shared.join(" / ") : "", x.open ? "jamais réglé entre eux : " + x.open : ""].filter(Boolean).join(" ; ") + ".";
+  });
+  return rows.length ? "\n\nLEUR HISTOIRE, que tous deux connaissent :\n" + rows.join("\n") + "\nElle s'entend dans le ton, les sous-entendus, ce qu'on n'a plus besoin d'expliquer. De temps en temps, si le sujet s'y prête, un mot y fait allusion ; jamais un résumé, jamais deux fois la même allusion." : "";
+}
+// Comment les gens parlent : une règle commune au début et à la suite.
+var SPEECH = "- Les répliques sonnent comme à l'oral, dans ce milieu et à cette époque : on se coupe, on laisse en suspens, on dit « on » pour « nous », le « ne » saute souvent, les mots sont simples. On ne dit pas ses sentiments en phrases bien faites, on n'explique pas ce que l'autre sait déjà. Seul parle avec soin quelqu'un que son rang, son métier ou la situation y oblige. Deux personnes ne parlent pas pareil.\n";
+// Est-on en pleine conversation ? Le héros parle, et quelqu'un est là ou au bout du fil.
+var TALKS = /\b(dis|disons|reponds?|demande|raconte|parle|discute|explique|insiste|plaisante|avoue|ajoute|propose|annonce|salue|remercie|rassure|questionne|interroge|bavarde|appelle|telephone|accepte|refuse|acquiesce|taquine|confie|m'excuse)\b/;
+function chatting(g, p, text) {
+  if(p.sleep || p.wait || p.only || p.absent || p.later || p.trip && !p.trip.after || p.min > 60) return false;
+  var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")); if(!/[«"“]|^\s*[—–-]\s/m.test(text || "") && !TALKS.test(bare)) return false;
+  return around(g).length > 0 || present(g, text).length > 0;
+}
 function peopleQuestions(g, scene, p) {
   if(p.sleep || p.wait) return [];
   var out = [], here = present(g, scene);
@@ -46,6 +118,7 @@ function peopleQuestions(g, scene, p) {
     if(p.show && p.show.name === x.name) out.push({key: "shown:" + x.name, other: true, secret: true, q: "La scène laisse-t-elle voir, même discrètement, ceci du caractère de " + x.name + ", par un de ses gestes ou une de ses paroles : " + p.show.trait + " ?"});
   });
   if(here.length || p.meet || /[«"“]|^\s*[—–-]\s/m.test(scene)) out.push({key: "new", other: true, q: "Quelqu'un dont la scène donne le prénom ou le nom, et qui n'est pas dans cette liste (" + folkOf(g).map(function(x) { return x.name; }).join(", ") + "), parle-t-il ou agit-il avec @ ?"});
+  if(/[«"“]|^\s*[—–-]\s/m.test(scene) || REMOTE.test(norm(scene))) out.push({key: "meet", q: MEETQ});
   return out.map(function(x) { x.q = fill(L(g), x.q); return x; });
 }
 // g.souls : ce qu'est chacun. traits : {name, shame, known} ; hurt, ease : ce qui le blesse, ce qui le touche ; clues : ce que le héros a remarqué, daté.
@@ -233,7 +306,7 @@ function newName(g, who, scene) {
   return !words.length || folkOf(g).some(function(x) { return norm(x.name).split(/[^a-z0-9]+/).some(function(w) { return w.length > 2 && words.indexOf(w) >= 0; }); }) ? "" : n;
 }
 function whoPrompt(g, scene, name) {
-  return "Lis la scène, puis présente " + name + ", que " + L(g).name + " vient de rencontrer (« je » dans la scène).\n\nLIEU ET MONDE : " + g.place + ". " + L(g).talk + "\n\nSCÈNE :\n" + scene + "\n\nÉcris seulement ces trois lignes, en français, sans rien d'autre :\nQUI : âge approximatif, ce que cette personne fait dans la vie, ce qu'elle veut, en moins de trente mots, sans dire son caractère\n" + soulLines([name]) + "\nLes traits, la corpulence, la présence et la beauté ont été tirés au sort : garde-les, sauf si la scène les contredit. Reste fidèle à la scène ; ce qu'elle ne dit pas, choisis-le ordinaire et crédible.";
+  return "Lis la scène, puis présente " + name + ", que " + L(g).name + " vient de rencontrer (« je » dans la scène).\n\nLIEU ET MONDE : " + g.place + ". " + L(g).talk + "\n\nSCÈNE :\n" + scene + "\n\nÉcris seulement ces quatre lignes, en français, sans rien d'autre :\nQUI : âge approximatif, ce que cette personne fait dans la vie, ce qu'elle veut, en moins de trente mots, sans dire son caractère\n" + soulLines([name]) + "\n" + pastLine(name, true) + "\nLes traits, la corpulence, la présence et la beauté ont été tirés au sort : garde-les, sauf si la scène les contredit. Reste fidèle à la scène ; ce qu'elle ne dit pas, choisis-le ordinaire et crédible.";
 }
 function readWho(raw, name) {
   var lines = dropEnglish(raw || "").replace(/[*#@~{}[\]|]/g, "").split("\n").map(function(x) { return x.trim(); }).filter(Boolean), m = lines.find(function(x) { return /^qui\s*:/i.test(x); }) || lines[0] || "";
@@ -245,13 +318,14 @@ function meet(g, name, about) {
   if(g.folk.length >= 12) { var worth = function(x) { var y = g.ties[x.name]; return y ? Math.abs(y.w) * 10 + y.log.length : 0; }; dropFolk(g, g.folk.slice().sort(function(a, b) { return worth(a) - worth(b); })[0].name); }
   g.folk.push({name: name, about: about || "rencontre récente", met: g.t}); g.metAt = g.t; if(g.spots && g.map && !g.map.road) g.spots[name] = {live: "", home: "", at: herePlace(g).home ? [] : [{where: g.map.here, days: null, span: null}]}; return true;
 }
-function dropFolk(g, name) { g.folk = g.folk.filter(function(x) { return x.name !== name; }); delete g.ties[name]; delete g.bonds[name]; delete g.souls[name]; if(g.spots) delete g.spots[name]; }
+function dropFolk(g, name) { g.folk = g.folk.filter(function(x) { return x.name !== name; }); delete g.ties[name]; delete g.bonds[name]; delete g.souls[name]; if(g.pasts) delete g.pasts[name]; if(g.spots) delete g.spots[name]; }
 // kept, lost : les attentes tenues ou manquées pendant ce tour. Ce qui porte le nom de quelqu'un le concerne.
 function applyPeople(g, p, got, say, kept, lost, born, met, told) {
   // Le temps passé avec quelqu'un, éveillé et au même endroit.
   if(!p.sleep) present(g, told || "").forEach(function(x) { var s = g.souls[x.name]; if(s && p.absent !== x.name && (g.afar || []).indexOf(x.name) < 0) s.time = (s.time || 0) + Math.max(0, Math.min(240, (p.to - p.from) / M)); });
+  if(p.talk) present(g, told || "").forEach(function(x) { if(p.absent !== x.name) (g.pasts[x.name] = g.pasts[x.name] || {you: "", call: "", voice: "", how: "", shared: [], open: ""}).seen = g.t; });
   var yes = function(k) { return got[k] && got[k].ok === "oui"; }, note = function(name, w, what, always) { if(tie(g, name, w, what, always) && w) say("souvenir, " + name + " : " + (w > 0 ? "+" : "") + w + ", " + what); };
-  if(met && meet(g, met.name, met.about) && (setSouls(g, readSouls(met.raw)), true)) say("rencontre : " + met.name + ", " + met.about);
+  if(met && meet(g, met.name, met.about) && (setSouls(g, readSouls(met.raw)), setPasts(g, readPasts(met.raw)), true)) say("rencontre : " + met.name + ", " + met.about);
   var failed = /^(raté|désastre|impossible)$/.test(p.result), act = p.stake + (failed ? " (raté)" : "");
   folkOf(g).forEach(function(x) {
     if(p.absent === x.name) return; // un geste dans le vide ne touche personne

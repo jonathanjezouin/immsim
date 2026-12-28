@@ -1,11 +1,11 @@
 "use strict";
-FILES.presence = "3.16.1";
+FILES.presence = "3.19.0";
 // ───── Qui est où ─────
 // Une ligne HABITE par personne, et des lignes PASSAGE pour les endroits où on la trouve d'habitude. Sans cela, l'IA fait entrer n'importe qui n'importe quand.
 // g.spots[nom] = {live: "avec" | "pres" | "ville" | "loin" | "", home: où, at: [{where, days, span}]}
 var SPOTKEYS = /^(habite|passage)$/;
 function presenceAsk(life, places, about) {
-  return "Tu prépares un récit de vie. Dis où habite chaque personne et où elle passe ses journées, pour que personne n'apparaisse là où il n'a rien à faire.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES|FOULE|APPARENCE|CARACTÈRE|OBJET|SAVOIR|CACHE|TIRAGE)/.test(l); }).join("\n")
+  return "Tu prépares un récit de vie. Dis où habite chaque personne et où elle passe ses journées, pour que personne n'apparaisse là où il n'a rien à faire.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES|FOULE|APPARENCE|CARACTÈRE|PASSÉ|OBJET|SAVOIR|CACHE|TIRAGE)/.test(l); }).join("\n")
     + "\n\nENDROITS : " + places.map(function(p) { return p.name + (p.home ? " (chez le héros)" : ""); }).join(" ; ")
     + ".\n\nRespecte la fiche à la lettre. « Avec le héros » veut dire sous le même toit, toutes les nuits : quelqu'un qui paie son loyer, l'aide ou vient le voir n'habite pas avec lui. Quelqu'un qui travaille pour une autre personne travaille chez elle, pas chez le héros. En cas de doute, la personne habite ailleurs.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + life.people.map(function(x) { return "HABITE : " + x.name + " | avec le héros, tout près, même ville ou loin | où, en 1 à 5 mots"; }).join("\n")
@@ -147,7 +147,7 @@ function inviteOf(g, text) {
 function keepInvite(g, p, say) {
   var v = p.invite; if(!v || v.no || p.absent || p.result === "impossible" || /^(raté|désastre)$/.test(p.result) || g.duties.some(function(d) { return d.guest === v.who && Math.abs(d.at - v.at) < 2 * H; })) return;
   var what = (v.home ? "recevoir " : "retrouver ") + v.who;
-  g.duties.push({id: "v" + g.n, guest: v.who, what: what, at: v.at, due: v.at + 30 * M, lead: 20, where: v.where, q: "@ a-t-~il pris part à ceci : " + what + " ?", miss: ["J'ai fait faux bond à " + v.who, -7]}); say("rendez-vous : " + what + ", " + when(v.at));
+  g.duties.push({id: "v" + g.n, guest: v.who, what: what, at: v.at, soft: /\bvers \d/.test(norm(p.said)) || undefined, due: v.at + (/\bvers \d/.test(norm(p.said)) ? 90 : 30) * M, lead: 20, where: v.where, q: "@ a-t-~il pris part à ceci : " + what + " ?", miss: ["J'ai fait faux bond à " + v.who, -7]}); say("rendez-vous : " + what + ", " + when(v.at));
 }
 // ───── Relire : quelqu'un est-il là sans raison ? ─────
 var AFAR = /\b(appel\w*|telephon\w*|messages?|sms|texto|ecran|lettre|mail|photo|voix|repondeur|souvenir|souviens|pense|penser|pensee|hier|absen\w*|chez|sans|numero|combine|fil|ligne|visio)\b/;

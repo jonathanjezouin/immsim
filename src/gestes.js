@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.18.0";
+FILES.gestes = "3.19.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -172,6 +172,10 @@ el("pWearIn").addEventListener("click", function(e) {
   else return;
   save(); render();
 });
+el("pTimeIn").addEventListener("click", function(e) {
+  var id = (e.target.dataset || {}).strict, d = id && game.duties.find(function(x) { return x.id === id; }); if(!d || busy || auto) return;
+  d.soft = d.soft ? undefined : true; d.due = d.at + slack(d) * M; var r = d.round && game.map && game.map.rounds.find(function(x) { return x.what === d.what; }); if(r) r.soft = !!d.soft; touched();
+});
 el("pTimeIn").addEventListener("change", function(e) { var id = (e.target.dataset || {}).where, d = game.duties.find(function(x) { return x.id === id; }); if(!d || busy || auto) return; if(e.target.value) d.where = e.target.value; else delete d.where; touched(); });
 el("pTimeIn").addEventListener("click", async function(e) {
   if(busy || auto) return;
@@ -246,7 +250,7 @@ el("pSoulMake").addEventListener("click", async function() {
 });
 el("pSoulOk").addEventListener("click", function() {
   if(busy || auto) return;
-  if(!setSouls(game, readSouls(el("pSoulText").value), true)) { el("pSoulNote").textContent = "Aucune ligne lisible : rien n'a changé."; return; }
+  var told = setPasts(game, readPasts(el("pSoulText").value)); if(!setSouls(game, readSouls(el("pSoulText").value), true) && !told) { el("pSoulNote").textContent = "Aucune ligne lisible : rien n'a changé."; return; }
   el("pSoulEdit").open = false; el("pSoulNote").textContent = "C'est à jour."; touched();
 });
 el("pFolkIn").addEventListener("click", function(e) {
@@ -269,7 +273,7 @@ async function copy(b, text) {
   var done = false, label = b.textContent;
   try { await navigator.clipboard.writeText(text); done = true; }
   catch(e) { var a = document.createElement("textarea"); a.value = text; document.body.append(a); a.select(); done = document.execCommand("copy"); a.remove(); }
-  b.textContent = done ? "Rapport copié" : "Copie impossible";
+  b.textContent = done ? "Copié" : "Copie impossible";
   setTimeout(function() { b.textContent = label; }, 2500);
 }
 var keepNote = function(x, bad) { ["pKeepNote", "pHomeNote"].forEach(function(id) { el(id).textContent = x; el(id).className = "note" + (bad ? " bad" : ""); }); if(!bad) note(x); };
@@ -290,6 +294,8 @@ el("pPick").addEventListener("change", async function() {
   if(x.life.source) { LIVES = LIVES.filter(function(y) { return y.id !== id; }).concat(x.life); saveLives(); }
   game = x.game; save(); choose(id); keepNote("La partie de " + x.life.full + " est ouverte.");
 });
+el("pTaleCopy").addEventListener("click", function() { copy(el("pTaleCopy"), taleText(game)); });
+el("pAlone").addEventListener("change", function() { el("pStory").classList.toggle("alone", el("pAlone").checked); });
 el("pCopy").addEventListener("click", function() { copy(el("pCopy"), report(game, el("pDebug").checked)); });
 el("pAutoCopy").addEventListener("click", function() { copy(el("pAutoCopy"), autoText); });
 loadLives();

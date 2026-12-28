@@ -8,6 +8,16 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.19.0 — 28 décembre 2026 : un récit qui se lit seul, un emploi du temps qui vit
+
+- **Un cours ne file plus d'une traite** : « je vais en cours » s'arrête à l'arrivée. Une obligation de deux heures ou plus se vit par morceaux de 45 à 110 minutes, chacun fini sur un moment où l'on peut agir. « Toute la matinée », « jusqu'à la fin » ou une durée la font d'une traite.
+- **Heure stricte ou souple** : un cours, un train, un soin n'attendent pas ; un café ou un footing n'interrompt pas l'action pour quelques minutes et laisse de la marge. Dans Temps, toucher « heure stricte » ou « heure souple » pour changer.
+- **Rendez-vous pris en parlant** : ce qui est convenu dans une conversation, même proposé par quelqu'un d'autre, entre dans l'emploi du temps ; un rendez-vous peut aussi y être déplacé ou annulé.
+- **Un récit qui se suit** : le conteur enchaîne sur la dernière phrase et raconte aussi ce que le héros dit et fait ; il ne met plus de côté la personne à qui l'on parle, ni les mots du sujet en cours. Dans une conversation, pas d'incident ni de sensation obligée, et des scènes plus longues.
+- **Des paroles plus naturelles** : des répliques comme à l'oral, selon le milieu et l'époque, et une façon de parler propre à chacun.
+- **Un passé commun** : chaque proche a une histoire avec le héros (depuis quand, des souvenirs précis, ce qui n'est pas réglé, tu ou vous). Elle se lit dans Gens, se corrige, et s'enrichit de ce que l'on vit. Une partie en cours la reçoit au prochain tour.
+- **Lire le récit seul** : dans Partie, cacher ses phrases et les détails, ou copier tout le récit.
+
 ## 3.18.0 — 27 décembre 2026 : des corps en chiffres et des gens tirés au sort
 
 - **Les gens** : beauté, présence, taille, corpulence, traits et force de chaque trait sont tirés au sort par l'app ; la plupart sont ordinaires. L'IA ne fait plus qu'habiller ce tirage.

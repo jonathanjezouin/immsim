@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.16.1";
+FILES.lieux = "3.19.0";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -49,7 +49,8 @@ function readMap(text) {
       c.slice(1).forEach(function(x) {
         var n = norm(x), s = spansIn(x)[0], days = WEEKDAYS.map(function(d, i) { return dayIn(i, n) ? i : -1; }).filter(function(i) { return i >= 0; }), every = n.match(/(?:un jour sur|tous les) (\d+|deux|trois|quatre|cinq)/);
         if(s && r.from === null) { r.from = s[0]; r.to = s[1]; if(!days.length && !every) return; }
-        if(/^(un peu|nettement|beaucoup)$/.test(n)) r.w = /beaucoup/.test(n) ? -12 : /nettement/.test(n) ? -7 : -3;
+        if(/^(heures? )?(strictes?|souples?|fixes?)$/.test(n)) r.soft = /souple/.test(n);
+        else if(/^(un peu|nettement|beaucoup)$/.test(n)) r.w = /beaucoup/.test(n) ? -12 : /nettement/.test(n) ? -7 : -3;
         else if(/^du .+ au /.test(n) && days.length === 2) { var a = n.indexOf(WEEKDAYS[days[0]]) < n.indexOf(WEEKDAYS[days[1]]) ? days : days.reverse(); r.days = []; for(var i = a[0]; ; i = (i + 1) % 7) { r.days.push(i); if(i === a[1]) break; } }
         else if(days.length && !r.days) r.days = days;
         else if(every) r.every = Math.max(1, Number(every[1]) || {deux: 2, trois: 3, quatre: 4, cinq: 5}[every[1]]);
@@ -85,7 +86,7 @@ function readMap(text) {
 function daysText(r) { return r.days ? r.days.map(function(i) { return DAYS[i]; }).join(", ") : r.every > 1 ? "un jour sur " + r.every : "tous les jours"; }
 function mapText(g) {
   return g.map.places.map(function(p) { return "ENDROIT : " + (p.home ? [p.name, "chez moi"] : [p.name, p.min + " min", p.way, (p.ease < 0 ? "pénible" : p.ease ? "agréable" : "neutre") + (p.trip ? ", " + p.trip : ""), p.open ? "ouvert de " + clockText(p.open[0]) + " à " + clockText(p.open[1]) : "toujours ouvert"]).filter(Boolean).join(" | "); })
-    .concat(g.map.rush ? "FOULE : " + g.map.rush.spans.map(function(s) { return clockText(s[0]) + " à " + clockText(s[1]); }).join(", ") + " | " + g.map.rush.what : [], g.map.rounds.map(function(r) { return "HABITUEL : " + [r.what, daysText(r), clockText(r.from) + " à " + clockText(r.to), r.where, r.miss, r.w <= -12 ? "beaucoup" : r.w <= -7 ? "nettement" : "un peu"].filter(Boolean).join(" | "); })).join("\n");
+    .concat(g.map.rush ? "FOULE : " + g.map.rush.spans.map(function(s) { return clockText(s[0]) + " à " + clockText(s[1]); }).join(", ") + " | " + g.map.rush.what : [], g.map.rounds.map(function(r) { return "HABITUEL : " + [r.what, daysText(r), clockText(r.from) + " à " + clockText(r.to), r.where, r.miss, r.w <= -12 ? "beaucoup" : r.w <= -7 ? "nettement" : "un peu", softRound(r) ? "souple" : "stricte"].filter(Boolean).join(" | "); })).join("\n");
 }
 // list : les attentes, dans l'ordre où l'IA les a numérotées.
 function setMap(g, made, list) {
@@ -126,10 +127,50 @@ function keepRounds(g, begun) {
       r.last = at;
       var twin = g.duties.find(function(d) { return d.at && (Math.abs(d.at - at) < H || on && d.where === r.where && d.at < at + long * M); });
       if(twin) { if(!twin.long && twin.where && twin.where === r.where) twin.long = Math.max(30, Math.round((at + long * M - twin.at) / M)); continue; } g.ids = (g.ids || 0) + 1;
-      g.duties.push({id: "r" + g.ids, round: true, what: r.what, at: at, due: on ? at + long * M : at + 20 * M, lead: 20, long: long, spent: on ? Math.max(1, Math.round((g.t - at) / M)) : undefined, where: r.where, q: "@ a-t-~il pris part à ceci : " + r.what + " ?", miss: [r.miss || "J'ai manqué ceci : " + r.what, r.w]});
+      g.duties.push({id: "r" + g.ids, round: true, what: r.what, at: at, soft: softRound(r) || undefined, due: on ? at + long * M : at + slack({soft: softRound(r)}) * M, lead: 20, long: long, spent: on ? Math.max(1, Math.round((g.t - at) / M)) : undefined, where: r.where, q: "@ a-t-~il pris part à ceci : " + r.what + " ?", miss: [r.miss || "J'ai manqué ceci : " + r.what, r.w]});
     }
   });
   markWork(g);
+}
+// Sans précision, une petite habitude courte (appeler sa mère) est souple ; le travail, les cours et le reste ont leur heure.
+function softRound(r) { return r.soft === undefined ? Math.abs(r.w) <= 3 && !r.work && r.to !== null && (r.to - r.from + 1440) % 1440 < 45 : !!r.soft; }
+function softIn(text) { var n = norm(text); return !/\b(exactement|stricte?)\b/.test(n) && /\bvers j\b|\bsouple\b/.test(n); }
+// « le marché, 15 min » : un endroit connu, ou un nouveau si l'on sait à combien il est ; « chez Lise » se place d'après où elle habite.
+function siteFor(g, text) {
+  if(!g.map || !text || /^\W*(rien|aucun)/i.test(text)) return "";
+  var name = text.replace(/,.*$/, "").trim(), spot = placeNamed(g, name), far = minsIn((text.match(/,\s*(.+)$/) || [])[1] || ""), host = !spot && !far && homeTo(g, "je vais " + name); if(host) return host.name;
+  if(!spot && far) spot = addPlace(g, {name: short(name, 45), min: Math.max(1, Math.min(600, far)), way: far <= 30 ? "à pied" : "", ease: 0, trip: "", open: null, home: false, found: true});
+  return spot ? spot.name : "";
+}
+// ───── Ce qui se convient en parlant : un rendez-vous pris, déplacé ou annulé dans la scène ─────
+var MEETQ = "À la fin de la scène, un moment à venir est-il convenu entre @ et quelqu'un, avec l'accord des deux : un nouveau rendez-vous, ou un rendez-vous déjà prévu qu'on déplace ou qu'on annule (une proposition sans réponse, un refus ou un vague « à bientôt » ne compte pas) ?";
+function movable(g, p) { return g.duties.filter(function(d) { return !d.body && d.at && d.at > p.to && !d.spent; }).sort(function(a, b) { return a.at - b.at; }).slice(0, 10); }
+function meetAsk(g, scene, p) {
+  var days = []; for(var i = 0; i < 8; i++) days.push("J+" + i + " " + dayOf(p.to + i * DAY));
+  return "Lis la scène, puis note les rendez-vous qui y sont convenus entre " + L(g).name + " (« je » dans la scène) et quelqu'un d'autre.\n\nMAINTENANT : " + when(p.to) + ".\nJOURS : " + days.join(" ; ") + ".\nDÉJÀ PRÉVU :\n" + (movable(g, p).map(function(d, i) { return (i + 1) + ". " + dutyText(d); }).join("\n") || "rien") + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + "\n\nSCÈNE :\n" + scene
+    + "\n\nÉcris une ligne par rendez-vous, trois au plus, sans rien d'autre :\nPRIS | ce que " + L(g).name + " fera, à l'infinitif, en peu de mots | avec qui | J+1 HH:MM | stricte ou souple | l'endroit : un des ENDROITS, ou un nouveau avec ses minutes de trajet, ou rien\nDÉPLACÉ | numéro de ce qui était prévu | J+1 HH:MM | stricte ou souple\nANNULÉ | numéro de ce qui était prévu\n\nStricte : on attend à l'heure dite (soin, travail, cours, train, réservation). Souple : on se retrouve à peu près vers cette heure (un café, une visite, un coup de main). Si la scène dit un jour sans heure, choisis une heure qui convient à ce qu'on y fera. Sans jour ni moment dits, ou si l'un des deux n'est pas d'accord, n'écris pas la ligne. S'il n'y a rien, écris : rien";
+}
+function parseMeets(g, raw, p) {
+  var list = movable(g, p), day0 = Math.floor(p.to / DAY) * DAY, none = function(x) { return !x || /^(rien|aucune?|personne)\b/.test(norm(x)); };
+  return dropOwn(raw || "").replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) {
+    var c = l.replace(/^[\s\-•\d.)]*/, "").replace(/^([A-Za-zÀ-ÿ]+)\s*:\s*/, "$1 | ").split("|").map(function(x) { return x.trim().replace(/\.$/, ""); }), kind = (norm(c[0]).match(/^(pris|deplace|annule)/) || [])[1], x = c.slice(1).map(function(y) { return /\d\s*[h:]/.test(y) && readMoment(y); }).find(Boolean), t = x ? day0 + x[0] * DAY + x[1] * H + x[2] * M : null, soft = c.some(function(y) { return /^souple/.test(norm(y)); });
+    if(!kind || kind !== "annule" && (t === null || t <= p.to + 5 * M)) return null;
+    if(kind !== "pris") { var d = list[Number((norm(c[1]).match(/\d+/) || [0])[0]) - 1]; return d ? {kind: kind, id: d.id, at: t, soft: soft} : null; }
+    var who = none(c[2]) ? "" : (present(g, c[2])[0] || {name: ""}).name; // PRIS | quoi | qui | quand | sorte | où
+    return none(c[1]) ? null : {kind: kind, what: short(c[1].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(y) { return y.toLowerCase(); }), 80), with: none(c[2]) ? "" : short(c[2], 30), who: who, at: t, soft: soft, where: none(c[5]) ? "" : c[5]};
+  }).filter(Boolean).slice(0, 3);
+}
+// Rend vrai si quelque chose a été convenu : ce n'est alors pas, en plus, une promesse.
+function applyMeets(g, p, rows, say) {
+  (rows || []).forEach(function(x, i) {
+    if(x.kind === "annule") { var gone = g.duties.find(function(d) { return d.id === x.id; }); if(!gone) return; g.duties = g.duties.filter(function(d) { return d !== gone; }); return say("rendez-vous annulé : " + gone.what); }
+    var where = x.where ? siteFor(g, x.where) : "", old = x.kind === "deplace" ? g.duties.find(function(d) { return d.id === x.id; }) : g.duties.find(function(d) { return !d.body && !d.round && d.at && (x.who && (d.guest === x.who || named(x.who, d.what)) && Math.abs(d.at - x.at) < 2 * H || alike(d.what, x.what) && Math.abs(d.at - x.at) < DAY); });
+    if(x.kind === "deplace" && !old) return;
+    var same = old && Math.abs(old.at - x.at) < 5 * M; if(old) { old.at = x.at; old.soft = x.soft || undefined; old.due = x.at + slack(old) * M; if(where) old.where = where; if(!same) say("rendez-vous déplacé : " + old.what + ", " + when(x.at)); return; }
+    var name = x.with && !named(x.with, x.what) && !(x.who && named(x.who, x.what)) ? x.what + " avec " + x.with : x.what, d = {id: "v" + g.n + "_" + i, guest: x.who || undefined, what: name, at: x.at, lead: 20, soft: x.soft || undefined, q: "@ a-t-~il pris part à ceci : " + name + " ?", miss: [x.with ? "J'ai fait faux bond à " + x.with : "J'ai manqué ceci : " + name, x.soft ? -3 : -7]};
+    d.due = d.at + slack(d) * M; if(where) d.where = where; g.duties.push(d); say("rendez-vous : " + name + ", " + when(x.at));
+  });
+  return !!(rows || []).length;
 }
 function addPlace(g, p) {
   if(g.map.places.length >= FULL + 4) { var i = g.map.places.findIndex(function(x) { return x.found && x.name !== g.map.here && !g.duties.some(function(d) { return d.where === x.name; }); }); if(i >= 0) g.map.places.splice(i, 1); }
@@ -229,8 +270,8 @@ function mapAsk(life, duties, about) {
     + ["ENDROIT : là où il vit, en 1 à 4 mots | chez lui | départ, seulement si le récit commence là | pour : numéros, ou rien", "ENDROIT : là où le récit commence, seulement si ce n'est pas chez lui, sinon rien | départ" + trip + " | pour : numéros, ou rien"]
       .concat(duties.map(function(d, i) { return duties.findIndex(function(x) { return x.what === d.what; }) === i && d.what !== "rien" ? "ENDROIT : là où se passe ceci : " + d.what + trip + " | pour : " + (i + 1) : ""; }).filter(Boolean).slice(0, 6), ["ENDROIT : là où il trouve de quoi manger ou ce qui lui manque" + trip, "ENDROIT : un endroit où il se sent bien" + trip, "ENDROIT : là où l'on achète, revend ou fait réparer des vêtements dans ce monde, à sa portée, sinon rien" + trip,
         "FOULE : les heures où tout le monde se déplace dans ce monde, comme 7:30 à 9:00, 17:00 à 19:00 | ce qu'on subit alors en route, en peu de mots. Si cela n'existe pas dans ce monde, rien",
-        "HABITUEL : une obligation qui revient (travail, cours, soin, service), si cette vie en a une, sinon rien | " + (named ? "les jours, comme lundi, mardi, jeudi" : "tous les jours, ou un jour sur 2") + " | de HH:MM à HH:MM | le nom de l'endroit, pris plus haut | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup",
-        "HABITUEL : une autre chose qui revient, avec un proche ou pour lui-même, sinon rien | " + (named ? "les jours" : "tous les jours, ou un jour sur 3") + " | de HH:MM à HH:MM | le nom de l'endroit | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup"]).join("\n");
+        "HABITUEL : une obligation qui revient (travail, cours, soin, service), si cette vie en a une, sinon rien | " + (named ? "les jours, comme lundi, mardi, jeudi" : "tous les jours, ou un jour sur 2") + " | de HH:MM à HH:MM | le nom de l'endroit, pris plus haut | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup | stricte (on l'attend à l'heure) ou souple (il peut arriver plus tard)",
+        "HABITUEL : une autre chose qui revient, avec un proche ou pour lui-même, sinon rien | " + (named ? "les jours" : "tous les jours, ou un jour sur 3") + " | de HH:MM à HH:MM | le nom de l'endroit | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup | stricte ou souple"]).join("\n");
 }
 async function makeMap(life, duties, about) {
   for(var i = 0; i < 2; i++) { var raw = keepMap(await ask(mapAsk(life, duties, about))); if(readMap(raw).places.length >= 3) return raw; }

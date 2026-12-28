@@ -441,11 +441,6 @@ test("the story is told in the first person, everywhere", () => {
   for (const part of P.PARTS) assert.doesNotMatch(P.lifePrompts("x", "", part), /deuxième personne|« Tu as/);
   const g = start(), q = [{ key: "a", q: "?", mine: true }]; assert.equal(P.judge(g, q, P.parseReading("1 | oui | je | Je pose le sac"), "Je pose le sac.")[0].ok, "oui");
 });
-test("the player's sentence is not said twice", () => {
-  const long = " Silas recule d'un pas, le visage fermé, puis s'éloigne vers la porte sans me répondre.";
-  assert.equal(P.dropEcho("Je referme brusquement le registre." + long, "Je referme brusquement le registre. « Juste un mot », je murmure."), long.trim());
-  assert.equal(P.dropEcho("Le cuir claque." + long, "Je referme le registre."), "Le cuir claque." + long); assert.equal(P.dropEcho("Je sors de la maison.", "Je sors de la maison."), "Je sors de la maison.");
-});
 const FLORA = `ATTENTE : trier les filets | J+0 18:00 | Tu as manqué le début de la marée | nettement
 ATTENTE : apporter un thé à Silas | avant J+0 20:00 | Tu as oublié son réconfort | un peu
 ATTENTE : porter les caisses de glace, effort | J+1 10:00 | Tu as négligé ton endurance | beaucoup
@@ -502,8 +497,7 @@ test("the body does not sleep twenty hours; the rest of the day lasts till eveni
   assert.equal(P.decide(g, read("aider Solan", 120, "Je passe le reste de la journée à aider Solan.")).to, at(15, 20)); assert.equal(P.decide(g, read("porter le lait", 15, "Je porte le lait au phare, puis je passe le reste de la journée à trier.", "je passe le reste de la journée à trier")).min, 15);
   g.duties = [{ id: "z", what: "la réunion", at: at(15, 9), due: at(15, 9, 20), lead: 20, q: "?", miss: ["x", -3] }]; const c = quiet(P.decide(g, read("aider Solan", 120, "Je passe le reste de la journée à aider Solan."))); assert.match(P.tellPrompt(g, "x", c), /seulement 40 minutes ont passé[^\n]*n'est pas finie/);
 });
-test("a line of the player is not said again further down; English adverbs go", () => {
-  assert.equal(P.dropEcho("Je referme mon grimoire et je me redresse, le cœur battant.\n\n— Qu'est-ce que tu fais là, Fauste ?\n\nL'homme ne répond pas.", "— Qu'est-ce que tu fais là, Fauste ? Je range."), "Je referme mon grimoire et je me redresse, le cœur battant.\n\nL'homme ne répond pas.");
+test("English adverbs go", () => {
   assert.equal(P.cleanStory("Théo trottine, synchronously avec Lilly."), "Théo trottine, avec Lilly.");
 });
 
@@ -547,7 +541,7 @@ test("an expectation that names someone matters to them; a failed kindness does 
 });
 test("someone met by name joins the people, a known one or « Papa » does not", () => {
   const g = start(), scene = "Un homme s'arrête.\n\n— Moi, c'est Marek, dit-il. Papa rit avec Priya."; for (const [who, want] of [["Marek", "Marek"], ["Marek (le voisin)", "Marek"], ["Papa", ""], ["Priya", ""], ["Éric", ""], ["Un homme", ""], ["Oleg", ""], ["personne", ""]]) assert.equal(P.newName(g, who, scene), want, who);
-  const qs = P.peopleQuestions(g, scene, plan(g)); assert.deepEqual([...qs.map(q => q.key)], ["good:Priya", "bad:Priya", "new"]); for (const q of qs) assert.doesNotMatch(q.q, /[@~]/); assert.equal(P.peopleQuestions(g, scene, plan(g, { sleep: true })).length, 0); assert.equal(P.peopleQuestions(g, "Je marche seul.", plan(g)).length, 0);
+  const qs = P.peopleQuestions(g, scene, plan(g)); assert.deepEqual([...qs.map(q => q.key)], ["good:Priya", "bad:Priya", "new", "meet"]); for (const q of qs) assert.doesNotMatch(q.q, /[@~]/); assert.equal(P.peopleQuestions(g, scene, plan(g, { sleep: true })).length, 0); assert.equal(P.peopleQuestions(g, "Je marche seul.", plan(g)).length, 0);
   const about = P.readWho("**QUI :** Marek, la quarantaine, forgeron, bourru, veut vendre son four.", "Marek"); assert.equal(about, "la quarantaine, forgeron, bourru, veut vendre son four");
   const p = quiet(P.decide(g, plan(g))); P.apply(g, "x", p, [], [], { name: "Marek", about }); assert.match(P.sheet(g), /- Marek : la quarantaine, forgeron/); assert.match(P.report(g), /Rencontres : Marek, la quarantaine/); assert.equal(P.meet(g, "marek", "x"), false);
   P.tie(g, "Marek", 1, "l'avoir aidé"); g.ties.Marek.w = 3; for (let i = 0; i < 14; i++) P.meet(g, "Nom" + i, "x"); assert.equal(g.folk.length, 12); assert.ok(g.folk.some(x => x.name === "Marek"), "who matters stays");
@@ -740,7 +734,7 @@ test("a remark takes nobody anywhere; arriving is not doing", () => {
 });
 test("a long shift is begun, lasts, and is left too early", () => {
   const g = placed(15, 10); g.duties = []; const d = meetAt(g, 11, 0, "Studio de Salford", { long: 240 }), yes1 = yes("duty:x110"); let p = quiet(P.decide(g, plan(g, { duty: "x110", min: 5 }))); assert.match(P.tellPrompt(g, "x", p), /n'est pas terminé/); let c = P.apply(g, "x", p, yes1); assert.match(c.join(), /commencé/); assert.ok(g.duties.includes(d)); const early = JSON.parse(JSON.stringify(g));
-  p = quiet(P.decide(g, plan(g, { duty: "x110", min: 60 }))); c = P.apply(g, "x", p, yes1); assert.equal(g.t, at(15, 15)); assert.match(c.join(), /fait/);
+  p = quiet(P.decide(g, plan(g, { duty: "x110", min: 60, through: true }))); c = P.apply(g, "x", p, yes1); assert.equal(g.t, at(15, 15)); assert.match(c.join(), /fait/);
   early.t = at(15, 15, 5); c = P.apply(early, "x", quiet(P.decide(early, plan(early))), []); assert.match(c.join(), /fait en partie/); assert.equal(P.getLine(early, "miss:x110").w, -3);
   const k = start(); k.duties = []; k.t = at(15, 13); meetAt(k, 14, 0, "Centre d'entraînement"); P.setMap(k, P.readMap(MAP), []); assert.equal(k.duties[0].long, 90);
 });
@@ -1270,7 +1264,7 @@ const worn1 = (g, l) => g.kit.find(x => x.label.startsWith(l));
 test("Julia: being at one's post on time is working, whatever the reading says", () => student(g => {
   g.t = at(13, 7, 30); P.keepRounds(g); g.duties = g.duties.filter(d => d.round); const d = g.duties[0]; assert.equal(d.where, "Brasserie");
   let p = step(g, { dest: { name: "Brasserie" }, only: true, min: 25 }); assert.equal(g.map.here, "Brasserie"); assert.ok(g.t <= at(13, 7, 56), new Date(g.t).toISOString()); assert.equal(p.tardy, null);
-  g.t = at(13, 7, 55); step(g, { min: 240, duty: d.id }); assert.ok(!P.getLine(g, "miss:" + d.id)); assert.ok(g.done.includes(d.what), "credited without a yes from the reader");
+  g.t = at(13, 7, 55); step(g, { min: 240, duty: d.id, through: true }); assert.ok(!P.getLine(g, "miss:" + d.id)); assert.ok(g.done.includes(d.what), "credited without a yes from the reader");
 }));
 test("Julia: « je travaille, puis je rentre » leaves at the end", () => student(g => {
   g.t = at(13, 7, 30); P.keepRounds(g); g.duties = g.duties.filter(d => d.round); const d = g.duties[0]; step(g, { dest: { name: "Brasserie" }, only: true }); g.t = at(13, 8, 0);
@@ -1561,3 +1555,60 @@ test("nobody cleans a public place from the list of what is mine", () => housed(
   const pub = g.map.places.find(p => !p.home && g.sites.by[p.name]), x = g.sites.by[pub.name]; x.keep = "staff"; x.clean = 3; gear[0].where = pub.name; g.map.here = pub.name; const home = g.map.places.find(p => p.home); g.sites.by[home.name].clean = 3;
   let h = P.sitesHtml(g, ""); assert.equal((h.match(/>Nettoyer</g) || []).length, g.map.places.filter(p => p.home || /^(me|both)$/.test((g.sites.by[p.name] || {}).keep)).length); assert.match(h, new RegExp("là-bas : " + pub.name)); assert.doesNotMatch(h, /le personnel/); x.keep = "me"; assert.ok((P.sitesHtml(g, "").match(/>Nettoyer</g) || []).length >= 2);
 }));
+
+// ───── 3.19 : un cours se vit par morceaux, une conversation se suit, un rendez-vous se convient en parlant ─────
+const UND = (duty, min, dest) => "TYPE : action\nENJEU : aller travailler\nDIFFICULTÉ : facile\nDURÉE : " + min + "\nATTENTE : " + duty + "\nENDROIT : " + dest;
+const morning = f => student((g, life) => { g.t = at(13, 7, 30); P.keepRounds(g); g.duties = g.duties.filter(d => d.round && d.at < at(13, 9)); return f(g, g.duties[0], life); });
+test("« je vais en cours » only goes there, even when the AI counts the whole class", () => {
+  for (const t of ["Je vais en cours", "Je pars au travail.", "Je prends mon sac et je file à la brasserie.", "Bon, j'y vais.", "« À ce soir ! » Je pars en cours.", "Je vais à l'atelier", "Je vais au théâtre avec Lise"]) assert.ok(P.goesOnly(t), t);
+  for (const t of ["Je vais travailler", "Je vais en cours toute la matinée", "Je vais en cours et je prends des notes", "Je vais me coucher", "Je vais bien", "Je travaille", "Je vais au parc pour courir", "Je vais au marché acheter du pain", "Je vais en cours réviser", ""]) assert.ok(!P.goesOnly(t), t);
+  morning((g, d) => {
+    for (const dest of ["0", "2 | Brasserie"]) { const u = P.parseUnderstanding(g, UND(1, 240, dest), "Je vais au travail."); assert.deepEqual([u.only, u.duty, u.dest.name], [true, "", "Brasserie"]); const p = P.decide(g, u); assert.ok(p.to <= at(13, 7, 57), P.when(p.to)); assert.equal(p.part, ""); }
+    const p = quiet(P.decide(g, P.parseUnderstanding(g, UND(1, 240, "0"), "Je vais au travail."))); g.n++; P.apply(g, "x", p, []); assert.equal(g.map.here, "Brasserie"); assert.ok(g.duties.includes(d) && !d.spent);
+  });
+});
+test("a long class goes piece by piece, stays in the timetable, and is credited at its end", () => morning((g, d) => {
+  g.map.here = "Brasserie"; g.place = "Brasserie"; g.t = at(13, 7, 55); const text = "Je travaille.", ends = [], log = [];
+  for (let i = 0; i < 9 && g.duties.includes(d); i++) { const p = quiet(P.decide(g, P.parseUnderstanding(g, UND(i % 2 ? 0 : 1, 240, "0"), text))); if (p.part) { const told = P.tellPrompt(g, text, p); assert.match(told, /n'est pas terminé : son travail\. Raconte ce morceau/); assert.doesNotMatch(told, /fait et terminé|Rien d'autre n'arrive/); } g.n++; log.push(...P.apply(g, text, p, [])); ends.push(P.when(g.t)); }
+  assert.ok(ends.length >= 3 && ends.length <= 5, ends.join()); assert.equal(g.t, at(13, 12), ends.join()); assert.equal(log.filter(x => /^commencé/.test(x)).length, 1); assert.equal(log.filter(x => /^fait : son travail/.test(x)).length, 1); assert.ok(!P.getLine(g, "miss:" + d.id));
+}));
+test("the player who says how far goes that far in one go", () => morning((g, d) => {
+  g.map.here = "Brasserie"; g.t = at(13, 7, 58);
+  for (const t of ["Je travaille toute la matinée.", "Je travaille jusqu'à la fin du service."]) { const p = P.decide(g, P.parseUnderstanding(g, UND(1, 240, "0"), t)); assert.equal(p.part, "", t); assert.equal(p.to, at(13, 12), t); }
+  assert.equal(P.decide(g, P.parseUnderstanding(g, UND(1, 240, "0"), "Je travaille jusqu'à la pause.")).part, d.id);
+}));
+test("leaving a class after most of it: done, and leaving shows", () => morning((g, d) => {
+  g.map.here = "Brasserie"; g.t = at(13, 8); d.spent = 170; d.part = true; g.t = at(13, 10, 50); const c = P.apply(g, "x", quiet(P.decide(g, plan(g, { dest: { name: "Parc" }, only: true }))), []); assert.match(c.join(), /quitté avant la fin/); assert.match(c.join(), /fait : son travail/); assert.ok(!g.duties.includes(d));
+}));
+test("a soft hour forgives, a strict one does not; both are read, kept and written back", () => {
+  const g = placed(15, 10); g.duties = []; const d = meetAt(g, 11, 0, "Studio de Salford"); g.map.here = "Studio de Salford";
+  assert.ok(P.decide(g, plan(g, { min: 80 })).to < at(15, 11)); d.soft = true; d.due = at(15, 12, 30); let p = P.decide(g, plan(g, { min: 80 })); assert.equal(p.to, at(15, 11, 20)); assert.equal(p.cut, ""); P.apply(g, "x", quiet(p), []); assert.ok(g.duties.includes(d)); p = P.decide(g, plan(g, { duty: d.id, min: 20 })); assert.equal(p.tardy, null);
+  const r = P.readMap("ENDROIT : Lycée | 10 min\nHABITUEL : cours | lundi | de 9:00 à 12:00 | Lycée | zut | nettement | stricte\nHABITUEL : footing | mardi | de 18:00 à 19:00 | Lycée | zut | nettement | souple\nHABITUEL : appeler sa mère | tous les jours | de 20:00 à 20:20 | Lycée | zut | un peu"); assert.deepEqual([...r.rounds.map(P.softRound)], [false, true, true]); assert.equal(r.rounds[1].where, "Lycée");
+  P.setMap(g, r); assert.match(P.mapText(g), /footing[^\n]*\| souple/); assert.deepEqual([...P.readMap(P.mapText(g)).rounds.map(P.softRound)], [false, true, true]);
+  const l = P.readLife("so", "PRÉNOM : Ana\nHEURE : 9:00\nATTENTE : boire un café avec Lise | vers J+1 16:00 | j'ai oublié | un peu\nATTENTE : passer l'examen | à J+1 10:00 exactement | raté | beaucoup", "").life.duties; assert.deepEqual([...l.map(x => [x.what, !!x.at, !!x.soft])].map(x => [...x]), [["boire un café avec Lise", true, true], ["passer l'examen", true, false]]);
+});
+test("what is agreed in a talk becomes, moves or cancels an appointment", () => student(g => {
+  g.duties = g.duties.filter(d => d.body); g.t = at(13, 18); g.duties.push({ id: "a", what: "voir le dentiste", at: at(14, 9), due: at(14, 9, 20), lead: 20, q: "?", miss: ["x", -3] }, { id: "b", what: "aider Lise", at: at(15, 9), due: at(15, 9, 20), lead: 20, q: "?", miss: ["x", -3] });
+  const p = quiet(P.decide(g, plan(g, { min: 10, stake: "parler à Lise" }))), ask = P.meetAsk(g, "x", p); assert.match(ask, /J\+1 mardi 14 janvier/); assert.match(ask, /1\. voir le dentiste/);
+  const rows = P.parseMeets(g, "PRIS | Boire un verre | Lise | J+2 19:30 | souple | Parc\n**DÉPLACÉ** | 1 | J+3 10:00 | stricte\nANNULÉ | 2\nPRIS | hier | Lise | J+0 9:00 | souple | rien", p); assert.equal(rows.length, 3);
+  const c = P.apply(g, "x", p, yes(["promise", "Paul", "x"]), Object.assign([], { meets: rows })).join(); assert.match(c, /rendez-vous : boire un verre avec Lise, /); assert.match(c, /rendez-vous déplacé : voir le dentiste/); assert.match(c, /rendez-vous annulé : aider Lise/); assert.doesNotMatch(c, /promesse/);
+  const d = g.duties.find(x => x.guest === "Lise"); assert.deepEqual([d.at, d.due - d.at, d.where, d.soft], [at(15, 19, 30), 90 * M, "Parc", true]); assert.equal(g.duties.find(x => x.id === "a").at, at(16, 10)); assert.ok(!g.duties.some(x => x.id === "b"));
+  const n = g.duties.length; P.applyMeets(g, p, P.parseMeets(g, "PRIS | boire un verre | Lise | J+2 20:00 | souple | rien", p), () => {}); assert.equal(g.duties.length, n, "the same evening is not booked twice"); assert.equal(P.parseMeets(g, "rien", p).length, 0);
+}));
+const PASTS = "PASSÉ : Lise | tu | surnom : Polo | parle : phrases courtes, finit par « quoi » | connus : depuis la rentrée, une clé perdue | souvenir : la nuit passée sur le palier à attendre le serrurier | souvenir : son gratin brûlé | suspens : les vingt euros";
+test("shared past: read, given for the people of the scene only, kept, grown, saved", () => student((g, life) => {
+  assert.equal(P.setPasts(g, P.readPasts(PASTS + "\nPASSÉ : Marc | vous | surnom : rien | parle : sec")), 2); assert.deepEqual([g.pasts.Lise.you, g.pasts.Lise.call, g.pasts.Lise.shared.length, g.pasts.Marc.you, g.pasts.Marc.call], ["tu", "Polo", 2, "vous", ""]); assert.deepEqual(JSON.parse(JSON.stringify(P.readPasts(P.pastText(g)).Lise)), JSON.parse(JSON.stringify({ ...g.pasts.Lise, seen: undefined })));
+  g.map.here = "Parc"; g.t = at(13, 18, 10); g.story.push({ me: true, text: "x" }, { text: "Lise s'assoit à côté de moi.\n\n— T'as pas l'air bien, quoi." });
+  const text = "« Si, ça va. »", p = quiet(P.decide(g, plan(g, { min: 3, said: text, stake: "rassurer" }))), t = P.tellPrompt(g, text, p); assert.ok(p.talk); assert.match(t, /serrurier/); assert.doesNotMatch(t, /- Marc : dit/); assert.match(t, /écris-les en réplique/); assert.doesNotMatch(t, /ne redis pas ses paroles|laisse-les de côté[^\n]*Lise|Mots usés/); assert.match(t, /Rien n'interrompt la conversation/);
+  P.apply(g, text, p, [], [], null, "— Si, ça va, je dis à Lise."); g.renewed = g.t - H; assert.deepEqual([...P.talked(g)], ["Lise"]); assert.match(P.renewPrompt(g), /SOUVENIR : Lise/);
+  const x = P.readRenewal(g, "ATTENTE : acheter du pain | avant J+1 9:00 | zut | un peu\nSOUVENIR : Lise | elle m'a prêté son écharpe au parc"); P.applyRenewal(g, x); assert.match(g.pasts.Lise.shared[2], /lundi 13 janvier : elle m'a prêté/); for (let i = 0; i < 12; i++) P.keepShared(g, "Lise", ["pluie", "vélo", "examen", "chat", "soupe", "métro", "piano", "neige", "facture", "valise", "gâteau", "lampe"][i]); assert.equal(g.pasts.Lise.shared.length, 8); assert.match(g.pasts.Lise.shared[0], /serrurier/);
+  const old = JSON.parse(JSON.stringify(g)); delete old.pasts; assert.deepEqual({ ...P.upgrade(old).pasts }, {}); const made = P.readLife("pp", STUDENT + PASTS, "").life; assert.match(made.source, /PASSÉ : Lise/); P.LIVES.push(made); try { assert.equal(P.newGame("pp").pasts.Lise.call, "Polo"); } finally { P.LIVES.splice(P.LIVES.indexOf(made), 1); }
+}));
+test("the person one is talking with is never put aside, even seen twice", () => {
+  const g = start(); g.story.push({ me: true, text: "x" }, { text: "Hale me parle du match." }, { me: true, text: "x" }, { text: "Hale attend ma réponse." }); assert.doesNotMatch(P.tellPrompt(g, "Je lui réponds que non.", quiet(P.decide(g, plan(g, { said: "Je lui réponds que non." })))), /Déjà vus dans les deux dernières scènes/);
+});
+test("the hero's words, said otherwise by the narrator, are still the hero's", () => {
+  const g = start(), said = "Je lui promets de rappeler demain pour la voiture.", told = "— Demain je te rappelle pour la voiture, promis.", q = [{ key: "promise", q: "?", mine: true }], r = (who, quote) => P.judge(g, q, P.parseReading("1 | oui | " + who + " | " + quote), "> " + said + "\n\n" + told + "\n\n— Je passerai dimanche.", "", said)[0];
+  assert.equal(r("Éric", "Demain je te rappelle pour la voiture").ok, "oui"); assert.equal(r("Éric", "Je passerai dimanche").why, "pas dit par le joueur");
+});
+test("the tale alone holds no line of the player", () => { const g = start(); g.story.push({ me: true, text: "MAPHRASE" }, { text: "Le ballon roule." }); g.turns.push({ at: g.t, text: "MAPHRASE" }); const t = P.taleText(g); assert.doesNotMatch(t, /MAPHRASE/); assert.match(t, /Le ballon roule/); assert.match(t, /^Mardi 14 janvier/); });
