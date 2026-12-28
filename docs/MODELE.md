@@ -82,7 +82,9 @@ L'inspiration est Spinoza : une idée est plus ou moins adéquate, et comprendre
 
 **Le récit est juste sur ce qui est perçu et peut se tromper sur le sens.** « Il baisse les yeux » est vrai, « il me méprise » est une idée. Sans indices fiables, le joueur ne pourrait pas découvrir son erreur.
 
-L'écart est négligé pour les choses insignifiantes.
+**Une idée reste figée** tant que rien ne vient la changer : un contact, une nouvelle, une manipulation. Son contenu ne bouge pas, mais son intensité peut varier.
+
+**L'écart est négligé pour les choses insignifiantes.** Une personne a toujours une idée séparée. Une chose n'en a une que si un écart apparaît ou si elle compte pour le héros : la bague qu'il croit en or, pas ses chaussettes.
 
 ## 6. Les traits, des filtres
 
@@ -90,19 +92,45 @@ Un trait **amplifie, diminue, annule ou inverse** un signal : la même odeur pla
 
 - **Un trait est stable et général**, une idée est acquise et vise une chose précise.
 - **Le joueur connaît certains traits et pas d'autres.** Il découvre les autres par les réactions du héros.
-- **Chaque trait a une intensité.** « N'aime pas la viande » va de la simple gêne au dégoût, à la nausée, voire au blocage.
+- **Chaque trait a une intensité.** « N'aime pas la viande » va de la simple gêne au dégoût, à la nausée, voire au blocage. Le joueur peut connaître un trait sans en connaître la force.
+
+**Un trait psychique agit deux fois** : à l'aller, quand le héros agit sur l'objet, et au retour, quand l'objet agit sur le héros.
+
+![Un trait agit à l'aller et au retour](schemas/trait.png)
+
+| Intensité | À l'aller | Au retour |
+|---|---|---|
+| faible | rien | simple gêne |
+| moyenne | il traîne les pieds | dégoût |
+| forte | il faut insister | nausée |
+| extrême | blocage : il n'y arrive pas | l'objet n'est pas atteint, mais l'échec se ressent |
 
 ## 7. Les objets hors des cercles
 
-Un objet sorti des cercles continue d'exister. Il peut évoluer, revenir, ou entrer en contact pour la première fois. C'est le cycle du récit :
+Un objet sorti des cercles continue d'exister et **évolue entre son départ et son retour**. Un objet jamais rencontré peut aussi entrer en contact pour la première fois.
+
+![Un objet évolue au loin, l'idée reste figée](schemas/eloigne.png)
+
+L'idée du héros, elle, est restée figée : l'écart se creuse tout seul, et le retour le révèle.
+
+C'est le cycle du récit :
 
 - **la pente** dit comment l'objet change sans le héros ;
 - **le metteur en scène** choisit quand et sous quel angle il entre en contact, jamais l'issue.
 
+## 8. Ce que les deux cycles ajoutent
+
+Présent dans les cycles de [NOYAU.md](NOYAU.md), pas encore placé dans ce modèle :
+
+- **le moral** : ce que chaque ressenti pèse ou porte, en plus ou en moins ;
+- **l'état** : fatigue, ivresse, manque, qui règlent la force d'un signal à côté des traits ;
+- **le but** du héros, vers lequel le metteur en scène peut faire faire un pas ;
+- **le hasard**, qui tranche la réussite et la gravité avant le récit ;
+- **le relevé**, qui lit le récit pour noter ce qui a changé ;
+- **le rythme de la mise en scène** : après chaque nuit, ou quand plus grand-chose n'attend.
+
 ## À trancher
 
-- **Quelles choses sont insignifiantes** ? Proposition : une personne a toujours une idée séparée ; une chose n'en a une que si un écart apparaît ou si elle compte pour le héros.
-- **Le blocage** : proposition, un trait agit deux fois. Avant l'acte il résiste, et au plus fort il l'empêche ; après l'acte, il produit l'effet.
-- **L'évolution au loin** : proposition, ne pas la calculer à chaque tour, mais au retour de l'objet, d'après sa pente et le temps écoulé.
-- **L'idée au loin** : proposition, elle reste figée au dernier contact, donc l'écart se creuse tout seul.
+- **La distinction entre psyché et corps** : gardée pour l'instant, peut-être artificielle.
 - **Les objets nouveaux** : le metteur en scène peut-il en faire naître, ou doivent-ils découler de ce qui existe déjà ?
+- **« Ce que le héros ne sentirait pas n'existe pas dans le jeu »** (NOYAU.md) : à concilier avec les objets éloignés, qui existent sans être sentis.
