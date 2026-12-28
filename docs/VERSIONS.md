@@ -8,6 +8,13 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.20.0 — 28 décembre 2026 : mes listes de traits
+
+- **Des listes à toi** : un nom, jusqu'à soixante traits, autant de listes que tu veux (trente au plus). Elles servent à toutes les vies.
+- **Pour le héros** : à la création ou en jeu, une ou plusieurs listes remplissent d'un geste les traits parmi lesquels le jeu tire.
+- **Pour quelqu'un** : dans Gens, sous son nom, « Ajouter en secret » lui donne un trait tiré d'une liste. Il se découvre comme les autres, à des signes ; les fausses réponses viennent de la même liste.
+- **Tout enregistrer** : un seul fichier garde toutes les parties et toutes les listes. À l'ouverture, rien d'ici n'est remplacé sans accord. Le fichier d'une seule partie emporte aussi les listes.
+
 ## 3.19.3 — 28 décembre 2026 : des rendez-vous justes, des paroles au bon personnage
 
 - **Rendez-vous** : l'heure notée est celle qui a été dite, jamais une autre. Une proposition attend la réponse du joueur. « On annule » annule, même si l'autre le prend mal. « Ce soir », sans heure, se note sans heure. Un endroit n'est noté que s'il a été dit et qu'il est ouvert.

@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.19.1";
+FILES.gestes = "3.20.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -38,8 +38,8 @@ el("pCancel").addEventListener("click", function() { if(!busy && !auto) choose(g
 ["pHidePick", "pMorePick"].forEach(function(id) {
   el(id).addEventListener("change", function() { el(id).querySelector(".from").hidden = el(id).querySelector("select").value === "0"; });
   el(id).addEventListener("click", function(e) {
-    var d = e.target.dataset || {}, w = d.chip, box = el(id).querySelector("textarea"); if(d.last) box.value = d.last; if(!w) return;
-    if(traitList(box.value).map(bareTrait).indexOf(bareTrait(w)) < 0) box.value = box.value.replace(/[\s,;]+$/, "") + (box.value.trim() ? ", " : "") + w;
+    var d = e.target.dataset || {}, w = d.chip, box = el(id).querySelector("textarea"); if(d.last) box.value = d.last; if(d.list) addNames(box, namesFrom(d.list)); if(!w) return;
+    addNames(box, [w]);
   });
 });
 el("pMoreNew").addEventListener("click", function() { if(busy || auto) return; drawPick("pMorePick", 1); el("pMoreNote").textContent = ""; el("pMoreBox").hidden = false; });
@@ -278,28 +278,53 @@ async function copy(b, text) {
   setTimeout(function() { b.textContent = label; }, 2500);
 }
 var keepNote = function(x, bad) { ["pKeepNote", "pHomeNote"].forEach(function(id) { el(id).textContent = x; el(id).className = "note" + (bad ? " bad" : ""); }); if(!bad) note(x); };
-el("pFile").addEventListener("click", function() {
-  var a = document.createElement("a"), d = new Date(), url = URL.createObjectURL(new Blob([toFile(game)], {type: "application/json"}));
-  a.href = url; a.download = norm(L(game).name).replace(/[^a-z0-9]+/g, "-") + "-" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + ".json";
+function giveFile(name, text) {
+  var a = document.createElement("a"), d = new Date(), url = URL.createObjectURL(new Blob([text], {type: "application/json"}));
+  a.href = url; a.download = norm(name).replace(/[^a-z0-9]+/g, "-") + "-" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + ".json";
   document.body.append(a); a.click(); a.remove(); setTimeout(function() { URL.revokeObjectURL(url); }, 10000);
   keepNote("Le fichier " + a.download + " devrait être dans tes téléchargements.");
-});
+}
+el("pFile").addEventListener("click", function() { giveFile(L(game).name, toFile(game)); });
+document.querySelectorAll("[data-saveall]").forEach(function(b) { b.addEventListener("click", function() { if(busy || auto) return; save(); giveFile("toutes mes parties", toAll()); }); });
+// Le fichier de toutes les parties : rien d'ici n'est remplacé sans l'accord du joueur.
+function openAll(text) {
+  save(); var all = fromAll(text), hit = clashes(all), what = [hit.games.length ? "ces parties : " + hit.games.map(function(r) { return r.life.full; }).join(", ") : "", hit.lists.length ? "ces listes : " + hit.lists.map(function(l) { return l.name; }).join(", ") : ""].filter(Boolean).join(" ; ");
+  var done = restoreAll(all, !!what && confirm("Tu as déjà ici, dans une autre version, " + what + ". OK : prendre celles du fichier. Annuler : garder les tiennes et ajouter seulement le reste."));
+  listOpen = null; drawLists(); if(game.blank) render(); else choose(game.life); showHome(true);
+  keepNote("Fichier ouvert. Vies reprises : " + done.games + ". Listes reprises : " + done.lists + "." + (all.bad ? " Vies illisibles, laissées de côté : " + all.bad + "." : "") + (done.failed ? " La mémoire du navigateur est pleine : tout n'a pas pu être gardé." : ""), !!done.failed);
+}
 el("pPick").addEventListener("change", async function() {
   var file = el("pPick").files[0], x;
   if(!file || busy || auto) return;
-  try { x = fromFile(await file.text()); } catch(e) { console.error(e); keepNote("Rien n'a changé : " + (e.message || e) + ".", true); el("pPick").value = ""; return; }
+  try { var text = await file.text(); if(/^\s*\{\s*"jeu"\s*:\s*"parties"/.test(text)) { el("pPick").value = ""; return openAll(text); } x = fromFile(text); } catch(e) { console.error(e); keepNote("Rien n'a changé : " + (e.message || e) + ".", true); el("pPick").value = ""; return; }
   el("pPick").value = "";
   var id = x.life.id, here = LIVES.some(function(y) { return y.id === id; }) && (load(id) || (game.life === id ? game : null));
   if(here && here.n && !confirm("Tu as déjà une partie de " + x.life.full + ", jusqu'au " + when(here.t) + ". La remplacer par celle du fichier ?")) return;
-  save();
+  save(); if(mergeLists(x.lists)) { saveLists(); drawLists(); }
   if(x.life.source) { LIVES = LIVES.filter(function(y) { return y.id !== id; }).concat(x.life); saveLives(); }
   game = x.game; save(); choose(id); keepNote("La partie de " + x.life.full + " est ouverte.");
+});
+// Mes listes de traits.
+el("pLists").addEventListener("click", function(e) {
+  var d = e.target.dataset || {}; if(d.listedit) editList(d.listedit); else if(d.chip) addNames(el("pListText"), [d.chip]);
+  else if(d.listdrop && confirm("Supprimer la liste « " + d.listdrop + " » ? Les traits déjà donnés restent.")) { LISTS.splice(listAt(d.listdrop), 1); if(listOpen === d.listdrop) listOpen = null; saveLists(); drawLists(); render(); }
+});
+el("pListNew").addEventListener("click", function() { editList(""); el("pListName").focus(); });
+el("pListNo").addEventListener("click", function() { listOpen = null; drawLists(); });
+el("pListOk").addEventListener("click", function() {
+  var bad = putList(el("pListName").value, el("pListText").value, listOpen); if(bad) { el("pListNote").textContent = bad; return; }
+  listOpen = null; el("pListNote").textContent = saveLists() ? "La liste est gardée." : "La mémoire du navigateur est pleine : enregistre tes parties dans un fichier."; drawLists(); render();
+});
+el("pFolkIn").addEventListener("click", function(e) {
+  var who = (e.target.dataset || {}).hide; if(!who || busy || auto) return;
+  try { addHidden(game, who, namesFrom(e.target.parentElement.querySelector("[data-from]").value)); } catch(x) { return note("Rien n'a été ajouté : " + x.message + ".", true); }
+  touched(); note("C'est fait. À toi de découvrir ce que " + who + " a de plus.");
 });
 el("pTaleCopy").addEventListener("click", function() { copy(el("pTaleCopy"), taleText(game)); });
 el("pAlone").addEventListener("change", function() { el("pStory").classList.toggle("alone", el("pAlone").checked); });
 el("pCopy").addEventListener("click", function() { copy(el("pCopy"), report(game, el("pDebug").checked)); });
 el("pAutoCopy").addEventListener("click", function() { copy(el("pAutoCopy"), autoText); });
-loadLives();
+loadLives(); loadLists(); drawLists();
 showTab("pMe"); // le panneau ouvert à côté du récit, sur grand écran
 var kept = load();
 if(kept && (kept.n || L(kept).source)) choose(kept.life); else { game = blankGame(); showHome(true); render(); }

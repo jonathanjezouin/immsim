@@ -21,7 +21,7 @@
   .jeu .home { max-width: 760px; margin: 0 auto; padding: 28px 0 32px; } .jeu .home section { margin-top: 26px; } .jeu .home .lead { font-size: 1.05rem; }
   .jeu .life { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
   .jeu .life .row { margin: 0; justify-content: flex-end; } .jeu .maker { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; } .jeu #pSeed { font-size: 1.05rem; }
-  .jeu .pickt { margin: 10px 0; font-size: .93rem; } .jeu .pickt textarea { margin: 8px 0; } .jeu .chips { display: flex; flex-wrap: wrap; gap: 6px; } .jeu .chips button { padding: 4px 10px; font-size: .84rem; }
+  .jeu .pickt { margin: 10px 0; font-size: .93rem; } .jeu .pickt textarea { margin: 8px 0; } .jeu #pLists .life { margin: 8px 0; } .jeu #pLists textarea, .jeu #pListName { width: 100%; margin: 6px 0; } .jeu .mylists { margin: 8px 0; } .jeu .mylists .chips { margin-top: 4px; } .jeu .chips { display: flex; flex-wrap: wrap; gap: 6px; } .jeu .chips button { padding: 4px 10px; font-size: .84rem; }
   .jeu .steps { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 10px 0 6px; } .jeu .steps i { display: block; height: 100%; width: 0; background: var(--accent); }
 
   /* En jeu : l'essentiel en haut, le récit à gauche, le reste à droite */
@@ -91,7 +91,7 @@
       </div>
     </section>
     <section id="pReady"></section>
-    <section><h2>J'ai un fichier de partie</h2><p class="note">Celui que tu as enregistré ici ou sur un autre appareil.</p><button data-openfile>Ouvrir un fichier</button><div class="note" id="pHomeNote" role="status"></div></section>
+    <section><h2>J'ai un fichier de partie</h2><p class="note">Celui que tu as enregistré ici ou sur un autre appareil.</p><div class="row"><button data-openfile>Ouvrir un fichier</button><button data-saveall>Tout enregistrer : parties et listes</button></div><div class="note" id="pHomeNote" role="status"></div></section>
   </main>
 
   <div id="pPlay">
@@ -203,7 +203,7 @@
           <div class="row"><label><input type="checkbox" id="pAlone"> Le récit seul, sans mes phrases ni les détails</label><button id="pTaleCopy">Copier tout le récit</button></div>
           <h3>La garder</h3>
           <p class="note">Elle est gardée dans ce navigateur seulement. Un fichier te protège si ses données s'effacent, et te permet de continuer ailleurs.</p>
-          <div class="row"><button id="pFile">Enregistrer dans un fichier</button><button id="pOpen" data-openfile>Ouvrir un fichier</button></div>
+          <div class="row"><button id="pFile">Enregistrer dans un fichier</button><button data-saveall>Tout enregistrer : parties et listes</button><button id="pOpen" data-openfile>Ouvrir un fichier</button></div>
           <div class="note" id="pKeepNote" role="status"></div>
           <details id="pSheet" hidden><summary>Corriger la fiche de cette vie</summary>
             <p class="note">Elle révèle ce que tu devrais découvrir. L'appliquer recommence la partie.</p>
@@ -211,6 +211,18 @@
             <textarea id="pOpening" rows="6" aria-label="Le début du récit"></textarea>
             <div class="row"><button id="pApply">Appliquer</button><button id="pDelete">Effacer cette vie</button></div>
             <div class="note" id="pSheetNote" role="status"></div></details>
+          <details id="pLists"><summary>Mes listes de traits</summary>
+            <p class="note">Prépare des traits à l'avance. Le jeu en tire un au hasard, sans te dire lequel : pour toi (« Traits cachés » à la création, ou « Ajouter un trait caché » dans Moi, Changer ma vie), ou pour quelqu'un (dans Gens, touche son nom). Elles servent à toutes tes vies.</p>
+            <div id="pListsIn"></div>
+            <div class="row"><button id="pListNew">Nouvelle liste</button></div>
+            <div id="pListBox" class="guess" hidden>
+              <input id="pListName" aria-label="Le nom de la liste" placeholder="Son nom : défauts, secrets de famille…" maxlength="40">
+              <textarea id="pListText" rows="4" aria-label="Les traits de la liste" placeholder="Les traits, séparés par des virgules : jalousie, peur du vide, goût du risque…"></textarea>
+              <details><summary>Des idées de traits</summary><div class="chips" id="pListIdeas"></div></details>
+              <button id="pListOk">Garder cette liste</button>
+              <button id="pListNo">Fermer</button>
+            </div>
+            <div class="note" id="pListNote" role="status"></div></details>
           <details id="pTry"><summary>Essais : le test automatique</summary>
             <p class="note">Une IA joue à ta place une vie tirée d'une phrase, puis tu copies le rapport. L'essai de la 3.19 joue 17 tours : le cours, les conversations, les rendez-vous ; son bilan est en tête. Le test complet est bien plus long. Laisse la page ouverte. Ta partie n'est pas touchée.</p>
             <div class="row"><button id="pAutoNew">Essai de la 3.19</button><button id="pAutoRun">Test complet</button><button id="pAutoStop" hidden>Arrêter le test</button><button id="pAutoCopy" hidden>Copier le rapport du test</button></div>
@@ -239,13 +251,14 @@
 <script src="src/tour.js"></script>
 <script src="src/suivis.js"></script>
 <script src="src/vies.js"></script>
+<script src="src/listes.js"></script>
 <script src="src/essais.js"></script>
 <script src="src/ecran.js"></script>
 <script src="src/gestes.js"></script>
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.19.3", gens: "3.19.2", affaires: "3.18.0", lieux: "3.19.3", argent: "3.16.1", presence: "3.19.2", climat: "3.19.3", armoire: "3.16.1", regard: "3.16.1", etats: "3.18.0", trouble: "3.16.1", tour: "3.19.3", suivis: "3.19.0", vies: "3.19.3", essais: "3.19.3", ecran: "3.19.3", gestes: "3.19.1"}, have = window.FILES || {};
+  var want = {base: "3.20.0", gens: "3.20.0", affaires: "3.18.0", lieux: "3.19.3", argent: "3.16.1", presence: "3.19.2", climat: "3.19.3", armoire: "3.16.1", regard: "3.16.1", etats: "3.18.0", trouble: "3.16.1", tour: "3.19.3", suivis: "3.19.0", vies: "3.20.0", listes: "3.20.0", essais: "3.19.3", ecran: "3.20.0", gestes: "3.20.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

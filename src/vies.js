@@ -1,5 +1,5 @@
 "use strict";
-FILES.vies = "3.19.3";
+FILES.vies = "3.20.0";
 // ───── Une vie tirée d'une phrase ─────
 // L'IA remplit une fiche en lignes « CLÉ : valeur », en trois fois ; l'app en fait une vie. Le joueur peut relire et corriger la même fiche.
 // Chaque ligne attendue est écrite : l'IA suit le modèle, elle oublie « deux lignes RÈGLE ». {A} : une initiale tirée au sort, sinon les mêmes prénoms reviennent toujours.
@@ -236,7 +236,7 @@ function load(id) {
   } catch(e) { console.error(e); return null; }
 }
 // Une partie dans un fichier : la fiche de la vie et tout ce qui a été vécu.
-function toFile(g) { var life = L(g); return JSON.stringify({jeu: "partie", version: VERSION, vie: life.source ? {id: life.id, source: life.source, opening: life.opening} : {id: life.id}, partie: Object.assign({}, g, {last: null})}); }
+function toFile(g, bare) { var life = L(g); return JSON.stringify({jeu: "partie", version: VERSION, vie: life.source ? {id: life.id, source: life.source, opening: life.opening} : {id: life.id}, partie: Object.assign({}, g, {last: null}), listes: bare ? undefined : LISTS}); }
 // Un fichier vient d'ailleurs : tout est vérifié avant de toucher à quoi que ce soit.
 function fromFile(text) {
   var x, no = function(why) { throw new Error(why); };
@@ -253,14 +253,14 @@ function fromFile(text) {
     || !traitsOf(g).every(function(t) { var is = function(id) { return TRAITS.concat(life.own || [], g.own).some(function(x) { return x.id === id; }); }; return t && is(t.id) && /^trait\d*$/.test(traitKey(t)) && Array.isArray(t.hits) && (!t.pool || Array.isArray(t.pool) && t.pool.every(is)); })
     || !g.lines.every(function(l) { return l && typeof l.key === "string" && typeof l.what === "string" && num(l.w) && num(l.t); }) || !g.follows.every(function(f) { return /^s\d+$/.test(f.id) && num(f.level) && Array.isArray(f.levels); })
     || !g.story.every(function(y) { return y && typeof y.text === "string"; }) || !g.duties.every(function(d) { return d && typeof d.what === "string"; }) || !g.folk.every(function(y) { return y && typeof y.name === "string" && typeof y.about === "string"; })
-    || !Object.keys(g.souls).every(function(n) { var y = g.souls[n]; return y && Array.isArray(y.traits) && y.traits.every(function(t) { return t && typeof t.name === "string"; }) && Array.isArray(y.clues) && y.clues.every(function(c) { return c && typeof c.trait === "string" && typeof c.text === "string"; }); })
+    || !Object.keys(g.souls).every(function(n) { var y = g.souls[n]; return y && Array.isArray(y.traits) && y.traits.every(function(t) { return t && typeof t.name === "string" && (!t.pool || Array.isArray(t.pool) && t.pool.every(function(z) { return typeof z === "string"; })); }) && Array.isArray(y.clues) && y.clues.every(function(c) { return c && typeof c.trait === "string" && typeof c.text === "string"; }); })
     || !Object.keys(g.ties).every(function(n) { return num(g.ties[n].w) && Array.isArray(g.ties[n].log); })) no("la partie du fichier est abîmée");
   traitsOf(g).forEach(function(t) { t.choices = null; }); g.last = null;
   if(g.kit && !(Array.isArray(g.kit) && g.look && Array.isArray(g.look.spots) && Array.isArray(g.look.marks) && Array.isArray(g.look.cares) && g.look.body && Array.isArray(g.outfits) && Array.isArray(g.please) && g.tastes && g.clues && g.kit.every(function(x) { return x && typeof x.label === "string" && /^(worn|hand|pocket|bag|home|away)$/.test(x.at) && num(x.kg) && (!x.wear || num(x.layer) && num(x.feel) && num(x.since) && [x.zones, x.looks, x.stops].every(Array.isArray)); }))) no("les affaires du fichier sont abîmées");
   if(g.map && !(Array.isArray(g.map.places) && g.map.places.length && Array.isArray(g.map.rounds) && typeof g.map.here === "string" && g.map.places.every(function(y) { return y && typeof y.name === "string" && num(y.min) && (!y.open || Array.isArray(y.open) && y.open.every(num)); }) && g.map.rounds.every(function(y) { return y && typeof y.what === "string" && num(y.from) && num(y.to) && (!y.days || Array.isArray(y.days)); }) && (!g.map.rush || Array.isArray(g.map.rush.spans) && g.map.rush.spans.every(Array.isArray)))) no("la carte du fichier est abîmée");
   if(g.purse && !(typeof g.purse.unit === "string" && num(g.purse.cash) && num(g.purse.saved) && ["gains", "costs", "debts", "log"].every(function(k) { return Array.isArray(g.purse[k]); }) && g.purse.gains.concat(g.purse.costs).every(function(y) { return y && typeof y.what === "string" && num(y.sum) && typeof y.every === "string" && (y.next === null && y.every === "travail" || num(y.next)); }) && g.purse.debts.every(function(y) { return y && typeof y.who === "string" && num(y.sum) && (!y.due || num(y.due)); }) && g.purse.log.every(function(y) { return y && num(y.t) && num(y.sum) && typeof y.what === "string"; }))
     || g.job && !(typeof g.job.what === "string" && num(g.job.w) && Array.isArray(g.job.log))) no("l'argent ou le métier du fichier est abîmé");
-  return {life: life, game: g};
+  return {life: life, game: g, lists: cleanLists(x.listes)};
 }
 // Les chiffres d'une partie, d'un coup d'œil.
 function tally(g) {

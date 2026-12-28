@@ -133,7 +133,7 @@ test("worn words and people are named to the narrator", () => {
 
 // The rules must hold for any life: they name nobody, and a life is plain data.
 test("the rules name no hero, person, body part or trade of any life", () => {
-  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "etats", "trouble", "tour", "suivis", "vies", "essais", "ecran"].map(f => read(`src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
+  const code = ["base", "gens", "affaires", "lieux", "argent", "presence", "climat", "armoire", "regard", "etats", "trouble", "tour", "suivis", "vies", "listes", "essais", "ecran"].map(f => read(`src/${f}.js`)).join("\n"), rules = code.slice(code.indexOf("// ───── Outils ─────"), code.indexOf("window.Partie =")).replace(/^\s*\/\/.*$/gm, "").replace(/\.match\(/g, "");
   const words = ["cheville", "orteil", "match", "opposition", "entraînement", "club", "football", "téléphone", "gendarme", "déserteur", "grange", "Manchester", "anglais"];
   for (const l of P.LIVES) words.push(l.name, l.id, ...l.people.map(p => p.name).filter(n => n !== "Sa mère"));
   for (const w of words) assert.ok(!new RegExp("(^|[^A-Za-zÀ-ÿ])" + w + "s?(?![A-Za-zÀ-ÿ])", "i").test(rules), w);
@@ -1677,4 +1677,34 @@ test("a word lost to a stray « own » is found, and nothing else is touched", (
 test("refrains are named; a sentence hardly changed is not told again", () => {
   const g = start(); g.story.push({ me: true, text: "x" }, { text: "Le vent frais me pique. Le col de mon pull me gratte." }, { me: true, text: "x" }, { text: "Le vent frais souffle. Je sens le col de mon pull." }); const r = P.refrains(g); assert.ok(r.includes("vent frais") && r.includes("col pull"), r.join()); assert.match(P.tellPrompt(g, "Je marche.", quiet(P.decide(g, plan(g)))), /interdites ici : [^\n]*vent frais/);
   assert.equal(P.dropRepeat("Il regarde encore un instant les élèves qui s'éloignent avant de revenir à moi. Je lui pose enfin la question qui me brûle les lèvres depuis ce matin.", [{ text: "Il regarde encore un instant les élèves qui s'éloignent vers la sortie du lycée avant de revenir à moi." }]), "Je lui pose enfin la question qui me brûle les lèvres depuis ce matin.");
+});
+
+// ───── 3.20.0 : les listes de traits du joueur ─────
+const emptyLists = () => { P.LISTS.length = 0; };
+test("lists: named, corrected, never twice the same name, read again as typed text", () => {
+  emptyLists(); assert.match(P.putList("", "jalousie"), /nom/); assert.match(P.putList("Vide", " , "), /au moins un/);
+  assert.equal(P.putList("Défauts", "jalousie, rancune, Jalousie, avarice"), ""); assert.deepEqual([...P.LISTS[0].traits], ["jalousie", "rancune", "avarice"]); assert.match(P.putList("defauts", "x y z"), /déjà ce nom/);
+  assert.equal(P.putList("Travers", "rancune", "Défauts"), ""); assert.deepEqual([P.LISTS.length, P.LISTS[0].name], [1, "Travers"]); assert.equal(P.putList("Long", Array.from({ length: 40 }, (_, i) => "manie " + String.fromCharCode(97 + i % 26) + i).join(", ")), ""); assert.equal(P.LISTS[1].traits.length, 40);
+  assert.equal(P.cleanLists([{ name: "<b>x", traits: ["<i>", 3, "peur"] }, null, { name: "y" }, "z"]).length, 1); assert.equal(P.cleanLists("rien").length, 0); emptyLists();
+});
+test("someone gets a trait from a list: hidden, found by its signs, among answers of the same list", () => {
+  const g = start(), pool = ["mythomanie", "goût du secret", "superstition", "peur de manquer", "froideur"], name = "Priya"; P.setSouls(g, P.readSouls("CARACTÈRE : Priya | proche | patience, franchise | cache : rien | blessé par : le mépris | touché par : un merci"));
+  const t = P.addHidden(g, name, pool), s = g.souls[name]; assert.ok(pool.includes(t.name)); assert.equal(s.traits.length, 3); assert.equal(t.known, false); assert.ok([1, 2, 3].includes(t.mark));
+  assert.ok(!P.soulText(g).includes(t.name) && !P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))).includes(t.name), "neither the player nor the narrator is told"); assert.match(P.soulText(g), /franchise, \?/);
+  P.setSouls(g, P.readSouls(P.soulText(g)), true); assert.equal(g.souls[name].traits.find(x => !x.known).name, t.name, "editing people keeps it");
+  g.souls[name].clues.push({ trait: t.name, text: "un signe", t: g.t }); const c = [...P.soulChoices(g, name)]; assert.equal(c.length, 4); assert.ok(c.every(x => pool.includes(x)), c.join()); assert.equal(P.fromFile(P.toFile(g)).game.souls[name].traits.length, 3);
+  P.addHidden(g, name, pool); P.addHidden(g, name, pool); P.addHidden(g, name, pool); assert.throws(() => P.addHidden(g, name, pool), /assez de traits/); assert.throws(() => P.addHidden(g, "Personne", pool), /pas encore décrit/);
+});
+test("one file holds every game and every list, and replaces nothing without a yes", () => {
+  emptyLists(); P.putList("Défauts", "jalousie, rancune"); const g = start(), store = {}, was = box.localStorage; g.n = 3;
+  const mem = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } }; box.localStorage = mem;
+  try {
+    mem.setItem("partie3eric", JSON.stringify(g)); const file = P.toAll(), all = P.fromAll(file); assert.equal(all.bad, 0); assert.ok(all.rows.some(r => r.life.id === "eric" && r.game.n === 3)); assert.equal(all.lists[0].name, "Défauts");
+    assert.equal(P.clashes(P.fromAll(file)).games.length, 0, "the same game is no conflict");
+    const later = JSON.parse(store.partie3eric); later.n = 9; mem.setItem("partie3eric", JSON.stringify(later)); P.putList("Défauts", "avarice", "Défauts"); const hit = P.clashes(all); assert.deepEqual([hit.games.length, hit.lists.length], [1, 1]);
+    P.restoreAll(all, false); assert.equal(JSON.parse(store.partie3eric).n, 9); assert.deepEqual([...P.LISTS[0].traits], ["avarice"]);
+    P.restoreAll(all, true); assert.equal(JSON.parse(store.partie3eric).n, 3); assert.deepEqual([...P.LISTS[0].traits], ["jalousie", "rancune"]);
+    delete store.partie3eric; emptyLists(); P.restoreAll(all, false); assert.equal(JSON.parse(store.partie3eric).n, 3); assert.equal(P.LISTS.length, 1);
+    const bent = JSON.parse(file); bent.parties[0].partie.lines = "x"; bent.listes = "x"; const some = P.fromAll(JSON.stringify(bent)); assert.equal(some.bad, 1); assert.equal(some.lists.length, 0); assert.throws(() => P.fromAll("{}"), /pas un fichier/);
+  } finally { box.localStorage = was; emptyLists(); }
 });

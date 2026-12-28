@@ -295,6 +295,7 @@ Les règles sont **génériques** : l'application ne connaît aucun métier, vê
 | la création d'une vie | une phrase, puis une vie entière, corrigeable | `vies.js` |
 | les suivis et la vie qui continue | besoins, habitudes, luttes, regard sur soi ; la suite naît du vécu ; mémoire datée | `suivis.js` |
 | les gens | caractère et apparence tirés au sort, connus peu à peu, qui se souviennent ; passé commun et façon de parler | `gens.js` |
+| les listes de traits du joueur | tirage au sort pour le héros ou pour quelqu'un ; fichier de toutes les parties | `listes.js` |
 | qui est où | présence de chacun, visages de passage | `presence.js` |
 | le corps et les affaires | taille, poids, forme qui change, sac, encombrement | `affaires.js` |
 | les vêtements | armoire, usure, propreté, valeur ; ce qui se voit, se devine ou se cache | `armoire.js`, `regard.js` |
@@ -304,7 +305,7 @@ Les règles sont **génériques** : l'application ne connaît aucun métier, vê
 | ce qui trouble le jugement | alcool, produits, manque de sommeil | `trouble.js` |
 | l'argent et le métier | revenus, charges, dettes, place qu'on garde ou qu'on perd | `argent.js` |
 
-**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.16.0, puis l'essai court des 3.19.1 et 3.19.2. La version 3.19.3 n'a été vérifiée qu'avec une fausse IA.
+**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.16.0, puis l'essai court des 3.19.1 et 3.19.2. La version 3.20.0 n'a été vérifiée qu'avec une fausse IA.
 
 **Limites connues** : un lieu découvert en jeu n'a pas d'état ; un verre bu à l'initiative du conteur n'a pas d'effet ; l'armure n'est pas dans le test automatique.
 

@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.19.2";
+FILES.gens = "3.20.0";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -147,6 +147,7 @@ function peopleQuestions(g, scene, p) {
 // g.souls : ce qu'est chacun. traits : {name, shame, known} ; hurt, ease : ce qui le blesse, ce qui le touche ; clues : ce que le héros a remarqué, daté.
 // D'un proche, le héros connaît tout sauf le trait dont il a honte. Des autres, il ne sait que ce qu'il a vu ou deviné.
 var SOULKEYS = /^(caractere|apparence)$/, NATURES = ["patience", "orgueil", "humour", "jalousie", "franchise", "avarice", "timidité", "générosité", "rancune", "curiosité", "lâcheté", "tendresse"];
+var MAXSOUL = 6; // traits par personne, sans compter ce qu'elle cache
 var SHAMES = ["peur de ne pas suffire", "jalousie d'un proche", "peur d'être seul", "besoin d'être admiré", "honte de ses origines", "peur de vieillir", "envie de tout quitter", "peur du conflit"];
 var KIN = /\b(s(oe|œ)ur|frere|jum(eau|elle)|mere|pere|parents?|fils|fille|enfant|grand|tante|oncle|cousine?|epou(x|se)|mari|femme|compagn(on|e)|conjointe?|fiancee?|ami|amie|confidente?|colocataire)\b/;
 function readSouls(text) {
@@ -163,7 +164,7 @@ function readSouls(text) {
     } else {
       var hid = c.some(function(y) { return /^(cache|honte|trait honteux)\b[^:]*:/.test(norm(y)); }), labels = {hurt: c.some(function(y) { return /^blesse\w*\b[^:]*:/.test(norm(y)); }), ease: c.some(function(y) { return /^touche\w*\b[^:]*:/.test(norm(y)); })}; x.shame = take(/^(cache|honte|trait honteux)\b[^:]*:/).toLowerCase(); x.hurt = take(/^blesse\w*\b[^:]*:/); x.ease = take(/^touche\w*\b[^:]*:/); ["shame", "hurt", "ease"].forEach(function(y) { if(none(x[y])) x[y] = ""; });
       var tie = c.findIndex(function(y) { return /^(proche|connaissance|peu connue?)\b/.test(norm(y)); }); if(tie >= 0) x.close = /^proche/.test(norm(c.splice(tie, 1)[0]));
-      x.traits = (c[0] || "").replace(/^traits?\s*:\s*/i, "").split(/[,;\/]| et /).map(function(y) { return short(y.trim().toLowerCase(), 40); }).filter(function(y) { return y && !none(y); }).slice(0, 4);
+      x.traits = (c[0] || "").replace(/^traits?\s*:\s*/i, "").split(/[,;\/]| et /).map(function(y) { return short(y.trim().toLowerCase(), 40); }).filter(function(y) { return y && !none(y); }).slice(0, MAXSOUL);
       // L'IA oublie parfois les étiquettes : après les traits viennent ce qui blesse, puis ce qui touche.
       var bare = c.slice(1); if(!hid && !labels.hurt && !labels.ease && bare.length >= 3) { var sh = bare.shift(); x.shame = none(sh) ? "" : short(sh.toLowerCase(), 110); } ["hurt", "ease"].forEach(function(y) { if(!labels[y] && bare.length) { var z = bare.shift(); x[y] = none(z) ? "" : short(z, 110); } });
     }
@@ -309,7 +310,9 @@ function soulChoices(g, name) {
   if(!s.choices || s.choices.indexOf(c.trait) < 0) {
     // Les fausses réponses sont du même genre que la vraie : une honte parmi des hontes.
     var veil = s.traits.some(function(t) { return t.shame && t.name === c.trait; }), mine = s.traits.map(function(t) { return norm(t.name); }), pool = (veil ? SHAMES : Object.keys(g.souls).reduce(function(all, k) { return all.concat(g.souls[k].traits.filter(function(t) { return !t.shame; }).map(function(t) { return t.name; })); }, []).concat(NATURES)).filter(function(t, i, all) { return mine.indexOf(norm(t)) < 0 && all.findIndex(function(y) { return norm(y) === norm(t); }) === i; });
-    s.choices = few(pool, 3); s.choices.splice(die(4) - 1, 0, c.trait);
+    // Un trait tiré d'une liste du joueur se cache parmi ceux de cette liste, sinon il se reconnaîtrait.
+    var from = few(((s.traits.find(function(t) { return t.name === c.trait; }) || {}).pool || []).filter(function(t) { return mine.indexOf(norm(t)) < 0; }), 3), near = from.map(norm);
+    s.choices = from.concat(few(pool.filter(function(t) { return near.indexOf(norm(t)) < 0; }), 3 - from.length)); s.choices.splice(die(4) - 1, 0, c.trait);
   }
   return s.choices;
 }

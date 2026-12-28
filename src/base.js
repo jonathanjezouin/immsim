@@ -1,8 +1,8 @@
 "use strict";
 var FILES = {}; // chaque fichier s'annonce avec sa version : index.html signale un fichier absent ou trop vieux
-FILES.base = "3.19.3";
+FILES.base = "3.20.0";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.19.3";
+var VERSION = "3.20.0";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -265,10 +265,10 @@ function knownTraits(g) { return traitsOf(g).filter(function(t) { return t.known
 function bareTrait(s) { return norm(s).replace(/~e/g, "").replace(/\b(quitte|seul)e\b/g, "$1"); }
 function stockTrait(name) { return TRAITS.find(function(x) { return bareTrait(x.name) === bareTrait(name); }); }
 // « jalousie, peur du vide ou goût du risque » → une liste de noms.
-function traitList(text) {
+function traitList(text, most) {
   var seen = {};
   return (text || "").replace(/[|*#@~{}[\]<>]/g, " ").split(/[\n,;]|\s+ou\s+/).map(function(x) { return short(x.replace(/^[\s\-•\d.)]+/, "").replace(/^(?:et |ou )/i, "").replace(/^(?:la |le |les |l'|un |une )/i, "").replace(/[\s.]+$/, "").toLowerCase(), 50); })
-    .filter(function(x) { var k = bareTrait(x); if(k.length < 3 || seen[k]) return false; return seen[k] = true; }).slice(0, 12);
+    .filter(function(x) { var k = bareTrait(x); if(k.length < 3 || seen[k]) return false; return seen[k] = true; }).slice(0, most || 12);
 }
 // « … deux traits cachés parmi : jalousie, rancune et peur du noir. » : la demande peut aussi être dans la phrase.
 function askedTraits(text) {
