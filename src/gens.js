@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.20.1";
+FILES.gens = "3.20.2";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -98,7 +98,7 @@ async function learnPasts(g) {
 }
 // Ce qu'ils viennent de vivre rejoint ce qu'ils avaient déjà : les deux premiers souvenirs restent, puis les derniers.
 // L'IA date elle-même, et se trompe de jour : la date vient du jeu.
-function undated(s) { return s.replace(/,?\s*(?:le |ce |hier )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: \d{1,2}(?:er)?(?: (?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre))?(?: \d{4})?)?(?:,? (?:à|vers) \d{1,2} ?h(?:eures?)? ?\d{0,2})?(?=[\s.,;]|$)/gi, "").replace(/\s*,? (?:à|vers) \d{1,2} ?h(?:eures?)? ?\d{0,2}(?=[.,;]|$)/g, "").trim(); }
+function undated(s) { return s.replace(/,?\s*(?:le |ce |hier )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: \d{1,2}(?:er)?(?: (?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre))?(?: \d{4})?)?(?:,? (?:à|vers) \d{1,2} ?h(?:eures?)? ?\d{0,2})?(?=[\s.,;]|$)/gi, "").replace(/,? (?:à|vers) \d{1,2} ?h ?(?!00|15|30|45)\d{2}(?!\d)/g, "").replace(/\s*,? (?:à|vers) \d{1,2} ?h(?:eures?)? ?\d{0,2}(?=[.,;]|$)/g, "").trim(); }
 function keepShared(g, name, text) {
   text = undated(text) || text;
   var x = g.pasts[name] = g.pasts[name] || {you: "", call: "", voice: "", how: "", shared: [], open: ""}; if(x.shared.some(function(y) { return alike(y, text); })) return;
@@ -120,7 +120,26 @@ var TALKS = /\b(dis|disons|reponds?|demande|raconte|parle|discute|explique|insis
 function chatting(g, p, text) {
   if(p.sleep || p.wait || p.only || p.absent || p.later || p.trip && !p.trip.after || p.min > 60) return false;
   var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")); if(!p.aimed && !/[«"“]|^\s*[—–-]\s/m.test(text || "") && !TALKS.test(bare)) return false;
-  return around(g).length > 0 || present(g, text).length > 0;
+  return around(g).length > 0 || present(g, text).length > 0 || onLine(g).length > 0 && /[«"“]|^\s*[—–-]\s/m.test(text || "");
+}
+// Au bout du fil, tant que personne n'a raccroché.
+function onLine(g) {
+  var last = g.story.filter(function(x) { return !x.me; }).slice(-1)[0], t = last ? norm(last.text) : ""; if(!/\b(appel\w*|telephone|smartphone|decroche|combine|fil|ecouteur)\b/.test(t) || /\b(raccroch\w*|coupe l'appel|coupe la communication|met fin a l'appel)\b/.test(t.slice(-300).replace(/’/g, "'"))) return [];
+  return folkOf(g).filter(function(x) { return (g.afar || []).indexOf(x.name) >= 0; });
+}
+// Un parent n'est pas « Nadia » dans la bouche de son enfant.
+var MYKIN = {mere: "ma mère", pere: "mon père", "grand-mere": "ma grand-mère", "grand-pere": "mon grand-père"};
+function kinNames(g) { var x = folkOf(g).map(function(y) { return {n: y.name, k: MYKIN[kinOf(g, y)]}; }).filter(function(y, i, all) { return y.k && all.filter(function(z) { return z.k === y.k; }).length < 2; }); return x.length ? "- Hors des répliques, @ dit " + x.map(function(y) { return "« " + y.k + " » et non « " + y.n + " »"; }).join(", ") + ".\n" : ""; }
+// Les mots fétiches de chacun lassent s'ils reviennent à chaque réplique : on met de côté ceux des dernières scènes.
+function tiredTics(g, names) {
+  var last = g.story.slice(1).filter(function(x) { return !x.me; }).slice(-3).map(function(x) { return " " + norm(spoken(x.text).join(" ")).replace(/[^a-z0-9]+/g, " ") + " "; }), out = [];
+  (names || []).forEach(function(n) { ((g.pasts[n] || {}).voice || "").split(".")[0].split(/[,;]/).forEach(function(w) { w = w.replace(/["«»]/g, "").trim(); var k = norm(w).replace(/[^a-z0-9]+/g, " ").trim(); if(k.length > 2 && k.split(" ").length < 4 && out.indexOf(w) < 0 && last.filter(function(t) { return t.indexOf(" " + k + " ") >= 0; }).length > 1) out.push(w); }); });
+  return out;
+}
+// « je lui lance » à chaque scène s'entend : on change de verbe.
+function varySay(told, g) {
+  if(!g.story.filter(function(x) { return !x.me; }).slice(-2).some(function(x) { return /je lui lance/.test(x.text); })) return told; var i = g.n;
+  return told.replace(/([?]?)(,? )je lui lance(?=[.,:\s])/g, function(m, q, s) { return q + s + (q ? "je demande" : ["je lui dis", "je dis"][i++ % 2]); });
 }
 // Le héros a-t-il ouvert la bouche ? Un hochement de tête inventé par le conteur n'engage à rien.
 function speaks(text) { return /[«"“]|^\s*[—–-]\s/m.test(text || "") || TALKS.test(norm(text || "")) || REMOTE.test(norm(text || "")); }
@@ -167,7 +186,7 @@ function readSouls(text) {
       var bare = function(y) { return y.replace(/(?:taille|poids)\s*:\s*/gi, "").replace(/\b[12]\s?m(?:ètres?)?\s?\d{0,2}\b|\b[12][.,]\d{1,2}\s?m\b|\b\d{2,3}\s?cm\b|\b\d{1,3}(?:[.,]\d+)?\s?(?:kg|kilos?)\b/gi, "").replace(/^[\s,;]+|[\s,;]+$/g, "").replace(/\s*,(?:\s*,)+/g, ","); };
       x.cm = cmIn(c.join(" | ")); x.kg = kiloIn(c.join(" | ")); c = c.map(function(y) { return cmIn(y) || kiloIn(y) ? (bare(y).length > 14 ? bare(y) : "") : y; }).filter(Boolean); x.look = short(c[0] || "", 90); x.style = short((c[1] || "").replace(/^(s'habille|tenue)[^:]{0,20}:\s*/i, ""), 90);
     } else {
-      var hid = c.some(function(y) { return /^(cache|honte|trait honteux)\b[^:]*:/.test(norm(y)); }), labels = {hurt: c.some(function(y) { return /^blesse\w*\b[^:]*:/.test(norm(y)); }), ease: c.some(function(y) { return /^touche\w*\b[^:]*:/.test(norm(y)); })}; x.shame = take(/^(cache|honte|trait honteux)\b[^:]*:/).toLowerCase(); x.hurt = take(/^blesse\w*\b[^:]*:/); x.ease = take(/^touche\w*\b[^:]*:/); ["shame", "hurt", "ease"].forEach(function(y) { if(none(x[y])) x[y] = ""; });
+      var hid = c.some(function(y) { return /^(cache|honte|trait honteux)\b[^:]*:/.test(norm(y)); }), labels = {hurt: c.some(function(y) { return /^blesse\w*\b[^:]*:/.test(norm(y)); }), ease: c.some(function(y) { return /^touche\w*\b[^:]*:/.test(norm(y)); })}; x.shame = take(/^(cache|honte|trait honteux)\b[^:]*:/).toLowerCase(); x.hurt = take(/^blesse\w*\b[^:]*:/); x.ease = take(/^touche\w*\b[^:]*:/); ["shame", "hurt", "ease"].forEach(function(y) { x[y] = x[y].replace(/,?\s*(?:et qui (?:blesse|touche) cette personne.*|(?:plus qu'une autre, )?à l'infinitif.*|propre à cette personne.*)$/i, "").trim(); if(none(x[y])) x[y] = ""; });
       var tie = c.findIndex(function(y) { return /^(proche|connaissance|peu connue?)\b/.test(norm(y)); }); if(tie >= 0) x.close = /^proche/.test(norm(c.splice(tie, 1)[0]));
       x.traits = (c[0] || "").replace(/^traits?\s*:\s*/i, "").split(/[,;\/]| et /).map(function(y) { return short(y.trim().toLowerCase(), 40); }).filter(function(y) { return y && !none(y); }).slice(0, MAXSOUL);
       // L'IA oublie parfois les étiquettes : après les traits viennent ce qui blesse, puis ce qui touche.
@@ -224,7 +243,7 @@ function soulLines(names, people) {
   var gifts = few(GIFTS, GIFTS.length), flaws = few(FLAWS, FLAWS.length), faces = few(FACES, FACES.length);
   return names.map(function(n, i) {
     var age = ageIn(((people || [])[i] || {}).about), kid = age !== null && age < 18, three = few([gifts.pop(), gifts.pop(), flaws.pop()], 3);
-    return "CARACTÈRE : " + n + " | proche (le héros connaît bien cette personne) ou connaissance | " + three.join(", ") + " | cache : " + (rnd() < 0.6 ? "un trait dont cette personne a honte et que le héros ignore, ordinaire et crédible, en 1 à 3 mots" : "rien") + " | blessé par : ce que le héros pourrait lui faire ou lui dire, et qui blesse cette personne plus qu'une autre, à l'infinitif | touché par : ce que le héros pourrait faire, et qui touche cette personne plus qu'une autre, à l'infinitif\nAPPARENCE : " + n
+    return "CARACTÈRE : " + n + " | proche (le héros connaît bien cette personne) ou connaissance | " + three.join(", ") + " | cache : " + (rnd() < 0.6 ? "un trait dont cette personne a honte et que le héros ignore, ordinaire et crédible, en 1 à 3 mots" : "rien") + " | blessé par : un acte ou une parole précise du héros, propre à cette personne | touché par : un acte précis du héros, propre à cette personne\nAPPARENCE : " + n
       + " | taille en mètres, " + odds({"plutôt petite": 25, moyenne: 50, "plutôt grande": 25}) + " pour son âge | poids en kg, " + (kid ? "normal pour son âge" : "corpulence " + odds({maigre: 5, mince: 25, moyenne: 38, "un peu ronde": 22, forte: 10})) + " | " + faces[i % faces.length] + ", en 2 à 5 mots neutres | sa façon de s'habiller, en peu de mots | présence " + odds({"effacée": 20, ordinaire: 62, forte: 18}) + " | beauté " + (kid ? "ordinaire" : odds({ingrate: 8, ordinaire: 60, "agréable": 25, frappante: 7}));
   }).join("\n");
 }
@@ -287,6 +306,7 @@ function facedBy(g, p) {
   var duty = g.duties.find(function(d) { return d.id === p.duty; }), last = g.story.filter(function(x) { return !x.me; }).slice(-1)[0], near = present(g, [p.said, p.stake].join(" ")).filter(function(x) { return !leaves(x, p.said || ""); });
   if(!near.length && duty) near = present(g, duty.what);
   if(!near.length && !p.trip && last) near = around(g).sort(function(a, b) { return norm(last.text).lastIndexOf(norm(b.name)) - norm(last.text).lastIndexOf(norm(a.name)); }).slice(0, 1);
+  if(!near.length && !p.trip) near = onLine(g).slice(0, 1);
   return near;
 }
 // Le caractère oriente ce que quelqu'un choisit, et seulement quand il y a quelque chose à choisir. Le reste du temps, le conteur n'en sait rien : il le jouerait à chaque geste.

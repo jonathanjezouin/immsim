@@ -1,5 +1,5 @@
 "use strict";
-FILES.climat = "3.20.1";
+FILES.climat = "3.20.2";
 // ───── Le temps qu'il fait, et ce que le corps en sent ─────
 // g.clim = {lo, hi, skies: du plus au moins fréquent, inside: {endroit: degrés, ou null si c'est dehors}, month}
 // Le temps se calcule depuis la date : le même jour a toujours le même ciel, même si on refait le tour.
@@ -78,7 +78,7 @@ function cosy(x) { return x.wear && (x.layer === 3 || x.layer === 0 && x.zones.s
 // Nul ne sort en chemise dans la neige sans le vouloir : par habitude, on prend son manteau et son sac. Le joueur peut dire « sans ».
 function decideLeave(g, p, text) {
   p.don = []; p.doff = []; if(!g.kit) return;
-  // En partant d'ailleurs que de chez soi, on reprend le manteau qu'on y avait posé.
+  // En partant d'ailleurs que de chez soi, on reprend le manteau et les affaires qu'on y avait posés.
   if(g.map && !g.map.road && !g.atHome && !p.sleep && !p.wait && (p.trip ? !p.trip.after : p.out && !g.out)) p.don = hungHere(g).filter(function(x) { return !new RegExp("\\bsans [^.!?]*\\b" + (norm(x.label).match(/[a-z]{4,}/) || ["¤"])[0]).test(norm(text)); }).map(function(x) { return x.label; }); var here = g.map && !g.map.road && (placeNamed(g, g.map.here) || {}).home, leaving = p.trip ? !p.trip.home && !p.trip.after : p.out && !g.out; if(p.sleep || p.wait || !leaving || !(here && g.atHome)) return;
   var bare = norm(text).match(/\bsans (?!un mot|bruit|attendre)[^.!?]*/g) || [], n = bare.join(" "), all = /\brien (de chaud|d'autre|sur (moi|le dos))\b/.test(n), on = wornNow(g);
   p.doff = on.filter(function(x) { return cosy(x) && (all || mentioned([x], n).length || x.layer === 3 && /\b(manteau|veste|blouson|cape)\b/.test(n)); }).map(function(x) { return x.label; });
@@ -99,14 +99,14 @@ function dressedFor(g, p, out) {
   if(!out || !(p.don || []).length && !(p.doff || []).length) return g;
   return Object.assign({}, g, {kit: g.kit.map(function(x) { return p.don.indexOf(x.label) >= 0 ? Object.assign({}, x, {at: x.wear ? "worn" : x.holds ? "pocket" : "hand"}) : p.doff.indexOf(x.label) >= 0 ? Object.assign({}, x, {at: "home"}) : x; })});
 }
-function hungHere(g) { return g.kit.filter(function(x) { return x.hung && x.at === "away" && x.spot === g.map.here; }); }
+function hungHere(g) { return g.kit.filter(function(x) { return (x.hung || x.down) && x.at === "away" && x.spot === g.map.here; }); }
 function applyLeave(g, p, say) {
   if(!g.kit) return; var get = function(l) { return g.kit.find(function(x) { return x.label === l; }); };
   (p.doff || []).forEach(function(l) { var x = get(l); if(x) { x.at = "home"; x.spot = homeFor(g, x); } });
-  if((p.don || []).length) { p.don.forEach(function(l) { var x = get(l); if(x) { x.at = x.wear ? "worn" : x.holds ? "pocket" : "hand"; x.spot = ""; delete x.hung; x.since = g.t; } }); say("pris en sortant : " + p.don.join(", ")); }
+  if((p.don || []).length) { p.don.forEach(function(l) { var x = get(l), bag = x && x.down && !x.wear && !x.holds && bagOf(g); if(x) { x.at = x.wear ? "worn" : x.holds ? "pocket" : bag && (withMe(g, bag) || p.don.indexOf(bag.label) >= 0) ? "bag" : "hand"; x.spot = ""; delete x.hung; delete x.down; x.since = g.t; } }); say("pris en sortant : " + p.don.join(", ")); }
   if(p.wait || p.trip && p.trip.cut) return;
   g.out = !!p.out && !p.trip;
-  if(p.trip && p.trip.after && g.map) hungHere(g).forEach(function(x) { x.at = "worn"; x.spot = ""; delete x.hung; });
+  if(p.trip && p.trip.after && g.map) hungHere(g).filter(function(x) { return x.hung; }).forEach(function(x) { x.at = "worn"; x.spot = ""; delete x.hung; });
   // Une demi-heure à l'intérieur, ailleurs que chez soi : on a posé son manteau.
   var spot = g.map && !p.shut && !p.out && !(p.trip && p.trip.after) && !(g.map.road && !p.trip) && (p.trip ? p.trip.to : g.map.here); if(spot && !(placeNamed(g, spot) || {home: true}).home && g.clim && !outside(g, spot, true) && p.to - p.start >= 30 * M) g.kit.forEach(function(x) { if(x.at === "worn" && x.layer === 3) { x.at = "away"; x.spot = spot; x.hung = true; } });
   if(p.trip ? p.trip.home : p.home && (p.sleep || p.back || !g.atHome)) shed(g);

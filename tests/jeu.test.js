@@ -1767,3 +1767,52 @@ test("a neighbour does not live in the hero's rooms, and one missed day costs on
   for (const h of [10, 12]) { const p = quiet(P.decide(g, plan(g))); p.from = p.start = g.t; p.to = at(14, h); p.cut = ""; P.apply(g, "je reste ici", p, []); }
   assert.equal(g.job.w, w - 2); assert.equal(g.job.missed, 1);
 }));
+
+// ───── 3.20.2 : l'essai court de la 3.20.1 ─────
+test("a bag put down by the chair leaves with the hero, unless left on purpose", () => {
+  for (const [said, back] of [["Je m'assois et j'écoute.", true], ["Je laisse mon sac de toile ici.", false]]) cold(g => {
+    P.setKit(g, P.readKit(KIT + "\nRANGÉ : sac de toile | 1 kg | sert à porter des choses | porté")); const home = g.map.places.find(p => p.home).name; g.duties = []; g.map.here = "Brasserie"; g.atHome = false; g.t = at(14, 10);
+    const bag = () => g.kit.find(x => x.label === "sac de toile"); assert.ok(bag().holds); let p = quiet(P.decide(g, plan(g, { min: 20, said }))); P.apply(g, said, p, [], Object.assign([], { moves: [{ label: "sac de toile", at: "away", spot: "par terre" }] }), null, "Je pose mon sac de toile par terre.");
+    assert.equal(bag().at, "away"); p = quiet(P.decide(g, plan(g, { dest: home, said: "je rentre" }))); assert.equal(p.don.includes("sac de toile"), back, said); P.apply(g, "je rentre", p, []); assert.equal(bag().at === "away", !back);
+  });
+});
+test("going to school and the class are one duty, the class", () => student(g => {
+  const r = g.map.rounds.find(x => x.from === 480); assert.ok(r); g.t = at(14, 6); g.duties = [{ id: "d0", what: "se rendre au travail", at: at(14, 7, 35), due: at(14, 7, 55), where: r.where, lead: 30, q: "?", miss: ["x", -7] }]; g.map.rounds.forEach(x => { delete x.last; });
+  P.keepRounds(g); assert.ok(!g.duties.some(d => d.id === "d0")); assert.equal(g.duties.filter(d => d.at && d.at < at(14, 12)).length, 1);
+}));
+test("seeing each other in class is not an appointment, and moving one makes no second", () => student(g => {
+  P.meet(g, "Karim", "ami"); g.duties = g.duties.filter(d => d.body); g.duties.push({ id: "v1", guest: "Karim", what: "bosser avec Karim", at: at(16, 18), due: at(16, 19), lead: 20, q: "?", miss: ["x", -7] });
+  const p = quiet(P.decide(g, plan(g))), read = (raw, text, told) => P.parseMeets(g, raw, p, { text, told, before: [] });
+  assert.equal(read("PRIS | se capter en cours | Karim | J+1 18:00 | souple | rien", "Demain 18 h.", "— On se capte en cours demain.").length, 0);
+  const rows = read("PRIS | revoir Karim | Karim | J+1 19:00 | souple | rien\nDÉPLACÉ | 1 | J+2 19:00 | souple", "On peut décaler d'une heure plus tard ?", "— On se dit 19 h alors."); assert.deepEqual(rows.map(x => x.kind), ["deplace"]);
+}));
+test("a call goes on until someone hangs up", () => {
+  const g = start(); P.meet(g, "Karim", "ami"); g.afar = ["Karim"]; const say = t => g.story.push({ text: t });
+  say("J'appelle Karim. Il décroche.\n\n— Alors, t'as regardé les docs ?"); assert.equal(P.onLine(g).length, 1); assert.ok(P.chatting(g, { min: 2 }, "— Je regarde ça ce soir."));
+  say("Karim râle au téléphone. Je raccroche."); assert.equal(P.onLine(g).length, 0);
+});
+test("the desk at home is not tidied from the classroom", () => student(g => {
+  const home = g.map.places.find(p => p.home).name; g.duties = [{ id: "z", what: "ranger son bureau", due: at(16, 20), at: null, where: home, q: "?", miss: ["x", -3] }]; const tidy = here => { g.map.here = here; const p = quiet(P.decide(g, plan(g))); return P.apply(g, "x", p, yes("duty:z")).some(c => /fait : ranger/.test(c)); };
+  assert.equal(tidy("Brasserie"), false); assert.equal(tidy(home), true);
+}));
+test("a promise made in passing is kept in mind even when a meeting is confirmed", () => {
+  const g = start(); P.apply(g, "Je regarde ça, promis.", quiet(P.decide(g, plan(g))), [{ key: "meet", ok: "oui", who: "Éric", quote: "C'est noté" }, { key: "promise", ok: "oui", who: "Éric", quote: "je regarde ça dès que j'ai un moment, promis" }]); assert.ok(g.duties.some(d => d.promise));
+});
+test("the story says my mother, changes its verbs, and rests worn words", () => {
+  const g = start(); P.meet(g, "Nadia", "mère du héros"); assert.match(P.kinNames(g), /« ma mère » et non « Nadia »/);
+  P.meet(g, "Karim", "ami"); g.pasts.Karim = { you: "tu", call: "", voice: "wesh, en vrai, frère. Phrases courtes", how: "x", shared: [], open: "" }; assert.deepEqual(P.tiredTics(g, ["Karim"]), []);
+  g.story.push({ text: "— En vrai, ça va, je lui lance." }, { text: "— En vrai, non." }); assert.deepEqual(P.tiredTics(g, ["Karim"]), ["en vrai"]); assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /personne ne dit « en vrai »/);
+  assert.equal(P.varySay("— Ça va ? je lui lance.", g), "— Ça va ? je demande."); assert.match(P.varySay("— Non, je lui lance.", g), /^— Non, je (lui )?dis\.$/); assert.equal(P.varySay("— Non, je lui lance.", start()), "— Non, je lui lance.");
+});
+test("small leaks: instructions in a character, clock times in a memory, glued words", () => {
+  const x = P.readSouls("CARACTÈRE : Karim | proche | gaieté (net) | cache : rien | blessé par : ignorer ses conseils, et qui blesse cette personne plus qu'une autre, à l'infinitif | touché par : reconnaître son soutien, et qui touche cette personne plus qu'une autre, à l'infinitif").Karim; assert.deepEqual([x.hurt, x.ease], ["ignorer ses conseils", "reconnaître son soutien"]);
+  assert.equal(P.undated("Sami a annulé leur rendez-vous à 12h37 après l'avoir décalé."), "Sami a annulé leur rendez-vous après l'avoir décalé."); assert.equal(P.cleanStory("Ils ferment mal etly a tendance à s'ouvrir."), "Ils ferment mal et il a tendance à s'ouvrir.");
+});
+test("a thing let go by is told, and the trial counts only meetings made by talking", () => {
+  const g = start(); g.t = at(13, 14); g.duties = [{ id: "d1", what: "aider Karim pour ses maths", at: null, due: at(13, 18), q: "?", miss: ["x", -3] }, { id: "d2", what: "rendre son dossier à Karim", at: at(17, 11), due: at(17, 12), lead: 20, q: "?", miss: ["x", -3] }]; P.meet(g, "Karim", "ami");
+  assert.match(P.tellPrompt(g, "Je reste ici.", quiet(P.decide(g, plan(g, { min: 300 })))), /laisse passer l'heure de ceci.*maths/); assert.equal(P.withPal(g).length, 0);
+});
+test("the phone in one's pocket is no equipment, and one sweater is one sweater", () => {
+  const kit = P.readKit("VÊTEMENT : sweat à capuche oversize gris | couvre : torse, dos, bras | dessus | confortable | allure : sobre | porté | 0.7 kg\nRANGÉ : un sweat à capuche oversize | commode | 0.7 | moyen"), g = start(); g.kit = null; g.things = ["un sweat à capuche oversize (étiquette qui gratte)"]; P.setKit(g, kit); assert.equal(g.kit.filter(x => /sweat/.test(x.label)).length, 1); assert.ok(g.kit[0].wear);
+  student(s => { s.things.push("son smartphone (fêlé)"); s.sites = null; P.setSites(s, P.readSites("ÉQUIPEMENT : Smartphone | Brasserie | marche | x | nettement | 100 | 800 | moi\nÉQUIPEMENT : Radiateur | Chambre de bonne | marche | Je grelotte | nettement | 80 | 200 | moi")); assert.deepEqual(s.sites.gear.map(x => x.what), ["Radiateur"]); });
+});

@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.20.1";
+FILES.lieux = "3.20.2";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -126,6 +126,8 @@ function keepRounds(g, begun) {
       if(at <= g.t && !on || at > g.t + 30 * H || r.last !== undefined && at <= r.last || r.days && r.days.indexOf(new Date(day).getUTCDay()) < 0 || r.every > 1 && Math.round(day / DAY) % r.every) continue;
       r.last = at;
       var twin = g.duties.find(function(d) { return d.at && (Math.abs(d.at - at) < H || on && d.where === r.where && d.at < at + long * M); });
+      // « Se rendre au lycée à 8 h 35 » puis « cours à 9 h » : une seule obligation, la vraie.
+      if(twin && !twin.guest && !twin.goal && !twin.long && twin.at <= at && (!twin.where || twin.where === r.where) && /^(se rendre|aller|arriver|partir|rejoindre|etre) (?:a |a l'|au |en |pour |vers |a la |le |la )/.test(norm(twin.what))) { g.duties = g.duties.filter(function(d) { return d !== twin; }); twin = null; }
       if(twin) { if(!twin.long && twin.where && twin.where === r.where) twin.long = Math.max(30, Math.round((at + long * M - twin.at) / M)); continue; } g.ids = (g.ids || 0) + 1;
       g.duties.push({id: "r" + g.ids, round: true, what: r.what, at: at, soft: softRound(r) || undefined, due: on ? at + long * M : at + slack({soft: softRound(r)}) * M, lead: 20, long: long, spent: on ? Math.max(1, Math.round((g.t - at) / M)) : undefined, where: r.where, q: "@ a-t-~il pris part à ceci : " + r.what + " ?", miss: [r.miss || "J'ai manqué ceci : " + r.what, r.w]});
     }
@@ -175,7 +177,7 @@ function soundMeet(g, x, c) {
 function meetAsk(g, scene, p) {
   var days = []; for(var i = 0; i < 8; i++) days.push("J+" + i + " " + dayOf(p.to + i * DAY));
   return "Lis la scène, puis note les rendez-vous qui y sont convenus entre " + L(g).name + " (« je » dans la scène) et quelqu'un d'autre.\n\nMAINTENANT : " + when(p.to) + ".\nJOURS : " + days.join(" ; ") + ".\nDÉJÀ PRÉVU :\n" + (movable(g, p).map(function(d, i) { return (i + 1) + ". " + dutyText(d); }).join("\n") || "rien") + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + (g.story.length > 4 ? "\n\nJUSTE AVANT, pour comprendre de quoi et avec qui l'on parle :\n" + g.story.slice(-6, -2).map(function(x) { return (x.me ? "> " : "") + x.text; }).join("\n\n").slice(-1800) : "") + "\n\nSCÈNE :\n" + scene
-    + "\n\nÉcris une ligne par rendez-vous, trois au plus, sans rien d'autre :\nPRIS | ce que " + L(g).name + " fera, à l'infinitif, en peu de mots | avec qui | J+1 HH:MM | stricte ou souple | l'endroit s'il est dit : un des ENDROITS, ou un nouveau avec ses minutes de trajet ; sinon, ou si l'on se parle seulement à distance, rien\nDÉPLACÉ | numéro de ce qui était prévu | J+1 HH:MM | stricte ou souple\nANNULÉ | numéro de ce qui était prévu\n\nStricte : on attend à l'heure dite (soin, travail, cours, train, réservation). Souple : on se retrouve à peu près vers cette heure (un café, une visite, un coup de main). L'heure est celle qui a été dite, jamais une autre. Sans jour ni moment dits, ou si l'un des deux n'est pas d'accord, n'écris pas la ligne. S'il n'y a rien, écris : rien";
+    + "\n\nÉcris une ligne par rendez-vous, trois au plus, sans rien d'autre :\nPRIS | ce que " + L(g).name + " fera, à l'infinitif, en peu de mots | avec qui | J+1 HH:MM | stricte ou souple | l'endroit s'il est dit : un des ENDROITS, ou un nouveau avec ses minutes de trajet ; sinon, ou si l'on se parle seulement à distance, rien\nDÉPLACÉ | numéro de ce qui était prévu | J+1 HH:MM | stricte ou souple\nANNULÉ | numéro de ce qui était prévu\n\nStricte : on attend à l'heure dite (soin, travail, cours, train, réservation). Souple : on se retrouve à peu près vers cette heure (un café, une visite, un coup de main). L'heure est celle qui a été dite, jamais une autre. Se revoir là où l'on se voit d'habitude, comme « on se capte en cours demain », n'est pas un rendez-vous. Sans jour ni moment dits, ou si l'un des deux n'est pas d'accord, n'écris pas la ligne. S'il n'y a rien, écris : rien";
 }
 function parseMeets(g, raw, p, c) {
   var list = movable(g, p), day0 = Math.floor(p.to / DAY) * DAY, none = function(x) { return !x || /^(rien|aucune?|personne|inconnue?|un inconnu|quelqu'un|non precise)\b/.test(norm(x)); }, facing = c ? (facedBy(g, p)[0] || {name: ""}).name : "";
@@ -188,7 +190,9 @@ function parseMeets(g, raw, p, c) {
   }).filter(Boolean).map(function(x) { return soundMeet(g, x, c); }).filter(Boolean).slice(0, 3);
   // « Je peux plus venir, on annule » : cela se dit, l'accord de l'autre n'y change rien.
   if(c && CANCELS.test(norm(c.text)) && !rows.some(function(x) { return x.kind !== "pris"; })) { var mine = list.filter(function(d) { return facing && (d.guest === facing || named(facing, d.what)); }); rows = mine.length === 1 ? [{kind: "annule", id: mine[0].id}] : []; }
-  return rows;
+  // Se revoir en cours ou au travail, c'est l'ordinaire. Et décaler un rendez-vous n'en crée pas un second avec la même personne.
+  var moved = rows.filter(function(x) { return x.kind === "deplace"; }).map(function(x) { return (list.find(function(d) { return d.id === x.id; }) || {}); });
+  return rows.filter(function(x) { return x.kind !== "pris" || !(g.map && g.map.rounds.length && /\b(en (cours|classe)|au (lycee|college|travail|boulot|bureau)|a (la fac|l'ecole))\b/.test(norm(x.what)) && !x.where) && !(x.who && c && /decal|plus t(ard|ot)|repouss|avanc/.test(norm(c.text)) && moved.some(function(d) { return d.what && (d.guest === x.who || named(x.who, d.what)); })); });
 }
 // Rend vrai si quelque chose a été convenu : ce n'est alors pas, en plus, une promesse.
 function applyMeets(g, p, rows, say) {

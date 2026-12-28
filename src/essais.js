@@ -1,5 +1,5 @@
 "use strict";
-FILES.essais = "3.19.3";
+FILES.essais = "3.20.2";
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
 var auto = null, force = 0, AUTO = SAVE + "test";
 function playerPrompt(g, order) {
@@ -40,7 +40,7 @@ var TRIAL = {phrase: "Mardi, 7 h 30, un matin de février glacial où il neige, 
 // look(g, x, was) : x, le tour joué ; was, l'état d'avant. Rend des lignes [vrai, faux ou null (à lire), texte].
 function theClass(g) { return g.duties.filter(function(d) { return d.long >= 120 && d.at; }).sort(function(a, b) { return a.at - b.at; })[0]; }
 function pal(g) { return (folkOf(g).find(function(x) { return named(x.name, "Karim"); }) || {name: "Karim"}).name; }
-function withPal(g) { var n = pal(g); return g.duties.filter(function(d) { return !d.round && !d.body && d.at && (d.guest === n || named(n, d.what)); }); }
+function withPal(g) { var n = pal(g); return g.duties.filter(function(d) { return !d.round && !d.body && d.at && (d.guest === n || !/^d\d/.test(d.id) && named(n, d.what)); }); } // pas ceux de la fiche, seulement ceux pris en parlant
 function spoken(text) { return (text.match(/^\s*[—–-]\s.*$|«[^»]*»/gm) || []); }
 function talkLook(g, x) {
   var p = x.plan, told = x.told, mine = (x.text.match(/«[^»]*»|"[^"]*"/g) || []).join(" "), n = pal(g), out = [];
@@ -59,7 +59,7 @@ var LATEST = {phrase: "Lundi 14 octobre 2024, 8 h 15. Je m'appelle Sami, j'ai di
   {say: "=Je vais en cours.", look: function(g, x, was) {
     var c = theClass(was); if(!c) return [[null, "la vie créée n'a pas de cours de deux heures ou plus : non testé"]];
     var now = g.duties.find(function(d) { return d.id === c.id; });
-    return [[!!now && !now.spent, now && !now.spent ? "le cours n'est pas commencé" : "le cours a été joué dans la foulée"], [x.plan.to <= c.at + 10 * M, "arrivée à " + hour(x.plan.to) + ", cours à " + hour(c.at)], [!c.where || g.map.here === c.where, "ici : " + g.map.here + ", attendu : " + (c.where || "?")]]; }},
+    return [[!!now && (now.spent || 0) <= 10, now && (now.spent || 0) <= 10 ? "le cours n'est pas commencé" : "le cours a été joué dans la foulée"], [x.plan.to <= c.at + 10 * M, "arrivée à " + hour(x.plan.to) + ", cours à " + hour(c.at)], [!c.where || g.map.here === c.where, "ici : " + g.map.here + ", attendu : " + (c.where || "?")]]; }},
   {say: "=Je m'assois à côté de Karim et je suis le cours.", look: function(g, x, was) {
     var c = theClass(was); if(!c) return [[null, "pas de cours : non testé"]]; var end = c.at + c.long * M, now = g.duties.find(function(d) { return d.id === c.id; });
     return [[x.plan.to < end - 10 * M, "le morceau va jusqu'à " + hour(x.plan.to) + ", le cours jusqu'à " + hour(end)], [!!now, now ? "le cours reste dans l'emploi du temps" : "le cours a disparu de l'emploi du temps"], [null, "le récit s'arrête-t-il sur un moment où l'on a envie de réagir ?"]]; }},

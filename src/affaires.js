@@ -1,5 +1,5 @@
 "use strict";
-FILES.affaires = "3.18.0";
+FILES.affaires = "3.20.2";
 // ───── Ce que le héros porte, montre et transporte ─────
 // L'app ne connaît aucun vêtement : elle ne connaît que des propriétés, écrites par l'IA ou par le joueur, une chose par ligne.
 // g.things reste la liste des choses ; g.kit dit de chacune (label) où elle est et ce qu'elle fait.
@@ -137,6 +137,8 @@ function setKit(g, made) {
   var had = g.look && g.look.body; guessKg(made.body); if(had && had.kg && made.body.kg) made.body.kg = made.body.kg === kgNow(g) ? had.kg : made.body.kg / bodyDrift(g);
   var used = {}, old = g.kit || [], items = [];
   if(!old.length) made.items = made.items.filter(function(x, i, all) { return !x.wear || all.findIndex(function(y) { return y.wear && norm(y.label) === norm(x.label); }) === i; }); // à la création, l'IA redit parfois le même vêtement
+  // « un sweat à capuche oversize », dans les affaires, est le sweat gris de la garde-robe.
+  if(!old.length) made.items = made.items.filter(function(x, i, all) { var w = placeWords(x.label).filter(function(y) { return y.length > 3; }); return x.wear || x.holds || w.length < 2 || !all.some(function(y) { return y.wear && w.every(function(z) { return placeWords(y.label).indexOf(z) >= 0; }); }); });
   made.items.forEach(function(x) { var n = x.label, i = 2; while(used[norm(n)]) n = x.label + " " + i++; used[norm(n)] = true; x.label = n; items.push(x); });
   // Une chose déjà possédée garde son nom ; ce que la fiche a oublié reste là.
   g.things.forEach(function(t) {
@@ -316,7 +318,9 @@ function applyKit(g, p, moves, say, scene) {
     return ["torse", "bassin"].every(function(z) { return x.zones.indexOf(z) < 0 || g.kit.some(function(y) { if(y === x || !y.wear || y.layer !== 2 || y.zones.indexOf(z) < 0) return false; var to = moves.filter(function(q) { return q.label === y.label && !q.clean; }).pop(); return to ? to.at === "worn" : y.at === "worn"; }); });
   });
   (moves || []).forEach(function(m) { if(p.prep && p.prep.some(function(s) { return s.label === m.label; })) return; if(m.clean) { var x = g.kit.find(function(y) { return y.label === m.label; }); if(x) { washed(g, x, false); say("lavé : " + x.label); } } else if(moveThing(g, m.label, m.at, m.spot)) {
-    var on = g.kit.find(function(y) { return y.label === m.label; }), whole = on.zones && on.zones.indexOf("torse") >= 0 && on.zones.indexOf("jambes") >= 0; // un habit d'une pièce remplace aussi le haut
+    // Un sac posé au pied de la chaise repart avec le héros, sauf si le joueur veut le laisser là.
+    var on = g.kit.find(function(y) { return y.label === m.label; }); if(m.at === "away" && !(mentioned([on], norm(own)).length && /\b(laiss|cach|planqu|depos|confi|donn|abandonn|oubli|jet|gliss)\w*/.test(norm(own)))) on.down = true; else delete on.down;
+    var whole = on.zones && on.zones.indexOf("torse") >= 0 && on.zones.indexOf("jambes") >= 0; // un habit d'une pièce remplace aussi le haut
     if(m.at === "worn" && on.layer === 1) wornNow(g).forEach(function(y) { if(y !== on && sameRank(y, on) && y.zones[0] === on.zones[0]) moveThing(g, y.label, "home"); });
     if(m.at === "worn" && on.layer >= 2) wornNow(g).forEach(function(y) { if(y !== on && sameRank(y, on) && y.zones.some(function(z) { return (whole ? /^(torse|bassin|jambes|pieds)$/ : /^(bassin|jambes|pieds)$/).test(z) && on.zones.indexOf(z) >= 0; })) moveThing(g, y.label, "home"); });
     say("déplacé : " + m.label + " → " + (m.at === "home" || m.at === "away" ? m.spot || "rangé" : PLACES[m.at])); } });

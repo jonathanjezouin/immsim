@@ -1,5 +1,5 @@
 "use strict";
-FILES.etats = "3.18.0";
+FILES.etats = "3.20.2";
 // ───── L'état des lieux : propreté, ambiance, tenue attendue, choses qui s'usent, et qui s'en occupe ─────
 // L'état appartient au lieu ; ce qu'il fait ressentir dépend du héros, partout où il va.
 // g.sites = {care: 0 à 2, by: {endroit: {clean: 0 impeccable à 4 crasseux, base, keep, who, every, price, last, mood, feel, code}}, gear: [{id, what, where, state 0 neuf à 3 en panne, pain, w, fix, swap, payer, coming}]}
@@ -43,7 +43,7 @@ function setSites(g, made) {
   var old = g.sites, by = {}, ids = old ? old.ids : 0;
   made.states.forEach(function(x) { var p = placeNamed(g, x.name); if(!p || by[p.name]) return; var was = old && old.by[p.name]; x.base = x.clean; x.last = was ? was.last : g.t - Math.floor(rnd() * x.every) * DAY; if(was && Math.round(was.clean) === x.clean) { x.clean = was.clean; x.base = was.base; } delete x.name; by[p.name] = x; });
   made.codes.forEach(function(x) { var p = placeNamed(g, x.name); if(!p || p.home) return; delete x.name; by[p.name] = by[p.name] || {clean: 1, base: 1, keep: "none", who: "", every: 7, price: 0, mood: "", feel: 0, last: g.t}; by[p.name].code = x; });
-  var gear = made.gear.map(function(x) { var p = placeNamed(g, x.where); if(!p) return null; x.where = p.name; var was = old && old.gear.find(function(y) { return y.where === x.where && norm(y.what) === norm(x.what); }); if(was && was.coming && x.state > 1) x.coming = was.coming; x.id = was ? was.id : "o" + (++ids); return x; }).filter(Boolean).slice(0, MAXGEAR);
+  var gear = made.gear.map(function(x) { var p = placeNamed(g, x.where); if(!p || !old && norm(x.what).length > 4 && g.things.some(function(t) { return new RegExp("\\b" + norm(x.what).replace(/[^a-z0-9 ]/g, ".") + "\\b").test(norm(t.replace(/ \([^()]*\)$/, ""))); })) return null; x.where = p.name; var was = old && old.gear.find(function(y) { return y.where === x.where && norm(y.what) === norm(x.what); }); if(was && was.coming && x.state > 1) x.coming = was.coming; x.id = was ? was.id : "o" + (++ids); return x; }).filter(Boolean).slice(0, MAXGEAR);
   g.sites = {care: made.care, by: by, gear: gear, ids: ids};
   // L'entretien d'un lieu n'est plus une envie : c'est le lieu qui porte son état.
   g.follows.filter(houseFollow).forEach(function(f) { stopFollow(g, f); });

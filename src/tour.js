@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.20.1";
+FILES.tour = "3.20.2";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -410,6 +410,9 @@ function tellPrompt(g, text, p) {
   var tell = traitsOf(g).find(function(t) { return t.act; }); if(tell) facts.push("Détail à montrer en passant, avec tes propres mots, sans jamais l'expliquer : " + fill(life, tell.act) + ".");
   var again = refrains(g), quoted = (text.match(/«[^»]*»|"[^"]*"|“[^”]*”/g) || []).join(" ");
   if(quoted) facts.push("C'est @ qui dit ceci, à voix haute, et personne d'autre ne le dit à sa place : " + quoted);
+  var fetish = tiredTics(g, folkOf(g).map(function(x) { return x.name; })); if(fetish.length) facts.push("Déjà trop entendu : dans cette scène, personne ne dit " + fetish.map(function(x) { return "« " + x + " »"; }).join(", ") + ". Sa façon de parler passe par le rythme et les idées.");
+  // Une chose qu'on laisse passer se sait dans le récit, pas seulement dans les comptes.
+  var gone2 = p.sleep || p.wait ? [] : g.duties.filter(function(d) { return !d.body && !d.at && !d.promise && !d.cost && d.id !== p.duty && d.due > p.from && d.due <= p.to && !names(d, text); }).slice(0, 1); if(gone2.length && p.to - p.from >= 45 * M) facts.push("@ laisse passer l'heure de ceci sans le faire, et s'en rend compte vers la fin, en une phrase : " + gone2[0].what + ".");
   if(p.aimed && !quoted) facts.push("Tout ce que le joueur écrit ici est dit à voix haute par @, à la personne à qui cela s'adresse.");
   var close = facedBy(g, p).map(function(x) { return x.name; }).concat(near, present(g, text + (p.event ? " " + eventOf(g, p).text : "")).map(function(x) { return x.name; })).filter(function(n, i, all) { return all.indexOf(n) === i && n !== p.absent; });
   return fill(life, "Tu racontes un récit dont le joueur est la conscience du héros, @. C'est un roman qui s'écrit page après page : mis bout à bout, tes textes se lisent seuls, sans l'application et sans les phrases du joueur. Écris en français, au présent, à la première personne : c'est @ qui raconte, « je » est toujours @, " + (life.she ? "au féminin" : "au masculin") + ", même si le récit plus bas dit « tu ». Entre guillemets ou après un tiret, « je » est la personne qui parle.\n\n" + sheet(g, true) + pastNotes(g, close) + address(g, close)
@@ -430,7 +433,8 @@ function tellPrompt(g, text, p) {
     + (old.words.length ? p.talk ? "- Décor et objets déjà montrés, n'en reparle plus : " + old.words.filter(function(w) { return norm(text).indexOf(norm(w)) < 0; }).slice(0, 15).join(", ") + ".\n" : "- Mots usés, à éviter : " + old.words.join(", ") + ".\n" : "")
     + "- Quelqu'un vu plus tôt n'est là que s'il a une raison d'y être à cette heure. S'il est tard, ou si du temps a passé, il est parti.\n"
     + "- Il se passe quelque chose de concret : un geste, une phrase, un résultat. Ne répète pas ce qui a déjà été montré.\n"
-    + "- On sait toujours qui parle : à la première réplique de chacun, dis-le (« je lui lance », « répond Untel »), et nomme qui agit.\n"
+    + kinNames(g)
+    + "- On sait toujours qui parle : à la première réplique de chacun, dis-le (« je réponds », « dit Untel »), puis plus rien tant que c'est clair, et nomme qui agit.\n"
     + (p.trip || p.sleep || p.part ? "" : "- @ ne bouge pas d'ici : ~il ne part pas, ne rentre pas, ne se met pas en route, sauf si le joueur l'a écrit. Il n'accepte rien d'un signe de tête.\n".replace("Il n'accepte", life.she ? "Elle n'accepte" : "Il n'accepte"))
     + "- Les autres sont des gens ordinaires, plutôt retenus, pris par leur propre journée. À un geste banal, une réponse banale : courte, parfois distraite. " + (p.talk ? "À une vraie question, une vraie réponse. " : "") + "Personne n'incarne un trait de caractère. Ni tic nerveux, ni objet tripoté, ni regard fuyant, ni élan soudain, ni compliment, ni émotion visible, sauf si un évènement de cette scène le justifie vraiment.\n"
     + (tics.length ? "- Réactions déjà trop vues, à ne pas reprendre : " + tics.join(", ") + ".\n" : "")
@@ -450,14 +454,14 @@ function tellPrompt(g, text, p) {
 function dropOwn(s) { return s.replace(/((?<![A-Za-zÀ-ÿ])(?:my|your|our|his|her|its|their|on) own(?![A-Za-zÀ-ÿ]))| ?(?<![A-Za-zÀ-ÿ])own'?(?![A-Za-zÀ-ÿ])/gi, "$1"); }
 function dropEnglish(s, mark) { return dropOwn(s).split(/(«[^»]*»?|"[^"]*"?|“[^”]*”?)/).map(function(x, i) { return i % 2 ? x : x.replace(/ ?(?<![A-Za-zÀ-ÿ])(?:own[a-zà-ÿ]*|leased?|mindful|remains?|still|was|were|the|and|with|while|his|her|nearby|eyes|sleepy|hands?|into|from|then|your|their|this|that|through|towards?|[a-z]{4,}ly|[a-z]{4,}(?<!pi)ed)(?![A-Za-zÀ-ÿ])/g, mark || ""); }).join(""); }
 function cleanStory(s, mark) {
-  return dropEnglish((s || "").replace(/ ?(?<![A-Za-zÀ-ÿ])containing(?![A-Za-zÀ-ÿ])/g, " contenant").replace(/(\S+) ?[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+ ?(?:\1(?= ) )?/g, "$1 "), mark).replace(/(?<![A-Za-zÀ-ÿ])([Nn])e (?=[aeiouyéèêà])/g, "$1'").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{2,}e)-je(?![a-zà-ÿ])/g, "je $1").replace(/(?<![A-Za-zÀ-ÿ])répond-je(?![a-zà-ÿ])/g, "je réponds").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{3,}[bcdfgklmnprtvz])ss(?![A-Za-zÀ-ÿ])/g, "$1s").replace(/(?<![A-Za-zÀ-ÿ])une? (?=l['’])/g, "").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{4,})ity(?![A-Za-zÀ-ÿ])/g, "$1ité").replace(/,(?:\s*,)+/g, ",").replace(/,([.!?])/g, "$1").replace(/([a-zà-ÿ]),(?=[a-zà-ÿ])/gi, "$1, ").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/^\s*\(\s*(?:note|réponse|question)[^\n]*$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
+  return dropEnglish((s || "").replace(/ ?(?<![A-Za-zÀ-ÿ])containing(?![A-Za-zÀ-ÿ])/g, " contenant").replace(/(\S+) ?[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+ ?(?:\1(?= ) )?/g, "$1 "), mark).replace(/(?<![A-Za-zÀ-ÿ])([Nn])e (?=[aeiouyéèêà])/g, "$1'").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{2,}e)-je(?![a-zà-ÿ])/g, "je $1").replace(/(?<![A-Za-zÀ-ÿ])répond-je(?![a-zà-ÿ])/g, "je réponds").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{3,}[bcdfgklmnprtvz])ss(?![A-Za-zÀ-ÿ])/g, "$1s").replace(/(?<![A-Za-zÀ-ÿ])une? (?=l['’])/g, "").replace(/(?<![A-Za-zÀ-ÿ])etly(?![A-Za-zÀ-ÿ])/g, "et il").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{4,})ity(?![A-Za-zÀ-ÿ])/g, "$1ité").replace(/,(?:\s*,)+/g, ",").replace(/,([.!?])/g, "$1").replace(/([a-zà-ÿ]),(?=[a-zà-ÿ])/gi, "$1, ").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/^\s*\(\s*(?:note|réponse|question)[^\n]*$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 // Un récit coupé en pleine phrase s'arrête à la dernière phrase entière.
 function wholeStory(s) { var m = s.match(/^[\s\S]*[.!?…»](?=\s|$)/); return m && !/[.!?…»)]$/.test(s) && m[0].length > s.length * 0.3 ? m[0].trim() : s; }
 
 // Quand le joueur refait la même chose, l'IA recopie parfois un paragraphe déjà lu.
 // L'IA met parfois « own » à la place d'un mot : une fois ôté, « t'avais oublié ton. » On lui fait remplir ces trous-là, et rien d'autre.
-var GAP = /(?<![A-Za-zÀ-ÿ'’-])(?:ton|ta|tes|mon|ma|mes|son|sa|ses|les|du|des|de|au|aux|dans|sans)\s*[.!?…](?:\s|$)/, BEFOREGAP = /(?:(?<![A-Za-zÀ-ÿ'’-])(?:un|une|le|la|les|ton|ta|tes|mon|ma|mes|son|sa|ses|du|des|de|au|aux|à|dans|sans|avec|pour|sur|très|plus|pas)|[ldj]['’]) ?¤|[A-Za-zÀ-ÿ] ?¤\s*[,;]/i;
+var GAP = /(?<![A-Za-zÀ-ÿ'’-])(?:ton|ta|tes|mon|ma|mes|son|sa|ses|les|du|des|de|au|aux|dans|sans)\s*[.!?…](?:\s|$)/, BEFOREGAP = /(?:(?<![A-Za-zÀ-ÿ'’-])(?:un|une|le|la|les|ton|ta|tes|mon|ma|mes|son|sa|ses|du|des|de|au|aux|à|dans|sans|avec|pour|sur|très|plus|pas)|[ldj]['’]) ?¤|[A-Za-zÀ-ÿ] ?¤\s*[,;]|[a-zà-ÿ]{4,}er ?¤ ?[a-zà-ÿ]/i;
 function gapsIn(raw, told) {
   var cut = function(x) { return x.split(/\n+|(?<=[.!?…])\s+/).map(function(y) { return y.trim(); }).filter(Boolean); }, bare = function(x) { return norm(x).replace(/[^a-z0-9]/g, ""); }, holes = cut(cleanStory(raw || "", "¤")).filter(function(x) { return BEFOREGAP.test(x); }).map(function(x) { return bare(x.replace(/¤/g, "")); });
   return cut(told).filter(function(x) { return holes.indexOf(bare(x)) >= 0 || GAP.test(x) && !/\b(le|un|d'un|du|mon|son) (ton|son)\s*[.!?…]/i.test(x); }).slice(0, 4);
@@ -579,7 +583,7 @@ function vow(quote, text) {
 }
 // Une réponse ne compte que si sa citation existe et si la bonne personne agit.
 // Ce que le héros sent ou fait malgré lui est l'effet d'un trait, pas sa cause.
-var OWNBODY = /^(mon|ma|mes) (ventre|gorge|coeur|mains?|doigts?|epaules?|machoires?|nuque|souffle|respiration|poitrine|poings?|dos)\b|^je (me recoiffe|hoche|serre les|baisse les yeux|m'excuse sans)/;
+var OWNBODY = /^(mon|ma|mes) (ventre|gorge|coeur|mains?|doigts?|epaules?|machoires?|nuque|souffle|respiration|poitrine|poings?|dos)\b|^(?:je sens|sentant) (?:mon|ma|mes)\b|^(?:je sens|sentant) .*\bm'envahi|^je (me recoiffe|hoche|serre les|baisse les yeux|m'excuse sans)/;
 // « Elle s'exclame que je suis la meilleure » : l'éloge parle du héros, pas d'un autre.
 function aboutHero(quote, scene) { var q = norm(quote).replace(/^[\s.,;:!?«»"—–-]+|[\s.,;:!?«»"]+$/g, ""), f = phrases(scene).map(norm).find(function(x) { return x.indexOf(q) >= 0; }) || q; return /\b(je suis|j'ai|tu es|tu as|vous etes|vous avez|t'es|c'est toi)\b/.test(f); }
 // Le conteur redit les paroles du joueur à sa façon : la moitié des mots qui comptent suffit à les reconnaître.
@@ -695,6 +699,8 @@ function apply(g, text, p, answers, things, met, told) {
     var onsite = d.long >= 60 && d.at && p.to > d.at && !p.sleep && !p.wait && g.map && !g.map.road && d.where === (stood || g.map.here) && p.start < d.at + d.long * M;
     // Faire à l'heure dite, sur place, ce que dit le rendez-vous, c'est y être, même si la lecture l'oublie.
     if(!d.goal && !d.body && d.at && !bad && !p.sleep && !p.wait && !p.cut && !p.later && p.to > d.at && p.from < d.at + H && (!d.where || !g.map || !g.map.road && d.where === (stood || g.map.here)) && sameTask(d.what, p.stake)) whole[d.id] = true;
+    // Ranger son bureau ne se fait pas depuis la salle de classe.
+    if(!d.at && !d.body && d.where && g.map && !p.trip && d.where !== stood && /^(ranger|nettoyer|laver|balayer|repasser|arroser|reparer|trier|vider)\b/.test(norm(d.what))) return true;
     if(!onsite && !whole[d.id] && !(d.id === p.ahead && yes("ahead")) && (d.at ? !some("duty:" + d.id) : !yes("duty:" + d.id))) return true;
     // Un long service n'est fait que si l'on y passe assez de temps.
     if(d.long >= 60 && d.id !== p.ahead) { var newly = !d.spent; d.spent = (d.spent || 0) + Math.max(1, Math.round((till - Math.max(p.start, d.at)) / M)); if(d.spent < d.long * 0.6 || d.part && d.work && p.to < over - 10 * M) { d.due = Math.max(d.due, d.at + d.long * M); if(newly) say("commencé : " + d.what); return true; } }
@@ -730,7 +736,7 @@ function apply(g, text, p, answers, things, met, told) {
   var again = yes("promise") && g.purse && /\b(rends|rendrai|rendre|donne|donnerai|rembours\w*|paie|paierai|reste|verse|verserai)\b/.test(norm(got.promise.quote)) && g.purse.debts.some(function(x) { return x.mine && named(x.who, text + " " + p.stake + " " + (told || "")); });
   // « Dès demain, j'irai parler à Untel » : une résolution, qu'on tient ou non.
   if(p.later && /\b(j'irai|je [a-z]+rai|j'[a-z]+rai|je vais)\b/.test(norm(p.said)) && p.stake && !g.duties.some(function(d) { return !d.promise && names(d, p.stake); }) && g.duties.filter(function(d) { return d.promise; }).length < 4) { g.duties.push({id: "p" + g.n, promise: true, what: "faire ce que je me suis dit : " + short(p.stake.replace(/[,\s]*(?:dès |des )?(?:après-)?demain(?: (?:matin|midi|après-midi|soir))?/i, ""), 70), due: (Math.floor(g.t / DAY) + (/apres-demain/.test(norm(p.said)) ? 2 : 1)) * DAY + (/\b(?:demain|des demain) matin\b/.test(norm(p.said)) ? 13 : 20) * H, q: "@ a-t-~il fait ceci : " + p.stake + " ?", miss: ["Je ne l'ai pas fait, et je me l'étais dit", -3]}); say("résolution"); }
-  if(yes("promise") && !p.later && !p.invite && !agreed && !yes("meet") && !again && !g.duties.some(function(d) { return names(d, got.promise.quote); }) && g.duties.filter(function(d) { return d.promise; }).length < 3) { var w = short(got.promise.quote.replace(/[«»"]/g, ""), 70); g.duties.push({id: "p" + g.n, promise: true, what: "tenir parole : « " + w + " »", due: g.t + 7 * DAY, q: "@ a-t-~il tenu sa promesse « " + w + " » ?", miss: ["Je n'ai pas tenu parole", -7]}); say("promesse"); }
+  if(yes("promise") && !p.later && !p.invite && (!agreed && !yes("meet") || /\b(promis|promets|jure)\b/.test(norm(got.promise.quote)) && !hoursIn(got.promise.quote).length) && !again && !g.duties.some(function(d) { return names(d, got.promise.quote); }) && g.duties.filter(function(d) { return d.promise; }).length < 3) { var w = short(got.promise.quote.replace(/[«»"]/g, ""), 70); g.duties.push({id: "p" + g.n, promise: true, what: "tenir parole : « " + w + " »", due: g.t + 7 * DAY, q: "@ a-t-~il tenu sa promesse « " + w + " » ?", miss: ["Je n'ai pas tenu parole", -7]}); say("promesse"); }
 
   // Les traits ignorés
   var lured = p.lure && traitAt(g, p.lure); if(lured) { lured.tried = g.lured = g.n; lured.asked = (lured.asked || 0) + 1; }
@@ -955,7 +961,7 @@ async function finish(text, p, snap) {
   if(small()) showTab("pTale"); render(); toLast();
   var here = g.story[g.story.length - 1];
   // Le récit doit être écrit à partir de l'histoire d'avant : ces deux derniers morceaux n'y sont pas encore.
-  var before = JSON.parse(snap), raw = "", tell = async function(more, live) { raw = await ask(tellPrompt(before, text, p) + (more || ""), live); return stay(dropRepeat(wholeStory(cleanStory(raw)), before.story, text), p, text); }, told = await tell("", function(s) { here.text = cleanStory(s); showLive(here.text); });
+  var before = JSON.parse(snap), raw = "", tell = async function(more, live) { raw = await ask(tellPrompt(before, text, p) + (more || ""), live); return varySay(stay(dropRepeat(wholeStory(cleanStory(raw)), before.story, text), p, text), before); }, told = await tell("", function(s) { here.text = cleanStory(s); showLive(here.text); });
   if(!told) throw new Error("le récit est vide");
   // Quelqu'un est là sans raison, ou parle à la place du héros : on récrit une fois.
   var both = await Promise.all([intruders(before, p, text, told), fillGaps(raw, told)]), seen = both[0], cast = miscast(before, told, text) >= 0; told = both[1]; p.ghosts = null; if(cast) p.miscast = true;
@@ -964,7 +970,7 @@ async function finish(text, p, snap) {
     try { var again = await tell((seen.bad.length ? retellNote(seen.bad, L(g).she) : "") + (cast ? castNote(text) : "")), check = again ? await intruders(before, p, text, again) : seen; if(seen.bad.length) p.ghosts = {names: seen.bad, fixed: !check.bad.length}; if(again && check.bad.length <= seen.bad.length) { told = await fillGaps(raw, again); seen = check; } }
     catch(e) { console.error(e); if(seen.bad.length) p.ghosts = {names: seen.bad, fixed: false}; }
   }
-  told = recast(before, told, text);
+  told = varySay(recast(before, told, text), before);
   g.afar = seen.far.filter(function(n) { return seen.bad.indexOf(n) < 0; });
   here.text = told; showLive(told);
   var toldIn = Date.now() - from, scene = (g.unread ? g.unread + "\n\n" : "") + "> " + text + "\n\n" + told, read = null, error = "";

@@ -8,6 +8,14 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.20.2 — 28 décembre 2026 : l'essai court de la 3.20.1
+
+- **Affaires** : un sac posé au pied de la chaise repart avec le héros ; un même vêtement n'est plus noté deux fois ; le téléphone du héros n'est plus un équipement du lycée.
+- **Emploi du temps** : « se rendre au lycée » et « cours » ne font plus qu'un ; « on se capte en cours » n'est plus un rendez-vous ; ranger son bureau ne se fait plus depuis la classe.
+- **Au téléphone** : la conversation continue tant que personne n'a raccroché ; une promesse dite en passant est retenue.
+- **Le récit** : « ma mère » et non « Nadia » ; les mots fétiches et « je lui lance » reviennent moins ; une chose qu'on laisse passer se dit.
+- **L'essai** : il ne compte plus la fiche de départ parmi les rendez-vous pris en parlant.
+
 ## 3.20.1 — 28 décembre 2026 : ce que le test complet a montré
 
 - **Le travail** : faire sur place, à l'heure dite, ce que dit un rendez-vous compte toujours. Une journée manquée ne coûte qu'une fois. Une longue obligation n'est plus finie aux deux tiers : partir avant la fin se voit.
