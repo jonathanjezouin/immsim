@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.19.0";
+FILES.tour = "3.19.1";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -162,6 +162,8 @@ function decide(g, p) {
     var bite = Math.max(45, Math.min(110, Math.round(spell.long / 15) * 5)), rest = Math.round((spell.at + spell.long * M - start) / M);
     if(rest > bite + 30 && p.min > bite) { p.min = bite; p.part = spell.id; } else if(rest > 0 && p.min > rest) p.min = rest;
   }
+  // Déjà commencée, il n'en reste qu'un bout : l'IA redonne souvent la durée entière.
+  if(spell && spell === duty && spell.long >= 120 && !p.sleep && (p.until === null || p.until === undefined) && p.min <= spell.long + 15) { var end = Math.round((spell.at + spell.long * M - start) / M); if(end > 0 && p.min > end) p.min = end; }
   // On ne s'arrête au seuil qu'une fois par rendez-vous, et seulement si le joueur n'a jamais dit comment il s'y prend.
   if(!p.manner && g.intent && g.intent.duty === p.duty) p.manner = g.intent.text;
   if(!L(g).body) p.exam = false;

@@ -8,6 +8,12 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.19.1 — 28 décembre 2026 : un essai pour vérifier la 3.19
+
+- **Essai de la 3.19** (Partie, Essais) : 16 tours joués par l'IA dans une vie d'étudiant. Le rapport s'ouvre sur un bilan (OK, RATÉ, À LIRE) : cours par morceaux, conversation, passé commun, rendez-vous pris, déplacé puis annulé. Le récit seul suit, avec l'avis de l'IA.
+- Un cours déjà commencé et suivi « jusqu'à la fin » s'arrête à son heure, au lieu de durer une fois de plus en entier.
+- Le rapport dit quand un tour est un morceau d'une longue tâche ou une conversation.
+
 ## 3.19.0 — 28 décembre 2026 : un récit qui se lit seul, un emploi du temps qui vit
 
 - **Un cours ne file plus d'une traite** : « je vais en cours » s'arrête à l'arrivée. Une obligation de deux heures ou plus se vit par morceaux de 45 à 110 minutes, chacun fini sur un moment où l'on peut agir. « Toute la matinée », « jusqu'à la fin » ou une durée la font d'une traite.

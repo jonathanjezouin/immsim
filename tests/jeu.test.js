@@ -1612,3 +1612,10 @@ test("the hero's words, said otherwise by the narrator, are still the hero's", (
   assert.equal(r("Éric", "Demain je te rappelle pour la voiture").ok, "oui"); assert.equal(r("Éric", "Je passerai dimanche").why, "pas dit par le joueur");
 });
 test("the tale alone holds no line of the player", () => { const g = start(); g.story.push({ me: true, text: "MAPHRASE" }, { text: "Le ballon roule." }); g.turns.push({ at: g.t, text: "MAPHRASE" }); const t = P.taleText(g); assert.doesNotMatch(t, /MAPHRASE/); assert.match(t, /Le ballon roule/); assert.match(t, /^Mardi 14 janvier/); });
+test("a class already begun, followed to its end, does not last its whole length again", () => morning((g, d) => {
+  g.map.here = "Brasserie"; g.t = at(13, 9, 5); d.spent = 60; d.part = true; const text = "Je travaille jusqu'à la fin.", p = quiet(P.decide(g, P.parseUnderstanding(g, UND(1, 240, "0"), text))); assert.equal(p.to, at(13, 12)); g.n++; P.apply(g, text, p, []); assert.ok(!g.duties.includes(d)); assert.ok(g.done.includes(d.what));
+}));
+test("the trial of 3.19: every step has its order and a check that never breaks, even on a bare game", () => student(g => {
+  const said = P.LATEST.steps.map(s => s.say); assert.equal(said.length, 16); assert.equal(new Set(said).size, 16); const was = JSON.parse(JSON.stringify(g)), p = quiet(P.decide(g, plan(g))), x = { n: 1, text: "« Salut, ça va ? »", told: "Je m'assois.\n\n— Salut, ça va ? je dis.\n\n— Ouais.", plan: p, changes: [] };
+  for (const s of P.LATEST.steps) for (const r of s.look(g, x, was)) assert.ok([true, false, null].includes(r[0]) && r[1], s.say); assert.ok(P.birthLook(g).some(r => r[0] === false)); assert.equal(P.spoken(x.told).length, 2);
+}));
