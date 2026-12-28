@@ -304,7 +304,7 @@ Les règles sont **génériques** : l'application ne connaît aucun métier, vê
 | ce qui trouble le jugement | alcool, produits, manque de sommeil | `trouble.js` |
 | l'argent et le métier | revenus, charges, dettes, place qu'on garde ou qu'on perd | `argent.js` |
 
-**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.16.0. Les versions 3.16.1 à 3.19.1 n'ont été vérifiées qu'avec une fausse IA.
+**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.16.0, puis l'essai court de la 3.19.1. La version 3.19.2 n'a été vérifiée qu'avec une fausse IA.
 
 **Limites connues** : un lieu découvert en jeu n'a pas d'état ; un verre bu à l'initiative du conteur n'a pas d'effet ; l'armure n'est pas dans le test automatique.
 

@@ -1,5 +1,5 @@
 "use strict";
-FILES.vies = "3.19.1";
+FILES.vies = "3.19.2";
 // ───── Une vie tirée d'une phrase ─────
 // L'IA remplit une fiche en lignes « CLÉ : valeur », en trois fois ; l'app en fait une vie. Le joueur peut relire et corriger la même fiche.
 // Chaque ligne attendue est écrite : l'IA suit le modèle, elle oublie « deux lignes RÈGLE ». {A} : une initiale tirée au sort, sinon les mêmes prénoms reviennent toujours.
@@ -8,7 +8,7 @@ var PARTS = [
     lines: ["PRÉNOM : son prénom, celui de la phrase s'il y en a un, sinon un prénom de ce monde commençant par {A}", "NOM : prénom et nom", "GENRE : féminin ou masculin", "MÉTIER : ce qu'est cette personne et où, en moins de douze mots",
       "ÉPOQUE : la date de départ, comme 1998-03-12, ou « aucune » si ce monde n'a pas notre calendrier", "HEURE : l'heure de départ, comme 7:40", "COUCHER : l'heure où cette personne se couche d'habitude, vu son métier, comme 22:30", "LIEU : où cela commence, en 1 à 5 mots",
       "HISTOIRE : âge et passé utile, deux phrases courtes à la troisième personne", "BUT : ce que cette personne veut, à l'infinitif, lointain mais concret", "TRAITS : trois adjectifs, dont un défaut qui gêne au quotidien",
-      "SAVOIR : une chose que cette personne sait faire et qu'on améliore en pratiquant, en 1 à 3 mots, tirée de son métier | débutant, correct, bon ou très bon", "SAVOIR : une autre, sans rapport avec son métier | débutant, correct, bon ou très bon", "MANIE : une habitude inutile et attachante, une phrase", "LANGAGE : comment les gens d'ici se parlent dans la vie de tous les jours, avec deux ou trois mots ou tournures de leur milieu, puis ce qui n'existe pas dans ce monde, deux phrases courtes", "RÈGLE : une loi d'ici, et ce qu'il en coûte de l'ignorer", "RÈGLE : une coutume d'ici, et ce qu'on pense de qui l'ignore",
+      "SAVOIR : une chose que cette personne sait faire et qu'on améliore en pratiquant, en 1 à 3 mots, tirée de son métier | débutant, correct, bon ou très bon", "SAVOIR : une autre, sans rapport avec son métier | débutant, correct, bon ou très bon", "MANIE : une habitude inutile et attachante, une phrase", "LANGAGE : comment les gens d'ici se parlent dans la vie de tous les jours, avec deux ou trois mots ou tournures de leur milieu, puis, seulement si ce monde n'est pas le nôtre aujourd'hui, ce qui n'y existe pas ; deux phrases courtes", "RÈGLE : une loi d'ici, et ce qu'il en coûte de l'ignorer", "RÈGLE : une coutume d'ici, et ce qu'on pense de qui l'ignore",
       "EXCLURE : les numéros de cette liste qui ressemblent à ses trois traits, ou en sont le contraire, sinon 0 : {traits}"]},
   {name: "tes proches et tes affaires", need: ["personne", "personne", "objet", "objet"], ask: "Invente l'entourage et les affaires du héros. Une personne nommée dans la phrase garde son nom, et une personne dont elle parle est dans la liste. Aucun proche ne porte le prénom du héros.",
     lines: ["quelqu'un qui l'aide", "quelqu'un qui le gêne sans être méchant", "quelqu'un qui compte beaucoup pour lui", "quelqu'un qui dépend de lui", "quelqu'un qu'il préfère éviter"].map(function(who, i) {
@@ -30,6 +30,23 @@ var ASKED = {}; PARTS.forEach(function(part) { part.lines.forEach(function(l) { 
 function looped(text) { var n = {}; return (text || "").split("\n").some(function(l) { var k = norm(l.replace(/[*#]/g, "").split(":")[0]); n[k] = (n[k] || 0) + 1; return ASKED[k] && n[k] > ASKED[k] + 6; }); }
 var KEYS = ["constat", "cache", "tirage", "depart", "meubles", "silhouette", "marque", "soin", "vetement", "range", "gout", "fiche", "endroit", "foule", "habituel", "caractere", "apparence", "passe", "argent", "revenu", "charge", "dette", "creance", "emploi", "habite", "passage", "climat", "dedans", "exigence", "etat", "code", "equipement", "phrase"].concat(PARTS.reduce(function(all, part) { return all.concat(part.lines.map(function(l) { return norm(l.split(" :")[0]); })); }, []));
 
+// Les gens que la phrase nomme, avec leur lien : « Karim est mon meilleur ami », « ma mère, Nadia ». L'IA en oublie parfois un, et il devient un inconnu.
+var KINDRED = /^(ami|amie|copain|copine|pote|mari|femme|epoux|epouse|fiancee?|compagnon|compagne|amoureux|amoureuse|ex|coloc|colocataire|voisine?|patronn?e?|cheffe?|collegue|associee?|prof|professeure?|maitre|maitresse|eleve|rivale?|mere|pere|maman|papa|soeur|frere|fils|fille|tante|oncle|cousine?|niece|neveu|grand-mere|grand-pere|belle-mere|beau-pere|belle-soeur|beau-frere|demi-soeur|demi-frere|parrain|marraine)$/;
+function kinIn(phrase, hero) {
+  var out = [], add = function(name, rel) {
+    var words = rel.trim().split(/\s+/), k = words.findIndex(function(w) { return KINDRED.test(norm(w).replace(/œ/g, "oe")); });
+    if(k < 0 || k > 3 || hero && norm(name) === norm(hero) || out.some(function(x) { return norm(x.name) === norm(name); })) return;
+    words[k] = ({maman: "mère", papa: "père"}[norm(words[k])] || words[k]) + " du héros"; out.push({name: name, rel: short(words.join(" "), 80)});
+  }, m, a = /(?<![\wÀ-ÿ])([A-ZÀ-Ý][a-zà-ÿœ'-]+(?: [A-ZÀ-Ý][a-zà-ÿœ'-]+)?),? (?:est|c'est|était) (?:mon|ma) ([^.;,!?]+?)(?=[.;,!?]| et | qui | mais |$)/g, b = /(?<![\wÀ-ÿ])(?:[Mm]on|[Mm]a) ((?:[a-zà-ÿœ'-]+ ){0,3}?[a-zà-ÿœ'-]+),? (?:s'appelle |c'est )?([A-ZÀ-Ý][a-zà-ÿœ'-]+)/g;
+  while((m = a.exec(phrase || ""))) add(m[1], m[2]);
+  while((m = b.exec(phrase || ""))) { var w = m[1].split(" "); if(KINDRED.test(norm(w[w.length - 1]).replace(/œ/g, "oe")) || /enfance$/.test(m[1])) add(m[2], m[1]); }
+  return out.slice(0, 5);
+}
+// Leurs lignes portent d'avance leur nom et leur lien.
+function withKin(part, kin) {
+  if(part.need.indexOf("personne") < 0 || !kin.length) return part; var i = 0;
+  return Object.assign({}, part, {lines: part.lines.map(function(l) { var x = /^PERSONNE/.test(l) && kin[i++]; return x ? l.replace("nom court commençant par {A} | âge, lien avec le héros", x.name + " | âge, " + x.rel).replace(/ ; ici, [^|]*\|/, " |") : l; })});
+}
 function lifePrompts(phrase, source, part) {
   var letters = few("ABCDEFGHIJLMNOPRSTV".split(""), 12), list = TRAITS.map(function(t, i) { return (i + 1) + " " + t.name.replace(/~e/g, ""); }).join(", ");
   return "Tu prépares un récit de vie dont le joueur sera la conscience du héros. Il partage ses journées, ses soucis de corps et d'esprit, ses proches.\n\nPHRASE DU JOUEUR : " + phrase + (source ? "\n\nDÉJÀ DÉCIDÉ :\n" + source : "")
@@ -140,6 +157,9 @@ function readLife(id, source, opening) {
       p.about = p.about.replace(/\s*;\s*rien\s*$/i, "");
       var own = p.about.split(/\s*;\s*/), left = /^(ce que le heros ignore|un fait precis que)/.test(norm(rest[1])), dark = own.filter(function(y, i) { return i > 0 && /^(?:qu')?(?:il|elle|et)? ?(?:lui|leur) cache (?:que?\b|qu'|son |sa |ses |un |une |le |la |l')/.test(norm(y)) || i > 0 && left && i === own.length - 1 && !/\b(pense|voit|veut|trouve|admire|aime|prete|donne|depend|menace)\b/.test(norm(y)) || i > 0 && !/(?<!sans )\blui\b/.test(norm(y)) && /\b(secrete?ment|en secret|en cachette|cache|sans (le |lui |l')\w+)\b/.test(norm(y)); });
       if(dark.length) { p.about = own.filter(function(y) { return dark.indexOf(y) < 0; }).join(" ; "); p.truth = [p.truth].concat(dark.filter(function(y) { return !p.truth || norm(y).indexOf(norm(p.truth)) < 0; })).filter(Boolean).join(" ; "); }
+      // « ma mère, Nadia » : le lien dit par le joueur reste écrit, sinon personne ne la reconnaît quand il écrit « ma mère ».
+      var tie = kinIn(one("phrase"), name).find(function(y) { return named(y.name, p.name); }), word = tie && norm(tie.rel).replace(/œ/g, "oe").split(" du heros")[0].split(" ").pop();
+      if(tie && norm(p.about).replace(/œ/g, "oe").split(/[,;]/).slice(0, 3).join(",").indexOf(word) < 0) p.about = /^\d+ ans/.test(p.about) ? p.about.replace(/^(\d+ ans),?\s*/, "$1, " + tie.rel + ", ").replace(/, $/, "") : tie.rel + ", " + p.about;
       return p; }).filter(function(p) { return p.name && norm(p.name) !== norm(name); }).slice(0, 7),
     skills: all("savoir").map(function(x) { var c = cells(x), n = norm(c.slice(1).join(" ")); return none(c[0]) ? null : {name: short(c[0].replace(/^(?:le |la |les |l'|un |une )/i, "").toLowerCase(), 40), xp: /tres bon|excellen|expert/.test(n) ? 36 : /\bbon/.test(n) ? 16 : /debut/.test(n) ? 2 : 6}; }).filter(function(x, i, a) { return x && a.findIndex(function(y) { return y && norm(y.name) === norm(x.name); }) === i; }).slice(0, 4),
     lengths: one("durees"), nuisances: all("gene").map(function(x) { return dot(x.replace(/[\s|]+$/, "")); }).slice(0, 10), pleasures: all("plaisir").map(function(x) { return dot(x.replace(/[\s|]+$/, "")); }).slice(0, 10), lines: lines, hidden: hidden, duties: duties,
@@ -156,7 +176,7 @@ async function makeLife(phrase, id, say, hide) {
   var source = "", made, inside = askedTraits(phrase); hide = hide || {n: 1, names: []};
   if(inside) { hide = inside; phrase = inside.rest || "Une vie ordinaire"; }
   for(var i = 0; i < PARTS.length; i++) {
-    var part = PARTS[i], text = "", good = false, spare = "";
+    var kin = kinIn(phrase, ((source.match(/^PRÉNOM : (.+)$/m) || [])[1] || "").trim()), part = withKin(PARTS[i], kin), text = "", good = false, spare = "";
     for(var go = 0; go < 2 && !good; go++) {
       say("J'imagine " + part.name + (go ? ", encore une fois" : "") + "… (" + (i + 1) + " sur 5)");
       var raw = await ask(lifePrompts(phrase, source, part)); text = readLife(id, raw, "").life.source;
@@ -169,6 +189,7 @@ async function makeLife(phrase, id, say, hide) {
       if(good && !go && looped(raw)) { spare = text; good = false; } // une fiche qui boucle a perdu ses dernières lignes : on redemande
     }
     if(!good && spare) { text = spare; good = true; }
+    if(part.need.indexOf("personne") >= 0) text = kin.filter(function(x) { return !(text.match(/^PERSONNE.*$/gm) || []).some(function(l) { return named(x.name, l.split("|")[0]); }); }).map(function(x) { return "PERSONNE : " + x.name + " | " + x.rel + " | rien\n"; }).join("") + text;
     source += (source ? "\n" : "") + text;
     if(!good) { var e = new Error("l'IA n'a pas rempli la partie « " + part.name + " »"); e.source = source; throw e; }
   }

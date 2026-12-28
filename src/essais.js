@@ -1,5 +1,5 @@
 "use strict";
-FILES.essais = "3.19.1";
+FILES.essais = "3.19.2";
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
 var auto = null, force = 0, AUTO = SAVE + "test";
 function playerPrompt(g, order) {
@@ -38,7 +38,7 @@ var TRIAL = {phrase: "Mardi, 7 h 30, un matin de février glacial où il neige, 
 // ───── L'essai de la 3.19 : le cours par morceaux, une conversation suivie, les rendez-vous, le passé commun ─────
 // Chaque étape : ce qui est tapé (« = » tel quel, sinon une consigne pour l'IA qui joue), puis ce que le code doit constater.
 // look(g, x, was) : x, le tour joué ; was, l'état d'avant. Rend des lignes [vrai, faux ou null (à lire), texte].
-function theClass(g) { return g.duties.filter(function(d) { return d.round && d.long >= 120 && d.at; }).sort(function(a, b) { return a.at - b.at; })[0]; }
+function theClass(g) { return g.duties.filter(function(d) { return d.long >= 120 && d.at; }).sort(function(a, b) { return a.at - b.at; })[0]; }
 function pal(g) { return (folkOf(g).find(function(x) { return named(x.name, "Karim"); }) || {name: "Karim"}).name; }
 function withPal(g) { var n = pal(g); return g.duties.filter(function(d) { return !d.round && !d.body && d.at && (d.guest === n || named(n, d.what)); }); }
 function spoken(text) { return (text.match(/^\s*[—–-]\s.*$|«[^»]*»/gm) || []); }
@@ -48,10 +48,12 @@ function talkLook(g, x) {
   else out.push([!!p.talk, p.talk ? "reconnu comme une conversation" : "pas reconnu comme une conversation"]);
   out.push([spoken(told).length >= 2, spoken(told).length + " réplique(s) dans le récit"], [norm(told).indexOf(norm(n)) >= 0 ? true : null, n + (norm(told).indexOf(norm(n)) >= 0 ? " est nommé" : " n'est pas nommé : se comprend-il sans l'appli ?")]);
   if(mine) out.push([sameWords(mine, told) ? true : null, sameWords(mine, told) ? "les paroles du joueur sont dans le récit" : "les paroles du joueur ne se retrouvent pas mot pour mot : sont-elles racontées ?"]);
+  if(p.talk && !BYES.test(norm(x.text))) out.push([stay(told, p, x.text) === told, stay(told, p, x.text) === told ? "personne ne part à la fin" : "quelqu'un part alors que la conversation continue"]);
   if(p.cut || p.event) out.push([false, "conversation coupée"]);
+  if(x.plan.to - x.at > 30 * M) out.push([false, "le temps a sauté de " + Math.round((x.plan.to - x.at) / M) + " min pendant une conversation"]);
   return out;
 }
-var LATEST = {phrase: "Lundi 14 octobre 2024, 8 h 15. Je m'appelle Sami, j'ai dix-neuf ans, je suis étudiant en BTS à Lille. Je suis chez moi, déjà habillé, prêt à partir. J'ai cours du lundi au vendredi de 9 h à midi, au lycée, à vingt minutes à pied. Karim est mon meilleur ami depuis le collège et il est dans ma classe. J'habite avec ma mère, Nadia. Le soir je vais courir vers 18 h, sans heure fixe.", hide: {n: 1, names: []}, steps: [
+var LATEST = {phrase: "Lundi 14 octobre 2024, 8 h 15. Je m'appelle Sami, j'ai dix-neuf ans, je suis étudiant en BTS à Lille. Je suis chez moi, déjà habillé, prêt à partir. J'ai cours du lundi au vendredi de 9 h à midi, au lycée, à vingt minutes à pied. Karim est mon meilleur ami depuis le collège et il est dans ma classe. J'habite avec ma mère, Nadia. Le samedi matin je vais courir vers 10 h, sans heure fixe.", hide: {n: 1, names: []}, steps: [
   {say: "=Je vais en cours.", look: function(g, x, was) {
     var c = theClass(was); if(!c) return [[null, "la vie créée n'a pas de cours de deux heures ou plus : non testé"]];
     var now = g.duties.find(function(d) { return d.id === c.id; });
@@ -69,27 +71,29 @@ var LATEST = {phrase: "Lundi 14 octobre 2024, 8 h 15. Je m'appelle Sami, j'ai di
     var w = (g.pasts[pal(g)] || {shared: []}).shared.join(" "), t = norm(x.told), hit = (norm(w).match(/[a-z]{5,}/g) || []).filter(function(y, i, all) { return all.indexOf(y) === i && t.indexOf(y) >= 0; });
     return talkLook(g, x).concat([[hit.length > 1 ? true : null, "mots du passé commun repris : " + (hit.join(", ") || "aucun")]]); }},
   {say: "Tu n'es pas d'accord avec ce que Karim vient de dire : dis-lui, avec tes paroles entre guillemets.", look: talkLook},
-  {say: "=Je demande à Karim : « On se voit quand, hors des cours ? Dis-moi un jour et une heure. »", look: talkLook},
+  {say: "=Je demande à Karim : « On se voit quand, hors des cours ? Dis-moi un jour cette semaine et une heure. »", look: talkLook},
   {say: "Accepte clairement ce que Karim propose, en répétant le jour et l'heure, avec tes paroles entre guillemets. S'il n'a rien proposé, propose-lui samedi vers 15 h.", look: function(g, x, was) {
     var d = withPal(g); if(!d.length) return [[null, "aucun rendez-vous avec Karim : si le récit montre un accord avec un jour et une heure, c'est raté"]];
     return [[true, "rendez-vous noté : " + d.map(dutyText).join(" ; ")], [d.length === 1, d.length + " rendez-vous avec Karim (un seul attendu)"], [null, "le jour et l'heure sont-ils ceux du récit ?"]]; }},
+  {say: "=« Bon, j'y vais. À plus ! » Je rentre chez moi.", look: function(g) { return [[!!(herePlace(g) || {}).home, "ici : " + (g.map ? g.map.here : g.place)]]; }},
   {say: "=J'appelle Karim. « Pour notre rendez-vous, on peut décaler d'une heure plus tard, même jour ? »", look: moveLook},
-  {say: "Réponds à Karim pour fixer la nouvelle heure de votre rendez-vous, une heure plus tard que prévu, avec tes paroles entre guillemets.", look: moveLook},
+  {say: "Réponds à Karim, sans raccrocher, pour fixer la nouvelle heure de votre rendez-vous, une heure plus tard que prévu, avec tes paroles entre guillemets.", look: moveLook},
   {say: "=J'appelle Karim. « Finalement je peux plus venir à notre rendez-vous, on annule, désolé. »", look: function(g, x, was) {
     if(!withPal(was).length) return [[null, "pas de rendez-vous à annuler : non testé"]]; var left = withPal(g).length; return [[left ? null : true, left ? "le rendez-vous est toujours noté : le récit montre-t-il que Karim a compris ?" : "rendez-vous annulé"]]; }},
-  {say: "=Je rentre chez moi.", look: function(g) { return [[!!g.atHome || !!(herePlace(g) || {}).home, "ici : " + (g.map ? g.map.here : g.place)]]; }},
   {say: "=Je me pose à table avec ma mère. « T'as passé une bonne journée ? »", look: function(g, x) { return [[x.plan.absent ? null : !!x.plan.talk, x.plan.absent ? "la mère n'était pas là : non testé" : "conversation reconnue : " + (x.plan.talk ? "oui" : "non")], [null, "parle-t-elle autrement que Karim ?"]]; }},
+  {say: "=Je reste à la maison jusqu'à 23 h.", look: function(g, x) { return [[x.plan.cut || x.plan.event ? null : new Date(x.plan.to).getUTCHours() >= 22, "arrivée à " + hour(x.plan.to)]]; }},
   {say: "=Je vais me coucher et je dors jusqu'au matin.", look: function(g, x) { var m = x.changes.filter(function(c) { return /^mémoire/.test(c); }); return [[m.length ? true : null, m.length ? "souvenirs ajoutés : " + m.join(" ; ") : "aucun souvenir ajouté ce tour (normal si la suite de la vie n'a pas été écrite cette nuit)"]]; }}
 ]};
 function moveLook(g, x, was) {
   var a = withPal(was)[0], b = a && g.duties.find(function(d) { return d.id === a.id; }); if(!a) return [[null, "pas de rendez-vous à déplacer : non testé"]];
   if(!b) return [[false, "le rendez-vous a disparu"]]; if(b.at !== a.at) return [[true, "déplacé de " + when(a.at) + " à " + when(b.at)]].concat(withPal(g).length > 1 ? [[false, "l'ancien rendez-vous est noté en double"]] : []);
+  if(x.plan.to - x.at > 30 * M) return [[false, "le temps a sauté de " + Math.round((x.plan.to - x.at) / M) + " min pendant l'appel"]];
   return [[null, "toujours " + when(b.at) + " : normal si ce n'est pas encore décidé, ou déjà fait au tour d'avant"]];
 }
 function birthLook(g) {
   var know = folkOf(g).filter(function(x) { return (g.pasts[x.name] || {}).how; }), all = folkOf(g), voices = know.filter(function(x) { return g.pasts[x.name].voice && g.pasts[x.name].you; }), r = g.map ? g.map.rounds : [], c = r.find(function(x) { return x.to !== null && (x.to - x.from + 1440) % 1440 >= 120; }), k = g.pasts[pal(g)];
   return [[!!g.map, g.map ? "une carte et un emploi du temps" : "pas de carte"], [know.length === all.length, "passé commun écrit pour " + know.length + " personnes sur " + all.length], [voices.length === all.length, "tu ou vous et façon de parler : " + voices.length + " sur " + all.length], [!!k && k.you === "tu", "Karim tutoie : " + (k ? k.you || "?" : "sans passé")], [!!k && k.shared.length > 0, "souvenirs avec Karim : " + (k ? k.shared.length : 0)],
-    [!!c && !softRound(c), c ? "le cours a une heure " + (softRound(c) ? "souple" : "stricte") : "aucun cours de deux heures ou plus"], [r.some(softRound) ? true : null, "habitudes souples : " + (r.filter(softRound).map(function(x) { return x.what; }).join(", ") || "aucune (la course du soir devrait l'être)")]];
+    [!!c && !softRound(c), c ? "le cours a une heure " + (softRound(c) ? "souple" : "stricte") : "aucun cours de deux heures ou plus"], [r.some(softRound) ? true : null, "habitudes souples : " + (r.filter(softRound).map(function(x) { return x.what; }).join(", ") || "aucune (la course du samedi devrait l'être)")]];
 }
 var SIGNS = function(v) { return v === null ? "À LIRE" : v ? "OK" : "RATÉ"; };
 function lookLines(title, rows) { return title + "\n" + rows.map(function(r) { return "  " + SIGNS(r[0]) + " : " + r[1]; }).join("\n"); }

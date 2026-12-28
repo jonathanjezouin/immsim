@@ -8,6 +8,15 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.19.2 — 28 décembre 2026 : ce que le premier essai a montré
+
+- **Le passé commun se lit enfin** : l'IA l'écrivait sans les mots attendus, le jeu n'en gardait que « tu » ou « vous ». Les parties en cours le retrouvent.
+- **Les gens nommés dans la phrase de départ** sont toujours parmi les proches, avec leur lien : un meilleur ami n'est plus un inconnu, et « ma mère » est reconnue.
+- **Confirmer un rendez-vous** (« à 13 h 30 alors ! ») ne fait plus sauter le temps jusqu'à lui. Un hochement de tête du récit n'engage plus le héros. Un endroit nouveau est ajouté à la carte.
+- **Une conversation reste ouverte** : personne ne s'en va ni ne raccroche tant que le joueur n'a pas pris congé.
+- **Moins de redites** : ni les phrases de la scène d'avant, ni le même temps qu'il fait, ni les mêmes objets à chaque réplique.
+- Une question posée à quelqu'un n'est plus prise pour une question au jeu. « Je vais en cours » ne se fait plus en courant.
+
 ## 3.19.1 — 28 décembre 2026 : un essai pour vérifier la 3.19
 
 - **Essai de la 3.19** (Partie, Essais) : 16 tours joués par l'IA dans une vie d'étudiant. Le rapport s'ouvre sur un bilan (OK, RATÉ, À LIRE) : cours par morceaux, conversation, passé commun, rendez-vous pris, déplacé puis annulé. Le récit seul suit, avec l'avis de l'IA.

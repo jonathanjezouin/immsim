@@ -1,5 +1,5 @@
 "use strict";
-FILES.presence = "3.19.0";
+FILES.presence = "3.19.2";
 // ───── Qui est où ─────
 // Une ligne HABITE par personne, et des lignes PASSAGE pour les endroits où on la trouve d'habitude. Sans cela, l'IA fait entrer n'importe qui n'importe quand.
 // g.spots[nom] = {live: "avec" | "pres" | "ville" | "loin" | "", home: où, at: [{where, days, span}]}
@@ -142,12 +142,13 @@ function inviteOf(g, text) {
   var s = (g.spots || {})[x.name] || {}; if(s.live === "avec" && !g.map.places.some(function(p) { return !p.home && placeWords(p.name).length && placeWords(p.name).every(function(w) { return new RegExp("\\b" + w + "\\b").test(n); }); })) return null; // on n'invite pas chez soi quelqu'un qui y vit
   var tie = (g.ties[x.name] || {w: 0}).w; if(tie <= -2 || s.live === "loin" && at - g.t < 12 * H) return {who: x.name, no: true};
   var home = g.map.places.find(function(p) { return p.home; }), spot = g.map.places.find(function(p) { return !p.home && placeWords(p.name).length && placeWords(p.name).every(function(w) { return new RegExp("\\b" + w + "\\b").test(n); }); }), mine = /\bchez (moi|nous)\b/.test(n) || home && placeWords(home.name).length && placeWords(home.name).every(function(w) { return new RegExp("\\b" + w + "\\b").test(n); });
+  if(!mine && !spot && /\b(la-bas|devant|on se (voit|retrouve|capte|rejoint)) \b/.test(n + " ")) return {who: x.name, at: at, where: "", home: false}; // un endroit que la carte ne connaît pas
   var to = mine || !spot ? home : spot; return to ? {who: x.name, at: at, where: to.name, home: !!to.home} : null;
 }
 function keepInvite(g, p, say) {
   var v = p.invite; if(!v || v.no || p.absent || p.result === "impossible" || /^(raté|désastre)$/.test(p.result) || g.duties.some(function(d) { return d.guest === v.who && Math.abs(d.at - v.at) < 2 * H; })) return;
   var what = (v.home ? "recevoir " : "retrouver ") + v.who;
-  g.duties.push({id: "v" + g.n, guest: v.who, what: what, at: v.at, soft: /\bvers \d/.test(norm(p.said)) || undefined, due: v.at + (/\bvers \d/.test(norm(p.said)) ? 90 : 30) * M, lead: 20, where: v.where, q: "@ a-t-~il pris part à ceci : " + what + " ?", miss: ["J'ai fait faux bond à " + v.who, -7]}); say("rendez-vous : " + what + ", " + when(v.at));
+  g.duties.push({id: "v" + g.n, guest: v.who, what: what, at: v.at, soft: /\bvers \d/.test(norm(p.said)) || undefined, due: v.at + (/\bvers \d/.test(norm(p.said)) ? 90 : 30) * M, lead: 20, where: v.where || undefined, q: "@ a-t-~il pris part à ceci : " + what + " ?", miss: ["J'ai fait faux bond à " + v.who, -7]}); say("rendez-vous : " + what + ", " + when(v.at));
 }
 // ───── Relire : quelqu'un est-il là sans raison ? ─────
 var AFAR = /\b(appel\w*|telephon\w*|messages?|sms|texto|ecran|lettre|mail|photo|voix|repondeur|souvenir|souviens|pense|penser|pensee|hier|absen\w*|chez|sans|numero|combine|fil|ligne|visio)\b/;

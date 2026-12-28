@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.19.0";
+FILES.lieux = "3.19.2";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -136,9 +136,10 @@ function keepRounds(g, begun) {
 function softRound(r) { return r.soft === undefined ? Math.abs(r.w) <= 3 && !r.work && r.to !== null && (r.to - r.from + 1440) % 1440 < 45 : !!r.soft; }
 function softIn(text) { var n = norm(text); return !/\b(exactement|stricte?)\b/.test(n) && /\bvers j\b|\bsouple\b/.test(n); }
 // « le marché, 15 min » : un endroit connu, ou un nouveau si l'on sait à combien il est ; « chez Lise » se place d'après où elle habite.
-function siteFor(g, text) {
+function siteFor(g, text, guess) {
   if(!g.map || !text || /^\W*(rien|aucun)/i.test(text)) return "";
-  var name = text.replace(/,.*$/, "").trim(), spot = placeNamed(g, name), far = minsIn((text.match(/,\s*(.+)$/) || [])[1] || ""), host = !spot && !far && homeTo(g, "je vais " + name); if(host) return host.name;
+  var name = text.replace(/,.*$/, "").replace(/^(?:devant|dans|à|au|aux) (?:(?:le|la|les) |l')?/i, "").trim(), spot = placeNamed(g, name), far = minsIn((text.match(/,\s*(.+)$/) || [])[1] || ""), host = !spot && !far && homeTo(g, "je vais " + name); if(host) return host.name;
+  if(!far && guess && /^(?:l[ea] |les |l')?[A-ZÀ-Ýa-zà-ÿ]/.test(name) && !/\b(definir|decider|preciser|quelque part|dehors|telephone|la-bas|ici|endroit|sortie|inconnue?)\b/.test(norm(name))) far = guess;
   if(!spot && far) spot = addPlace(g, {name: short(name, 45), min: Math.max(1, Math.min(600, far)), way: far <= 30 ? "à pied" : "", ease: 0, trip: "", open: null, home: false, found: true});
   return spot ? spot.name : "";
 }
@@ -164,9 +165,9 @@ function parseMeets(g, raw, p) {
 function applyMeets(g, p, rows, say) {
   (rows || []).forEach(function(x, i) {
     if(x.kind === "annule") { var gone = g.duties.find(function(d) { return d.id === x.id; }); if(!gone) return; g.duties = g.duties.filter(function(d) { return d !== gone; }); return say("rendez-vous annulé : " + gone.what); }
-    var where = x.where ? siteFor(g, x.where) : "", old = x.kind === "deplace" ? g.duties.find(function(d) { return d.id === x.id; }) : g.duties.find(function(d) { return !d.body && !d.round && d.at && (x.who && (d.guest === x.who || named(x.who, d.what)) && Math.abs(d.at - x.at) < 2 * H || alike(d.what, x.what) && Math.abs(d.at - x.at) < DAY); });
+    var where = x.where ? siteFor(g, x.where, 10) : "", old = x.kind === "deplace" ? g.duties.find(function(d) { return d.id === x.id; }) : g.duties.find(function(d) { return !d.body && !d.round && d.at && (x.who && (d.guest === x.who || named(x.who, d.what)) && Math.abs(d.at - x.at) < 2 * H || alike(d.what, x.what) && Math.abs(d.at - x.at) < DAY); });
     if(x.kind === "deplace" && !old) return;
-    var same = old && Math.abs(old.at - x.at) < 5 * M; if(old) { old.at = x.at; old.soft = x.soft || undefined; old.due = x.at + slack(old) * M; if(where) old.where = where; if(!same) say("rendez-vous déplacé : " + old.what + ", " + when(x.at)); return; }
+    var same = old && Math.abs(old.at - x.at) < 5 * M; if(old) { old.at = x.at; old.soft = x.soft || undefined; old.due = x.at + slack(old) * M; var moved = where && old.where !== where; if(where) old.where = where; if(same && moved) say("rendez-vous précisé : " + old.what + ", " + where); if(!same) say("rendez-vous déplacé : " + old.what + ", " + when(x.at)); return; }
     var name = x.with && !named(x.with, x.what) && !(x.who && named(x.who, x.what)) ? x.what + " avec " + x.with : x.what, d = {id: "v" + g.n + "_" + i, guest: x.who || undefined, what: name, at: x.at, lead: 20, soft: x.soft || undefined, q: "@ a-t-~il pris part à ceci : " + name + " ?", miss: [x.with ? "J'ai fait faux bond à " + x.with : "J'ai manqué ceci : " + name, x.soft ? -3 : -7]};
     d.due = d.at + slack(d) * M; if(where) d.where = where; g.duties.push(d); say("rendez-vous : " + name + ", " + when(x.at));
   });

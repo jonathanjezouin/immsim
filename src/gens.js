@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.19.0";
+FILES.gens = "3.19.2";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -46,13 +46,21 @@ function readPasts(text) {
   var out = {}, none = function(x) { return !x || /^(rien|aucune?|neant|non)\b/.test(norm(x)); };
   dropOwn(text || "").replace(/[*#@~{}[\]<>]/g, "").split("\n").forEach(function(l) {
     var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/); if(!m || norm(m[1]) !== "passe") return;
-    var c = m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }), name = c.shift(), x = {you: "", call: "", voice: "", how: "", shared: [], open: ""}; if(!name || !c.length) return;
+    var c = m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }), name = c.shift(), x = {you: "", call: "", voice: "", how: "", shared: [], open: ""}, bare = []; if(!name || !c.length) return;
     c.forEach(function(y) {
       var k = y.match(/^([A-Za-zÀ-ÿ ]{4,14}?)\s*:\s*(.+)$/), key = k ? norm(k[1]) : "", say = k ? k[2] : y;
       if(PASTCELLS[key]) { if(!none(say)) x[PASTCELLS[key]] = short(say, key === "surnom" ? 30 : 150); }
       else if(/^souvenir/.test(key)) { if(!none(say) && x.shared.length < 8) x.shared.push(short(say, 180)); }
       else if(!x.you && /\b(tu|tutoie\w*|vous|vouvoie\w*)\b/.test(norm(y))) x.you = /\b(vous|vouvoie\w*)\b/.test(norm(k && /^tu ou vous$/.test(key) ? say : y)) ? "vous" : "tu";
+      else bare.push(y);
     });
+    // L'IA oublie souvent les mots « parle », « connus », « souvenir » : l'ordre des cases suffit alors.
+    if(!x.voice && !x.how && !x.shared.length && bare.length) {
+      if(bare[0].split(/\s+/).length <= 3) { var pet = bare.shift(); if(!none(pet)) x.call = short(pet, 30); }
+      [["voice", 150], ["how", 150]].forEach(function(k) { var y = bare.shift(); if(!none(y)) x[k[0]] = short(y, k[1]); });
+      if(bare.length > 2 || bare.length === 2 && none(bare[1])) { var last = bare.pop(); if(!none(last)) x.open = short(last, 150); }
+      bare.forEach(function(y) { if(!none(y) && x.shared.length < 8) x.shared.push(short(y, 180)); });
+    }
     if(x.you || x.voice || x.how || x.shared.length) out[name] = x;
   });
   return out;
@@ -82,7 +90,9 @@ async function makePasts(life, people, more) {
 }
 // Une partie d'avant la 3.19, ou un proche ajouté par le joueur, reçoit son histoire une fois.
 async function learnPasts(g) {
-  if(!L(g).source) return; var tried = g.pastTry = g.pastTry || {}, left = folkOf(g).filter(function(x) { return !g.pasts[x.name] && !tried[x.name] && (x.met === undefined || x.mine); }).slice(0, 8); if(!left.length) return;
+  // Une fiche de la 3.19.0 ou 3.19.1, écrite mais mal lue, se relit sans rien redemander.
+  var hollow = function(n) { var y = g.pasts[n]; return !y || !(y.voice || y.how || y.shared.length); }, told = readPasts(L(g).pasts || ""); Object.keys(told).forEach(function(n) { if(folkOf(g).some(function(x) { return named(x.name, n) && hollow(x.name); })) { var one = {}; one[n] = told[n]; setPasts(g, one); } });
+  if(!L(g).source) return; var tried = g.pastTry = g.pastTry || {}, left = folkOf(g).filter(function(x) { return hollow(x.name) && !tried[x.name] && (x.met === undefined || x.mine); }).slice(0, 8); if(!left.length) return;
   left.forEach(function(x) { tried[x.name] = true; });
   try { setPasts(g, readPasts(await makePasts(L(g), left, g.memory))); } catch(e) { console.error(e); }
 }
@@ -106,6 +116,19 @@ function chatting(g, p, text) {
   if(p.sleep || p.wait || p.only || p.absent || p.later || p.trip && !p.trip.after || p.min > 60) return false;
   var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")); if(!/[«"“]|^\s*[—–-]\s/m.test(text || "") && !TALKS.test(bare)) return false;
   return around(g).length > 0 || present(g, text).length > 0;
+}
+// Le héros a-t-il ouvert la bouche ? Un hochement de tête inventé par le conteur n'engage à rien.
+function speaks(text) { return /[«"“]|^\s*[—–-]\s/m.test(text || "") || TALKS.test(norm(text || "")) || REMOTE.test(norm(text || "")); }
+// En pleine conversation, le conteur aime finir en faisant partir tout le monde. On s'arrête à la dernière réplique, sauf si le joueur prend congé.
+var PARTS_WAYS = /\b(eloign\w*|disparait|s'en va|remets en (marche|route)|repren(ds|d) (ma|sa|la|mon|son) (route|marche|direction|chemin)|rentre chez|raccroche|(reste|suis) (de nouveau )?seule?|tourne les talons|se separe|repars?|pars|part vers|range (mon|le) telephone)\b/, BYES = /\b(au revoir|a plus|a tout a l'heure|a demain|a bientot|a tout'|salut|bye|ciao|bonne (soiree|nuit|journee)|(quitte|laisse|raccroche|pars|rentre|file|m'en vais|eloigne)|j'y vais)\b/;
+function stay(told, p, text) {
+  if(!p.talk || BYES.test(norm(text || "").replace(/’/g, "'"))) return told;
+  var parts = told.split(/\n\n+/), last = -1; parts.forEach(function(x, i) { if(spoken(x).length) last = i; }); if(last < 0) return told;
+  for(var i = last + 1; i < parts.length; i++) {
+    var said = parts[i].split(/(?<=[.!?…])\s+/), k = said.findIndex(function(s) { return PARTS_WAYS.test(norm(s).replace(/’/g, "'")); }); if(k < 0) continue;
+    var left = parts.slice(0, i).concat(k ? said.slice(0, k).join(" ") : []).join("\n\n"); return left.length < 40 ? told : left;
+  }
+  return told;
 }
 function peopleQuestions(g, scene, p) {
   if(p.sleep || p.wait) return [];
@@ -305,8 +328,11 @@ function newName(g, who, scene) {
   var words = norm(n).split(/[^a-z0-9]+/).filter(function(w) { return w.length > 2; });
   return !words.length || folkOf(g).some(function(x) { return norm(x.name).split(/[^a-z0-9]+/).some(function(w) { return w.length > 2 && words.indexOf(w) >= 0; }); }) ? "" : n;
 }
+// Ce que la fiche dit déjà de quelqu'un qui n'est pas dans la liste des proches : ce n'est pas un inconnu.
+function knownOf(g, name) { return ((L(g).about || "") + " " + (L(g).phrase || "")).split(/(?<=[.!?])\s+/).filter(function(x) { return named(name, x); }).join(" "); }
 function whoPrompt(g, scene, name) {
-  return "Lis la scène, puis présente " + name + ", que " + L(g).name + " vient de rencontrer (« je » dans la scène).\n\nLIEU ET MONDE : " + g.place + ". " + L(g).talk + "\n\nSCÈNE :\n" + scene + "\n\nÉcris seulement ces quatre lignes, en français, sans rien d'autre :\nQUI : âge approximatif, ce que cette personne fait dans la vie, ce qu'elle veut, en moins de trente mots, sans dire son caractère\n" + soulLines([name]) + "\n" + pastLine(name, true) + "\nLes traits, la corpulence, la présence et la beauté ont été tirés au sort : garde-les, sauf si la scène les contredit. Reste fidèle à la scène ; ce qu'elle ne dit pas, choisis-le ordinaire et crédible.";
+  var known = knownOf(g, name);
+  return "Lis la scène, puis présente " + name + ", que " + L(g).name + (known ? " connaît déjà" : " vient de rencontrer") + " (« je » dans la scène)." + (known ? "\n\nDÉJÀ SU, à respecter à la lettre, lien et âge compris : " + known : "") + "\n\nLIEU ET MONDE : " + g.place + ". " + L(g).talk + "\n\nSCÈNE :\n" + scene + "\n\nÉcris seulement ces quatre lignes, en français, sans rien d'autre :\nQUI : âge approximatif, " + (known ? "son lien avec le héros, " : "") + "ce que cette personne fait dans la vie, ce qu'elle veut, en moins de trente mots, sans dire son caractère\n" + soulLines([name]) + "\n" + pastLine(name, !known) + "\nLes traits, la corpulence, la présence et la beauté ont été tirés au sort : garde-les, sauf si la scène les contredit. Reste fidèle à la scène ; ce qu'elle ne dit pas, choisis-le ordinaire et crédible.";
 }
 function readWho(raw, name) {
   var lines = dropEnglish(raw || "").replace(/[*#@~{}[\]|]/g, "").split("\n").map(function(x) { return x.trim(); }).filter(Boolean), m = lines.find(function(x) { return /^qui\s*:/i.test(x); }) || lines[0] || "";

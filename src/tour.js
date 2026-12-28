@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.19.1";
+FILES.tour = "3.19.2";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -42,7 +42,7 @@ function understandPrompt(g, text) {
     + (g.purse ? "PRIX : seulement si c'est @ qui paie, prête, rembourse ou achète dans cette action, même à crédit : la somme en chiffres, celle déjà connue ou un prix ordinaire dans ce monde ; sinon 0\n" : "")
     + hazeAsk()
     + "AIDE : aide, gêne ou rien, selon qu'un trait, un objet, ce qui travaille @ ou ce que l'on sait du caractère de la personne en face sert ou dessert cette action\n"
-    + "ATTENTE : numéro de l'attente à laquelle @ prend vraiment part dans cette action, même si elle commence plus tard. S'y préparer ou s'y rendre ne compte pas : 0\n"
+    + "ATTENTE : numéro de l'attente à laquelle @ prend vraiment part dans cette action, même si elle commence plus tard. S'y préparer, s'y rendre, en parler, la confirmer ou la déplacer ne compte pas : 0\n"
     + (g.follows.length ? "RÉSISTE : numéro de ce qui travaille @, puis une barre verticale et les mots du joueur, copiés, où il dit s'en retenir ou y résister ; sinon 0\n"
     + "CÈDE : numéro de ce qui travaille @ si le joueur choisit d'y céder dans cette action, puis une barre verticale et ses mots, copiés ; sinon 0\n"
     + "POSITION : seulement si le joueur prend une décision durable : numéro de ce qui travaille @ | lutte (décide d'arrêter ou de changer), assume (l'accepte), renonce (cesse de lutter) ou cache | les mots du joueur, copiés, qui le disent ; sinon rien. Résister ou ne pas y penser un moment n'est pas une décision\n" : "")
@@ -89,6 +89,9 @@ function parseUnderstanding(g, raw, text) {
   // L'IA oublie parfois l'attente : un gros effort dont le joueur emploie le nom, peu avant l'heure, c'est y prendre part.
   // De même pour un pas vers le but, dont l'enjeu reprend les mots.
   if(!duty && num(v.duree, 1, 4320, 10) >= 15) duty = g.duties.find(function(d) { return d.goal && names(d, v.enjeu); });
+  // Parler d'un rendez-vous à venir, le confirmer ou le déplacer n'est pas s'y rendre.
+  var aloud = (text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ").replace(/^\s*[—–].*$/gm, " "), onlySaid = /[«"“]|^\s*[—–]/m.test(text || "") && (!/[a-zà-ÿ]/i.test(aloud) || TALKS.test(norm(aloud)) || REMOTE.test(norm(aloud)));
+  if(duty && duty.at && duty.at > g.t + 5 * M && onlySaid && !REMOTE.test(norm(duty.what)) && !/\b(parl|demand|annonc|dire|discut)/.test(norm(duty.what))) duty = null;
   if(!duty && effort >= 2) duty = g.duties.find(function(d) { return d.big && d.at - g.t < 3 * H && names(d, text); });
   var dest = readDest(g, v.endroit, v.lieu, text || ""), stake = norm(v.enjeu), pure = /^je me rends ici : [^.]+\.?$/i.test((text || "").trim()), lasts = num(v.duree, 0, 4320, 10);
   // Un endroit dont on parle au téléphone, ou cité dans une réplique, n'est pas un départ.
@@ -113,7 +116,7 @@ function parseUnderstanding(g, raw, text) {
   // Un texte qui agit et qui interroge le jeu : l'action a lieu, la question reçoit sa réponse ensuite.
   var bits = (text || "").match(/[^.!?\n]+[.!?]*/g) || [], asks = bits.filter(function(x) { return /\?/.test(x); }), acts = bits.filter(function(x) { return !/\?/.test(x) && /\b(je|j')/.test(norm(x)) && !/\bje (me demande|voudrais savoir|veux savoir|ne sais (pas|plus))\b/.test(norm(x)); });
   // Une phrase entre guillemets, ou adressée à quelqu'un par son nom, est dite par le héros : ce n'est pas une question au jeu.
-  if(/^question/.test(type) && (/^\s*(?:[—–]|[«“"][^»”"]+[»”"]\s*$)/.test(text || "") || folkOf(g).some(function(x) { return norm(text).indexOf(norm(x.name).split(" ")[0] + ",") === 0; }))) { type = "action"; v.demande = ""; if(none(v.enjeu)) v.enjeu = short(text, 70); }
+  if(/^question/.test(type) && (/^\s*(?:[—–]|[«“"][^»”"]+[»”"]\s*$)/.test(text || "") || folkOf(g).some(function(x) { return norm(text).indexOf(norm(x.name).split(" ")[0] + ",") === 0; }) || TALKS.test(spoken) && /[«“"][^»”"]+[»”"]/.test(text || "") || /\bje (?:lui|leur) demande\b/.test(spoken) || /\bje demande a\b/.test(spoken) && present(g, spoken).length)) { type = "action"; v.demande = ""; if(none(v.enjeu)) v.enjeu = short(text, 70); }
   if(/^question/.test(type) && asks.length && acts.length && !/^(demander|savoir|connaitre|se renseigner|rien)/.test(stake || "rien")) { type = "action"; if(none(v.demande)) v.demande = asks.join(" ").trim(); }
   // « Demain matin, je file chez Solange » : rien de cela n'a lieu maintenant.
   var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")), first = bare.trim().split(/[.!?;:,]| et | puis | si | s'| que | qu'| pour | avant /)[0], later = /(?<!\b(?:a|jusqu'a|de) )\b(demain|apres-demain)\b/.test(first) && !/\b(dor[st]|dormir|couche|coucher|jusqu)\b/.test(first) && !/^question/.test(type) && (!!dest || !!far || /\bj(e |')([a-z']+ )?[a-z]+rai\b/.test(bare) || !none(v.prix) && Number(sumIn(v.prix)) > 0);
@@ -123,7 +126,7 @@ function parseUnderstanding(g, raw, text) {
   var air = later || /^(question|incomp)/.test(type) ? {} : outing(text);
   if(later) { after = false; dest = null; duty = null; only = went = false; hard = "facile"; harsh = ""; v.prix = "0"; v.duree = "2"; v.lieu = ""; v.epreuve = "0"; v.geste = ""; v.savoir = ""; }
   return {
-    later: later, after: after, out: !dest && !(duty && duty.where && g.map && duty.where !== g.map.here) && (!!air.out || !!g.out && !air.back && num(v.duree, 1, 4320, 10) <= 20 && !duty), back: !!air.back, freshen: /\b(sous-vetements?|culotte|calecon|slip)\b/.test(spoken) && /\b(propres?|change|changer|rechange)\b/.test(spoken), invite: later ? null : inviteOf(g, text || ""), deeds: later ? null : deedsOf(g, nowOnly(text || "", none(v.suite) ? "" : v.suite)), dest: dest, whole: (text || "").length > 200 ? short(text, 700) : "", went: went, only: only, harsh: harsh, price: g.purse && !only && !none(v.prix) ? sumIn(v.prix) || 0 : 0, said: short(text, 200), hurry: /\b(cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
+    later: later, after: after, out: !dest && !(duty && duty.where && g.map && duty.where !== g.map.here) && (!!air.out || !!g.out && !air.back && num(v.duree, 1, 4320, 10) <= 20 && !duty), back: !!air.back, freshen: /\b(sous-vetements?|culotte|calecon|slip)\b/.test(spoken) && /\b(propres?|change|changer|rechange)\b/.test(spoken), invite: later ? null : inviteOf(g, text || ""), deeds: later ? null : deedsOf(g, nowOnly(text || "", none(v.suite) ? "" : v.suite)), dest: dest, whole: (text || "").length > 200 ? short(text, 700) : "", went: went, only: only, harsh: harsh, price: g.purse && !only && !none(v.prix) ? sumIn(v.prix) || 0 : 0, said: short(text, 200), hurry: /\b((?<=\bje )cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
     manner: !none(v.maniere) ? short(v.maniere, 80) : "", ask: none(v.demande) ? "" : short(v.demande, 200), next: none(v.suite) ? "" : short(v.suite, 160),
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: only ? "facile" : /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
@@ -391,10 +394,11 @@ function tellPrompt(g, text, p) {
     + SPEECH
     + "- Une ou deux personnes agissent, pas plus, et seulement si elles sont là ; si @ est seul~e, ~il reste seul~e. Quelqu'un d'inconnu ne porte pas le nom de famille de @ et ne connaît pas son prénom. Ne passe pas le groupe en revue : ceux qui n'ont rien à faire ne sont pas cités.\n"
     + (tired.length ? "- Déjà vus dans les deux dernières scènes, laisse-les de côté sauf s'ils sont indispensables : " + tired.join(", ") + ".\n" : "")
-    + (old.words.length && !p.talk ? "- Mots usés, à éviter : " + old.words.join(", ") + ".\n" : "")
+    + (old.words.length ? p.talk ? "- Décor et objets déjà montrés, n'en reparle plus : " + old.words.filter(function(w) { return norm(text).indexOf(norm(w)) < 0; }).slice(0, 15).join(", ") + ".\n" : "- Mots usés, à éviter : " + old.words.join(", ") + ".\n" : "")
     + "- Quelqu'un vu plus tôt n'est là que s'il a une raison d'y être à cette heure. S'il est tard, ou si du temps a passé, il est parti.\n"
     + "- Il se passe quelque chose de concret : un geste, une phrase, un résultat. Ne répète pas ce qui a déjà été montré.\n"
-    + "- Nomme toujours qui agit ou parle quand il y a plusieurs personnes.\n"
+    + "- On sait toujours qui parle : à la première réplique de chacun, dis-le (« je lui lance », « répond Untel »), et nomme qui agit.\n"
+    + (p.trip || p.sleep || p.part ? "" : "- @ ne bouge pas d'ici : ~il ne part pas, ne rentre pas, ne se met pas en route, sauf si le joueur l'a écrit. Il n'accepte rien d'un signe de tête.\n".replace("Il n'accepte", life.she ? "Elle n'accepte" : "Il n'accepte"))
     + "- Les autres sont des gens ordinaires, plutôt retenus, pris par leur propre journée. À un geste banal, une réponse banale : courte, parfois distraite. " + (p.talk ? "À une vraie question, une vraie réponse. " : "") + "Personne n'incarne un trait de caractère. Ni tic nerveux, ni objet tripoté, ni regard fuyant, ni élan soudain, ni compliment, ni émotion visible, sauf si un évènement de cette scène le justifie vraiment.\n"
     + (tics.length ? "- Réactions déjà trop vues, à ne pas reprendre : " + tics.join(", ") + ".\n" : "")
     + "- Les gens ont leurs raisons. Ils ne savent que ce qu'ils ont vu ou entendu, et ne devinent pas le reste. Ils ne pardonnent pas vite. " + life.talk + "\n"
@@ -406,7 +410,7 @@ function tellPrompt(g, text, p) {
     + (g.kit ? "- Les vêtements et l'allure n'apparaissent que s'ils changent quelque chose dans cette scène. Personne ne voit ni ne commente ce qui est caché. @ n'a en main, en poche et dans son sac que ce qui est écrit.\n" : "")
     + (Object.keys(g.souls).length ? "- L'apparence de quelqu'un tient en un détail, quand il entre en scène ou si elle change quelque chose ; ne la redis pas ensuite.\n" : "")
     + "- Si @ ou une autre personne a moins de dix-huit ans : ni séduction, ni trouble, ni regard sur son corps.\n"
-    + "- Finis simplement, sans question au joueur, sans choix proposé, sans morale. Écris seulement le récit.");
+    + "" + (p.talk && !BYES.test(norm(text)) ? "- La conversation n'est pas finie : personne ne s'en va, personne ne raccroche. Ta dernière ligne est une réplique adressée à @, sans rien après.\n" : "") + "- Finis simplement, sans question au joueur, sans choix proposé, sans morale. Écris seulement le récit.");
 }
 // Le modèle glisse parfois un mot anglais dans une phrase française ; entre guillemets, il est légitime.
 // « own » surgit partout, même dans un dialogue.
@@ -422,7 +426,9 @@ function wholeStory(s) { var m = s.match(/^[\s\S]*[.!?…»](?=\s|$)/); return m
 function dropRepeat(told, story) {
   var plain = function(x) { return norm(x).replace(/[^a-z0-9]+/g, " ").trim(); }, old = {};
   story.filter(function(x) { return !x.me; }).slice(-8).forEach(function(x) { x.text.split(/\n\n+/).forEach(function(y) { old[plain(y)] = true; }); });
-  var left = told.split(/\n\n+/).filter(function(x) { var n = plain(x); return n.length < 30 || !old[n]; }).join("\n\n");
+  // Phrase par phrase aussi : le conteur recommence parfois par la fin de la scène d'avant.
+  story.filter(function(x) { return !x.me; }).slice(-4).forEach(function(x) { x.text.split(/\n\n+/).forEach(function(y) { if(!spoken(y).length) y.split(/(?<=[.!?…])\s+/).forEach(function(z) { old[plain(z)] = true; }); }); });
+  var left = told.split(/\n\n+/).filter(function(x) { var n = plain(x); return n.length < 30 || !old[n]; }).map(function(x) { return spoken(x).length ? x : x.split(/(?<=[.!?…])\s+/).filter(function(z) { var n = plain(z); return n.length < 30 || !old[n]; }).join(" "); }).filter(Boolean).join("\n\n");
   return left.length < 60 ? told : left;
 }
 
@@ -645,7 +651,7 @@ function apply(g, text, p, answers, things, met, told) {
   var again = yes("promise") && g.purse && /\b(rends|rendrai|rendre|donne|donnerai|rembours\w*|paie|paierai|reste|verse|verserai)\b/.test(norm(got.promise.quote)) && g.purse.debts.some(function(x) { return x.mine && named(x.who, text + " " + p.stake + " " + (told || "")); });
   // « Dès demain, j'irai parler à Untel » : une résolution, qu'on tient ou non.
   if(p.later && /\b(j'irai|je [a-z]+rai|j'[a-z]+rai|je vais)\b/.test(norm(p.said)) && p.stake && !g.duties.some(function(d) { return !d.promise && names(d, p.stake); }) && g.duties.filter(function(d) { return d.promise; }).length < 4) { g.duties.push({id: "p" + g.n, promise: true, what: "faire ce que je me suis dit : " + short(p.stake.replace(/[,\s]*(?:dès |des )?(?:après-)?demain(?: (?:matin|midi|après-midi|soir))?/i, ""), 70), due: (Math.floor(g.t / DAY) + (/apres-demain/.test(norm(p.said)) ? 2 : 1)) * DAY + 20 * H, q: "@ a-t-~il fait ceci : " + p.stake + " ?", miss: ["Je ne l'ai pas fait, et je me l'étais dit", -3]}); say("résolution"); }
-  if(yes("promise") && !p.later && !p.invite && !agreed && !again && !g.duties.some(function(d) { return names(d, got.promise.quote); }) && g.duties.filter(function(d) { return d.promise; }).length < 3) { var w = short(got.promise.quote.replace(/[«»"]/g, ""), 70); g.duties.push({id: "p" + g.n, promise: true, what: "tenir parole : « " + w + " »", due: g.t + 7 * DAY, q: "@ a-t-~il tenu sa promesse « " + w + " » ?", miss: ["Je n'ai pas tenu parole", -7]}); say("promesse"); }
+  if(yes("promise") && !p.later && !p.invite && !agreed && !yes("meet") && !again && !g.duties.some(function(d) { return names(d, got.promise.quote); }) && g.duties.filter(function(d) { return d.promise; }).length < 3) { var w = short(got.promise.quote.replace(/[«»"]/g, ""), 70); g.duties.push({id: "p" + g.n, promise: true, what: "tenir parole : « " + w + " »", due: g.t + 7 * DAY, q: "@ a-t-~il tenu sa promesse « " + w + " » ?", miss: ["Je n'ai pas tenu parole", -7]}); say("promesse"); }
 
   // Les traits ignorés
   var lured = p.lure && traitAt(g, p.lure); if(lured) { lured.tried = g.lured = g.n; lured.asked = (lured.asked || 0) + 1; }
@@ -821,7 +827,7 @@ function handed(f, unit) { var n = norm(f); return /\b(gliss|tend|donn|remet|ren
 function tugged(g, label) { var w = (norm(label).match(/[a-z]{5,}/g) || []).map(function(x) { return x.slice(0, 6); }); return g.follows.some(function(f) { var a = norm(f.act); return a && w.some(function(x) { return a.indexOf(x) >= 0; }); }); }
 async function readScene(g, scene, p, said) {
   var qs = questionsFor(g, p), read = async function(list) { return judge(g, list, parseReading(await ask(readPrompt(g, scene, list, p.next))), scene, p.next, said); };
-  var folk = peopleQuestions(g, scene, p), more = followQuestions(g).concat(secretQuestions(g)), other = null;
+  var folk = peopleQuestions(g, scene, p).filter(function(x) { return x.key !== "meet" || speaks(said); }), more = followQuestions(g).concat(secretQuestions(g)), other = null;
   // Peu de questions : une seule lecture à côté. Trop : une de plus.
   if(more.length + folk.length <= 9) { more = more.concat(folk); folk = []; }
   if(folk.length) other = read(folk).catch(function(e) { console.error(e); return null; });
@@ -870,13 +876,13 @@ async function finish(text, p, snap) {
   if(small()) showTab("pTale"); render(); toLast();
   var here = g.story[g.story.length - 1];
   // Le récit doit être écrit à partir de l'histoire d'avant : ces deux derniers morceaux n'y sont pas encore.
-  var before = JSON.parse(snap), told = dropRepeat(wholeStory(cleanStory(await ask(tellPrompt(before, text, p), function(s) { here.text = cleanStory(s); showLive(here.text); }))), before.story);
+  var before = JSON.parse(snap), told = stay(dropRepeat(wholeStory(cleanStory(await ask(tellPrompt(before, text, p), function(s) { here.text = cleanStory(s); showLive(here.text); }))), before.story), p, text);
   if(!told) throw new Error("le récit est vide");
   // Quelqu'un est là sans raison : on récrit une fois.
   var seen = await intruders(before, p, text, told); p.ghosts = null;
   if(seen.bad.length) {
     note("Le récit se corrige…");
-    try { var again = dropRepeat(wholeStory(cleanStory(await ask(tellPrompt(before, text, p) + retellNote(seen.bad, L(g).she)))), before.story), check = again ? await intruders(before, p, text, again) : seen; p.ghosts = {names: seen.bad, fixed: !check.bad.length}; if(again && check.bad.length <= seen.bad.length) { told = again; seen = check; } }
+    try { var again = stay(dropRepeat(wholeStory(cleanStory(await ask(tellPrompt(before, text, p) + retellNote(seen.bad, L(g).she)))), before.story), p, text), check = again ? await intruders(before, p, text, again) : seen; p.ghosts = {names: seen.bad, fixed: !check.bad.length}; if(again && check.bad.length <= seen.bad.length) { told = again; seen = check; } }
     catch(e) { console.error(e); p.ghosts = {names: seen.bad, fixed: false}; }
   }
   g.afar = seen.far.filter(function(n) { return seen.bad.indexOf(n) < 0; });
