@@ -1,5 +1,5 @@
 "use strict";
-FILES.presence = "3.19.2";
+FILES.presence = "3.20.1";
 // ───── Qui est où ─────
 // Une ligne HABITE par personne, et des lignes PASSAGE pour les endroits où on la trouve d'habitude. Sans cela, l'IA fait entrer n'importe qui n'importe quand.
 // g.spots[nom] = {live: "avec" | "pres" | "ville" | "loin" | "", home: où, at: [{where, days, span}]}
@@ -42,6 +42,8 @@ function setSpots(g, rows, more) {
     if(more && !fresh[x.name]) { fresh[x.name] = true; s.at = []; }
     if(s.at.length < 4) s.at.push({where: to.name, days: r.days, span: r.span});
   });
+  // Un enfant « loin, chez sa mère » vit là où vit sa mère.
+  Object.keys(out).forEach(function(n) { var s = out[n]; if(s.live === "loin" && s.home && Object.keys(out).some(function(m) { return m !== n && /^(ville|pres)$/.test(out[m].live) && named(m, s.home); })) s.live = "ville"; });
   g.spots = out; return true;
 }
 function passes(at, t, slack) {
@@ -57,7 +59,7 @@ function presenceAt(g, x, name, t, slack) {
   var to = placeNamed(g, name), s = (g.spots || {})[x.name]; if(!to) return ""; if(slack === undefined) slack = 30;
   if(bossOf(g, x) && shiftAt(g, to.name, t, slack)) return "here";
   if(!s) return "";
-  if(s.at.some(function(a) { return a.where === to.name && passes(a, t, slack); })) return "here";
+  if(s.at.some(function(a) { return a.where === to.name && !(to.home && /^(pres|ville|loin)$/.test(s.live) && (!a.span || ((a.span[1] - a.span[0] + 1440) % 1440 || 1440) > 16 * 60) && !a.days) && passes(a, t, slack); })) return "here"; // un voisin de palier n'habite pas chez le héros
   if(!to.home && ownsPlace(g, x, to.name)) return "here";
   if(s.live === "avec" && to.home) return s.at.some(function(a) { return a.where !== to.name && a.span && passes(a, t, 0); }) ? "away" : "here";
   return s.live || to.home || s.at.some(function(a) { return a.where === to.name; }) ? "away" : "";

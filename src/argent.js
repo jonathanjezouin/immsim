@@ -1,5 +1,5 @@
 "use strict";
-FILES.argent = "3.16.1";
+FILES.argent = "3.20.1";
 // ───── L'argent et le métier : ce qu'on a, ce qui rentre, ce qui sort, ce qu'on doit, et une place qu'on peut perdre ─────
 // g.purse = {unit, cash, saved, where, gains: [{what, sum, every, next, hand}], costs: [{what, sum, every, next, auto, who}], debts: [{who, sum, due, why, mine}], log}. every : mois, semaine, an, travail (à chaque journée faite) ou un nombre de jours.
 // g.job = {what, boss, next, w, run, missed, log, warned, out}. w va de -6 à 5 ; le héros sent où il en est, jamais un chiffre.
@@ -209,6 +209,8 @@ function applyMoney(g, p, got, rows, kept, lost, say, told) {
       if(cost && r.sum < (cost.sum - (cost.got || 0)) * 0.9) { cost.got = (cost.got || 0) + paid; addLine(g, {key: "part", what: "J'ai payé une partie de ceci : " + cost.what, w: 3, life: "fade"}); }
       else if(cost && done.indexOf(cost) < 0) { done.push(cost); settle(g, cost, Math.max(paid, r.sum - paid < 0.5 ? cost.sum : paid)); } else if(paid >= had * 0.3 && paid > 0) addLine(g, {key: "spent", what: "J'ai beaucoup dépensé : " + (r.what || "trop"), w: -3, life: "fade"});
     } else if(r.kind === "in" || r.kind === "back") {
+      // Ranger dans sa poche le billet reçu au tour d'avant n'est pas en recevoir un autre.
+      if(/\b(range|glisse|mets|garde|compte|fourre|empoche)\b/.test(norm(got.paid.quote)) && u.log.some(function(x) { return x.sum > 0 && g.t - x.t <= 90 * M && x.t < g.t && Math.abs(x.sum - r.sum) <= x.sum * 0.15; })) return;
       if(tillMoney(g, r, got.paid.quote)) return void say("en caisse, pas à moi : " + coins(g, r.sum));
       if(/\b(cheque|virement)\b/.test(norm(got.paid.quote))) r.bank = true;
       var due = (u.due || []).find(function(x) { return Math.abs(x.sum - r.sum) < 1; }); if(due) { u.due = u.due.filter(function(x) { return x !== due; }); r.what = r.what || due.who; }
@@ -270,7 +272,7 @@ function applyJob(g, p, got, rows, kept, lost, part, bossWas, say) {
   if(!g.job || j.out) return;
   var bump = function(by, why) { moveJob(g, by, why, say); }, full = kept.filter(function(d) { return d.work && d.long >= 60; });
   if(p.tardy && p.tardy.min > 10) { var d0 = kept.concat(g.duties, part).find(function(d) { return d.id === p.tardy.id; }); if(d0 && d0.work) bump(-1, "en retard de " + p.tardy.min + " min"); }
-  lost.filter(function(d) { return d.work; }).slice(0, 1).forEach(function(d) { j.missed++; j.run = 0; bump(-2, "absent : " + d.what); });
+  lost.filter(function(d) { return d.work; }).slice(0, 1).forEach(function(d) { j.run = 0; var day = Math.floor((d.at || g.t) / DAY); if(j.gone === day) return; j.gone = day; j.missed++; bump(-2, "absent : " + d.what); }); // une journée manquée ne se paie qu'une fois
   part.filter(function(d) { return d.work; }).slice(0, 1).forEach(function(d) { j.run = 0; bump(-1, d.left ? "parti avant la fin" : "pas resté assez longtemps"); });
   full.forEach(function(d) { if(d.gone > 45) { j.run = 0; bump(-1, "absent " + Math.round(d.gone / 60 * 10) / 10 + " h en plein travail"); return; } j.run++; if(j.w < 0 || j.run % 3 === 0 && j.w < 4) bump(1, "du travail bien fait, jour après jour"); });
   if(duty && duty.work && p.roll && !(j.shone && g.t - j.shone < 12 * H)) { if(/^réussi$/.test(p.result) && j.w < 5) { j.shone = g.t; bump(1, "réussi : " + p.stake); } else if(p.result === "désastre") { j.shone = g.t; bump(-1, "raté : " + p.stake); } }

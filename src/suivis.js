@@ -1,5 +1,5 @@
 "use strict";
-FILES.suivis = "3.19.0";
+FILES.suivis = "3.20.1";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
@@ -10,7 +10,7 @@ var STANCES = {ignore: "je laisse faire", assume: "je l'assume", fight: "je lutt
 var FOLLOW = ["DEGRÉS : quatre mots ou groupes de mots séparés par des virgules, du plus calme au plus fort ; le premier est tranquille, sans gêne", "CÈDE : ce que fait le héros quand il cède, à l'infinitif, ou rien ; ajoute « malgré soi » si c'est le corps qui le fait sans qu'on le décide, comme pleurer, rougir ou trembler", "AGGRAVE : une ou deux choses courantes qui l'aggravent", "APAISE : une ou deux choses courantes qui l'apaisent, sans céder",
   "RYTHME : nombre d'heures pour monter seul d'un degré si c'est un besoin qui revient, sinon jamais", "POSITION : ignore, assume ou lutte ; ajoute cache si le héros le cache"];
 var FIELDS = {degre: "degres", cede: "acte", aggrave: "monte", apaise: "baisse"};
-var FOLLOWRULES = "L'entretien, le ménage ou les réparations d'un lieu ne sont jamais un suivi : le jeu tient déjà l'état des lieux ; un besoin de propreté, lui, peut en être un. Un suivi change d'un jour à l'autre et se voit dans une scène. S'il touche à l'apparence ou au corps, les degrés disent le regard du héros sur lui-même, la ligne CÈDE dit rien, et rien ne parle de chiffres, de poids à perdre ou de nourriture.";
+var FOLLOWRULES = "L'entretien, le ménage ou les réparations d'un lieu ne sont jamais un suivi : le jeu tient déjà l'état des lieux ; un besoin de propreté, lui, peut en être un. Un suivi change d'un jour à l'autre et se voit dans une scène. S'il touche à l'apparence ou au corps, les degrés disent le regard du héros sur lui-même, la ligne CÈDE dit rien, et rien ne parle de chiffres, de poids à perdre ou de nourriture. Ce que le joueur dit aimer ou apprécier, il l'assume et ne le cache pas.";
 var SELF = /[\s,;(«"]*malgr[ée] (?:soi|lui|elle|moi)(?:-même)?[\s»")]*/i;
 // Un mot, ou la phrase du joueur recopiée : « je veux arrêter » dit qu'on lutte, « en cachette » qu'on le cache.
 function stanceSaid(s) {
@@ -47,7 +47,7 @@ function readFollow(text, hero) {
   var levels = (f.degres || "").split(/\s*[,;/]\s*/).filter(Boolean), n = Number(((f.rythme || "").match(/\d+/) || [0])[0]), where = stanceSaid(f.position);
   if(/jour/.test(norm(f.rythme))) n *= 24;
   return {name: short(f.name.charAt(0).toLowerCase() + f.name.slice(1), 50), levels: levels.length === 4 ? levels.map(function(x) { return short(x, 40); }) : ["tranquille", "présent", "pressant", "envahissant"],
-    act: none(f.acte) ? "" : short(f.acte.replace(SELF, ""), 80), reflex: !none(f.acte) && SELF.test(f.acte), up: none(f.monte) ? "" : short(f.monte, 140), down: none(f.baisse) ? "" : short(f.baisse, 140), pace: n ? Math.max(1, Math.min(240, n)) : 0,
+    act: none(f.acte) ? "" : short(f.acte.replace(SELF, ""), 80), reflex: !none(f.acte) && SELF.test(f.acte) && !WILLED.test(norm(f.acte)), up: none(f.monte) ? "" : short(f.monte, 140), down: none(f.baisse) ? "" : short(f.baisse, 140), pace: n ? Math.max(1, Math.min(240, n)) : 0,
     stance: /lutt/.test(where) ? "fight" : /assum/.test(where) ? "assume" : "ignore", hidden: /cach/.test(where), level: Math.min(3, Number(((f.depart || "").match(/\d/) || [1])[0])),
     whole: !(isName && f.name === "ce que je ressens") && levels.length === 4 && !(none(f.acte) && none(f.monte))};
 }
@@ -133,7 +133,7 @@ function applyFollows(g, text, p, got, say, told) {
   var yes = function(k) { return !!got[k] && got[k].ok === "oui"; };
   if(p.stance) { var aim = g.follows.find(function(f) { return f.id === p.stance.id; }); if(aim) { setStance(g, aim, p.stance.to || aim.stance, p.stance.hide === undefined ? aim.hidden : p.stance.hide); say("position : " + followNote(aim)); } }
   g.follows.slice().forEach(function(f) {
-    var k = "f:" + f.id + ":", was = f.level, fell = p.yields === f.id && !(p.burst && got[k + "act"] && got[k + "act"].ok === "non"), acted = !!f.act && (fell || yes(k + "act") && (quoteFound(got[k + "act"].quote, text) || p.resist !== f.id && saidAct(f, text)) && !(g.t - f.last < 30 * M && f.level === 0));
+    var k = "f:" + f.id + ":", was = f.level, fell = p.yields === f.id && !(p.burst && (got[k + "act"] ? got[k + "act"].ok === "non" : !!told && rootsOf(f.act).length > 0 && !rootsOf(f.act).some(function(x) { return rootsOf(told).indexOf(x) >= 0; }))), acted = !!f.act && (fell || yes(k + "act") && (quoteFound(got[k + "act"].quote, text) || p.resist !== f.id && saidAct(f, text)) && !(g.t - f.last < 30 * M && f.level === 0));
     if(p.resist === f.id && p.will && !fell && !acted) { addLine(g, {key: "will:" + f.id, what: "J'ai tenu bon : " + f.name, w: f.level === 3 ? 7 : 3, life: "fade"}); say("a tenu bon : " + f.name); f.level--; f.t = g.t; } // une envie à qui l'on résiste finit par passer
     if(acted) {
       var held = g.t - f.last;
@@ -209,6 +209,8 @@ function parseProposal(raw) {
 async function proposeFollow(g, want) { for(var i = 0; i < 2; i++) { var x = parseProposal(await ask(followPrompt(g, want))); if(x.follow ? x.follow.whole || i : x.trait || x.question) return x; } throw new Error("l'IA n'a pas su le décrire"); }
 
 // ───── La vie qui continue ─────
+// Un geste qui demande des mains et une décision ne se fait pas « tout seul ».
+var WILLED = /^(re)?(allum|fum|boi|mang|achet|prendr|appel|ecri|jou|aval|vol|devor|grignot|vapot|envoy|command)/;
 var ANGLES = ["une personne à qui le héros a fait du bien ou du mal, et qui en attend quelque chose", "une chose manquée, ratée ou laissée en plan, qui se rappelle à lui", "un geste reçu, auquel il faudrait répondre", "un objet reçu, donné, abîmé ou de l'argent dépensé, qui crée une petite gêne", "sa place dans son métier, ou de l'argent dû ou attendu", "sa tenue, ses affaires ou l'état de son chez-soi, qui pose un petit problème pratique", "ce que quelqu'un a vu ou entendu, et dont il parle maintenant", "une chose dite ou cachée, qui oblige à s'expliquer", "une rancune ou une confiance entre le héros et une de ces personnes, qui se montre dans une demande"];
 // Au réveil, ou quand plus rien n'attend le héros, l'IA lit ce qu'il a vécu et écrit la suite : des ennuis qui en découlent, un pas de plus vers le but.
 // g.goal : les pas faits ; g.need : combien il en faut, le joueur ne le sait pas ; g.memory : ce qui a changé depuis le début ; g.bonds : ce que chacun pense maintenant.
@@ -228,7 +230,7 @@ function renewPrompt(g) {
   var links = moved.length ? moved.map(function(x) { return "LIEN : " + x.n + " | ce que " + x.n + " pense maintenant du héros, et pourquoi, en une phrase"; }) : ["LIEN : le nom d'une de ces personnes, celle dont l'avis a le plus changé" + (g.bonded ? ", mais pas " + g.bonded : "") + " | ce qu'elle pense maintenant du héros, et pourquoi"];
   var someone = g.t - g.metAt > 40 * H && rnd() < 0.5 ? "quelqu'un que le héros ne connaît pas encore, avec son prénom et ce qu'il est," : "quelqu'un d'autre";
   return "Tu prépares la suite d'un récit de vie dont le joueur est la conscience du héros. Lis ce qui a été vécu, puis écris ce qui l'attend maintenant.\n\n" + sheet(g, true)
-    + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ". J+0 est aujourd'hui.\nCE QUI PÈSE OU PORTE : " + openLines(g).join(" ; ") + ".\nDERNIERS ÉVÈNEMENTS : " + g.past.join(" ; ") + ".\nDÉJÀ PRÉVU, à ne pas répéter : " + (pending(g).map(dutyText).join(" ; ") || "rien")
+    + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ". J+0 est aujourd'hui.\nCE QUI PÈSE OU PORTE : " + openLines(g).join(" ; ") + ".\nDERNIERS ÉVÈNEMENTS : " + g.past.join(" ; ") + ".\nDÉJÀ PRÉVU, à ne pas répéter : " + (pending(g).map(dutyText).concat(g.sites ? g.sites.gear.filter(function(y) { return y.coming; }).map(function(y) { return "quelqu'un vient réparer ou remplacer ceci, " + when(y.coming.t) + " : " + y.what; }) : []).join(" ; ") || "rien")
     + (g.map ? ".\nENDROITS : " + fill(L(g), placeList(g)) : "") + ".\nDÉJÀ FAIT, à ne pas redemander : " + ((g.done || []).join(" ; ") || "rien") + ".\nPAS DÉJÀ FAITS VERS LE BUT : " + (g.steps.join(" ; ") || "aucun") + ".\n\nFIN DU RÉCIT :\n" + storyTail(g, 6000)
     + "\n\nPars toujours de ce qui a vraiment été vécu : quelqu'un de blessé, une promesse, de l'argent dépensé, une chose manquée, une bonté reçue. Des ennuis ordinaires ; aucun drame spectaculaire. Ne décide rien à la place du héros. Chacun agit de là où il vit : qui habite loin appelle ou écrit, qui habite ailleurs ne vient qu'à une heure normale. " + (mood(g) < 35 ? "Le héros est à bout : une de ces attentes est une main tendue ou un moment qui peut le relever, et rien ne l'accable davantage. " : "") + "Chaque attente commence par un verbe à l'infinitif et tient en quelques mots. Remplace HH:MM par une heure qui convient à ses journées.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + wants.map(function(x) { return "ATTENTE : " + x[0] + " | " + x[1] + " | ce que le héros se dira s'il le manque, à la première personne, comme « J'ai oublié sa lettre » | " + x[2] + (g.map ? " | où : le nom d'un de ces endroits, ou un nouveau avec ses minutes de chez lui, comme marché, 15 min ; rien si l'endroit ne compte pas" : ""); }).join("\n")
@@ -254,7 +256,7 @@ function applyRenewal(g, x) {
   var out = [], last = goalReady(g);
   x.duties.forEach(function(d) {
     // Le rendez-vous de quelqu'un qui vient réparer existe déjà : on ne garde que l'heure.
-    var fixer = g.sites && g.sites.gear.find(function(y) { return y.coming && named(y.coming.who, d.what); }); if(fixer) { if(d.at && d.at > g.t) fixer.coming.t = d.at; return; }
+    var fixer = g.sites && g.sites.gear.find(function(y) { return y.coming && named(y.coming.who, d.what); }); if(!fixer && g.sites && g.sites.gear.some(function(y) { return y.coming && placeWords(y.what).some(function(w) { return w.length > 4 && norm(d.what).indexOf(w) >= 0; }); })) return; if(fixer) { if(d.at && d.at > g.t) fixer.coming.t = d.at; return; }
     if(!d.goal && g.duties.filter(function(y) { return !y.body && !y.round; }).length >= 9 || g.duties.some(function(y) { return alike(y.what, d.what) || y.round && y.at && d.at && Math.abs(y.at - d.at) < 30 * M; }) || !!d.at && !!g.map && g.map.rounds.some(function(y) { return y.work && (!y.days || y.days.indexOf(new Date(d.at).getUTCDay()) >= 0) && Math.abs((((d.at % DAY) + DAY) % DAY) / M - y.from) < 30; }) || !d.goal && (g.done || []).slice(-3).some(function(y) { return alike(y, d.what); }) || d.goal && g.duties.some(function(y) { return y.goal; })) return;
     g.ids = (g.ids || 0) + 1; d.id = "n" + g.ids; d.last = !!d.goal && last;
     if(d.where) { d.where = siteFor(g, d.where); if(!d.where) delete d.where; }
@@ -265,7 +267,7 @@ function applyRenewal(g, x) {
   (x.shared || []).forEach(function(b) { keepShared(g, b.name, b.text); out.push("mémoire : " + b.name + ", " + b.text); });
   if(g.spots && (x.spots || []).length && setSpots(g, x.spots, true)) out.push("présence : " + x.spots.map(function(r) { return r.who; }).filter(function(n, i, a) { return a.indexOf(n) === i; }).join(", "));
   if(x.memory) {
-    var days = (g.memory ? g.memory.split("\n") : []).concat(when(g.t).replace(/, [^,]*$/, "") + " : " + x.memory);
+    var days = (g.memory ? g.memory.split("\n") : []).concat(when(g.woke === g.t && g.bedAt || g.t).replace(/, [^,]*$/, "") + " : " + x.memory);
     while(days.length > 1 && days.join("\n").length > 3500) days.shift();
     g.memory = days.join("\n"); out.push("mémoire : " + x.memory); }
   g.renewed = g.t; g.late = false;

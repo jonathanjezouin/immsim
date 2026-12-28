@@ -8,6 +8,17 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.20.1 — 28 décembre 2026 : ce que le test complet a montré
+
+- **Le travail** : faire sur place, à l'heure dite, ce que dit un rendez-vous compte toujours. Une journée manquée ne coûte qu'une fois. Une longue obligation n'est plus finie aux deux tiers : partir avant la fin se voit.
+- **Les évènements** : quelqu'un n'agit devant le héros que s'il peut être là ; sinon il attend. Un patron mécontent ne félicite plus.
+- **Le corps** : fumer, boire ou appeler n'arrive plus « tout seul ». Un café n'est plus un repas ; un verre bu compte, même si la soirée tourne mal.
+- **Les vêtements** : on met des chaussures pour sortir, on pose son manteau à l'intérieur et on le reprend en partant ; une jupe remplace le pantalon.
+- **Parler sans guillemets** : « Tiens Clara, je t'ai pris un café » s'adresse à Clara, plus au jeu.
+- **L'argent** : ranger un billet déjà reçu ne le compte pas deux fois.
+- **Le récit** : une nuit ou une sieste demandée se raconte ; les souvenirs portent le bon jour ; un trajet n'est interrompu qu'une fois ou deux pour le même rendez-vous ; moins de phrases reprises.
+- **Les gens** : un voisin n'habite plus chez le héros ; tailles et poids écrits sans unité sont compris.
+
 ## 3.20.0 — 28 décembre 2026 : mes listes de traits
 
 - **Des listes à toi** : un nom, jusqu'à soixante traits, autant de listes que tu veux (trente au plus). Elles servent à toutes les vies.

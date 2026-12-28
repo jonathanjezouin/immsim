@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.19.3";
+FILES.lieux = "3.20.1";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -272,10 +272,10 @@ function planTrip(g, p) {
 function longDay(g, p) { var d = g.duties.find(function(x) { return x.id === p.duty; }); return !!d && d.long >= 300 && !p.wait && !p.sleep && p.to - p.start >= 5 * H; }
 function starts(g, p, d) { return !!(d.round && d.long >= 60 && !d.spent && d.id !== p.duty && !p.sleep && !p.trip && g.map && !g.map.road && d.where === g.map.here && d.at > p.from && d.at <= p.to); }
 function tripFacts(g, p) {
-  var t = p.trip, out = []; if(!t) return out;
+  var t = p.trip, out = []; if(!t) return out; var from = t.from === "la route" || g.map.road ? "" : "@ part d'ici : " + t.from + ", et de nulle part ailleurs.";
   if(t.after) return ["Tout se passe d'abord ici : " + t.from + ", jusqu'à " + hour(p.to - t.min * M) + ". Puis @ s'en va jusqu'ici : " + t.to + ", " + t.min + " minutes" + (t.way ? ", " + t.way : "") + " : une ou deux phrases, et la scène finit à l'arrivée."];
-  if(t.cut) return ["@ est encore en chemin vers ceci : " + t.to + ". ~il n'est pas arrivé~e : arrête-toi en route."];
-  out.push("@ va d'abord jusqu'ici : " + t.to + ". Le trajet dure " + t.min + " minutes" + (t.way ? ", " + t.way : "") + (p.hurry ? ", en se pressant" : "") + " : une ou deux phrases, puis la suite se passe là-bas.");
+  if(t.cut) return (from ? [from] : []).concat(["@ est encore en chemin vers ceci : " + t.to + ". ~il n'est pas arrivé~e : arrête-toi en route."]);
+  if(from) out.push(from); out.push("@ va d'abord jusqu'ici : " + t.to + ". Le trajet dure " + t.min + " minutes" + (t.way ? ", " + t.way : "") + (p.hurry ? ", en se pressant" : "") + " : une ou deux phrases, puis la suite se passe là-bas.");
   if(t.home) out.push("@ est arrivé~e chez ~lui, à l'intérieur, la porte refermée.".replace("~lui", L(g).she ? "elle" : "lui"));
   if(t.crowd) out.push("C'est l'heure où tout le monde se déplace : " + t.crowd + ". Montre ce que son corps en subit" + (g.kit && (held(g) || weight(g) > room(g) / 2) ? ", encombré~e par ce qu'~il porte" : "") + ".");
   else if(t.note && t.ease) out.push("En route, son corps sent ceci : " + t.note + ".");

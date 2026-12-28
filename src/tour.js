@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.19.3";
+FILES.tour = "3.20.1";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -21,6 +21,8 @@ function storyTail(g, n) {
 }
 function soon(g) { return g.duties.filter(function(d) { return !d.body && (d.goal || (d.at || d.due) < g.t + (d.at ? 20 : 72) * H); }).sort(function(a, b) { return !!b.goal - !!a.goal; }).slice(0, 8); }
 
+// La même tâche : le même verbe ou la même chose, deux mots forts en commun.
+function sameTask(what, stake) { var w = norm(what).match(/[a-z]{5,}/g) || [], s = norm(stake || "").match(/[a-z]{5,}/g) || []; return w.filter(function(x) { return s.indexOf(x) >= 0; }).length >= Math.min(2, w.length) && w.length > 0; }
 function names(d, text) { var said = norm(text); return (norm(d.what).match(/[a-z]{5,}/g) || []).some(function(w) { return said.indexOf(w) >= 0; }); }
 function understandPrompt(g, text) {
   var life = L(g), body = life.body;
@@ -78,6 +80,12 @@ function readStance(g, said, text) {
   if(!f || !quoteFound(c.slice(2).join(" "), text) || !(to && to !== f.stance || hide && !f.hidden)) return null;
   return Object.assign({id: f.id, to: to}, hide ? {hide: true} : {});
 }
+// « Tiens Clara, je t'ai pris un café. » : des mots dits à quelqu'un, même sans guillemets ni tiret.
+function aimedAt(g, text) {
+  if(/[«"“]|^\s*[—–-]\s/m.test(text) || /^\s*\(/.test(text)) return false; var n = norm(text).replace(/’/g, "'").trim(); if(/^(je|j'|quel\w*|combien|est-ce que je|ou suis|ou est)\b/.test(n) || /^j'/.test(n)) return false;
+  var you = /\b(vous|tu|te|toi|ton|ta|tes|votre|vos)\b|\bt'/.test(n), call = folkOf(g).some(function(x) { var f = norm(x.name).split(" ")[0]; return f.length > 2 && new RegExp("^(?:(?:salut|tiens|bonjour|bonsoir|hey|he|dis|dis donc|merci|pardon|non|oui|ok|coucou|allo)[ ,!]+)?" + f.replace(/[^a-z0-9-]/g, ".") + " ?[,!.?]").test(n); });
+  return call || you && (present(g, text).length > 0 || around(g).length > 0 && !/\b(peux-tu|tu peux|pouvez-vous|dis-moi|dites-moi|explique|le jeu)\b/.test(n));
+}
 function parseUnderstanding(g, raw, text) {
   var v = {}, list = soon(g).concat(g.duties.filter(function(d) { return d.body; }));
   dropOwn(raw || "").split("\n").forEach(function(line) {
@@ -115,6 +123,7 @@ function parseUnderstanding(g, raw, text) {
   if(harsh && /^limite/.test(hard) && !/\b(convain|obten|persuad|cach|vol|plai)/.test(stake)) hard = "facile"; // une parole qui blesse sort toute seule
   // Un texte qui agit et qui interroge le jeu : l'action a lieu, la question reçoit sa réponse ensuite.
   var bits = (text || "").match(/[^.!?\n]+[.!?]*/g) || [], asks = bits.filter(function(x) { return /\?/.test(x); }), acts = bits.filter(function(x) { return !/\?/.test(x) && /\b(je|j')/.test(norm(x)) && !/\bje (me demande|voudrais savoir|veux savoir|ne sais (pas|plus))\b/.test(norm(x)); });
+  var aimed = aimedAt(g, text || ""); if(aimed && /^(question|incomp)/.test(type)) { type = "action"; v.demande = ""; if(none(v.enjeu)) v.enjeu = short(text, 70); }
   // Une phrase entre guillemets, ou adressée à quelqu'un par son nom, est dite par le héros : ce n'est pas une question au jeu.
   if(/^question/.test(type) && (/^\s*(?:[—–]|[«“"][^»”"]+[»”"]\s*$)/.test(text || "") || folkOf(g).some(function(x) { return norm(text).indexOf(norm(x.name).split(" ")[0] + ",") === 0; }) || TALKS.test(spoken) && /[«“"][^»”"]+[»”"]/.test(text || "") || /\bje (?:lui|leur) demande\b/.test(spoken) || /\bje demande a\b/.test(spoken) && present(g, spoken).length)) { type = "action"; v.demande = ""; if(none(v.enjeu)) v.enjeu = short(text, 70); }
   if(/^question/.test(type) && asks.length && acts.length && !/^(demander|savoir|connaitre|se renseigner|rien)/.test(stake || "rien")) { type = "action"; if(none(v.demande)) v.demande = asks.join(" ").trim(); }
@@ -126,7 +135,7 @@ function parseUnderstanding(g, raw, text) {
   var air = later || /^(question|incomp)/.test(type) ? {} : outing(text);
   if(later) { after = false; dest = null; duty = null; only = went = false; hard = "facile"; harsh = ""; v.prix = "0"; v.duree = "2"; v.lieu = ""; v.epreuve = "0"; v.geste = ""; v.savoir = ""; }
   return {
-    later: later, after: after, out: !dest && !(duty && duty.where && g.map && duty.where !== g.map.here) && (!!air.out || !!g.out && !air.back && num(v.duree, 1, 4320, 10) <= 20 && !duty), back: !!air.back, freshen: /\b(sous-vetements?|culotte|calecon|slip)\b/.test(spoken) && /\b(propres?|change|changer|rechange)\b/.test(spoken), invite: later ? null : inviteOf(g, text || ""), deeds: later ? null : deedsOf(g, nowOnly(text || "", none(v.suite) ? "" : v.suite)), dest: dest, whole: (text || "").length > 200 ? short(text, 700) : "", went: went, only: only, harsh: harsh, price: g.purse && !only && !none(v.prix) ? sumIn(v.prix) || 0 : 0, said: short(text, 200), hurry: /\b((?<=\bje )cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
+    aimed: aimed, later: later, after: after, out: !dest && !(duty && duty.where && g.map && duty.where !== g.map.here) && (!!air.out || !!g.out && !air.back && num(v.duree, 1, 4320, 10) <= 20 && !duty), back: !!air.back, freshen: /\b(sous-vetements?|culotte|calecon|slip)\b/.test(spoken) && /\b(propres?|change|changer|rechange)\b/.test(spoken), invite: later ? null : inviteOf(g, text || ""), deeds: later ? null : deedsOf(g, nowOnly(text || "", none(v.suite) ? "" : v.suite)), dest: dest, whole: (text || "").length > 200 ? short(text, 700) : "", went: went, only: only, harsh: harsh, price: g.purse && !only && !none(v.prix) ? sumIn(v.prix) || 0 : 0, said: short(text, 200), hurry: /\b((?<=\bje )cours|courir|en courant|sprint\w*|a toute vitesse|me depeche|je file|fonce)\b/.test(norm(text)),
     manner: !none(v.maniere) ? short(v.maniere, 80) : "", ask: none(v.demande) ? "" : short(v.demande, 200), next: none(v.suite) ? "" : short(v.suite, 160),
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: only ? "facile" : /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
@@ -229,7 +238,7 @@ function decide(g, p) {
   // Le corps n'attend pas la permission : plus c'est fort, plus il lâche tout seul. C'est le dé qui le dit, jamais une phrase mal lue.
   p.burst = false; p.body = false;
   if(!p.wait && !p.sleep && !p.yields && !p.given) {
-    var own = g.follows.find(function(f) { return f.reflex && f.act && f.level > 0 && f.id !== p.resist && !(f.burst && g.t - f.burst < 4 * H); });
+    var own = g.follows.find(function(f) { return f.reflex && !WILLED.test(norm(f.act)) && f.act && f.level > 0 && f.id !== p.resist && !(f.burst && g.t - f.burst < 4 * H); });
     if(own && rnd() < [0, 0.08, 0.2, 0.4][own.level] + (m < 30 ? 0.1 : 0)) { p.yields = own.id; p.burst = true; }
     else if(!(g.bodyAt && g.t - g.bodyAt < 6 * H) && rnd() < (m < 25 ? 0.3 : g.lines.some(function(l) { return Math.abs(l.w) >= 7 && l.life === "fade" && g.t - l.t < H; }) ? 0.2 : 0)) p.body = true;
   }
@@ -243,22 +252,22 @@ function decide(g, p) {
   if(due && due.spent) due = null; // il était déjà là
   p.tardy = due ? {id: due.id, what: due.what, min: Math.round(lateBy(due) / M)} : null;
   // Une heure souple n'interrompt que si l'on allait vraiment la manquer.
-  var life = L(g), stops = g.duties.filter(function(d) { return d.at && d.id !== p.duty && !minor(g, d) && !starts(g, p, d) && !(p.sleep && d.soft); }).map(function(d) { return d.soft ? Object.assign({}, d, {at: d.at + 45 * M}) : d; }).map(function(d) {
+  var life = L(g), stops = g.duties.filter(function(d) { return d.at && d.id !== p.duty && !minor(g, d) && !starts(g, p, d) && !(p.sleep && d.soft) && !((d.warn || 0) >= (p.trip && !p.trip.after && p.trip.to !== d.where ? 1 : 2)); }).map(function(d) { return d.soft ? Object.assign({}, d, {at: d.at + 45 * M}) : d; }).map(function(d) {
     var after = p.trip && !p.trip.after ? placeNamed(g, p.trip.to) || p.trip.add : herePlace(g), far = g.map && d.where && after ? travel(g, after, placeNamed(g, d.where) || after, d.at) : 0, lead = d.at - Math.max(d.lead, far ? far + 10 : 0) * M;
-    if(p.trip && !p.trip.after && d.where === p.trip.to) return {t: Math.max(arrive + M, d.at - 5 * M), why: d.at > arrive ? "c'est l'heure pour " + d.what : ""};
-    if(far) return {t: [lead, d.at - far * M, d.at - 5 * M].find(function(t, i) { return t > g.t + (i ? M : 5 * M); }) || 0, why: "il faut bientôt partir pour " + d.what + ", à " + hour(d.at) + " (" + far + " min de trajet)"};
-    return {t: lead > g.t + 5 * M ? lead : d.at - 10 * M, why: "l'heure approche pour " + d.what + ", à " + hour(d.at)};
+    if(p.trip && !p.trip.after && d.where === p.trip.to) return {t: Math.max(arrive + M, d.at - 5 * M), id: d.id, why: d.at > arrive ? "c'est l'heure pour " + d.what : ""};
+    if(far) return {t: [lead, d.at - far * M, d.at - 5 * M].find(function(t, i) { return t > g.t + (i ? M : 5 * M); }) || 0, id: d.id, why: "il faut bientôt partir pour " + d.what + ", à " + hour(d.at) + " (" + far + " min de trajet)"};
+    return {t: lead > g.t + 5 * M ? lead : d.at - 10 * M, id: d.id, why: "l'heure approche pour " + d.what + ", à " + hour(d.at)};
   }).filter(function(x) { return x.t > g.t && x.t < p.to; });
-  eventsOf(g).forEach(function(e) { var t = typeof e.at === "number" ? e.at : clock(life, e.at); if(g.events.indexOf(e.id) < 0 && t <= p.to) stops.push({t: p.sleep ? p.to : t, event: e, why: ""}); });
+  eventsOf(g).forEach(function(e) { var t = typeof e.at === "number" ? e.at : clock(life, e.at); if(g.events.indexOf(e.id) < 0 && t <= p.to && !eventWaits(g, p, e, t)) stops.push({t: p.sleep || t <= g.t ? p.to : t, event: e, why: ""}); });
   stops.sort(function(a, b) { return a.t - b.t; });
   if(stops[0]) {
     var e = stops[0].event;
-    p.to = Math.max(stops[0].t, g.t + M); p.cut = stops[0].why;
+    p.to = Math.max(stops[0].t, g.t + M); p.cut = stops[0].why; p.cutId = p.cut ? stops[0].id : "";
     if(p.trip && p.trip.after) { if(p.to <= start + p.min * M) p.trip = null; else { p.to = start + (p.min + p.trip.min) * M; p.cut = ""; } }
     if(p.trip && p.to < arrive) { p.trip.cut = true; p.tardy = p.shut = null; p.duty = ""; p.start = p.from; }
     if(e) {
       var luck = die(20) + Object.keys(e.plus || {}).reduce(function(n, k) { return n + e.plus[k] * (g.marks[k] || 0); }, 0);
-      p.event = {id: e.id, out: e.unless && getLine(g, e.unless) ? "out" : e.no && e.yes && Object.keys(g.ties).some(function(n) { return g.ties[n].w <= -2 && (named(n, e.yes.text) || byFirst(g, {name: n}, e.yes.text)); }) ? "no" : !e.need || luck >= e.need ? "yes" : "no"}; // qui m'en veut n'arrive pas en souriant
+      p.event = {id: e.id, out: e.unless && getLine(g, e.unless) ? "out" : e.no && e.yes && g.job && !g.job.out && g.job.boss && g.job.w <= -2 && named(g.job.boss, e.yes.text) ? "no" : e.no && e.yes && Object.keys(g.ties).some(function(n) { return g.ties[n].w <= -2 && (named(n, e.yes.text) || byFirst(g, {name: n}, e.yes.text)); }) ? "no" : !e.need || luck >= e.need ? "yes" : "no"}; // qui m'en veut n'arrive pas en souriant
     }
   }
   if(p.cut || p.event || p.tardy && !p.trip || p.absent) p.part = "";
@@ -287,6 +296,15 @@ function decide(g, p) {
 }
 
 // ───── 3. Raconter : l'IA ne reçoit ni le trait caché ni sa cause ─────
+// Le patron n'offre pas un café à quelqu'un resté chez soi : ce que fait une personne attend que le héros soit là où elle peut être.
+function eventWaits(g, p, e, t) {
+  if(t < g.t - 36 * H) return true; // trop tard, cela n'a plus de sens
+  var text = e.yes ? e.yes.text : ""; if(!g.map || !g.spots || !text || REMOTE.test(norm(text)) || /\b(sms|message|lettre|appel\w*|telephon\w*|ecri\w*|envoie|virement|courrier|mail)\b/.test(norm(text))) return false;
+  var x = folkOf(g).find(function(y) { return named(y.name, text) || byFirst(g, y, text); }); if(!x) return false;
+  var place = p.trip ? p.trip.cut || p.trip.after ? "" : p.trip.to : g.map.road ? "" : g.map.here, s = g.spots[x.name] || {at: []}, when0 = Math.max(p.start, Math.min(t, p.to)); if(!place) return true;
+  if(presenceAt(g, x, place, when0) === "here" || around(g).some(function(y) { return y.name === x.name; }) && !p.trip) return false;
+  return bossOf(g, x) || s.live === "loin" || (s.at || []).some(function(a) { return a.where !== place && a.span && passes(a, when0, 0); });
+}
 function eventOf(g, p) { return eventsOf(g).find(function(e) { return e.id === p.event.id; })[p.event.out]; }
 // Ce que l'IA ressert d'une scène à l'autre : mots et personnages des derniers récits.
 // Les mimiques que le conteur ressort sans cesse, relevées dans les quatre dernières scènes.
@@ -352,6 +370,7 @@ function tellPrompt(g, text, p) {
   if(p.harsh && !p.wait) facts.push("Ces mots visent " + p.harsh + " et lui font mal, même dits sur le ton de la plaisanterie : montre-le tout de suite, dans son visage, sa voix ou ce que cette personne fait ensuite, à la mesure des mots, sans éclat de théâtre. Elle n'en rit pas de bon cœur.");
   // Une facture ne se règle pas parce que le conteur y pense.
   var bills = g.duties.filter(function(d) { return d.cost && d.id !== p.duty && !paysFor(g, p, d.cost, ((g.purse || {costs: []}).costs.find(function(c) { return c.what === d.cost; }) || {}).who); }); if(bills.length && !p.sleep) facts.push((p.price ? "En dehors de cet achat, rien n'est payé ni remis" : "Rien n'est payé ni remis dans cette scène") + " ; ceci reste à payer, plus tard : " + bills.map(function(d) { return d.cost; }).join(", ") + ".");
+  if(p.sleep && !p.wait) facts.push("@ se couche et s'endort vraiment, puis se réveille à " + hour(p.to) + " : le sommeil est au centre de la scène, dis-le clairement, et rien d'autre ne l'occupe.");
   if(p.sleep && !p.rested && !p.event) facts.push("La scène s'arrête au réveil, là où @ a dormi : ~il ne sort pas, ne va nulle part et ne commence pas sa journée.");
   var night = new Date(p.to).getUTCHours(); if((night >= 22 || night < 6) && !p.sleep && !p.home && (p.price || p.trip && !(placeNamed(g, p.trip.to) || {}).open && !folkOf(g).some(function(x) { return named(x.name, p.trip.to); }))) facts.push("À cette heure de la nuit, un commerce ou un bureau est fermé, sauf s'il est de ceux qui vivent la nuit dans ce monde : si la porte est close, montre-le.");
   if(longDay(g, p)) facts.push("Au milieu de ces heures, @ a mangé un morceau pendant une courte pause : un mot suffit.");
@@ -387,12 +406,13 @@ function tellPrompt(g, text, p) {
   if(p.tardy) facts.push("@ arrive avec " + p.tardy.min + " minutes de retard pour ceci : " + p.tardy.what + ". On le lui fait sentir.");
   if(p.event) facts.push("À " + hour(p.to) + ", à la fin de la scène : " + eventOf(g, p).text + " Si cette personne ne peut pas se trouver là, @ en voit seulement la trace ou l'apprend. Arrête-toi là.");
   if(p.cut) facts.push("Arrête le récit à " + hour(p.to) + " : " + p.cut + ".");
-  if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.air === "occasion" ? "Au cours de la scène, si c'est crédible : " + p.occasion + "." + (p.home && (alone || night >= 22 || night < 7) ? " Ici et maintenant, personne ne vient frapper : ce ne peut être qu'un message, un souvenir, un objet, ou quelqu'un qui vit ici." : "") : bit ? "Aucun incident grave, aucune mauvaise nouvelle." : p.talk ? "Rien n'interrompt la conversation : ni visite, ni bruit, ni incident." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
+  if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.air === "occasion" ? "Au cours de la scène, si c'est crédible : " + p.occasion + ". Montre-le par un acte ou une parole, sans reprendre ces mots-là." + (p.home && (alone || night >= 22 || night < 7) ? " Ici et maintenant, personne ne vient frapper : ce ne peut être qu'un message, un souvenir, un objet, ou quelqu'un qui vit ici." : "") : bit ? "Aucun incident grave, aucune mauvaise nouvelle." : p.talk ? "Rien n'interrompt la conversation : ni visite, ni bruit, ni incident." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
   var tell = traitsOf(g).find(function(t) { return t.act; }); if(tell) facts.push("Détail à montrer en passant, avec tes propres mots, sans jamais l'expliquer : " + fill(life, tell.act) + ".");
   var again = refrains(g), quoted = (text.match(/«[^»]*»|"[^"]*"|“[^”]*”/g) || []).join(" ");
   if(quoted) facts.push("C'est @ qui dit ceci, à voix haute, et personne d'autre ne le dit à sa place : " + quoted);
+  if(p.aimed && !quoted) facts.push("Tout ce que le joueur écrit ici est dit à voix haute par @, à la personne à qui cela s'adresse.");
   var close = facedBy(g, p).map(function(x) { return x.name; }).concat(near, present(g, text + (p.event ? " " + eventOf(g, p).text : "")).map(function(x) { return x.name; })).filter(function(n, i, all) { return all.indexOf(n) === i && n !== p.absent; });
-  return fill(life, "Tu racontes un récit dont le joueur est la conscience du héros, @. C'est un roman qui s'écrit page après page : mis bout à bout, tes textes se lisent seuls, sans l'application et sans les phrases du joueur. Écris en français, au présent, à la première personne : c'est @ qui raconte, « je » est toujours @, " + (life.she ? "au féminin" : "au masculin") + ", même si le récit plus bas dit « tu ». Entre guillemets ou après un tiret, « je » est la personne qui parle.\n\n" + sheet(g, true) + pastNotes(g, close)
+  return fill(life, "Tu racontes un récit dont le joueur est la conscience du héros, @. C'est un roman qui s'écrit page après page : mis bout à bout, tes textes se lisent seuls, sans l'application et sans les phrases du joueur. Écris en français, au présent, à la première personne : c'est @ qui raconte, « je » est toujours @, " + (life.she ? "au féminin" : "au masculin") + ", même si le récit plus bas dit « tu ». Entre guillemets ou après un tiret, « je » est la personne qui parle.\n\n" + sheet(g, true) + pastNotes(g, close) + address(g, close)
     + (p.talk && soonList(g, p) ? "\n\nCE QUE @ A DE PRÉVU, seulement si la conversation y vient : " + soonList(g, p) + "." : "") + "\n\nAVANT CETTE SCÈNE : " + when(g.t) + ". Lieu : " + g.place + ". Humeur : " + moodWord(mood(g)) + ".\nCE QUI PÈSE OU PORTE : " + openLines(g).join(" ; ") + "."
     + (g.past.length ? "\nDÉJÀ ARRIVÉ : " + g.past.slice(-20).join(" ; ") + "." : "") + (secrets.length ? "\nCE QUE LES AUTRES IGNORENT, sauf si @ le dit dans cette scène : " + secrets.join(" ; ") + "." : "")
     + "\n\nRÉCIT JUSQU'ICI (une ligne qui commence par > est la demande du joueur, pas le récit) :\n" + storyTail(g, 9000)
@@ -428,16 +448,16 @@ function tellPrompt(g, text, p) {
 // Le modèle glisse parfois un mot anglais dans une phrase française ; entre guillemets, il est légitime.
 // « own » surgit partout, même dans un dialogue.
 function dropOwn(s) { return s.replace(/((?<![A-Za-zÀ-ÿ])(?:my|your|our|his|her|its|their|on) own(?![A-Za-zÀ-ÿ]))| ?(?<![A-Za-zÀ-ÿ])own'?(?![A-Za-zÀ-ÿ])/gi, "$1"); }
-function dropEnglish(s, mark) { return dropOwn(s).split(/(«[^»]*»?|"[^"]*"?|“[^”]*”?)/).map(function(x, i) { return i % 2 ? x : x.replace(/ ?(?<![A-Za-zÀ-ÿ])(?:own[a-zà-ÿ]*|leased?|remains?|still|was|were|the|and|with|while|his|her|nearby|eyes|sleepy|hands?|into|from|then|your|their|this|that|through|towards?|[a-z]{4,}ly|[a-z]{4,}(?<!pi)ed)(?![A-Za-zÀ-ÿ])/g, mark || ""); }).join(""); }
+function dropEnglish(s, mark) { return dropOwn(s).split(/(«[^»]*»?|"[^"]*"?|“[^”]*”?)/).map(function(x, i) { return i % 2 ? x : x.replace(/ ?(?<![A-Za-zÀ-ÿ])(?:own[a-zà-ÿ]*|leased?|mindful|remains?|still|was|were|the|and|with|while|his|her|nearby|eyes|sleepy|hands?|into|from|then|your|their|this|that|through|towards?|[a-z]{4,}ly|[a-z]{4,}(?<!pi)ed)(?![A-Za-zÀ-ÿ])/g, mark || ""); }).join(""); }
 function cleanStory(s, mark) {
-  return dropEnglish((s || "").replace(/ ?(?<![A-Za-zÀ-ÿ])containing(?![A-Za-zÀ-ÿ])/g, " contenant").replace(/(\S+) ?[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+ ?(?:\1(?= ) )?/g, "$1 "), mark).replace(/(?<![A-Za-zÀ-ÿ])([Nn])e (?=[aeiouyéèêà])/g, "$1'").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{4,})ity(?![A-Za-zÀ-ÿ])/g, "$1ité").replace(/,(?:\s*,)+/g, ",").replace(/,([.!?])/g, "$1").replace(/([a-zà-ÿ]),(?=[a-zà-ÿ])/gi, "$1, ").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/^\s*\(\s*(?:note|réponse|question)[^\n]*$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
+  return dropEnglish((s || "").replace(/ ?(?<![A-Za-zÀ-ÿ])containing(?![A-Za-zÀ-ÿ])/g, " contenant").replace(/(\S+) ?[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+ ?(?:\1(?= ) )?/g, "$1 "), mark).replace(/(?<![A-Za-zÀ-ÿ])([Nn])e (?=[aeiouyéèêà])/g, "$1'").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{2,}e)-je(?![a-zà-ÿ])/g, "je $1").replace(/(?<![A-Za-zÀ-ÿ])répond-je(?![a-zà-ÿ])/g, "je réponds").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{3,}[bcdfgklmnprtvz])ss(?![A-Za-zÀ-ÿ])/g, "$1s").replace(/(?<![A-Za-zÀ-ÿ])une? (?=l['’])/g, "").replace(/(?<![A-Za-zÀ-ÿ])([a-zà-ÿ]{4,})ity(?![A-Za-zÀ-ÿ])/g, "$1ité").replace(/,(?:\s*,)+/g, ",").replace(/,([.!?])/g, "$1").replace(/([a-zà-ÿ]),(?=[a-zà-ÿ])/gi, "$1, ").replace(/\*\*/g, "").replace(/^\s*(?:récit|scène|suite)\s*:\s*/i, "").replace(/\n+\s*(?:que fais-tu|que faites-vous|qu'est-ce que tu fais)[^\n]*$/i, "").replace(/^\s*\(\s*(?:note|réponse|question)[^\n]*$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 // Un récit coupé en pleine phrase s'arrête à la dernière phrase entière.
 function wholeStory(s) { var m = s.match(/^[\s\S]*[.!?…»](?=\s|$)/); return m && !/[.!?…»)]$/.test(s) && m[0].length > s.length * 0.3 ? m[0].trim() : s; }
 
 // Quand le joueur refait la même chose, l'IA recopie parfois un paragraphe déjà lu.
 // L'IA met parfois « own » à la place d'un mot : une fois ôté, « t'avais oublié ton. » On lui fait remplir ces trous-là, et rien d'autre.
-var GAP = /(?<![A-Za-zÀ-ÿ'’-])(?:ton|ta|tes|mon|ma|mes|son|sa|ses|les|du|des|de|au|aux|dans|sans)\s*[.!?…](?:\s|$)/, BEFOREGAP = /(?:(?<![A-Za-zÀ-ÿ'’-])(?:un|une|le|la|les|ton|ta|tes|mon|ma|mes|son|sa|ses|du|des|de|au|aux|à|dans|sans|avec|pour|sur|très|plus|pas)|[ldj]['’]) ?¤/i;
+var GAP = /(?<![A-Za-zÀ-ÿ'’-])(?:ton|ta|tes|mon|ma|mes|son|sa|ses|les|du|des|de|au|aux|dans|sans)\s*[.!?…](?:\s|$)/, BEFOREGAP = /(?:(?<![A-Za-zÀ-ÿ'’-])(?:un|une|le|la|les|ton|ta|tes|mon|ma|mes|son|sa|ses|du|des|de|au|aux|à|dans|sans|avec|pour|sur|très|plus|pas)|[ldj]['’]) ?¤|[A-Za-zÀ-ÿ] ?¤\s*[,;]/i;
 function gapsIn(raw, told) {
   var cut = function(x) { return x.split(/\n+|(?<=[.!?…])\s+/).map(function(y) { return y.trim(); }).filter(Boolean); }, bare = function(x) { return norm(x).replace(/[^a-z0-9]/g, ""); }, holes = cut(cleanStory(raw || "", "¤")).filter(function(x) { return BEFOREGAP.test(x); }).map(function(x) { return bare(x.replace(/¤/g, "")); });
   return cut(told).filter(function(x) { return holes.indexOf(bare(x)) >= 0 || GAP.test(x) && !/\b(le|un|d'un|du|mon|son) (ton|son)\s*[.!?…]/i.test(x); }).slice(0, 4);
@@ -471,13 +491,17 @@ function recast(g, told, text) {
   if(i && /:\s*$/.test(parts[i - 1])) parts[i - 1] = parts[i - 1].replace(new RegExp(",?\\s*(?:et |puis )?(?:me |m['’])?" + SAYV + "[^,.:]{0,25}:\\s*$"), ".").replace(/:\s*$/, ".");
   parts[i] = mine; return parts.join("\n\n");
 }
-function dropRepeat(told, story) {
+function dropRepeat(told, story, text) {
   var plain = function(x) { return norm(x).replace(/[^a-z0-9]+/g, " ").trim(); }, old = {};
   story.filter(function(x) { return !x.me; }).slice(-8).forEach(function(x) { x.text.split(/\n\n+/).forEach(function(y) { old[plain(y)] = true; }); });
   // Phrase par phrase aussi : le conteur recommence parfois par la fin de la scène d'avant.
   story.filter(function(x) { return !x.me; }).slice(-4).forEach(function(x) { x.text.split(/\n\n+/).forEach(function(y) { if(!spoken(y).length) y.split(/(?<=[.!?…])\s+/).forEach(function(z) { old[plain(z)] = true; }); }); });
   var near = []; story.filter(function(x) { return !x.me; }).slice(-2).forEach(function(x) { x.text.split(/\n\n+|(?<=[.!?…])\s+/).forEach(function(y) { if(!spoken(y).length) near.push(plain(y).split(" ")); }); });
-  var left = told.split(/\n\n+/).filter(function(x) { var n = plain(x); return n.length < 30 || !old[n]; }).map(function(x) { return spoken(x).length ? x : x.split(/(?<=[.!?…])\s+/).filter(function(z) { var n = plain(z), w = n.match(/[a-z]{4,}/g) || []; return n.length < 30 || !old[n] && !(w.length > 4 && near.some(function(o) { return w.filter(function(y) { return o.indexOf(y) >= 0; }).length >= w.length * 0.85; })); }).join(" "); }).filter(Boolean).join("\n\n");
+  // La scène rouvre parfois sur la dernière réplique de la scène d'avant, à un mot près.
+  var parts = told.split(/\n\n+/), first = plain(parts[0]).split(" "), last = story.filter(function(x) { return !x.me; }).slice(-1)[0];
+  if(last && parts.length > 1 && /^\s*[—–-]\s/.test(parts[0]) && first.length > 4 && plain(text || "").indexOf(first.slice(0, 3).join(" ")) < 0 && last.text.split(/\n\n+/).slice(-2).some(function(y) { var w = plain(y).split(" "); return /^\s*[—–-]\s/.test(y) && w.slice(0, 3).join(" ") === first.slice(0, 3).join(" ") && first.filter(function(z) { return w.indexOf(z) >= 0; }).length >= first.length * 0.8; })) parts.shift();
+  var inside = near.map(function(o) { return " " + o.join(" ") + " "; });
+  var left = parts.filter(function(x) { var n = plain(x); return n.length < 30 || !old[n]; }).map(function(x) { return spoken(x).length ? x : x.split(/(?<=[.!?…])\s+/).filter(function(z) { var n = plain(z), w = n.match(/[a-z]{4,}/g) || []; return n.length < 30 || !old[n] && !inside.some(function(o) { return o.indexOf(" " + n + " ") >= 0; }) && !(w.length > 4 && near.some(function(o) { return w.filter(function(y) { return o.indexOf(y) >= 0; }).length >= w.length * 0.8; })); }).join(" "); }).filter(Boolean).join("\n\n");
   return left.length < 60 ? told : left;
 }
 
@@ -596,6 +620,9 @@ function apply(g, text, p, answers, things, met, told) {
   var changes = [], say = function(s) { changes.push(s); }, got = {}, startLines = g.lines.map(function(l) { return l.key; });
   (answers || []).forEach(function(a) { got[a.key] = a; });
   var yes = function(k) { return !!got[k] && got[k].ok === "oui"; }, some = function(k) { return !!got[k] && (got[k].ok === "oui" || got[k].ok === "en partie"); };
+  if(p.cut && p.cutId) g.duties.forEach(function(d) { if(d.id === p.cutId) d.warn = (d.warn || 0) + 1; });
+  // Un café bu n'est pas un repas.
+  if(got["duty:eat"] && /\b(bois|boire|bu|avale|gorgees?|verre|tasse|cafe|the)\b/.test(norm(got["duty:eat"].quote)) && !/\b(mang\w*|croqu\w*|mord\w*|devor\w*|grignot\w*|dejeun\w*|din\w*|repas|pain|soupe|assiette|plat|bouchees?|tartines?|gateau\w*|croissant\w*|sandwich\w*)\b/.test(norm(text + " " + (told || "")))) delete got["duty:eat"];
   if(p.body) { g.bodyAt = p.to; say("réaction du corps"); }
   keepInvite(g, p, say); var agreed = applyMeets(g, p, (things || []).meets, say);
   var tardyOne = p.tardy && g.duties.find(function(d) { return d.id === p.tardy.id; });
@@ -615,6 +642,7 @@ function apply(g, text, p, answers, things, met, told) {
     if(kept && x.to) { markState(kept, (x.to.match(/ \(([^()]*)\)$/) || ["", x.to.replace(x.from, "")])[1]); kept.label = x.to; }
     if(g.kit && !x.from) g.kit.push(Object.assign({label: x.to, at: "hand", spot: "", kg: 0.3, size: 1, since: g.t, days: 0}, x.item || (wearable(x.to) ? guessWear(x.to) : {}), {label: x.to}, x.where || {}, x.where && x.where.at === "worn" && !wearable(x.to) && !x.item ? {wear: true, layer: 0, zones: [], feel: 0, says: "", looks: [], style: "", stops: [], min: 1} : {}));
     if(!x.from) g.things.push(x.to); else if(x.to) g.things[i] = x.to; else g.things.splice(i, 1);
+    var on = !x.from && g.kit && g.kit[g.kit.length - 1]; if(on && on.at === "worn" && on.layer === 2) wornNow(g).forEach(function(y) { if(y !== on && sameRank(y, on) && y.zones.some(function(z) { return /^(bassin|jambes|pieds)$/.test(z) && on.zones.indexOf(z) >= 0; })) moveThing(g, y.label, "home"); });
     say(!x.from ? "reçu : " + x.to : x.to ? "changé : " + x.from + " → " + x.to : "parti : " + x.from);
   });
 
@@ -665,12 +693,14 @@ function apply(g, text, p, answers, things, met, told) {
     // Une séance commencée compte ; un appel commencé n'est pas un appel passé.
     // Être à son poste à l'heure où il commence, c'est y être, même si la lecture ne le dit pas.
     var onsite = d.long >= 60 && d.at && p.to > d.at && !p.sleep && !p.wait && g.map && !g.map.road && d.where === (stood || g.map.here) && p.start < d.at + d.long * M;
+    // Faire à l'heure dite, sur place, ce que dit le rendez-vous, c'est y être, même si la lecture l'oublie.
+    if(!d.goal && !d.body && d.at && !bad && !p.sleep && !p.wait && !p.cut && !p.later && p.to > d.at && p.from < d.at + H && (!d.where || !g.map || !g.map.road && d.where === (stood || g.map.here)) && sameTask(d.what, p.stake)) whole[d.id] = true;
     if(!onsite && !whole[d.id] && !(d.id === p.ahead && yes("ahead")) && (d.at ? !some("duty:" + d.id) : !yes("duty:" + d.id))) return true;
     // Un long service n'est fait que si l'on y passe assez de temps.
-    if(d.long >= 60 && d.id !== p.ahead) { var newly = !d.spent; d.spent = (d.spent || 0) + Math.max(1, Math.round((till - Math.max(p.start, d.at)) / M)); if(d.spent < d.long * 0.6) { d.due = Math.max(d.due, d.at + d.long * M); if(newly) say("commencé : " + d.what); return true; } }
+    if(d.long >= 60 && d.id !== p.ahead) { var newly = !d.spent; d.spent = (d.spent || 0) + Math.max(1, Math.round((till - Math.max(p.start, d.at)) / M)); if(d.spent < d.long * 0.6 || d.part && d.work && p.to < over - 10 * M) { d.due = Math.max(d.due, d.at + d.long * M); if(newly) say("commencé : " + d.what); return true; } }
     if(d.goal && (!whole[d.id] && !yes("duty:" + d.id) && !yes("ahead") || bad)) return true; // un pas vers le but ne se fait pas à moitié
     if(d.id === "eat") { var h = new Date(g.t).getUTCHours(); d.due = h >= 18 || h < 4 ? nextAt(g.t, 9) : g.t + 6 * H; dropLine(g, "eat"); say("a mangé"); return true; }
-    if(d.id === "sleep") { if(p.to - p.from >= 3 * H) { night(g); var bed = L(g).bed || [23, 30]; d.due = nextAt(g.t, bed[0], bed[1]); say("a dormi"); } return true; }
+    if(d.id === "sleep") { if(p.to - p.from >= 3 * H) { g.bedAt = p.from; night(g); var bed = L(g).bed || [23, 30]; d.due = nextAt(g.t, bed[0], bed[1]); say("a dormi"); } return true; }
     if(d.id === "care") g.body.cared = true;
     if(d.goal) {
       g.goal++; g.steps.push(d.what);
@@ -699,7 +729,7 @@ function apply(g, text, p, answers, things, met, told) {
   // « Je te donne le reste plus tard » : la dette est déjà dans l'agenda.
   var again = yes("promise") && g.purse && /\b(rends|rendrai|rendre|donne|donnerai|rembours\w*|paie|paierai|reste|verse|verserai)\b/.test(norm(got.promise.quote)) && g.purse.debts.some(function(x) { return x.mine && named(x.who, text + " " + p.stake + " " + (told || "")); });
   // « Dès demain, j'irai parler à Untel » : une résolution, qu'on tient ou non.
-  if(p.later && /\b(j'irai|je [a-z]+rai|j'[a-z]+rai|je vais)\b/.test(norm(p.said)) && p.stake && !g.duties.some(function(d) { return !d.promise && names(d, p.stake); }) && g.duties.filter(function(d) { return d.promise; }).length < 4) { g.duties.push({id: "p" + g.n, promise: true, what: "faire ce que je me suis dit : " + short(p.stake.replace(/[,\s]*(?:dès |des )?(?:après-)?demain(?: (?:matin|midi|après-midi|soir))?/i, ""), 70), due: (Math.floor(g.t / DAY) + (/apres-demain/.test(norm(p.said)) ? 2 : 1)) * DAY + 20 * H, q: "@ a-t-~il fait ceci : " + p.stake + " ?", miss: ["Je ne l'ai pas fait, et je me l'étais dit", -3]}); say("résolution"); }
+  if(p.later && /\b(j'irai|je [a-z]+rai|j'[a-z]+rai|je vais)\b/.test(norm(p.said)) && p.stake && !g.duties.some(function(d) { return !d.promise && names(d, p.stake); }) && g.duties.filter(function(d) { return d.promise; }).length < 4) { g.duties.push({id: "p" + g.n, promise: true, what: "faire ce que je me suis dit : " + short(p.stake.replace(/[,\s]*(?:dès |des )?(?:après-)?demain(?: (?:matin|midi|après-midi|soir))?/i, ""), 70), due: (Math.floor(g.t / DAY) + (/apres-demain/.test(norm(p.said)) ? 2 : 1)) * DAY + (/\b(?:demain|des demain) matin\b/.test(norm(p.said)) ? 13 : 20) * H, q: "@ a-t-~il fait ceci : " + p.stake + " ?", miss: ["Je ne l'ai pas fait, et je me l'étais dit", -3]}); say("résolution"); }
   if(yes("promise") && !p.later && !p.invite && !agreed && !yes("meet") && !again && !g.duties.some(function(d) { return names(d, got.promise.quote); }) && g.duties.filter(function(d) { return d.promise; }).length < 3) { var w = short(got.promise.quote.replace(/[«»"]/g, ""), 70); g.duties.push({id: "p" + g.n, promise: true, what: "tenir parole : « " + w + " »", due: g.t + 7 * DAY, q: "@ a-t-~il tenu sa promesse « " + w + " » ?", miss: ["Je n'ai pas tenu parole", -7]}); say("promesse"); }
 
   // Les traits ignorés
@@ -734,7 +764,7 @@ function apply(g, text, p, answers, things, met, told) {
   liveBody(g, p, changes.indexOf("a mangé") >= 0, say); applySkills(g, p, say);
   applyDeeds(g, p, got, rows, say, text + "\n" + (told || ""));
   applyKit(g, p, (things || []).moves, say, "> " + text + "\n\n" + (told || ""));
-  feelClim(g, p, say); applySites(g, p, got, say, "> " + text + "\n\n" + (told || ""));
+  p.took = p.result === "raté" && yes("things") && /\b(gorge|gorgees?|bois|avale|bu|bouffees?|fume)\b/.test(norm(told || "")); feelClim(g, p, say); applySites(g, p, got, say, "> " + text + "\n\n" + (told || ""));
   applyFollows(g, text, p, got, say, told); applyState(g, p, say);
   applyHabits(g, p, say);
 
@@ -876,7 +906,7 @@ function handed(f, unit) { var n = norm(f); return /\b(gliss|tend|donn|remet|ren
 function tugged(g, label) { var w = (norm(label).match(/[a-z]{5,}/g) || []).map(function(x) { return x.slice(0, 6); }); return g.follows.some(function(f) { var a = norm(f.act); return a && w.some(function(x) { return a.indexOf(x) >= 0; }); }); }
 async function readScene(g, scene, p, said) {
   var qs = questionsFor(g, p), read = async function(list) { return judge(g, list, parseReading(await ask(readPrompt(g, scene, list, p.next))), scene, p.next, said); };
-  var folk = peopleQuestions(g, scene, p).filter(function(x) { return x.key !== "meet" || speaks(said); }), more = followQuestions(g).concat(secretQuestions(g)), other = null;
+  var folk = peopleQuestions(g, scene, p).filter(function(x) { return x.key !== "meet" || p.aimed || speaks(said); }), more = followQuestions(g).concat(secretQuestions(g)), other = null;
   // Peu de questions : une seule lecture à côté. Trop : une de plus.
   if(more.length + folk.length <= 9) { more = more.concat(folk); folk = []; }
   if(folk.length) other = read(folk).catch(function(e) { console.error(e); return null; });
@@ -914,7 +944,7 @@ async function readScene(g, scene, p, said) {
     if(name) { met = {name: name, about: ""}; try { met.raw = markSouls(await ask(whoPrompt(g, scene, name))); met.about = readWho(met.raw, name); } catch(e) { console.error(e); } }
   }));
   await Promise.all(jobs); answers = answers.concat(others); things.money = cash;
-  if(speaks(said) && (answers.some(function(a) { return a.key === "meet" && a.ok === "oui"; }) || CANCELS.test(norm(said)) && movable(g, p).length)) try { meets = parseMeets(g, await ask(meetAsk(g, scene, p)), p, {text: said, told: scene.replace(/^>.*$/gm, ""), before: g.story.slice(-5, -2)}); } catch(e) { console.error(e); }
+  if((p.aimed || speaks(said)) && (answers.some(function(a) { return a.key === "meet" && a.ok === "oui"; }) || CANCELS.test(norm(said)) && movable(g, p).length)) try { meets = parseMeets(g, await ask(meetAsk(g, scene, p)), p, {text: said, told: scene.replace(/^>.*$/gm, ""), before: g.story.slice(-5, -2)}); } catch(e) { console.error(e); }
   things.meets = meets;
   return {answers: answers, things: things, met: met};
 }
@@ -925,7 +955,7 @@ async function finish(text, p, snap) {
   if(small()) showTab("pTale"); render(); toLast();
   var here = g.story[g.story.length - 1];
   // Le récit doit être écrit à partir de l'histoire d'avant : ces deux derniers morceaux n'y sont pas encore.
-  var before = JSON.parse(snap), raw = "", tell = async function(more, live) { raw = await ask(tellPrompt(before, text, p) + (more || ""), live); return stay(dropRepeat(wholeStory(cleanStory(raw)), before.story), p, text); }, told = await tell("", function(s) { here.text = cleanStory(s); showLive(here.text); });
+  var before = JSON.parse(snap), raw = "", tell = async function(more, live) { raw = await ask(tellPrompt(before, text, p) + (more || ""), live); return stay(dropRepeat(wholeStory(cleanStory(raw)), before.story, text), p, text); }, told = await tell("", function(s) { here.text = cleanStory(s); showLive(here.text); });
   if(!told) throw new Error("le récit est vide");
   // Quelqu'un est là sans raison, ou parle à la place du héros : on récrit une fois.
   var both = await Promise.all([intruders(before, p, text, told), fillGaps(raw, told)]), seen = both[0], cast = miscast(before, told, text) >= 0; told = both[1]; p.ghosts = null; if(cast) p.miscast = true;

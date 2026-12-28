@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.20.0";
+FILES.gens = "3.20.1";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -97,11 +97,16 @@ async function learnPasts(g) {
   try { setPasts(g, readPasts(await makePasts(L(g), left, g.memory))); } catch(e) { console.error(e); }
 }
 // Ce qu'ils viennent de vivre rejoint ce qu'ils avaient déjà : les deux premiers souvenirs restent, puis les derniers.
+// L'IA date elle-même, et se trompe de jour : la date vient du jeu.
+function undated(s) { return s.replace(/,?\s*(?:le |ce |hier )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: \d{1,2}(?:er)?(?: (?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre))?(?: \d{4})?)?(?:,? (?:à|vers) \d{1,2} ?h(?:eures?)? ?\d{0,2})?(?=[\s.,;]|$)/gi, "").replace(/\s*,? (?:à|vers) \d{1,2} ?h(?:eures?)? ?\d{0,2}(?=[.,;]|$)/g, "").trim(); }
 function keepShared(g, name, text) {
+  text = undated(text) || text;
   var x = g.pasts[name] = g.pasts[name] || {you: "", call: "", voice: "", how: "", shared: [], open: ""}; if(x.shared.some(function(y) { return alike(y, text); })) return;
-  x.shared.push(dayOf(g.t) + " : " + short(text, 160)); if(x.shared.length > 8) x.shared.splice(2, 1);
+  x.shared.push(dayOf(x.seen || g.t) + " : " + short(text, 160)); if(x.shared.length > 8) x.shared.splice(2, 1);
 }
 function talked(g) { return Object.keys(g.pasts).filter(function(n) { return g.pasts[n].seen > g.renewed; }).sort(function(a, b) { return g.pasts[b].seen - g.pasts[a].seen; }).slice(0, 3); }
+// Les autres, croisés en passant : qui tutoie, qui vouvoie.
+function address(g, close) { var by = function(w) { return folkOf(g).filter(function(x) { return close.indexOf(x.name) < 0 && ((g.pasts || {})[x.name] || {}).you === w; }).map(function(x) { return x.name; }).slice(0, 8).join(", "); }, tu = by("tu"), vous = by("vous"); return tu || vous ? "\nS'ils parlent au héros :" + (tu ? " lui disent « tu » : " + tu + "." : "") + (vous ? " lui disent « vous » : " + vous + "." : "") : ""; }
 function pastNotes(g, names) {
   var rows = (names || []).filter(function(n) { return (g.pasts || {})[n]; }).slice(0, 3).map(function(n) {
     var x = g.pasts[n]; return "- " + n + " : " + [x.you ? "dit « " + x.you + " » à " + L(g).name : "", x.call ? "l'appelle « " + x.call + " »" : "", x.voice ? "parle ainsi : " + x.voice : "", x.how ? "se connaissent : " + x.how : "", x.shared.length ? "ont vécu ensemble : " + x.shared.join(" / ") : "", x.open ? "jamais réglé entre eux : " + x.open : ""].filter(Boolean).join(" ; ") + ".";
@@ -114,7 +119,7 @@ var SPEECH = "- Les répliques sonnent comme à l'oral, dans ce milieu et à cet
 var TALKS = /\b(dis|disons|reponds?|demande|raconte|parle|discute|explique|insiste|plaisante|avoue|ajoute|propose|annonce|salue|remercie|rassure|questionne|interroge|bavarde|appelle|telephone|accepte|refuse|acquiesce|taquine|confie|m'excuse)\b/;
 function chatting(g, p, text) {
   if(p.sleep || p.wait || p.only || p.absent || p.later || p.trip && !p.trip.after || p.min > 60) return false;
-  var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")); if(!/[«"“]|^\s*[—–-]\s/m.test(text || "") && !TALKS.test(bare)) return false;
+  var bare = norm((text || "").replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")); if(!p.aimed && !/[«"“]|^\s*[—–-]\s/m.test(text || "") && !TALKS.test(bare)) return false;
   return around(g).length > 0 || present(g, text).length > 0;
 }
 // Le héros a-t-il ouvert la bouche ? Un hochement de tête inventé par le conteur n'engage à rien.
@@ -154,7 +159,7 @@ function readSouls(text) {
   var out = {};
   dropOwn(text || "").replace(/[*#@~{}[\]<>]/g, "").split("\n").forEach(function(l) {
     var m = l.match(/^[\s\-•\d.)]*([A-Za-zÀ-ÿ]+)\s*:\s*(.+)$/), k = m && norm(m[1]); if(!m || !SOULKEYS.test(k)) return;
-    var c = m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }).filter(Boolean), none = function(x) { return !x || /^(rien|aucune?|neant|non)\b/.test(norm(x)); }, name = c.shift(); if(!name || !c.length) return;
+    var c = m[2].split("|").map(function(x) { return x.trim().replace(/\s*\.$/, ""); }).filter(Boolean).map(function(x, i, all) { return k !== "apparence" ? x : /^[12][.,]\d{2}$/.test(x) ? x.replace(/[.,]/, " m ") : i && /^\d{2,3}([.,]\d+)?$/.test(x) && (cmIn(all[i - 1]) || /^[12][.,]\d{2}$/.test(all[i - 1])) ? x + " kg" : x; }), none = function(x) { return !x || /^(rien|aucune?|neant|non)\b/.test(norm(x)); }, name = c.shift(); if(!name || !c.length) return;
     var x = out[name] = out[name] || {}, take = function(re) { var i = c.findIndex(function(y) { return re.test(norm(y)); }); return i < 0 ? "" : short(c.splice(i, 1)[0].replace(/^[^:]{0,25}:\s*/, ""), 110); };
     if(k === "apparence") {
       var poise = norm(take(/^presence\b|^(effacee?|forte)$/) || take(/^ordinaire$/)), looks = norm(take(/^(beaute|charme)\b|^(ingrate?|ordinaire|agreable|frappante?|belle?|beau)$/));

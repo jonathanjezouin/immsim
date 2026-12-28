@@ -1,5 +1,5 @@
 "use strict";
-FILES.trouble = "3.16.1";
+FILES.trouble = "3.20.1";
 // ───── Les états qui changent le héros : ce qu'il prend, le manque de sommeil ─────
 // L'IA dit ce qu'une chose fait, avec les mots de EFFECTS ; l'app en tire les conséquences. Aucune substance n'est connue d'avance.
 // g.hazes = [{name, force 0,5 à 4, fx: [effets], on, end, after, peak}]
@@ -41,7 +41,7 @@ function stateOf(g, t, dose) {
 function stateWords(g, s) { return Object.keys(s.fx).sort(function(a, b) { return s.fx[b] - s.fx[a]; }).slice(0, 4).map(function(k) { return fill(L(g), EFFECTS[k][s.fx[k] - 1]); }); }
 function stateNow(g) { var s = stateOf(g, g.t); return s.top ? "État de " + L(g).name + " (" + s.names.join(", ") + ") : " + stateWords(g, s).join(" ; ") + ". " : ""; }
 function doseIn(g, p) { // le corps habitué sent moins, le ventre vide sent plus
-  var d = p.dose; if(!d || p.wait || p.later || p.type === "question" || p.short || p.sleep && p.min < 5 || /^(raté|désastre|impossible)$/.test(p.result)) return null;
+  var d = p.dose; if(!d || p.wait || p.later || p.type === "question" || p.short || p.sleep && p.min < 5 || /^(désastre|impossible)$/.test(p.result) || p.result === "raté" && !p.took) return null;
   var used = (g.habits || []).some(function(h) { return h.n >= 5 && sameHabit(h.name, d.name); }) || g.follows.some(function(f) { return f.act && sameHabit(f.name + " " + f.act, d.name); }), empty = getLine(g, "eat"), on = p.start + d.wait * M;
   return {name: d.name, force: Math.max(0.5, d.force * (used ? 0.7 : 1) * (empty ? 1.3 : 1)), fx: d.fx, on: on, end: on + d.hours * H, after: d.after};
 }
