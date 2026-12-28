@@ -55,9 +55,9 @@ Elle n'est pas physique : c'est **le nombre d'actions qui séparent d'une intera
 
 Tout ce qui est très proche agit en permanence, souvent de façon négligeable. **Seul le plus intense arrive jusqu'au joueur.**
 
-Exemple : un héros sans billet dans un train. L'épaisseur des flèches montre l'intensité.
+Exemple : un héros sans billet dans un train. L'épaisseur des flèches montre l'intensité, les bulles violettes sont les idées du héros, et le vert marque ce qui a changé hors des cercles.
 
-![Trois moments, trois intensités](schemas/intensite.png)
+![L'histoire du train, en quatre moments](schemas/train.png)
 
 - L'intensité naît de la rencontre entre l'objet et ce que la psyché contient déjà. Avec un billet, le même contrôleur ne pèse presque rien.
 - Les intensités sont en concurrence : une conversation couvre une inquiétude, qui remonte quand elle s'arrête.
@@ -109,9 +109,7 @@ Un trait **amplifie, diminue, annule ou inverse** un signal : la même odeur pla
 
 Un objet sorti des cercles continue d'exister et **évolue entre son départ et son retour**. Un objet jamais rencontré peut aussi entrer en contact pour la première fois.
 
-![Un objet évolue au loin, l'idée reste figée](schemas/eloigne.png)
-
-L'idée du héros, elle, est restée figée : l'écart se creuse tout seul, et le retour le révèle.
+Dans l'histoire du train (chapitre 4), le contrôleur et le voisin quittent les cercles quand le héros s'enferme. Pendant ce temps, le voisin le dénonce. Au retour, tous deux ont changé, mais l'idée du héros est restée figée : il croit encore le voisin sympa. **L'écart se creuse tout seul.**
 
 C'est le cycle du récit :
 
