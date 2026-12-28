@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.19.2";
+FILES.lieux = "3.19.3";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -144,31 +144,63 @@ function siteFor(g, text, guess) {
   return spot ? spot.name : "";
 }
 // ───── Ce qui se convient en parlant : un rendez-vous pris, déplacé ou annulé dans la scène ─────
-var MEETQ = "À la fin de la scène, un moment à venir est-il convenu entre @ et quelqu'un, avec l'accord des deux : un nouveau rendez-vous, ou un rendez-vous déjà prévu qu'on déplace ou qu'on annule (une proposition sans réponse, un refus ou un vague « à bientôt » ne compte pas) ?";
+var MEETQ = "À la fin de la scène, un moment à venir est-il convenu entre @ et quelqu'un, avec l'accord des deux : un nouveau rendez-vous, ou un rendez-vous déjà prévu qu'on déplace ou qu'on annule (une proposition sans réponse, un refus ou un vague « à bientôt » ne compte pas ; une annulation compte même si l'autre le prend mal) ?";
 function movable(g, p) { return g.duties.filter(function(d) { return !d.body && d.at && d.at > p.to && !d.spent; }).sort(function(a, b) { return a.at - b.at; }).slice(0, 10); }
+// Les heures dites, en minutes : « 17 h », « 18 heures 30 », « vers trois heures », « à midi ». Une durée (« une heure plus tard ») n'en est pas une.
+var HOURWORDS = ["zero", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt"];
+function hoursIn(text) {
+  var out = [], n = norm(text).replace(/’/g, "'"), m, r = new RegExp("(\\b(?:a|vers|pour|des|dit|dans|pendant|durant|de|d'|encore) ?)?(?<![a-z0-9-])(\\d{1,2}|" + HOURWORDS.slice().reverse().join("|") + ") ?(?:heures?|h|:)(?![a-z])(?: ?(\\d{2})(?!\\d)| (et demie|trente|et quart|quinze))?(?! ?(?:plus (?:tard|tot)|de |apres|avant|d'))", "g");
+  while((m = r.exec(n))) {
+    var w = (m[1] || "").trim(), h = /^\d/.test(m[2]) ? Number(m[2]) : HOURWORDS.indexOf(m[2]); if(/^(dans|pendant|durant|encore|d')$/.test(w) || h === 1 && !/^(a|vers|pour|des)$/.test(w) || h > 23) continue;
+    out.push(h * 60 + (m[3] ? Math.min(59, Number(m[3])) : /demie|trente/.test(m[4] || "") ? 30 : m[4] ? 15 : 0));
+  }
+  if(/\b(a|vers|pour|avant) midi\b/.test(n)) out.push(720); return out.filter(function(x, i) { return out.indexOf(x) === i; });
+}
+// Ce qui s'est dit, sans la narration : les paroles du joueur et les répliques.
+function voiced(list) { return list.map(function(x) { return x.me ? x.text : spoken(x.text).join("\n"); }).join("\n"); }
+var CANCELS = /\b(annul\w*|decommand\w*|(?:peux|pourrai|vais) (?:plus|pas|pas pouvoir) (?:venir|etre la|y aller)|viendrai pas|viens (?:plus|pas))\b/;
+// L'IA se trompe d'heure, ou prend une proposition pour un accord. Une heure ne compte que si le joueur l'a écrite, ou si elle était déjà sur la table quand il a répondu.
+// c : {text: ce que le joueur écrit, told: la scène, before: les échanges d'avant}
+function soundMeet(g, x, c) {
+  if(!c || x.kind === "annule") return x;
+  var same = function(a, b) { return Math.abs(a - b) % 720 === 0; }, mins = Math.round((x.at % DAY) / M), old = x.id && g.duties.find(function(d) { return d.id === x.id; }), known = hoursIn(voiced([{me: true, text: c.text}].concat(c.before))), now = hoursIn(spoken(c.told).join("\n")), was = old && old.at ? Math.round((old.at % DAY) / M) : null, set = function(m) { if(m < 480 && mins >= 720) m += 720; x.at = Math.floor(x.at / DAY) * DAY + m * M; return x.at > g.t ? x : null; };
+  var shift = /plus t(ard|ot)|decal|avanc|repouss|recul|retard/.test(norm(c.text)), heard = norm(c.text + "\n" + spoken(c.told).join("\n") + "\n" + voiced(c.before));
+  if(x.where && !placeWords(x.where).some(function(w) { return w.length > 2 && heard.indexOf(w) >= 0; })) x.where = "";
+  if(x.kind === "deplace" && shift) { var fresh = now.filter(function(m) { return was === null || !same(m, was); }); return fresh.some(function(m) { return same(m, mins); }) || !fresh.length ? x : fresh.length === 1 ? set(fresh[0]) : null; }
+  if(known.some(function(m) { return same(m, mins); })) return x;
+  if(known.length === 1) return set(known[0]);
+  if(known.length || now.length) return null; // proposée à l'instant : on attend la réponse du joueur
+  if(x.kind === "pris") { x.loose = true; return x; } return null;
+}
 function meetAsk(g, scene, p) {
   var days = []; for(var i = 0; i < 8; i++) days.push("J+" + i + " " + dayOf(p.to + i * DAY));
-  return "Lis la scène, puis note les rendez-vous qui y sont convenus entre " + L(g).name + " (« je » dans la scène) et quelqu'un d'autre.\n\nMAINTENANT : " + when(p.to) + ".\nJOURS : " + days.join(" ; ") + ".\nDÉJÀ PRÉVU :\n" + (movable(g, p).map(function(d, i) { return (i + 1) + ". " + dutyText(d); }).join("\n") || "rien") + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + "\n\nSCÈNE :\n" + scene
-    + "\n\nÉcris une ligne par rendez-vous, trois au plus, sans rien d'autre :\nPRIS | ce que " + L(g).name + " fera, à l'infinitif, en peu de mots | avec qui | J+1 HH:MM | stricte ou souple | l'endroit : un des ENDROITS, ou un nouveau avec ses minutes de trajet, ou rien\nDÉPLACÉ | numéro de ce qui était prévu | J+1 HH:MM | stricte ou souple\nANNULÉ | numéro de ce qui était prévu\n\nStricte : on attend à l'heure dite (soin, travail, cours, train, réservation). Souple : on se retrouve à peu près vers cette heure (un café, une visite, un coup de main). Si la scène dit un jour sans heure, choisis une heure qui convient à ce qu'on y fera. Sans jour ni moment dits, ou si l'un des deux n'est pas d'accord, n'écris pas la ligne. S'il n'y a rien, écris : rien";
+  return "Lis la scène, puis note les rendez-vous qui y sont convenus entre " + L(g).name + " (« je » dans la scène) et quelqu'un d'autre.\n\nMAINTENANT : " + when(p.to) + ".\nJOURS : " + days.join(" ; ") + ".\nDÉJÀ PRÉVU :\n" + (movable(g, p).map(function(d, i) { return (i + 1) + ". " + dutyText(d); }).join("\n") || "rien") + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + (g.story.length > 4 ? "\n\nJUSTE AVANT, pour comprendre de quoi et avec qui l'on parle :\n" + g.story.slice(-6, -2).map(function(x) { return (x.me ? "> " : "") + x.text; }).join("\n\n").slice(-1800) : "") + "\n\nSCÈNE :\n" + scene
+    + "\n\nÉcris une ligne par rendez-vous, trois au plus, sans rien d'autre :\nPRIS | ce que " + L(g).name + " fera, à l'infinitif, en peu de mots | avec qui | J+1 HH:MM | stricte ou souple | l'endroit s'il est dit : un des ENDROITS, ou un nouveau avec ses minutes de trajet ; sinon, ou si l'on se parle seulement à distance, rien\nDÉPLACÉ | numéro de ce qui était prévu | J+1 HH:MM | stricte ou souple\nANNULÉ | numéro de ce qui était prévu\n\nStricte : on attend à l'heure dite (soin, travail, cours, train, réservation). Souple : on se retrouve à peu près vers cette heure (un café, une visite, un coup de main). L'heure est celle qui a été dite, jamais une autre. Sans jour ni moment dits, ou si l'un des deux n'est pas d'accord, n'écris pas la ligne. S'il n'y a rien, écris : rien";
 }
-function parseMeets(g, raw, p) {
-  var list = movable(g, p), day0 = Math.floor(p.to / DAY) * DAY, none = function(x) { return !x || /^(rien|aucune?|personne)\b/.test(norm(x)); };
-  return dropOwn(raw || "").replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) {
+function parseMeets(g, raw, p, c) {
+  var list = movable(g, p), day0 = Math.floor(p.to / DAY) * DAY, none = function(x) { return !x || /^(rien|aucune?|personne|inconnue?|un inconnu|quelqu'un|non precise)\b/.test(norm(x)); }, facing = c ? (facedBy(g, p)[0] || {name: ""}).name : "";
+  var rows = dropOwn(raw || "").replace(/[*#@~{}[\]<>]/g, "").split("\n").map(function(l) {
     var c = l.replace(/^[\s\-•\d.)]*/, "").replace(/^([A-Za-zÀ-ÿ]+)\s*:\s*/, "$1 | ").split("|").map(function(x) { return x.trim().replace(/\.$/, ""); }), kind = (norm(c[0]).match(/^(pris|deplace|annule)/) || [])[1], x = c.slice(1).map(function(y) { return /\d\s*[h:]/.test(y) && readMoment(y); }).find(Boolean), t = x ? day0 + x[0] * DAY + x[1] * H + x[2] * M : null, soft = c.some(function(y) { return /^souple/.test(norm(y)); });
     if(!kind || kind !== "annule" && (t === null || t <= p.to + 5 * M)) return null;
     if(kind !== "pris") { var d = list[Number((norm(c[1]).match(/\d+/) || [0])[0]) - 1]; return d ? {kind: kind, id: d.id, at: t, soft: soft} : null; }
-    var who = none(c[2]) ? "" : (present(g, c[2])[0] || {name: ""}).name; // PRIS | quoi | qui | quand | sorte | où
-    return none(c[1]) ? null : {kind: kind, what: short(c[1].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(y) { return y.toLowerCase(); }), 80), with: none(c[2]) ? "" : short(c[2], 30), who: who, at: t, soft: soft, where: none(c[5]) ? "" : c[5]};
-  }).filter(Boolean).slice(0, 3);
+    var who = none(c[2]) ? facing : (present(g, c[2])[0] || {name: ""}).name; // PRIS | quoi | qui | quand | sorte | où
+    return none(c[1]) ? null : {kind: kind, what: short(c[1].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(y) { return y.toLowerCase(); }), 80), with: none(c[2]) ? facing : short(c[2], 30), who: who, at: t, soft: soft, where: none(c[5]) ? "" : c[5]};
+  }).filter(Boolean).map(function(x) { return soundMeet(g, x, c); }).filter(Boolean).slice(0, 3);
+  // « Je peux plus venir, on annule » : cela se dit, l'accord de l'autre n'y change rien.
+  if(c && CANCELS.test(norm(c.text)) && !rows.some(function(x) { return x.kind !== "pris"; })) { var mine = list.filter(function(d) { return facing && (d.guest === facing || named(facing, d.what)); }); rows = mine.length === 1 ? [{kind: "annule", id: mine[0].id}] : []; }
+  return rows;
 }
 // Rend vrai si quelque chose a été convenu : ce n'est alors pas, en plus, une promesse.
 function applyMeets(g, p, rows, say) {
   (rows || []).forEach(function(x, i) {
     if(x.kind === "annule") { var gone = g.duties.find(function(d) { return d.id === x.id; }); if(!gone) return; g.duties = g.duties.filter(function(d) { return d !== gone; }); return say("rendez-vous annulé : " + gone.what); }
-    var where = x.where ? siteFor(g, x.where, 10) : "", old = x.kind === "deplace" ? g.duties.find(function(d) { return d.id === x.id; }) : g.duties.find(function(d) { return !d.body && !d.round && d.at && (x.who && (d.guest === x.who || named(x.who, d.what)) && Math.abs(d.at - x.at) < 2 * H || alike(d.what, x.what) && Math.abs(d.at - x.at) < DAY); });
+    var where = x.where ? siteFor(g, x.where, 10) : "", site = where && placeNamed(g, where); if(site && site.open && !x.loose && !openAt(site, x.at)) where = "";
+    var sameDay = function(d) { return x.who && (d.guest === x.who || named(x.who, d.what)) && Math.floor((d.at || d.due - H) / DAY) === Math.floor(x.at / DAY); }, old = x.kind === "deplace" ? g.duties.find(function(d) { return d.id === x.id; }) : g.duties.find(function(d) { return !d.body && !d.round && d.guest && sameDay(d) || !d.body && !d.round && d.at && (x.who && (d.guest === x.who || named(x.who, d.what)) && Math.abs(d.at - x.at) < 2 * H || alike(d.what, x.what) && Math.abs(d.at - x.at) < DAY); });
     if(x.kind === "deplace" && !old) return;
+    if(old && x.loose) return;
     var same = old && Math.abs(old.at - x.at) < 5 * M; if(old) { old.at = x.at; old.soft = x.soft || undefined; old.due = x.at + slack(old) * M; var moved = where && old.where !== where; if(where) old.where = where; if(same && moved) say("rendez-vous précisé : " + old.what + ", " + where); if(!same) say("rendez-vous déplacé : " + old.what + ", " + when(x.at)); return; }
     var name = x.with && !named(x.with, x.what) && !(x.who && named(x.who, x.what)) ? x.what + " avec " + x.with : x.what, d = {id: "v" + g.n + "_" + i, guest: x.who || undefined, what: name, at: x.at, lead: 20, soft: x.soft || undefined, q: "@ a-t-~il pris part à ceci : " + name + " ?", miss: [x.with ? "J'ai fait faux bond à " + x.with : "J'ai manqué ceci : " + name, x.soft ? -3 : -7]};
+    if(x.loose) { d.at = null; d.due = Math.floor(x.at / DAY) * DAY + 24 * H - M; if(where) d.where = where; g.duties.push(d); return say("rendez-vous : " + name + ", " + dayOf(x.at) + ", sans heure dite"); }
     d.due = d.at + slack(d) * M; if(where) d.where = where; g.duties.push(d); say("rendez-vous : " + name + ", " + when(x.at));
   });
   return !!(rows || []).length;

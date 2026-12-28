@@ -1,5 +1,5 @@
 "use strict";
-FILES.essais = "3.19.2";
+FILES.essais = "3.19.3";
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
 var auto = null, force = 0, AUTO = SAVE + "test";
 function playerPrompt(g, order) {
@@ -47,6 +47,8 @@ function talkLook(g, x) {
   if(p.absent) out.push([null, p.absent + " n'était pas là selon le jeu : conversation non testée"]);
   else out.push([!!p.talk, p.talk ? "reconnu comme une conversation" : "pas reconnu comme une conversation"]);
   out.push([spoken(told).length >= 2, spoken(told).length + " réplique(s) dans le récit"], [norm(told).indexOf(norm(n)) >= 0 ? true : null, n + (norm(told).indexOf(norm(n)) >= 0 ? " est nommé" : " n'est pas nommé : se comprend-il sans l'appli ?")]);
+  if(mine && miscast(g, told, x.text) >= 0) out.push([false, "les paroles du joueur sont dites par quelqu'un d'autre"]);
+  if(gapsIn("", told).length) out.push([false, "phrase trouée : " + gapsIn("", told)[0]]);
   if(mine) out.push([sameWords(mine, told) ? true : null, sameWords(mine, told) ? "les paroles du joueur sont dans le récit" : "les paroles du joueur ne se retrouvent pas mot pour mot : sont-elles racontées ?"]);
   if(p.talk && !BYES.test(norm(x.text))) out.push([stay(told, p, x.text) === told, stay(told, p, x.text) === told ? "personne ne part à la fin" : "quelqu'un part alors que la conversation continue"]);
   if(p.cut || p.event) out.push([false, "conversation coupée"]);
@@ -80,9 +82,9 @@ var LATEST = {phrase: "Lundi 14 octobre 2024, 8 h 15. Je m'appelle Sami, j'ai di
   {say: "Réponds à Karim, sans raccrocher, pour fixer la nouvelle heure de votre rendez-vous, une heure plus tard que prévu, avec tes paroles entre guillemets.", look: moveLook},
   {say: "=J'appelle Karim. « Finalement je peux plus venir à notre rendez-vous, on annule, désolé. »", look: function(g, x, was) {
     if(!withPal(was).length) return [[null, "pas de rendez-vous à annuler : non testé"]]; var left = withPal(g).length; return [[left ? null : true, left ? "le rendez-vous est toujours noté : le récit montre-t-il que Karim a compris ?" : "rendez-vous annulé"]]; }},
-  {say: "=Je me pose à table avec ma mère. « T'as passé une bonne journée ? »", look: function(g, x) { return [[x.plan.absent ? null : !!x.plan.talk, x.plan.absent ? "la mère n'était pas là : non testé" : "conversation reconnue : " + (x.plan.talk ? "oui" : "non")], [null, "parle-t-elle autrement que Karim ?"]]; }},
-  {say: "=Je reste à la maison jusqu'à 23 h.", look: function(g, x) { return [[x.plan.cut || x.plan.event ? null : new Date(x.plan.to).getUTCHours() >= 22, "arrivée à " + hour(x.plan.to)]]; }},
-  {say: "=Je vais me coucher et je dors jusqu'au matin.", look: function(g, x) { var m = x.changes.filter(function(c) { return /^mémoire/.test(c); }); return [[m.length ? true : null, m.length ? "souvenirs ajoutés : " + m.join(" ; ") : "aucun souvenir ajouté ce tour (normal si la suite de la vie n'a pas été écrite cette nuit)"]]; }}
+  {say: "=Je reste à la maison jusqu'à 19 h 30.", look: function(g, x) { return [[x.plan.cut || x.plan.event ? null : new Date(x.plan.to).getUTCHours() >= 19, "arrivée à " + hour(x.plan.to)]]; }},
+  {say: "=Je me pose à table avec ma mère. « T'as passé une bonne journée ? »", look: function(g, x) { return [[x.plan.absent ? null : !!x.plan.talk, x.plan.absent ? "la mère n'était pas là : non testé" : "conversation reconnue : " + (x.plan.talk ? "oui" : "non")], [miscast(g, x.told, x.text) < 0, miscast(g, x.told, x.text) < 0 ? "la question est posée par le héros" : "la mère dit les paroles du héros"], [null, "parle-t-elle autrement que Karim ?"]]; }},
+  {say: "=Je vais me coucher et je dors jusqu'au matin.", look: function(g, x) { var long = (x.plan.to - x.at) / H > 5, m = x.changes.filter(function(c) { return /^mémoire/.test(c); }); return [[long ? true : x.plan.event ? null : false, "réveil à " + when(x.plan.to)], [m.length ? true : null, m.length ? "souvenirs ajoutés : " + m.join(" ; ") : "aucun souvenir ajouté ce tour (normal si la suite de la vie n'a pas été écrite cette nuit)"]]; }}
 ]};
 function moveLook(g, x, was) {
   var a = withPal(was)[0], b = a && g.duties.find(function(d) { return d.id === a.id; }); if(!a) return [[null, "pas de rendez-vous à déplacer : non testé"]];

@@ -1649,3 +1649,32 @@ test("a talk stays open: the ending where everyone leaves is cut, unless the pla
 test("a meeting at a place the map does not know: added, and set right in the same talk", () => student(g => {
   g.duties = []; g.t = at(13, 12); const p = quiet(P.decide(g, plan(g, { min: 2 }))), out = [], say = x => out.push(x); P.applyMeets(g, p, P.parseMeets(g, "PRIS | manger | Lise | J+0 12:30 | souple | rien", p), say); P.applyMeets(g, p, P.parseMeets(g, "PRIS | manger | Lise | J+0 12:30 | souple | devant le McDo", p), say); assert.equal(g.duties.length, 1); assert.equal(g.duties[0].where, "McDo"); assert.match(out[1], /rendez-vous précisé : manger avec Lise, McDo/);
 }));
+
+// ───── 3.19.3 : le deuxième essai sur Perchance ─────
+test("hours said aloud are read, durations are not", () => {
+  for (const [t, w] of [["jeudi vers 17 heures ?", [1020]], ["Donc 18 heures au lieu de 17 heures", [1080, 1020]], ["on peut décaler d'une heure plus tard", []], ["samedi 15h30", [930]], ["vers trois heures", [180]], ["à dix-huit heures", [1080]], ["dans deux heures", []], ["à midi", [720]], ["Ça marche pour ce soir", []], ["pendant 2 heures", []]]) assert.deepEqual([...P.hoursIn(t)], w, t);
+});
+test("Karim: proposed, agreed, moved, cancelled, each at the hour that was said", () => student(g => {
+  g.duties = g.duties.filter(d => d.body); g.t = at(13, 12, 8); const log = [], p = quiet(P.decide(g, plan(g, { min: 2, stake: "parler à Lise" }))), turn = (text, told, raw, before) => { log.length = 0; P.applyMeets(g, p, P.parseMeets(g, raw, p, { text, told, before: before || [] }), x => log.push(x)); return g.duties.filter(d => d.guest === "Lise" && d.at); };
+  const ask = "— Pourquoi pas jeudi vers 17 heures ?", offer = [{ me: true, text: "« Dis-moi un jour. »" }, { text: ask }];
+  assert.equal(turn("« On se voit quand ? »", ask, "PRIS | voir Lise | Lise | J+3 17:00 | souple | Chambre de bonne").length, 0, "a proposal waits for the player");
+  let d = turn("« Ça marche pour jeudi 17h alors. »", "— Carrément.", "PRIS | voir Lise | inconnu | J+3 18:00 | souple | Chambre de bonne", offer)[0]; assert.equal(d.at, at(16, 17)); assert.equal(d.where, undefined, "a place nobody said is not kept");
+  turn("« Ça marche ! »", "— Top.", "PRIS | voir Lise | Lise | J+3 17:00 | souple | rien", offer); assert.equal(g.duties.filter(x => x.guest).length, 1);
+  d = turn("J'appelle Lise. « On peut décaler d'une heure plus tard ? »", "— Donc 18 heures au lieu de 17 heures ?", "DÉPLACÉ | 1 | J+3 19:00 | souple")[0]; assert.equal(d.at, at(16, 18)); assert.match(log[0], /déplacé/);
+  turn("« On dit donc 18 h jeudi alors ! »", "— Ok.", "PRIS | discuter avec inconnu | inconnu | J+3 18:00 | souple | rien"); assert.equal(g.duties.filter(x => x.guest).length, 1);
+  assert.equal(turn("J'appelle Lise. « Je peux plus venir à notre rendez-vous, on annule. »", "— C'est pas sérieux !", "rien").length, 0); assert.match(log[0], /annulé/);
+  turn("« Ça marche pour ce soir. »", "— Carrément.", "PRIS | jouer en ligne | Lise | J+0 18:00 | souple | Brasserie", [{ text: "— On se capte ce soir sur Warzone ?" }]); d = g.duties.find(x => x.guest === "Lise"); assert.deepEqual([d.at, d.where, P.dayOf ? 0 : 0], [null, undefined, 0]); assert.equal(new Date(d.due).getUTCDate(), 13); assert.match(log[0], /sans heure dite/);
+}));
+test("a soft hour never wakes a sleeper", () => student(g => { g.t = at(13, 18, 15); g.duties = g.duties.filter(d => d.body); g.duties.push({ id: "s", guest: "Lise", what: "voir Lise", at: at(13, 18), soft: true, due: at(13, 19, 30), lead: 20, q: "?", miss: ["x", -3] }); const p = quiet(P.decide(g, plan(g, { sleep: true, morning: true, min: 480 }))); assert.ok(p.to > at(13, 23), new Date(p.to).toISOString()); }));
+test("the hero's words given to someone else are seen, and given back", () => student(g => {
+  const text = "Je me pose à table. « T'as passé une bonne journée ? »", a = "Lise se tourne vers moi.\n\n— T'as passé une bonne journée ? me demande-t-elle.\n\n— Longue.", b = "Lise me regarde, sourcils froncés, et lance :\n\n— T'as passé une bonne journée ?\n\n— Longue.", ok = "Je lui lance :\n\n— T'as passé une bonne journée ?\n\n— Longue, répond-elle.";
+  assert.equal(P.miscast(g, a, text), 1); assert.equal(P.miscast(g, b, text), 1); assert.equal(P.miscast(g, ok, text), -1); assert.equal(P.miscast(g, a, "Je me tais."), -1);
+  assert.match(P.recast(g, a, text), /journée \? je lui lance\.\n\n— Longue/); assert.match(P.recast(g, b, text), /sourcils froncés\.\n\n— T'as passé une bonne journée \? je lui lance\./); assert.equal(P.recast(g, ok, text), ok); assert.match(P.tellPrompt(g, text, quiet(P.decide(g, plan(g)))), /C'est Paul qui dit ceci/);
+}));
+test("a word lost to a stray « own » is found, and nothing else is touched", () => {
+  const raw = "Il rit. T'avais oublié ton own. Elle own examine la zone. Il hausse le ton.", told = P.cleanStory(raw); assert.deepEqual([...P.gapsIn(raw, told)], ["T'avais oublié ton."]); assert.equal(P.gapsIn("", "Je viens avec toi. Tout va bien.").length, 0); assert.equal(P.cleanStory("Il ne insiste pas."), "Il n'insiste pas.");
+});
+test("refrains are named; a sentence hardly changed is not told again", () => {
+  const g = start(); g.story.push({ me: true, text: "x" }, { text: "Le vent frais me pique. Le col de mon pull me gratte." }, { me: true, text: "x" }, { text: "Le vent frais souffle. Je sens le col de mon pull." }); const r = P.refrains(g); assert.ok(r.includes("vent frais") && r.includes("col pull"), r.join()); assert.match(P.tellPrompt(g, "Je marche.", quiet(P.decide(g, plan(g)))), /interdites ici : [^\n]*vent frais/);
+  assert.equal(P.dropRepeat("Il regarde encore un instant les élèves qui s'éloignent avant de revenir à moi. Je lui pose enfin la question qui me brûle les lèvres depuis ce matin.", [{ text: "Il regarde encore un instant les élèves qui s'éloignent vers la sortie du lycée avant de revenir à moi." }]), "Je lui pose enfin la question qui me brûle les lèvres depuis ce matin.");
+});

@@ -1,5 +1,5 @@
 "use strict";
-FILES.climat = "3.19.2";
+FILES.climat = "3.19.3";
 // ───── Le temps qu'il fait, et ce que le corps en sent ─────
 // g.clim = {lo, hi, skies: du plus au moins fréquent, inside: {endroit: degrés, ou null si c'est dehors}, month}
 // Le temps se calcule depuis la date : le même jour a toujours le même ciel, même si on refait le tour.
@@ -117,7 +117,7 @@ function exposure(g, p) {
 function climNow(g) { if(!g.clim) return ""; var w = weather(g, g.t), here = g.map && !g.map.road ? g.map.here : "", open = outside(g, here); return "Dehors : " + w.sky + ", " + degWord(w.deg) + " (" + w.deg + " degrés)" + (open ? "" : ". Ici, à l'intérieur : " + degAt(g, here, g.t) + " degrés") + ". "; }
 function climFacts(g, p) {
   if(!g.clim) return [];
-  var x = p.clime || exposure(g, p), out = ["Le temps qu'il fait, à respecter sans donner de chiffre : dehors, " + x.end.sky + ", " + degWord(x.end.deg) + (x.open ? "" : " ; à l'intérieur, " + degWord(x.here)) + ". " + (!p.trip && /\b(vent|pluie|pleut|froid|fraicheur|glacial|neige|soleil|chaleur|brise)\b/.test(norm((g.story.filter(function(y) { return !y.me; }).slice(-1)[0] || {}).text || "")) ? "Le lecteur le sait déjà : n'en reparle pas." : "N'en parle que si quelqu'un le sent ou le voit.")];
+  var x = p.clime || exposure(g, p), out = ["Le temps qu'il fait, à respecter sans donner de chiffre : dehors, " + x.end.sky + ", " + degWord(x.end.deg) + (x.open ? "" : " ; à l'intérieur, " + degWord(x.here)) + ". " + (!p.trip && /\b(vent|pluie|pleut|froid|fraicheur|glacial|neige|soleil|chaleur|brise)\b/.test(norm(g.story.filter(function(y) { return !y.me; }).slice(-3).map(function(y) { return y.text; }).join(" "))) ? "Le lecteur le sait déjà : n'en reparle pas." : "N'en parle que si quelqu'un le sent ou le voit.")];
   if(p.sleep || p.wait || p.prep) return out;
   if((p.don || []).length) out.push("En sortant, @ a pris ceci par habitude, un mot suffit : " + p.don.join(", ") + ".");
   if((p.doff || []).length) out.push("@ est sorti~e sans ceci, resté chez ~lui : ".replace("~lui", L(g).she ? "elle" : "lui") + p.doff.join(", ") + ".");

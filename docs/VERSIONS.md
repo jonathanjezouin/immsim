@@ -8,6 +8,14 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.19.3 — 28 décembre 2026 : des rendez-vous justes, des paroles au bon personnage
+
+- **Rendez-vous** : l'heure notée est celle qui a été dite, jamais une autre. Une proposition attend la réponse du joueur. « On annule » annule, même si l'autre le prend mal. « Ce soir », sans heure, se note sans heure. Un endroit n'est noté que s'il a été dit et qu'il est ouvert.
+- **Les paroles du héros restent les siennes** : si le conteur les donne à quelqu'un d'autre, la scène est récrite.
+- **Plus de phrases trouées** (« t'avais oublié ton. ») : le mot manquant est redemandé à l'IA.
+- **Moins de refrains** : « vent frais » ou « col de mon pull » ne reviennent plus d'une scène à l'autre.
+- Une heure souple ne réveille plus celui qui dort.
+
 ## 3.19.2 — 28 décembre 2026 : ce que le premier essai a montré
 
 - **Le passé commun se lit enfin** : l'IA l'écrivait sans les mots attendus, le jeu n'en gardait que « tu » ou « vous ». Les parties en cours le retrouvent.
