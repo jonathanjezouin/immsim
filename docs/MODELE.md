@@ -11,8 +11,8 @@ L'image de départ est le *Truman Show* : le joueur est Truman, l'application et
 Le héros a trois couches :
 
 - **le joueur**, au cœur : il veut, tente et lit ce qui lui revient ;
-- **la psyché** : traits, humeur, idées ;
-- **le corps**, l'enveloppe.
+- **la psyché** : ses traits, ses idées ;
+- **le corps**, l'enveloppe, qui a aussi ses traits.
 
 ![Les couches du héros](schemas/heros.png)
 
@@ -94,7 +94,9 @@ Un trait **amplifie, diminue, annule ou inverse** un signal : la même odeur pla
 - **Le joueur connaît certains traits et pas d'autres.** Il découvre les autres par les réactions du héros.
 - **Chaque trait a une intensité.** « N'aime pas la viande » va de la simple gêne au dégoût, à la nausée, voire au blocage. Le joueur peut connaître un trait sans en connaître la force.
 
-**Un trait psychique agit deux fois** : à l'aller, quand le héros agit sur l'objet, et au retour, quand l'objet agit sur le héros.
+**La psyché et le corps ont chacun leurs traits.** Un genou sensible amplifie un choc sans que la psyché intervienne.
+
+**Un trait agit deux fois** : à l'aller, quand le héros agit sur l'objet, et au retour, quand l'objet agit sur le héros.
 
 ![Un trait agit à l'aller et au retour](schemas/trait.png)
 
@@ -105,7 +107,16 @@ Un trait **amplifie, diminue, annule ou inverse** un signal : la même odeur pla
 | forte | il faut insister | nausée |
 | extrême | blocage : il n'y arrive pas | l'objet n'est pas atteint, mais l'échec se ressent |
 
-## 7. Les objets hors des cercles
+## 7. Le moral
+
+**Le moral est la somme, à l'instant t, de tout ce qui agit sur le héros, une fois passé par ses traits.** Il se déduit, il ne s'enregistre pas.
+
+![Le moral, somme de ce qui agit](schemas/moral.png)
+
+- **Les idées comptent comme les objets.** Une insulte pèse encore une heure après parce que son souvenir agit toujours.
+- **Tout compte dans la somme, même ce que le joueur ne lit pas.** Plusieurs petites gênes sous le seuil donnent un malaise sans nom.
+
+## 8. Les objets hors des cercles
 
 Un objet sorti des cercles continue d'exister et **évolue entre son départ et son retour**. Un objet jamais rencontré peut aussi entrer en contact pour la première fois.
 
@@ -116,11 +127,10 @@ C'est le cycle du récit :
 - **la pente** dit comment l'objet change sans le héros ;
 - **le metteur en scène** choisit quand et sous quel angle il entre en contact, jamais l'issue.
 
-## 8. Ce que les deux cycles ajoutent
+## 9. Ce que les deux cycles ajoutent
 
 Présent dans les cycles de [NOYAU.md](NOYAU.md), pas encore placé dans ce modèle :
 
-- **le moral** : ce que chaque ressenti pèse ou porte, en plus ou en moins ;
 - **l'état** : fatigue, ivresse, manque, qui règlent la force d'un signal à côté des traits ;
 - **le but** du héros, vers lequel le metteur en scène peut faire faire un pas ;
 - **le hasard**, qui tranche la réussite et la gravité avant le récit ;
@@ -129,6 +139,8 @@ Présent dans les cycles de [NOYAU.md](NOYAU.md), pas encore placé dans ce mod�
 
 ## À trancher
 
+- **La faim et la fatigue dans le moral** : aucun objet ne les porte. Proposition : l'état du corps compte dans la somme, comme une idée.
+- **Le plus et le moins** : proposition, garder les deux totaux à côté de la somme, pour distinguer un héros indifférent d'un héros partagé.
 - **La distinction entre psyché et corps** : gardée pour l'instant, peut-être artificielle.
 - **Les objets nouveaux** : le metteur en scène peut-il en faire naître, ou doivent-ils découler de ce qui existe déjà ?
 - **« Ce que le héros ne sentirait pas n'existe pas dans le jeu »** (NOYAU.md) : à concilier avec les objets éloignés, qui existent sans être sentis.
