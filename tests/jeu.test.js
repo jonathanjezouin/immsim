@@ -1915,3 +1915,48 @@ test("asking for a raise", () => clerk(g => {
 test("a saved game keeps its week, and one from before has one too", () => { lawful(g => {
   P.weekDeed(g, "skipr", "3:" + P.midnight(at(18, 0))); const h = P.fromFile(P.toFile(g)).game; assert.deepEqual(JSON.stringify(h.map.rounds), JSON.stringify(g.map.rounds)); assert.ok(h.job.exam);
 }, "OBJET : un sac | usé\nATTENTE : appeler Marc | avant J+1 18:00 | J'ai oublié | un peu\nATTENTE : payer Lise | avant J+3 18:00 | J'ai oublié | un peu\n"); student(g => { assert.equal(P.trades(g).length, 1); assert.ok(P.weekView(g, 8)[7].rows.length); g.job.exam = null; step(g); assert.ok(g.job.exam, "an evaluation comes to old lives as well"); }); });
+
+// ───── 3.21.1 : what the first real trial of 3.21 showed ─────
+const redone = g => { g.duties = g.duties.filter(d => !d.trade); g.map.rounds.forEach(r => { delete r.last; }); P.keepRounds(g); };
+test("the sheet's nine o'clock task does not swallow the working day, nor its review", () => clerk(g => {
+  const task = (what, more) => ({ id: "d1", what, at: at(13, 9), due: at(13, 9, 20), lead: 20, where: "Dépôt", q: "?", miss: ["x", -7], ...more });
+  g.job.exam = { day: P.midnight(at(13, 0)), what: "préparer les commandes", from: 540, kind: "work", prep: 0 }; g.duties = [task("gérer les stocks")]; redone(g);
+  assert.ok(g.duties.some(d => d.exam === "work")); assert.ok(!g.duties.some(d => d.what === "gérer les stocks"));
+  g.duties = [task("rendre le rapport de stock")]; redone(g); assert.ok(g.duties.some(d => /rapport/.test(d.what)), "a real appointment stays"); assert.ok(g.duties.some(d => d.exam === "work"));
+}));
+test("reading alone at home is not a class, except for a student", () => clerk(g => {
+  const text = P.mapText(g) + "\nHABITUEL : lire du droit | jeudi | de 19:00 à 21:00 | " + g.map.places.find(p => p.home).name + " | Je n'ai pas lu | un peu | souple | études";
+  P.setMap(g, P.readMap(text)); assert.ok(g.map.rounds.some(r => /lire/.test(r.what) && !r.trade)); g.job.what = "étudiant en droit"; P.setMap(g, P.readMap(text)); assert.ok(g.map.rounds.some(r => /lire/.test(r.what) && r.trade === "study"));
+}));
+test("reading ads happens where you are and cannot fail; applying blindly means searching first", () => clerk(g => {
+  const p = act(g, "Je cherche un autre travail : je regarde les annonces pendant une heure.", { min: 60, hard: "limite", dest: { name: "Parc" } }); assert.ok(p.hunt); assert.equal(p.roll || 0, 0); assert.ok(!p.trip);
+  assert.ok(P.decide(g, plan(g, { said: "Je sors regarder les annonces en ville pour un autre travail.", dest: { name: "Parc" } })).trip, "going out is the player's choice");
+  const q = quiet(P.decide(g, plan(g, { said: "Je postule à la première annonce, j'envoie ma candidature.", hard: "limite" }))); assert.ok(q.hunt); assert.match(P.tellPrompt(g, "x", q), /n'avait encore aucune annonce/);
+}));
+test("a place won in the story always gets hours, even when the AI answers nonsense", async () => { for (const reply of ["Je ne sais pas.", "Libraire | Librairie Vial, 15 min | Paul Vial | du mardi au samedi | de 10h à 18h | 1 600 € | tous les mois"]) await clerk((g, life) => withAi(() => reply, async () => { await null; P.LIVES.push(life); try {
+  P.setMap(g, P.readMap(P.mapText(g) + "\nENDROIT : Librairie du coin | 20 min | bus | agréable | ouvert de 10:00 à 19:00\nHABITUEL : voir sa mère | mercredi | de 18:00 à 20:30 | Parc | x | un peu | souple | perso"));
+  g.t = at(14, 20); g.duties.push({ id: "v9", guest: "le libraire", what: "commencer le travail avec le libraire", at: null, due: at(20, 23), q: "?", miss: ["x", -7] });
+  const p = quiet(P.decide(g, plan(g, { said: "Je réponds calmement." }))); P.apply(g, "x", p, yes(["post", "Marc", "vous commencez lundi"]), Object.assign([], { money: P.parseMoney("place | libraire | aucune", p) }));
+  assert.equal(g.job.boss, "", "not the old boss"); assert.ok(!g.map.rounds.some(r => r.work), "seeing her mother is not the job"); const log = []; await P.fillJob(g, x => log.push(x));
+  const r = P.trades(g); assert.equal(r.length, 1); assert.match(r[0].where, /^Librairie/); assert.deepEqual([[...r[0].days], r[0].from, r[0].to], [[2, 3, 4, 5, 6], 600, 1080]); assert.equal(r[0].since, P.midnight(at(21, 0)), "the first working day from the Monday they said");
+  assert.equal(/illisible/.test(log.join()), reply[0] === "J"); assert.ok(!g.duties.some(d => /commencer le travail/.test(d.what))); assert.equal(g.job.boss, reply[0] === "J" ? "" : "Paul Vial");
+  g.t = at(21, 9); assert.equal(quiet(P.decide(g, plan(g, { said: "Je vais au travail.", dest: { name: "Dépôt" } }))).trip.to, r[0].where);
+} finally { P.LIVES.splice(P.LIVES.indexOf(life), 1); } })); });
+test("the story and the game give the same mark, and none before its time", () => lawful(g => {
+  g.job.marks = [{ t: g.t, what: "cours d'histoire", level: 3, note: 19, show: at(16, 9) }]; const look = () => quiet(P.decide(g, plan(g, { said: "Je regarde si ma note est arrivée." })));
+  assert.match(P.tellPrompt(g, "x", look()), /Aucune nouvelle note/); g.t = at(16, 18); const p = look(); assert.match(P.tellPrompt(g, "x", p), /cours d'histoire, 19 sur 20\. Dis-la telle quelle/); assert.match(P.apply(g, "x", p, []).join(), /19 sur 20/);
+  assert.match(P.tellPrompt(g, "x", look()), /dernière note de @|dernière note de [^:]+ : cours d'histoire, 19 sur 20/);
+}));
+test("nobody interrupts an exam, and leaving once it is handed in is no fault", () => lawful(g => {
+  g.job.exam = { day: P.midnight(at(14, 0)), what: "cours d'histoire", from: 600, kind: "study", prep: 90 }; g.t = at(14, 9, 58); redone(g); g.map.here = "Faculté"; g.atHome = false; g.lateFor = undefined;
+  g.duties = g.duties.filter(d => d.exam || d.body); g.events = []; const life = P.LIVES.at(-1); life.events = [{ id: "ev", at: at(14, 11), yes: { text: "Marc arrive." } }]; const d = g.duties.find(y => y.exam);
+  const p = act(g, "Je passe l'évaluation jusqu'à la fin.", { duty: d.id, min: 120 }, yes("duty:" + d.id)); assert.ok(p.review); assert.ok(p.to >= at(14, 11, 55), new Date(p.to).toISOString()); const w = g.job.w;
+  const q = act(g, "Je rentre chez moi.", { dest: { name: g.map.places.find(x => x.home).name }, min: 1 }); assert.ok(q.trip); assert.doesNotMatch(q.log.join(), /avant la fin/); assert.ok(g.job.w >= w);
+}));
+test("small stumbles of the AI: a broken word, the player's own sentence, a line said twice", () => lawful(g => {
+  assert.equal(P.newName(g, "Pallie", "Je glisse mon sac et Pallie[]m'exécute."), ""); assert.equal(P.newName(g, "Pallie", "Pallie me sourit."), "Pallie");
+  const say = "Mardi, 8 h 15. Je m'appelle Marc, je suis magasinier à Nantes. Je gagne 1500 € par mois.", body = "Le col du pull me gratte le menton. Ma nuque est raide, bloquée, et le radiateur claque dans le silence de la chambre vide.\n\n", tail = "Un papier glisse sous la porte : une enveloppe blanche, sans nom, posée là par quelqu'un qui repart déjà dans l'escalier.";
+  assert.equal(P.dropPhrase(body + say + "\n\n" + tail, say), body + tail);
+  const was = [{ text: "— Marc ? C'est toi qui gères la zone B aujourd'hui ? demande-t-il d'un ton neutre.\n\nJe hoche la tête.\n\n— Il manque trois cartons sur le lot 402." }], next = "Je parcours les allées, je compte et recompte les boîtes jusqu'à retrouver les trois cartons.";
+  assert.equal(P.dropRepeat("— C'est toi qui gères la zone B aujourd'hui ? demande l'homme.\n\n" + next, was, "Je travaille."), next);
+}));

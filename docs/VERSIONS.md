@@ -8,6 +8,16 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.21.1 — 29 décembre 2026 : l'essai de la 3.21.0
+
+- **La journée de travail** (Lieux) : « gérer les stocks à 9 h » écrit sur la fiche ne remplace plus la journée de travail ; le point sur le travail a donc lieu. Lire chez soi le soir n'est plus un cours.
+- **Changer de travail** (Emploi, Argent) : lire des annonces se fait sur place et ne se rate plus. Postuler sans annonce en fait chercher. Une place obtenue dans le récit a toujours des jours, un lieu et des heures, même si l'IA répond mal, et commence le jour dit. Une visite à sa mère ne devient plus le travail. « Je vais au travail » mène à la nouvelle place.
+- **Les notes** (Emploi) : la note est décidée avant le récit, qui dit donc la même que le jeu. Sans note nouvelle, il n'en invente pas.
+- **L'évaluation** (Tour, Emploi) : personne n'interrompt une copie ; sortir après l'avoir rendue n'est plus une faute.
+- **À la création** : le vrai lieu des cours ou du travail est demandé, les habitudes ont un nom parlant, et le premier loyer peut être payé.
+- **Le récit** (Présence, Tour, Gens) : la phrase du joueur n'est plus recopiée dans le début ; une réplique ou une phrase déjà lue revient moins ; un mot abîmé ne devient plus une personne.
+- **L'essai** : l'étudiante dort le soir, et non à midi ; une réponse illisible de l'IA est citée dans le rapport.
+
 ## 3.21.0 — 29 décembre 2026 : l'emploi du temps et le métier
 
 - **Une semaine entière** (Emploi, nouveau fichier ; Lieux, Vies) : à la création, une question à part demande la semaine ordinaire, avec un cours par matière ou les vrais jours et heures de travail, puis le sport, la famille, les courses. Les heures dites dans la phrase du joueur sont respectées à la minute.

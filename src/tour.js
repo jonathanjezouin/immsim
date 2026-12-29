@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.21.0";
+FILES.tour = "3.21.1";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -170,7 +170,7 @@ function decide(g, p) {
   if(duty && duty.long && p.min >= 30 && !p.timed && start < duty.at + duty.long * M) p.min = Math.max(p.min, Math.round((duty.at + duty.long * M - start) / M));
   // Une longue obligation se vit par morceaux, chacun fini sur un moment où le joueur peut agir, sauf s'il a dit jusqu'où aller.
   p.part = ""; var spell = duty || ongoing(g, p, start);
-  if(spell && spell.long >= 120 && !spell.big && p.min >= 30 && !(p.through || p.closing || p.evening || p.morning || p.after || p.sleep || p.until !== null && p.until !== undefined)) {
+  if(spell && spell.long >= 120 && !spell.big && !(spell.exam === "study" && !spell.seen) && p.min >= 30 && !(p.through || p.closing || p.evening || p.morning || p.after || p.sleep || p.until !== null && p.until !== undefined)) {
     var bite = Math.max(45, Math.min(110, Math.round(spell.long / 15) * 5)), rest = Math.round((spell.at + spell.long * M - start) / M);
     if(rest > bite + 30 && p.min > bite) { p.min = bite; p.part = spell.id; } else if(rest > 0 && p.min > rest) p.min = rest;
   }
@@ -258,7 +258,8 @@ function decide(g, p) {
     if(far) return {t: [lead, d.at - far * M, d.at - 5 * M].find(function(t, i) { return t > g.t + (i ? M : 5 * M); }) || 0, id: d.id, why: "il faut bientôt partir pour " + d.what + ", à " + hour(d.at) + " (" + far + " min de trajet)"};
     return {t: lead > g.t + 5 * M ? lead : d.at - 10 * M, id: d.id, why: "l'heure approche pour " + d.what + ", à " + hour(d.at)};
   }).filter(function(x) { return x.t > g.t && x.t < p.to; });
-  eventsOf(g).forEach(function(e) { var t = typeof e.at === "number" ? e.at : clock(life, e.at); if(g.events.indexOf(e.id) < 0 && t <= p.to && !eventWaits(g, p, e, t)) stops.push({t: p.sleep || t <= g.t ? p.to : t, event: e, why: ""}); });
+  var quiz = examDuty(g, p); if(quiz && quiz.exam !== "study") quiz = null; // on ne vient pas parler à quelqu'un qui compose : cela attend la copie rendue
+  eventsOf(g).forEach(function(e) { var t = typeof e.at === "number" ? e.at : clock(life, e.at); if(g.events.indexOf(e.id) < 0 && t <= p.to && !eventWaits(g, p, e, t)) stops.push({t: p.sleep || quiz || t <= g.t ? p.to : t, event: e, why: ""}); });
   stops.sort(function(a, b) { return a.t - b.t; });
   if(stops[0]) {
     var e = stops[0].event;
@@ -499,11 +500,11 @@ function dropRepeat(told, story, text) {
   var plain = function(x) { return norm(x).replace(/[^a-z0-9]+/g, " ").trim(); }, old = {};
   story.filter(function(x) { return !x.me; }).slice(-8).forEach(function(x) { x.text.split(/\n\n+/).forEach(function(y) { old[plain(y)] = true; }); });
   // Phrase par phrase aussi : le conteur recommence parfois par la fin de la scène d'avant.
-  story.filter(function(x) { return !x.me; }).slice(-4).forEach(function(x) { x.text.split(/\n\n+/).forEach(function(y) { if(!spoken(y).length) y.split(/(?<=[.!?…])\s+/).forEach(function(z) { old[plain(z)] = true; }); }); });
+  story.filter(function(x) { return !x.me; }).slice(-8).forEach(function(x) { x.text.split(/\n\n+/).forEach(function(y) { if(!spoken(y).length) y.split(/(?<=[.!?…])\s+/).forEach(function(z) { old[plain(z)] = true; }); }); });
   var near = []; story.filter(function(x) { return !x.me; }).slice(-2).forEach(function(x) { x.text.split(/\n\n+|(?<=[.!?…])\s+/).forEach(function(y) { if(!spoken(y).length) near.push(plain(y).split(" ")); }); });
   // La scène rouvre parfois sur la dernière réplique de la scène d'avant, à un mot près.
   var parts = told.split(/\n\n+/), first = plain(parts[0]).split(" "), last = story.filter(function(x) { return !x.me; }).slice(-1)[0];
-  if(last && parts.length > 1 && /^\s*[—–-]\s/.test(parts[0]) && first.length > 4 && plain(text || "").indexOf(first.slice(0, 3).join(" ")) < 0 && last.text.split(/\n\n+/).slice(-2).some(function(y) { var w = plain(y).split(" "); return /^\s*[—–-]\s/.test(y) && w.slice(0, 3).join(" ") === first.slice(0, 3).join(" ") && first.filter(function(z) { return w.indexOf(z) >= 0; }).length >= first.length * 0.8; })) parts.shift();
+  if(last && parts.length > 1 && /^\s*[—–-]\s/.test(parts[0]) && first.length > 4 && plain(text || "").indexOf(first.slice(0, 3).join(" ")) < 0 && last.text.split(/\n\n+/).some(function(y, i, all) { var w = plain(y).split(" "); return /^\s*[—–-]\s/.test(y) && (i >= all.length - 2 && w.slice(0, 3).join(" ") === first.slice(0, 3).join(" ") || first.length > 7) && first.filter(function(z) { return w.indexOf(z) >= 0; }).length >= first.length * 0.8; })) parts.shift();
   var inside = near.map(function(o) { return " " + o.join(" ") + " "; });
   var left = parts.filter(function(x) { var n = plain(x); return n.length < 30 || !old[n]; }).map(function(x) { return spoken(x).length ? x : x.split(/(?<=[.!?…])\s+/).filter(function(z) { var n = plain(z), w = n.match(/[a-z]{4,}/g) || []; return n.length < 30 || !old[n] && !inside.some(function(o) { return o.indexOf(" " + n + " ") >= 0; }) && !(w.length > 4 && near.some(function(o) { return w.filter(function(y) { return o.indexOf(y) >= 0; }).length >= w.length * 0.8; })); }).join(" "); }).filter(Boolean).join("\n\n");
   return left.length < 60 ? told : left;
@@ -633,7 +634,7 @@ function apply(g, text, p, answers, things, met, told) {
   if(tardyOne) { g.lateFor = tardyOne.id; if(p.tardy.min <= 60) tardyOne.due = Math.max(tardyOne.due, p.to + 20 * M); } // on n'est pas encore refusé, mais cela se voit
   if(p.tardy) addLine(g, {key: "tardy", what: "Je suis arrivé~e en retard : " + p.tardy.what, w: -3, life: "fade"}) && say("en retard de " + p.tardy.min + " min : " + p.tardy.what);
   // Quitter son poste se sent en partant, pas des heures après. Revenir le reprend.
-  if(p.trip && !p.wait && g.map) g.duties.forEach(function(d) { if(d.spent && !d.left && d.where === g.map.here && p.trip.to !== d.where && d.at + d.long * M > (p.trip.after ? p.to - p.trip.min * M : p.from) + 10 * M) { d.left = p.trip.after ? p.to - p.trip.min * M : p.from; addLine(g, {key: "left", what: "J'ai quitté mon poste avant la fin : " + d.what, w: -3, life: "fade"}); say("quitté avant la fin : " + d.what); } });
+  if(p.trip && !p.wait && g.map) g.duties.forEach(function(d) { if(d.spent && !d.left && !(d.seen && d.exam === "study") && d.where === g.map.here && p.trip.to !== d.where && d.at + d.long * M > (p.trip.after ? p.to - p.trip.min * M : p.from) + 10 * M) { d.left = p.trip.after ? p.to - p.trip.min * M : p.from; addLine(g, {key: "left", what: "J'ai quitté mon poste avant la fin : " + d.what, w: -3, life: "fade"}); say("quitté avant la fin : " + d.what); } });
   applyLeave(g, p, say); g.t = p.to; if(p.place) g.place = p.place; applyTrip(g, p, say);
   g.duties.forEach(function(d) { if(d.left && g.map && !g.map.road && d.where === g.map.here && g.t < d.at + d.long * M) { d.gone = (d.gone || 0) + Math.round((p.start - d.left) / M); delete d.left; dropLine(g, "left"); say("revenu à : " + d.what); } }); g.sense = p.sense; if(p.wait) g.asked[p.duty] = true; if(p.air !== "calm") g.airAt = g.t;
 

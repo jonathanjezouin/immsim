@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.20.2";
+FILES.gens = "3.21.1";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -351,7 +351,7 @@ function soulGuess(g, name, pick) {
 // Le nom d'une personne nouvelle : il est dans la scène, avec une majuscule, et ce n'est ni un proche déjà connu ni « Papa ».
 function newName(g, who, scene) {
   var n = (who || "").replace(/\(.*$|[*"«»]/g, "").split(/[,;/]/)[0].trim();
-  if(!/^[A-ZÀ-ÝŒ]/.test(n) || n.length > 30 || scene.indexOf(n) < 0 || isHero(g, n)) return "";
+  if(!/^[A-ZÀ-ÝŒ]/.test(n) || n.length > 30 || scene.indexOf(n) < 0 || /^\s*[[\]{}<>|_\\]/.test(scene.slice(scene.indexOf(n) + n.length)) || isHero(g, n)) return ""; // « Pallie[]m'exécute » : un raté de l'IA, pas une personne
   if(/^(le|la|un|une|mon|ma|son|sa) [a-zà-ÿœ]/.test(n.charAt(0).toLowerCase() + n.slice(1)) || /^(papa|maman|pere|mere|grand|mamie|papi|tonton|tata|oncle|tante|monsieur|madame|mademoiselle|docteur|personne|aucune?|un|une|le|la|les|l'|il|elle|on|quelqu)( ?$|'| (homme|femme|inconnue?|voix|enfant|mere|pere)\b|-(pere|mere)$)/.test(norm(n))) return "";
   var words = norm(n).split(/[^a-z0-9]+/).filter(function(w) { return w.length > 2; });
   return !words.length || folkOf(g).some(function(x) { return norm(x.name).split(/[^a-z0-9]+/).some(function(w) { return w.length > 2 && words.indexOf(w) >= 0; }); }) ? "" : n;

@@ -1,5 +1,5 @@
 "use strict";
-FILES.presence = "3.20.1";
+FILES.presence = "3.21.1";
 // ───── Qui est où ─────
 // Une ligne HABITE par personne, et des lignes PASSAGE pour les endroits où on la trouve d'habitude. Sans cela, l'IA fait entrer n'importe qui n'importe quand.
 // g.spots[nom] = {live: "avec" | "pres" | "ville" | "loin" | "", home: où, at: [{where, days, span}]}
@@ -193,8 +193,14 @@ function openingRules(g) {
     + (c.away.length ? "- Ne sont PAS là : " + c.away.join(", ") + ". Aucune de ces personnes n'est vue ni entendue dans la pièce.\n" : "")
     + "- Aucune décision, parole ou pensée du héros.\n- Finis sur " + (c.here.length || !c.home ? "la phrase ou le geste de cette personne, qui attend" : "ce signe, qui attend") + " une réaction. Pas de question au joueur.";
 }
+// L'IA recopie parfois la phrase du joueur au milieu du début.
+function dropPhrase(told, phrase) {
+  var plain = function(x) { return norm(x).replace(/[^a-z0-9]+/g, " ").trim(); }, base = " " + plain(phrase || "") + " ";
+  var left = told.split(/\n\n+/).map(function(x) { return x.split(/(?<=[.!?…])\s+/).filter(function(y, i, all) { var n = plain(y); return !(n.split(" ").length > 3 && base.indexOf(" " + n + " ") >= 0) && !(all.length > 2 && n && base.indexOf(" " + n + " ") >= 0); }).join(" "); }).filter(Boolean).join("\n\n");
+  return left.length < 200 ? told : left;
+}
 async function tellOpening(life) {
-  var write = async function(more) { return wholeStory(cleanStory(await ask(openingPrompt(life) + (more || "")))); }, told = await write();
+  var write = async function(more) { return dropPhrase(wholeStory(cleanStory(await ask(openingPrompt(life) + (more || "")))), life.phrase); }, told = await write();
   LIVES.push(life); var g = null; try { g = newGame(life.id); var p = {from: g.t, start: g.t, to: g.t + M}; g.story = []; var bad = g.spots ? (await intruders(g, p, "rien, c'est le début", told)).bad : []; } finally { LIVES.splice(LIVES.indexOf(life), 1); }
   if(!bad.length) return told;
   try { return await write(retellNote(bad, life.she)) || told; } catch(e) { console.error(e); return told; }

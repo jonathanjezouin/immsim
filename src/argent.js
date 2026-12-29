@@ -1,5 +1,5 @@
 "use strict";
-FILES.argent = "3.21.0";
+FILES.argent = "3.21.1";
 // ───── L'argent et le métier : ce qu'on a, ce qui rentre, ce qui sort, ce qu'on doit, et une place qu'on peut perdre ─────
 // g.purse = {unit, cash, saved, where, gains: [{what, sum, every, next, hand}], costs: [{what, sum, every, next, auto, who}], debts: [{who, sum, due, why, mine}], log}. every : mois, semaine, an, travail (à chaque journée faite) ou un nombre de jours.
 // g.job = {what, boss, next, w, run, missed, log, warned, out}. w va de -6 à 5 ; le héros sent où il en est, jamais un chiffre.
@@ -96,7 +96,7 @@ function purseNote(g) {
 }
 function purseAsk(life, about) {
   return "Tu prépares un récit de vie. Décris l'argent du héros et sa place dans son métier : des sommes ordinaires et crédibles pour cette époque, ce monde et ce métier, assez justes pour que l'argent compte dans ses journées.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES|FOULE|APPARENCE)/.test(l); }).join("\n")
-    + "\n\nSi la fiche donne déjà une somme, une dette ou une facture, reprends-la telle quelle, une seule fois. Ce que quelqu'un d'autre paie pour lui, d'après la fiche, n'est pas une charge du héros. J+0 est aujourd'hui.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
+    + "\n\nSi la fiche donne déjà une somme, une dette ou une facture, reprends-la telle quelle, une seule fois. Ce que quelqu'un d'autre paie pour lui, d'après la fiche, n'est pas une charge du héros. Sauf si la fiche parle de misère, de dettes ou de retard, ce qu'il a de côté suffit à payer le prochain loyer, ou sa paie tombe avant. J+0 est aujourd'hui.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + ["ARGENT : la monnaie de ce monde, en un mot ou un signe | sur lui : la somme en chiffres | de côté : la somme en chiffres, puis où elle est gardée",
       "REVENU : ce qui lui rapporte de l'argent (sa paie, ses ventes, une aide), sinon rien | la somme à chaque fois | tous les mois, toutes les semaines ou chaque jour travaillé | la prochaine fois, comme J+6 | versé ou en main",
       "CHARGE : ce qu'il paie pour se loger, sinon rien | la somme | tous les mois ou toutes les semaines | la prochaine fois, entre J+2 et J+9 | prélevé tout seul ou à payer soi-même | à qui", "CHARGE : une autre dépense qui revient, propre à cette vie, sinon rien | la somme | tous les mois ou toutes les semaines | la prochaine fois, comme J+12 | prélevé tout seul ou à payer soi-même | à qui",
@@ -110,7 +110,7 @@ async function makePurse(life, about) {
 // Le travail : ce qui revient, dure et compte le plus. Tout rendez-vous au même endroit en fait partie.
 function markWork(g) {
   if(!g.map) return;
-  var size = function(r) { return (r.to - r.from + 1440) % 1440; }, j = g.job && !g.job.out ? g.job : null, told = g.map.rounds.filter(function(r) { return r.trade; }), own = j ? told.filter(function(r) { return r.trade === tradeOf(j); }) : [], best = j && !own.length ? g.map.rounds.filter(function(r) { return size(r) >= 120 && !r.trade; }).sort(function(a, b) { return size(b) - size(a) || a.w - b.w; })[0] : null;
+  var size = function(r) { return (r.to - r.from + 1440) % 1440; }, j = g.job && !g.job.out ? g.job : null, told = g.map.rounds.filter(function(r) { return r.trade; }), own = j ? told.filter(function(r) { return r.trade === tradeOf(j); }) : [], best = j && !own.length && !told.length && !j.changed ? g.map.rounds.filter(function(r) { return size(r) >= 120 && !r.trade; }).sort(function(a, b) { return size(b) - size(a) || a.w - b.w; })[0] : null;
   var works = own.length ? own : best ? [best] : j ? told : [];
   g.map.rounds.forEach(function(r) { r.work = works.indexOf(r) >= 0; });
   g.duties.forEach(function(d) { if(d.at) d.work = !d.job && !d.goal && works.some(function(r) { return d.round ? (d.base || d.what) === r.what : !!d.where && d.where === r.where && !(placeNamed(g, d.where) || {}).home; }); });
@@ -269,7 +269,7 @@ function takeJob(g, what, sum, say) {
 }
 function applyJob(g, p, got, rows, kept, lost, part, bossWas, say) {
   var j = g.job || {out: true}, ok = got.post && got.post.ok === "oui", post = ok && !p.hire && (rows || []).find(function(r) { return r.kind === "post"; }), bad = /^(raté|désastre|impossible)$/.test(p.result), duty = kept.concat(g.duties).find(function(d) { return d.id === p.duty; });
-  if(post && !bad) { if(post.what) { if(norm(post.what) !== norm(j.what) || j.out) { var up = !j.out && (alike(post.what, j.what) || !!j.next && alike(post.what, j.next) || /\bpromo/.test(norm(p.said + " " + p.stake + " " + got.post.quote))); if(!up && !j.out && g.map) g.map.rounds = g.map.rounds.filter(function(r) { return !r.work || r.trade === "study"; }); takeJob(g, post.what, post.sum, say); if(!up) { g.job.blank = true; g.job.asked = post.sum; } } } else if(!j.out) loseJob(g, true, say); return; }
+  if(post && !bad) { if(post.what) { if(norm(post.what) !== norm(j.what) || j.out) { var up = !j.out && (alike(post.what, j.what) || !!j.next && alike(post.what, j.next) || /\bpromo/.test(norm(p.said + " " + p.stake + " " + got.post.quote))); if(!up && !j.out && g.map) g.map.rounds = g.map.rounds.filter(function(r) { return !r.work || r.trade === "study"; }); takeJob(g, post.what, post.sum, say); if(!up) { g.job.blank = true; g.job.asked = post.sum; g.job.boss = ""; var on = daysIn(g, norm(got.post.quote || ""))[0]; if(on > g.t) g.job.begins = on; } } } else if(!j.out) loseJob(g, true, say); return; }
   if(!g.job || j.out) return;
   var bump = function(by, why) { moveJob(g, by, why, say); }, full = kept.filter(function(d) { return d.work && d.long >= 60; });
   if(p.tardy && p.tardy.min > 10) { var d0 = kept.concat(g.duties, part).find(function(d) { return d.id === p.tardy.id; }); if(d0 && d0.work) bump(-1, "en retard de " + p.tardy.min + " min"); }

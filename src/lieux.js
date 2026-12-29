@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.21.0";
+FILES.lieux = "3.21.1";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -106,6 +106,8 @@ function setMap(g, made, list) {
   });
   g.duties.forEach(function(d) { if(d.where && !placeNamed(g, d.where)) delete d.where; });
   g.map.rounds.forEach(function(r) { if(r.where && !placeNamed(g, r.where) && r.where.length < 40 && !/^(je|j'|on|tu|rien)\b/.test(norm(r.where))) g.map.places.push({name: r.where, min: 20, way: "à pied", ease: 0, trip: "", open: null, home: false}); var p = r.where && placeNamed(g, r.where); r.where = p ? p.name : ""; });
+  // Apprendre seul chez soi n'est pas un cours, sauf pour qui étudie.
+  if(!isStudy(g.job ? g.job.what : L(g).who) && !g.study) g.map.rounds.forEach(function(r) { if(r.trade === "study" && (placeNamed(g, r.where) || {home: true}).home) delete r.trade; });
   // On n'est pas à deux endroits à la fois : la première habitude écrite, l'obligation, garde ses heures.
   g.map.rounds = clearClashes(old ? g.map.rounds : holdHours(g.map.rounds, L(g).phrase));
   if(old) g.map.rounds.forEach(function(r) { var was = old.rounds.find(function(x) { return x.what === r.what && x.from === r.from; }); if(was) { if(was.off) r.off = was.off; if(was.since) r.since = was.since; } });
@@ -124,6 +126,8 @@ function keepRounds(g, begun) {
       if(at <= g.t && !on || at > g.t + 30 * H || r.last !== undefined && at <= r.last || !runs(r, day)) continue;
       r.last = at;
       var twin = g.duties.find(function(d) { return d.at && !(r.trade && (d.round || d.where !== r.where && !(d.where === undefined && alike(d.what, r.what)))) && (Math.abs(d.at - at) < H || on && d.where === r.where && d.at < at + long * M); });
+      // « Gérer les stocks » à 9 h à l'entrepôt, c'est la journée de travail elle-même ; « rendre le dossier » s'y ajoute sans la remplacer.
+      if(twin && r.trade) { if(!twin.guest && !twin.goal && !twin.job && !twin.promise && !twin.spent && !twin.cost && !/\b(rendre|remettre|reunion|presenter|passer|oral|expose|rendez-vous|entretien|signer|livrer)\b/.test(norm(twin.what)) && !folkOf(g).some(function(x) { return named(x.name, twin.what); })) g.duties = g.duties.filter(function(d) { return d !== twin; }); twin = null; }
       // « Se rendre au lycée à 8 h 35 » puis « cours à 9 h » : une seule obligation, la vraie.
       if(twin && !twin.guest && !twin.goal && !twin.long && twin.at <= at && (!twin.where || twin.where === r.where) && /^(se rendre|aller|arriver|partir|rejoindre|etre) (?:a |a l'|au |en |pour |vers |a la |le |la )/.test(norm(twin.what))) { g.duties = g.duties.filter(function(d) { return d !== twin; }); twin = null; }
       if(twin) { if(!twin.long && twin.where && twin.where === r.where) twin.long = Math.max(30, Math.round((at + long * M - twin.at) / M)); continue; } g.ids = (g.ids || 0) + 1;
@@ -304,7 +308,7 @@ function mapAsk(life, duties, about) {
     + "\n\nATTENTES, avec leur numéro :\n" + duties.map(function(d, i) { return (i + 1) + ". " + d.what; }).join("\n")
     + "\n\nRespecte l'époque, le monde et l'argent de cette vie : les distances et les moyens de se déplacer en dépendent. Chaque endroit a un nom court et précis, en 1 à 4 mots. Les distances varient : certains endroits sont tout près, un ou deux sont loin. Si deux attentes ont lieu au même endroit, écris une seule ligne pour les deux, avec leurs numéros. Si une attente a lieu chez le héros, mets son numéro sur la ligne de chez lui. Une attente sans endroit n'a pas de ligne. Les heures que donne la phrase du joueur passent avant tout, et deux choses HABITUEL ne tombent jamais aux mêmes heures.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + ["ENDROIT : là où il vit, en 1 à 4 mots | chez lui | départ, seulement si le récit commence là | pour : numéros, ou rien", "ENDROIT : là où le récit commence, seulement si ce n'est pas chez lui, sinon rien | départ" + trip + " | pour : numéros, ou rien"]
-      .concat(duties.map(function(d, i) { return duties.findIndex(function(x) { return x.what === d.what; }) === i && d.what !== "rien" ? "ENDROIT : là où se passe ceci : " + d.what + trip + " | pour : " + (i + 1) : ""; }).filter(Boolean).slice(0, 6), ["ENDROIT : là où il trouve de quoi manger ou ce qui lui manque" + trip, "ENDROIT : un endroit où il se sent bien" + trip, "ENDROIT : là où l'on achète, revend ou fait réparer des vêtements dans ce monde, à sa portée, sinon rien" + trip,
+      .concat(duties.map(function(d, i) { return duties.findIndex(function(x) { return x.what === d.what; }) === i && d.what !== "rien" ? "ENDROIT : là où se passe ceci : " + d.what + trip + " | pour : " + (i + 1) : ""; }).filter(Boolean).slice(0, 6), ["ENDROIT : là où il travaille ou suit ses cours pour de bon, comme son atelier, son école ou sa faculté, sauf si c'est déjà écrit, sinon rien" + trip, "ENDROIT : là où il trouve de quoi manger ou ce qui lui manque" + trip, "ENDROIT : un endroit où il se sent bien" + trip, "ENDROIT : là où l'on achète, revend ou fait réparer des vêtements dans ce monde, à sa portée, sinon rien" + trip,
         "FOULE : les heures où tout le monde se déplace dans ce monde, comme 7:30 à 9:00, 17:00 à 19:00 | ce qu'on subit alors en route, en peu de mots. Si cela n'existe pas dans ce monde, rien",
         "HABITUEL : une obligation qui revient (travail, cours, soin, service), si cette vie en a une, sinon rien | " + (named ? "les jours, comme lundi, mardi, jeudi" : "tous les jours, ou un jour sur 2") + " | de HH:MM à HH:MM | le nom de l'endroit, pris plus haut | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup | stricte (on l'attend à l'heure) ou souple (il peut arriver plus tard)",
         "HABITUEL : une autre chose qui revient, avec un proche ou pour lui-même, sinon rien | " + (named ? "les jours" : "tous les jours, ou un jour sur 3") + " | de HH:MM à HH:MM | le nom de l'endroit | ce que le héros se dira s'il la manque, à la première personne | un peu, nettement ou beaucoup | stricte ou souple"]).join("\n");
