@@ -19,6 +19,9 @@ const yes = (...keys) => keys.map(k => Array.isArray(k) ? { key: k[0], ok: "oui"
 // As if the hero had already felt it three times, the first one the day before.
 const ripen = (g, t = g.trait) => { t.first = g.t - 30 * H; while (t.hits.length + (t.goods || 0) < 3) t.hits.unshift({ t: t.first, who: "", place: "" }); };
 const step = (g, more, answers) => { const p = quiet(P.decide(g, plan(g, more))); g.n++; P.apply(g, "x", p, answers || []); return p; };
+// What the scene did to the hero, as if the AI had read it: [filter, 1 or -1, { much, act, quote, cause }].
+const touching = (...rows) => Object.assign([], { touch: { felt: rows.map(([key, sign, o], i) => ({ id: String(i + 1), key, kind: key === "other" ? "other" : key.startsWith("who:") ? "who" : "self", name: key.replace(/^(who|self):/, ""), sign, much: 2, act: "subi", quote: "moment numéro " + key + sign, cause: "", ...o })), states: [], trend: null, ill: null, heal: "", off: [] } });
+const felt = (g, more, ...rows) => { const p = quiet(P.decide(g, plan(g, more))), t = touching(...rows); g.n++; Object.assign(t.touch, more && more.touch); p.changes = P.apply(g, "x", p, [], t); return p; };
 
 test("understanding: read, bounded, and usable when the AI answers badly", () => {
   const g = start(), p = P.parseUnderstanding(g, "TYPE : action\nENJEU : déborder le latéral\n**DIFFICULTÉ** : très dur\nDURÉE : 90 minutes\nMANIÈRE : rien\nSUITE : rien\nÉPREUVE : 3\nEXAMEN : non\nAIDE : gêne\nATTENTE : 1\nLIEU : terrain.");
@@ -30,7 +33,7 @@ test("the narrator never gets the hidden trait, the reader does", () => {
     const g = start(t.id, 1, life.id); P.addLine(g, { key: "trait", unnamed: true, what: "Quelque chose me pèse", w: -7, life: "fade" });
     const p = quiet(P.decide(g, plan(g, {}))), told = P.tellPrompt(g, "x", p), plain = P.understandPrompt(g, "x");
     for (const s of [told, plain]) assert.ok(!s.includes(t.cause) && !s.includes(P.fill(life, t.hit.q)) && !s.includes("Quelque chose me pèse") && !s.includes("Traits : perfectionniste, susceptible, superstitieux, " + P.fill(life, t.name)));
-    assert.ok(P.questionsFor(g, p).some(q => q.q === P.fill(life, t.hit.q)));
+    const list = P.filtersFor(g, []), all = P.touchPrompt(g, "Il pleut.", list, p); assert.ok(list.some(x => x.key === "trait" && !x.known)); assert.ok(all.includes("TRAIT, " + P.fill(life, t.name))); assert.doesNotMatch(all, /undefined|[@~]/);
   }
 });
 test("the gravity of the ankle reaches the narrator only for an examination", () => {
@@ -62,14 +65,13 @@ test("quotes and authors are checked", () => {
 });
 test("the hidden trait: unnamed line, circumstance the second time, wrong then right name", () => {
   const g = start("fier"); g.duties = [];
-  step(g, {}, yes(["hit", "Priya"])); let l = P.getLine(g, "trait"); assert.ok(l.unnamed && l.what === "Quelque chose me pèse" && l.w === -7); assert.equal(P.traitHint(g), "");
-  step(g, {}, yes(["hit", "Moore"])); assert.equal(g.trait.hits.length, 1, "it rests two turns"); g.n += 2;
-  step(g, { min: 90 }, yes(["hit", "Priya"])); assert.equal(P.traitHint(g), "encore avec Priya");
+  felt(g, {}, ["trait", -1, { quote: "Priya me tend le sac" }]); let l = P.getLine(g, "trait"); assert.ok(l.unnamed && l.what === "Quelque chose me pèse" && l.w === -7); assert.equal(P.traitHint(g), ""); assert.match(P.whyLine(g, l), /quelque chose en moi.*1re fois sur 3/);
+  felt(g, { min: 90 }, ["trait", -1, { quote: "Priya insiste encore" }]); assert.equal(P.traitHint(g), "encore avec Priya");
   const list = P.guessChoices(g); assert.equal(new Set(list).size, 4); assert.ok(list.includes("fier"));
   assert.equal(P.guess(g, "fier"), false, "felt twice in an hour: too early"); assert.match(P.traitLacks(g, g.trait), /senti 2 fois.*une fois, et un jour de recul/); assert.ok(!g.trait.locked); ripen(g); assert.equal(P.traitLacks(g, g.trait), "");
   assert.equal(P.guess(g, list.find(x => x !== "fier")), false); assert.equal(P.guess(g, "fier"), false, "locked until it comes back"); g.n += 3;
-  step(g, { min: 90 }, yes(["hit", "Moore"])); assert.equal(P.guess(g, "fier"), true); l = P.getLine(g, "trait"); assert.ok(!l.unnamed && l.w === -3);
-  step(g, {}, yes("ease")); assert.ok(!P.getLine(g, "trait"));
+  felt(g, { min: 90 }, ["trait", -1, { quote: "Moore paie pour moi", cause: "On a payé pour moi" }]); assert.equal(P.guess(g, "fier"), true); l = P.getLine(g, "trait"); assert.ok(!l.unnamed && l.w < 0 && l.what === "On a payé pour moi", "knowing does not change the weight"); assert.match(P.whyLine(g, l), /fierté/);
+  felt(g, {}, ["trait", 1]); assert.equal(P.getLine(g, "trait").w, 7); assert.match(P.whyLine(g, P.getLine(g, "trait")), /efface ce qui me pesait/);
 });
 test("the report keeps the hidden trait secret unless asked", () => {
   const g = start("jaloux"); g.turns.push({ n: 1, at: g.t, text: "x", plan: { ...plan(g), to: g.t, result: "facile", air: "calm" }, told: "y", answers: [{ q: P.TRAITS.find(t => t.id === "jaloux").hit.q, secret: true, said: "oui", who: "Moore", quote: "z", why: "" }], changes: ["trait touché"], mood: 50, seconds: [1, 2, 3] });
@@ -93,7 +95,8 @@ for (const life of ["eric", "anselme"]) test("balance: mood stays playable over 
       const d = g.duties.filter(x => x.at && x.at - g.t < 40 * M && x.at >= g.t - 5 * M)[0], h = new Date(g.t).getUTCHours(), sleep = h >= 22 || h < 5, r = Math.random();
       const a = []; if (d) a.push("duty:" + d.id); if (sleep) a.push("duty:sleep"); if (P.getLine(g, "eat") || r < 0.1) a.push("duty:eat"); if (r < 0.08) a.push(["hit", "Moore"]); if (r > 0.95) a.push("ease"); if (r > 0.7) a.push(["kind", "Moore"]); if (r > 0.97) a.push(["hurt", "Inès"]);
       const p = P.decide(g, plan(g, { min: d ? 80 : sleep ? 480 : 40, duty: d ? d.id : sleep ? "sleep" : "", hard: r < 0.3 ? "limite" : r < 0.4 ? "dur" : "facile", effort: d && d.big ? 2 : 0 }));
-      assert.ok(p.to > g.t); g.n++; P.apply(g, "x", p, yes(...a)); const m = P.mood(g); assert.ok(m >= 0 && m <= 100);
+      assert.ok(p.to > g.t); g.n++; const rows = P.selfRows(g), x = rows[Math.floor(Math.random() * rows.length)], hit = !sleep && x && Math.random() < 0.4; // four scenes in ten touch one of the filters
+      P.apply(g, "x", p, yes(...a), hit ? touching([x.key, Math.random() < 0.5 ? 1 : -1, { much: Math.random() < 0.6 ? 1 : Math.random() < 0.8 ? 2 : 3, act: ["subi", "selon", "contre"][Math.floor(Math.random() * 3)] }]) : []); const m = P.mood(g); assert.ok(m >= 0 && m <= 100);
     }
     ends.push(P.mood(g));
   }
@@ -344,7 +347,7 @@ test("struggling: pride when holding, shame when falling, heavier with time held
   assert.deepEqual([fall(0), fall(2), fall(4), fall(2, "Moore")], [-3, -7, -12, -12]);
 });
 test("a struggle that lasts ends the need", () => {
-  const [g, f] = withF({ stance: "fight" }); for (let i = 0; i < 15 && g.follows.length; i++) { f.level = 0; step(g, { min: 1440, sleep: true, timed: true }); } assert.equal(g.follows.length, 0); assert.ok(P.getLine(g, "free:" + f.id)); assert.ok(!g.lines.some(l => l.key === "f:" + f.id));
+  const [g, f] = withF({ stance: "fight" }); for (let i = 0; i < 30 && g.follows.length; i++) { f.level = 0; step(g, { min: 1440, sleep: true, timed: true }); } assert.equal(g.follows.length, 0); assert.ok(P.getLine(g, "free:" + f.id)); assert.ok(!g.lines.some(l => l.key === "f:" + f.id));
 });
 test("wanting is not enough: to resist takes a die, and failing gives in", () => {
   const seen = new Set(); for (let i = 0; i < 200; i++) { const [g, f] = withF({ stance: "fight", level: 3 }); const p = P.decide(g, plan(g, { resist: f.id })); assert.equal(p.result, "facile", "the rest of the action does not fail with it"); assert.equal(!!p.yields, p.will.roll < p.will.goal); seen.add(!!p.yields); if (p.yields) { assert.match(P.tellPrompt(g, "x", p), /finit par céder[^\n]*zuber/); P.apply(g, "x", p, []); assert.equal(f.level, 0); assert.ok(P.getLine(g, "relief:" + f.id)); } }
@@ -375,7 +378,7 @@ test("a habit is born in silence, then something is missing, without a name", ()
 test("a sheet may hold follows and a hidden trait written by the player", () => {
   const { life } = P.readLife("y", SHEET + "\nSUIVI : le vertige du vide | degrés : loin, près, là, partout | rythme : 6\nCACHÉ : Orgueil du métier | Je ne supporte pas qu'on refasse mon travail | quelqu'un refait son travail | quelqu'un loue son travail", "x");
   P.LIVES.push(life); const g = P.newGame("y"); assert.equal(g.follows[0].name, "le vertige du vide"); assert.equal(g.trait.id, "own"); assert.ok(P.guessChoices(g).includes("own")); const p = quiet(P.decide(g, plan(g)));
-  assert.ok(P.questionsFor(g, p).some(q => q.q.startsWith("S'est-il passé, pour Ysolde, quelque chose de ce genre : quelqu'un refait son travail, de quoi lui faire sentir ceci : « "))); step(g, {}, yes("hit")); assert.ok(P.getLine(g, "trait")); ripen(g); assert.ok(P.guess(g, "own")); assert.doesNotMatch(P.tellPrompt(g, "x", p) + P.openingPrompt(life), /undefined|[@~]/); P.LIVES.splice(P.LIVES.indexOf(life), 1);
+  assert.match(P.touchPrompt(g, "x", P.filtersFor(g, []), p), /TRAIT, orgueil du métier : « Je ne supporte pas qu'on refasse mon travail » ; lui pèse, par exemple : quelqu'un refait son travail ; lui fait du bien, par exemple : quelqu'un loue son travail/); felt(g, {}, ["trait", -1]); assert.ok(P.getLine(g, "trait")); ripen(g); assert.ok(P.guess(g, "own")); assert.doesNotMatch(P.tellPrompt(g, "x", p) + P.openingPrompt(life), /undefined|[@~]/); P.LIVES.splice(P.LIVES.indexOf(life), 1);
   assert.deepEqual([P.parseProposal("TRAIT : Rêveuse.").trait, !!P.parseProposal("bla\n**SUIVI** : x | acte : y").follow, P.parseProposal("PRÉCISER : quand ?").question], ["rêveuse", true, "quand ?"]);
 });
 test("a week with a need stays liveable, whatever the position", () => {
@@ -509,9 +512,9 @@ test("the version is shown, kept in the save and explained at the top of the jou
 });
 // From the fourth four-day test.
 test("what feeds the hidden trait shows too, without its name", () => {
-  const g = start("utile"), help = () => step(g, {}, yes("ease")); g.lines = []; help(); const l = P.getLine(g, "trait"); assert.ok(l.unnamed && l.w === 3); assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /me fait du bien/);
-  help(); assert.equal(g.trait.goods, 1, "once a day"); assert.ok(P.getLine(g, "trait")); ripen(g); assert.ok(P.guess(g, "utile")); assert.equal(P.getLine(g, "trait").w, 3); assert.equal(P.getLine(g, "trait").what, "Je me sens de trop quand je ne sers à rien.");
-  const h = start("utile"); h.lines = []; step(h, {}, yes("ease")); step(h, {}, yes("hit")); assert.equal(P.getLine(h, "trait").w, -7); h.n += 3; step(h, {}, yes("ease")); assert.ok(P.getLine(h, "eased") && !P.getLine(h, "trait"));
+  const g = start("utile"), help = () => felt(g, {}, ["trait", 1, { much: 1 }]); g.lines = []; help(); const l = P.getLine(g, "trait"); assert.ok(l.unnamed && l.w > 0); assert.doesNotMatch(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g)))), /me fait du bien/);
+  help(); assert.equal(g.trait.goods, 1, "once a day"); assert.ok(P.getLine(g, "trait")); ripen(g); assert.ok(P.guess(g, "utile")); assert.ok(P.getLine(g, "trait").w > 0); assert.equal(P.getLine(g, "trait").what, "Je me sens de trop quand je ne sers à rien.");
+  const h = start("utile"); h.lines = []; felt(h, {}, ["trait", 1]); felt(h, {}, ["trait", -1]); assert.equal(P.getLine(h, "trait").w, -7); felt(h, {}, ["trait", 1]); assert.equal(P.getLine(h, "trait").w, 7);
 });
 test("a night counts even when the story does not reach the morning; a neglected wound calls for care", () => {
   const g = start("loyal", 2); g.duties = g.duties.filter(d => d.body); g.events = P.LIVES[0].events.map(e => e.id); g.t = at(14, 23); step(g, { min: 480, sleep: true }, []); assert.ok(P.getLine(g, "night")); assert.ok(!P.getLine(g, "sleep"));
@@ -901,8 +904,8 @@ test("two hidden traits drawn from the list: secret, felt apart, guessed within 
   const seen = new Set(); for (let i = 0; i < 40; i++) { const g = listed(), ids = P.traitsOf(g).map(t => t.id); assert.equal(new Set(ids).size, 2); ids.forEach(x => seen.add(x)); unlist(); } assert.deepEqual([...seen].sort(), ["jaloux", "own1", "own2"]);
   const g = listed(); Object.assign(g.trait, { id: "own1" }); Object.assign(g.more[0], { id: "own2" }); const key = g.more[0].key, p = quiet(P.decide(g, plan(g)));
   for (const x of [P.sheet(g, true), P.understandPrompt(g, "x"), P.tellPrompt(g, "x", p)]) assert.doesNotMatch(x, /rancune|peur du vide/);
-  assert.match(P.questionsFor(g, p).map(q => q.q).join(), /manque de respect/); assert.match(P.secretQuestions(g).map(q => q.q).join(), /en hauteur/); assert.doesNotMatch(P.secretQuestions(g).map(q => q.q).join(), /[@~]|le héros/);
-  P.apply(g, "x", p, yes(["hit", "Marthe"], ["hit:" + key, "Marthe"])); assert.equal(+!!P.getLine(g, "trait") + +!!P.getLine(g, key), 1, "one scene, one trait"); g.n += 1; P.apply(g, "x", quiet(P.decide(g, plan(g))), yes(["hit", "Marthe"], ["hit:" + key, "Marthe"])); assert.ok(P.getLine(g, "trait") && P.getLine(g, key), "the other one next"); assert.ok(P.getLine(g, key).unnamed);
+  const asked = P.touchPrompt(g, "x", P.filtersFor(g, []), p); assert.match(asked, /manque de respect/); assert.match(asked, /en hauteur/); assert.doesNotMatch(asked, /[@~]/);
+  felt(g, {}, ["trait", -1, { quote: "Marthe hausse les épaules" }], [key, -1, { quote: "le pont tremble sous moi" }]); assert.ok(P.getLine(g, "trait").unnamed && P.getLine(g, key).unnamed, "two facts, two lines");
   const list = P.guessChoices(g, g.more[0]); assert.deepEqual([...list].sort(), ["jaloux", "own1", "own2"]);
   ripen(g); ripen(g, g.more[0]); assert.equal(P.guess(g, "own1", g.more[0]), false, "true elsewhere, but not what weighs here"); assert.ok(g.more[0].locked); assert.ok(P.guess(g, "own1", g.trait)); assert.match(P.sheet(g), /rancune/); assert.doesNotMatch(P.sheet(g), /peur du vide/);
   assert.match(P.report(g, false), /pas encore trouvé/); assert.doesNotMatch(P.report(g, false), /peur du vide/); unlist();
@@ -918,7 +921,7 @@ test("a trait added while playing is drawn from the list, saved in the file, and
   P.dropSecret(g, t.key); assert.equal(P.traitsOf(g).length, 1);
 });
 test("the AI fails to describe a trait: the player's words are kept", async () => { await withAi(() => "je ne sais pas", async () => { const x = await P.describeTraits(["jalousie", "vertige"], "HÉROS : x"); assert.equal(x[0], "CACHÉ : jalousie"); assert.match(x[1], /^CACHÉ : vertige \|.+\|.+\|/); }); });
-test("an older save still has its one hidden trait", () => { const g = start("fier"); delete g.more; delete g.own; delete g.trait.key; const back = P.fromFile(P.toFile(g)).game; assert.equal(P.traitsOf(back).length, 1); assert.ok(P.secretQuestions(back).length === 0); });
+test("an older save still has its one hidden trait", () => { const g = start("fier"); delete g.more; delete g.own; delete g.trait.key; const back = P.fromFile(P.toFile(g)).game; assert.equal(P.traitsOf(back).length, 1); assert.equal(P.filtersFor(back, []).filter(x => !x.known && x.kind === "self").length, 1); });
 
 // ── The report on Lucas
 test("a place's name goes before a wrong number", () => {
@@ -943,7 +946,7 @@ test("a life without any hidden trait can be played, saved and judged", () => {
   try {
     const g = P.newGame("z0"); assert.equal(P.traitsOf(g).length, 0);
     for (let i = 0; i < 30; i++) { const p = P.decide(g, plan(g)); g.n++; for (const x of [P.sheet(g, true), P.understandPrompt(g, "x"), P.tellPrompt(g, "x", p), P.report(g, false), P.report(g, true)]) assert.doesNotMatch(x, /undefined|NaN/); const q = P.questionsFor(g, p); assert.ok(!q.some(x => x.key === "hit")); P.apply(g, "x", p, []); }
-    assert.equal(P.secretQuestions(g).length, 0); assert.equal(P.traitsOf(P.fromFile(P.toFile(g)).game).length, 0);
+    assert.ok(P.filtersFor(g, []).every(x => x.known !== false)); assert.equal(P.traitsOf(P.fromFile(P.toFile(g)).game).length, 0);
   } finally { P.LIVES.splice(P.LIVES.findIndex(x => x.id === "z0"), 1); }
 });
 test("a number without a list is read in the sentence too", () => {
@@ -2093,3 +2096,80 @@ test("a gruff father who loves softens; affection, trust and esteem live apart",
   const e = start(); e.feel = { Priya: { warm: 2, trust: "x", esteem: 9, way: 4 } }; const back = P.fromFile(P.toFile(e)).game.feel.Priya; assert.equal(JSON.stringify(back), JSON.stringify({ warm: 2, trust: 0, esteem: 3, way: "" }));
   g.feel.Lise.warm = 0; const day = n => { g.t = at(15 + n, 12); const p = quiet(P.decide(g, plan(g, { type: "action", said: "Je discute avec Lise.", stake: "discuter avec Lise", min: 10 }))); p.talk = true; p.absent = ""; P.apply(g, "x", p, [], [], null, "— Ça va ? dit Lise."); }; for (let i = 0; i < 5; i++) { day(i); day(i); } assert.ok(Math.abs(g.feel.Lise.warm - 0.5) < 0.01, "once a day: " + g.feel.Lise.warm);
 }));
+
+// 4.0 : every trait is a filter
+const someone = (...traits) => { const g = start("fier"); g.duties = []; g.lines = []; g.events = ["x"]; g.traits = traits; return g; }, self = n => "self:" + n, nextDay = g => { g.t += 24 * H; };
+test("one fact, several heroes: the strength of the trait, the state and the bond decide what it weighs", () => {
+  const cake = { much: 1, quote: "le gâteau encore tiède", cause: "on m'a offert un gâteau", act: "selon" }, w = (force, more) => { const g = someone("gourmand"); P.selfOf(g, "gourmand").force = force; const t = felt(g, more, [self("gourmand"), 1, cake]); assert.ok(t); return P.getLine(g, "self:gourmand"); };
+  assert.deepEqual([w(1).w, w(3).w], [3, 7]); const sick = w(3, { touch: { states: [{ key: "ill:fièvre", name: "fièvre", how: "flip", on: ["1"] }] } }); assert.equal(sick.w, -7, "the same cake, with a fever"); assert.equal(sick.what, "on m'a offert un gâteau");
+  const g = someone("gourmand"); P.selfOf(g, "gourmand").force = 3; g.like = { Moore: { w: -2, steps: 0, day: null } }; felt(g, {}, [self("gourmand"), 1, cake], ["who:Moore", -1, { ...cake, act: "subi" }]); const joy = P.getLine(g, "self:gourmand"), sting = P.getLine(g, "felt:Moore"); assert.ok(joy.w > 0 && sting.w < 0, "both at once"); assert.match(P.whyLine(g, joy), /gourmand \(très marqué\) : plus fort/); assert.match(P.whyLine(g, sting), /Moore, que je n'aime pas/);
+  const k = someone("gourmand", "fier de sa cuisine"); felt(k, {}, [self("gourmand"), 1, { ...cake, much: 2 }], [self("fier de sa cuisine"), 1, { ...cake, much: 2, quote: "gâteau encore tiède" }]); assert.equal(k.lines.filter(l => l.w > 0 && l.by).length, 1, "one fact, one line"); assert.equal(k.lines.find(l => l.by).w, 12, "but stronger");
+});
+test("the third cake of the day does nothing any more, and a scene never leaves more than three marks", () => {
+  const g = someone("gourmand"), eat = i => { g.lines = []; felt(g, {}, [self("gourmand"), 1, { much: 2, quote: "part numéro " + i }]); return (P.getLine(g, "self:gourmand") || { w: 0 }).w; }; assert.deepEqual([eat(1), eat(2), eat(3), eat(4)], [7, 7, 3, 0]); nextDay(g); assert.equal(eat(5), 7);
+  const h = someone("a1a", "b2b", "c3c", "d4d", "e5e"); h.lines = []; felt(h, {}, ...["a1a", "b2b", "c3c", "d4d", "e5e"].map((n, i) => [self(n), -1, { quote: ["le chien aboie", "la pluie tombe", "un verre casse", "on crie dehors", "porte fermée"][i] }])); assert.equal(h.lines.filter(l => l.by && l.w < 0).length, 3);
+});
+test("known or hidden, a trait weighs the same; only its name is missing", () => {
+  const a = someone("fierté"), b = someone(), o = { much: 2, quote: "Moore paie pour moi", cause: "Moore a payé pour moi" }; felt(a, {}, [self("fierte"), -1, o]); felt(b, {}, ["trait", -1, o]); const x = P.getLine(a, "self:fierte"), y = P.getLine(b, "trait"); assert.equal(x.w, y.w); assert.equal(x.what, y.what); assert.ok(y.unnamed && !x.unnamed); assert.doesNotMatch(P.whyLine(b, y), /fier/); assert.doesNotMatch(P.tellPrompt(b, "x", quiet(P.decide(b, plan(b)))), /Traits : [^.]*fierté/);
+  assert.doesNotMatch(P.report(b, false), /fierté/); assert.match(P.report(b, true), /fierté \(caché\)/);
+});
+test("the reading: only what the scene proves, nothing being the normal answer", () => {
+  const g = someone("pudique", "gourmand"), scene = "> Je me change au vestiaire.\n\nJe retire mon pull. Karim lève les yeux vers moi. Mon ventre se noue. Il me tend une part de tarte.", list = P.filtersFor(g, []), i = n => list.findIndex(x => x.name === n) + 1, read = raw => P.readTouch(g, raw, list, scene, "je rentre chez moi");
+  const ok = read(`${i("pudique")} | peine | nettement | contre | Karim lève les yeux vers moi | on m'a vu me changer\n**${i("gourmand")}** | plaisir | un peu | subi | « une part de tarte » | on m'a offert une tarte\n${i("fierté")} | rien\nAUTRE | rien\nTENDANCE | rien`);
+  assert.deepEqual(ok.felt.map(x => [x.name, x.sign, x.much, x.act]).flat().join(), "pudique,-1,2,contre,gourmand,1,1,subi"); assert.equal(ok.felt[0].cause, "On m'a vu me changer"); assert.equal(ok.off.length, 0);
+  const no = read(`${i("pudique")} | peine | beaucoup | subi | tout le monde rit | x\n${i("gourmand")} | plaisir | un peu | subi | Mon ventre se noue | x\nAUTRE | peine | beaucoup | subi | je rentre chez moi | x`); assert.equal(no.felt.length, 0); assert.match(no.off.join(), /introuvable.*propre corps/);
+  assert.equal(read(`${i("fierté")} | peine | un peu | subi | Il me tend une part de tarte | ma fierté est blessée`).felt[0].cause, "", "the line never says the hidden name"); assert.equal(read("n'importe quoi\n1\n2 |\n99 | peine | un peu | subi | Karim | x").felt.length, 0);
+  const more = read("TENDANCE | menteur | habitude | Je retire mon pull\nÉTAT | une entorse | nettement | 3 jours | Je retire mon pull"); assert.deepEqual([more.trend.name, more.trend.shock, more.ill.name, more.ill.hours], ["menteur", false, "une entorse", 72]); assert.equal(read("ÉTAT | fatigue | un peu | 5 | Je retire mon pull").ill, null, "already counted elsewhere");
+});
+test("acting against a trait wears it out, one step a day; the stronger it is, the longer it takes", () => {
+  const days = (force, stance, act, most = 60) => { const g = someone("pudique"), key = self("pudique"); P.selfOf(g, "pudique").force = force; P.setMind(g, P.selfAt(g, key), stance); let n = 0; while (n < most && P.selfAt(g, key) && P.selfAt(g, key).rec.force === force) { felt(g, {}, [key, -1, { act, quote: "jour " + n }]); felt(g, {}, [key, -1, { act, quote: "encore ce jour " + n }]); nextDay(g); n++; } return [n, P.selfAt(g, key) ? P.selfAt(g, key).rec.force : 0, g]; };
+  assert.deepEqual([1, 2, 3].map(f => days(f, "fight", "contre").slice(0, 2)), [[5, 0], [10, 1], [20, 2]]); assert.deepEqual(days(2, "ignore", "contre").slice(0, 2), [20, 1]); assert.deepEqual(days(2, "assume", "contre").slice(0, 2), [60, 2], "accepted, it stays"); assert.deepEqual(days(2, "fight", "subi").slice(0, 2), [60, 2], "what is not chosen does not count"); assert.deepEqual(days(1, "ignore", "selon").slice(0, 2), [20, 2], "indulged, it grows");
+  const g = days(1, "fight", "contre")[2]; assert.ok(!P.sheet(g).includes("pudique")); assert.ok(!P.selfRows(g).some(x => x.name === "pudique"));
+  const h = someone("pudique"), x = () => P.selfAt(h, self("pudique")); P.setMind(h, x(), "fight"); for (let i = 0; i < 3; i++) { felt(h, {}, [self("pudique"), -1, { act: "contre", quote: "pas " + i }]); nextDay(h); } assert.equal(x().rec.steps, -3); assert.ok(P.getLine(h, "held:self:pudique")); felt(h, {}, [self("pudique"), 1, { act: "selon", quote: "je m'enferme" }]); assert.equal(x().rec.steps, -2); assert.ok(P.getLine(h, "gave:self:pudique"));
+});
+test("accepted, a trait still costs a little", () => { const g = someone("pudique"), cost = much => { g.lines = []; nextDay(g); felt(g, {}, [self("pudique"), -1, { much }]); return P.getLine(g, "self:pudique").w; }; const free = [1, 2, 3].map(cost); P.setMind(g, P.selfAt(g, self("pudique")), "assume"); assert.deepEqual(free, [-3, -7, -7]); assert.deepEqual([1, 2].map(cost), [-3, -3]); });
+test("before acting: a very strong brake takes a die, a light one does not, and nothing hidden is named", () => {
+  const g = someone("pudique"), rec = P.selfOf(g, "pudique"), pull = (key, brake = true, much = 3) => [{ key, kind: "self", brake, much, why: "devant tout le monde" }], dec = x => quiet(P.decide(g, plan(g, { pull: x })));
+  assert.equal(dec(pull(self("pudique"))).hard, "facile"); rec.force = 3; const seen = new Set(); for (let i = 0; i < 120; i++) { const p = dec(pull(self("pudique"))); assert.equal(p.balk, true); const bad = /raté|désastre/.test(p.result); seen.add(bad); assert.equal(/n'y arrive pas : au moment de le faire/.test(P.tellPrompt(g, "x", p)), bad); } assert.equal(seen.size, 2);
+  rec.stance = "assume"; assert.ok(!dec(pull(self("pudique"))).balk); const p = dec(pull("trait")); assert.ok(p.brake.v > 1); assert.match(P.tellPrompt(g, "x", p), /quelque chose retient Éric/); assert.doesNotMatch(P.tellPrompt(g, "x", p), /fierté|devant tout le monde/); assert.match(P.tellPrompt(g, "x", dec(pull(self("pudique"), false))), /attire Éric \(pudique\)/); assert.equal(dec(undefined).brake, null);
+  const list = P.filtersFor(g, []); assert.deepEqual(P.readPull("1 | rien\n" + (list.findIndex(x => x.name === "pudique") + 1) + " | freine | nettement | on va me voir\n99 | tente | beaucoup | x", list).map(x => [x.key, x.brake, x.much]).flat(), ["self:pudique", true, 2]);
+});
+test("a new trait is born of five different days, or of a shock; never twice, never over one already there", () => {
+  const g = someone("pudique"), lie = (name = "menteur") => { felt(g, { touch: { trend: { name, shock: false, quote: "x" } } }); }; for (let i = 0; i < 4; i++) { lie(); lie(); nextDay(g); } assert.equal(g.traces[0].n, 4); assert.ok(!g.traits.includes("menteur")); assert.match(P.selfHtml(g, ""), /Menteur : 4 jours sur 5/); lie(); assert.ok(g.traits.includes("menteur")); assert.equal(P.selfOf(g, "menteur").force, 1); lie(); assert.equal(g.traces.length, 0); lie("pudeur"); assert.equal(g.traits.filter(x => /^pud/.test(x)).length, 1);
+  const h = someone(); felt(h, { touch: { trend: { name: "méfiant", shock: true, quote: "x" } } }, ["other", -1, { much: 3 }]); assert.ok(h.traits.includes("méfiant")); felt(h, { touch: { trend: { name: "amer", shock: true, quote: "x" } } }, ["other", -1, { much: 3 }]); assert.ok(!h.traits.includes("amer"), "one shock a month");
+});
+test("a state passes with time, rest and care; pushing on makes it last", () => {
+  const sick = () => { const g = someone(); g.t = at(14, 9); felt(g, { touch: { ill: { name: "une fièvre", force: 2, hours: 48, quote: "x" } } }); assert.equal(P.getLine(g, "ill:une fièvre").w, -7); assert.ok(P.statesNow(g).some(x => x.name === "une fièvre")); return g; }, left = g => (g.ills[0] ? g.ills[0].until : g.t) - g.t;
+  const a = sick(), before = a.ills[0].until; felt(a, { min: 480, sleep: true, timed: true }); assert.equal(a.ills[0].until, before - 6 * H); const b = sick(); felt(b, { touch: { heal: "une fièvre" } }); assert.ok(left(b) < 25 * H); assert.equal(P.getLine(b, "ill:une fièvre").w, -3); const c = sick(), was = c.ills[0].until; felt(c, { effort: 2, min: 60 }); assert.ok(!P.LIVES.find(l => l.id === "eric").body || c.ills[0].until >= was); a.t += 60 * H; felt(a, {}); assert.equal(a.ills.length, 0); assert.ok(P.getLine(a, "well") && !P.getLine(a, "ill:une fièvre"));
+});
+test("what the hero feels for others moves slowly, and is told apart from what they feel", () => {
+  const g = someone(); g.like = { Moore: { w: -2, steps: 0, day: null } }; for (let i = 0; i < 3; i++) { assert.equal(P.likeOf(g, "Moore"), -2); felt(g, {}, ["who:Moore", 1, { quote: "Moore m'apporte un café " + i }], ["who:Moore", 1, { quote: "autre " + i }]); nextDay(g); } assert.equal(P.likeOf(g, "Moore"), -1); assert.match(P.getLine(g, "like:Moore").what, /moins pénible/);
+  P.addLine(g, { key: "kind:Moore", what: "x", w: 7, life: "hold" }); assert.equal(P.lineValue(P.getLine(g, "kind:Moore"), g.t), 3.5, "a kind word from someone who annoys me");
+});
+test("what other systems count weighs by who I am: the same stain, a dandy and a careless man", () => {
+  const v = on => { const g = someone("coquet"); P.selfOf(g, "coquet").on = on; P.addLine(g, { key: "wear:dirty", what: "Ma chemise est tachée", w: -7, life: "hold" }); return [P.lineValue(P.getLine(g, "wear:dirty"), g.t), P.whyLine(g, P.getLine(g, "wear:dirty"))]; }; assert.equal(v({})[0], -7); assert.ok(v({ clothes: 1 })[0] < -10); assert.match(v({ clothes: 1 })[1], /coquet : plus fort/); assert.equal(v({ clothes: -1 })[0], -3.5);
+  const g = someone("coquet"), rows = P.selfRows(g).filter(x => x.name === "coquet"); P.readSelf(g, "1 | être bien mis lui fait plaisir, être négligé lui pèse | très | tenue | argent, rien\nLIEN : Moore | supporte mal", rows); const r = P.selfOf(g, "coquet"); assert.equal(r.force, 3); assert.equal(JSON.stringify(r.on), JSON.stringify({ money: -1, clothes: 1 })); assert.match(P.sheet(g), /coquet \(très marqué\)/); assert.equal(P.likeOf(g, "Moore"), -1);
+});
+test("a lasting decision about a trait is read in the player's words", () => {
+  const g = someone("pudique"), said = "J'en ai assez, je veux vaincre ma pudeur.", read = l => P.parseUnderstanding(g, "TYPE : action\nENJEU : x\n" + l, said).mind; assert.match(P.understandPrompt(g, said), /TRAIT : seulement si[^\n]*pudique/); assert.equal(read("TRAIT : pudique | lutte | je veux vaincre ma pudeur").to, "fight"); assert.equal(read("TRAIT : pudique | lutte | inventé"), null); assert.equal(read("TRAIT : rien"), null); assert.equal(read("X : y"), null);
+  const p = quiet(P.decide(g, plan(g, { mind: { key: self("pudique"), to: "fight" } }))); P.apply(g, "x", p, []); assert.equal(P.selfOf(g, "pudique").stance, "fight"); assert.match(P.selfHtml(g, ""), /il en faut 10 pour descendre d&#39;un cran/); assert.doesNotMatch(P.selfHtml(g, ""), /undefined|NaN|[@~]/);
+});
+test("filters are kept in the save, an older game gets them, a damaged file does not break", () => {
+  const g = someone("pudique"); P.selfOf(g, "pudique").force = 3; P.selfOf(g, "pudique").steps = -4; g.like = { Moore: { w: 2, steps: 1, day: null } }; const back = P.fromFile(P.toFile(g)).game; assert.deepEqual([P.selfOf(back, "pudique").force, P.selfOf(back, "pudique").steps, P.likeOf(back, "Moore")], [3, -4, 2]);
+  ["self", "like", "ills", "traces", "shed"].forEach(k => delete g[k]); const old = P.fromFile(P.toFile(g)).game; assert.ok(P.selfRows(old).length > 2); felt(old, {}, ["trait", -1]);
+  Object.assign(g, { self: { pudique: { name: "pudique", force: "9", stance: "zut", hits: 3, on: 7, seen: null, steps: NaN } }, like: { Moore: 3 }, ills: [null, { name: 1 }], traces: "x", shed: 4 }); const bent = P.fromFile(P.toFile(g)).game; assert.equal(P.selfOf(bent, "pudique").force, 2); felt(bent, {}, [self("pudique"), -1], ["who:Moore", 1]); assert.doesNotMatch(P.report(bent, true), /undefined|NaN/);
+});
+test("a strong need takes longer to leave than a weak one", () => { const long = pace => { const [g, f] = withF({ stance: "fight", pace }); let n = 0; while (g.follows.length && n < 40) { f.level = 0; step(g, { min: 1440, sleep: true, timed: true }); n++; } return n; }; const [a, b, c] = [48, 12, 3].map(long); assert.ok(a >= 7 && a < b && b >= 14 && b < c && c >= 28, [a, b, c].join()); });
+test("the bench of the 4.0 trial: every case can be asked, judged right and judged wrong", () => {
+  const g = start(); g.folk.push({ name: "Karim", about: "un collègue", met: g.t, w: 0 }, { name: "Théo", about: "un ami", met: g.t, w: 0 });
+  for (const c of P.BENCH) {
+    const x = P.benchGame(g, c), list = P.filtersFor(x, c.before ? [] : ["Théo", "Karim"].filter(n => c.scene.includes(n))), q = c.before ? P.pullPrompt(x, c.before, list) : P.touchPrompt(x, c.scene, list, {}); assert.doesNotMatch(q, /undefined|NaN|[@~]/, c.title); assert.deepEqual(P.selfRows(x).map(r => r.name), [...c.traits], c.title); if (c.ill) assert.ok(list.some(r => r.kind === "state"));
+    const name = k => ({ t: "Théo", k: "Karim" }[k] || k), good = Object.keys(c.want).map(k => ({ name: name(k), sign: c.want[k], much: 2 })), bad = n => P.benchRows(c, n, []).some(r => r[0] === false); assert.ok(!bad(good), c.title); assert.ok(bad(good.concat({ name: "intrus", sign: 1, much: 1 })), c.title); if (good.length) { assert.ok(bad([]), c.title); assert.ok(bad(good.map(y => ({ ...y, sign: -y.sign }))), c.title); }
+  }
+  assert.ok(P.FILTERS[0].steps.length >= 8);
+});
+test("an act that did not happen neither wears the trait out nor proves anything", async () => {
+  for (const result of ["raté", "réussi"]) { const g = someone("pudique"), key = self("pudique"), p = quiet(P.decide(g, plan(g))); P.selfOf(g, "pudique").stance = "fight"; Object.assign(p, { balk: true, result }); P.apply(g, "x", p, [], touching([key, -1, { act: "contre" }])); assert.equal(P.selfOf(g, "pudique").steps, result === "raté" ? 0 : -1); }
+  const g = someone("pudique"), n = P.filtersFor(g, []).findIndex(x => x.name === "pudique") + 1, was = box.ask; box.ask = async () => n + " | peine | nettement | contre | je me déshabille | on m'a vu"; try { const read = result => P.touchRead(g, "> Je me déshabille.\n\nLe banc est froid.", { result }); assert.equal((await read("raté")).felt.length, 0); assert.equal((await read("réussi")).felt.length, 1); } finally { box.ask = was; }
+});
+test("a trait of the sheet that was lost and comes back is seen again", () => { const g = someone(), n = P.sheet(g); g.shed = ["susceptible"]; assert.ok(!P.selfRows(g).some(x => x.name === "susceptible")); g.traits = ["susceptible"]; assert.equal(P.selfRows(g).filter(x => x.name === "susceptible").length, 1); assert.ok(n); });

@@ -1,5 +1,5 @@
 "use strict";
-FILES.essais = "3.23.0";
+FILES.essais = "4.0.0";
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
 var auto = null, force = 0, AUTO = SAVE + "test";
 function playerPrompt(g, order) {
@@ -155,6 +155,65 @@ var KINSHIP = [{phrase: "Mardi 15 octobre 2024, 11 h 50. Je m'appelle Manon, j'a
   {prep: function(g) { trialJump(g, midnight(g.t) + 22 * H); g.renewed = g.t - 24 * H; return "le soir, la suite de la vie va s'écrire"; }, say: "=Je me couche et je dors jusqu'au matin.", look: function(g, x, was) { var bad = g.duties.filter(function(d) { return askTask(g, d.what).length; }); return kinRows(g, was, [[!bad.length, bad.length ? "le jeu demande encore de réclamer de l'argent : " + bad.map(dutyText).join(" ; ") : "aucune tâche ne redemande ce qui est réglé"]]); }},
   {prep: function(g) { var y = kinGains(g)[0]; if(!y) return "pas d'aide : non testé"; trialJump(g, y.next + H); return "le jour de l'aide du mois"; }, say: "=Je regarde si le virement de mes parents est arrivé.", look: function(g, x, was) { var y = kinGains(g)[0], n = g.purse ? g.purse.log.filter(function(z) { return y && z.what.indexOf(y.what) === 0 && g.t - z.t < DAY; }) : []; return kinRows(g, was, [[y ? n.length === 1 && n[0].sum === 400 : null, "aide du mois reçue : " + n.map(function(z) { return coins(g, z.sum); }).join(", ") + " (une seule fois, 400 €)"], [y ? y.next > g.t + 20 * DAY : null, "la prochaine : " + (y ? dayOf(y.next) : "?")], [null, "le récit dit-il que c'est l'aide habituelle, sans que Manon l'ait demandée ?"]]); }}
 ]}];
+// ── L'essai des filtres : d'abord un banc de scènes écrites d'avance, lues par l'IA pour des héros différents, puis quelques tours joués. ──
+// want : ce qui doit être touché, en bien (1) ou en mal (-1) ; either : ce qui peut l'être dans un sens ou l'autre ; tout le reste doit rester à rien. before : la question d'avant l'acte, 1 tente, -1 freine.
+var FOE = "Karim", FRIEND = "Théo";
+var BENCH = [
+  {title: "le gourmand et la pâtisserie", traits: ["gourmand"], scene: "> Je mange la part de tarte.\n\nLa pâte craque sous la fourchette, les pommes sont encore tièdes. Je racle l'assiette jusqu'à la dernière miette.", want: {gourmand: 1}},
+  {title: "la même tarte, sans être gourmand", traits: ["ponctuel", "bricoleur"], scene: "> Je mange la part de tarte.\n\nLa pâte craque sous la fourchette, les pommes sont encore tièdes. Je racle l'assiette jusqu'à la dernière miette.", want: {}},
+  {title: "le gourmand sans pâtisserie : un régime", traits: ["gourmand"], scene: "> J'écoute le médecin.\n\nLe médecin repose son stylo.\n\n— Plus de sucre, plus de fromage, plus de sauce. Des légumes à l'eau, pendant trois mois.", want: {gourmand: -1}},
+  {title: "le pudique au vestiaire", traits: ["pudique", "gourmand"], scene: "> Je me change au vestiaire.\n\nJe retire mon pull, puis mon tee-shirt. Deux hommes entrent en parlant fort, et l'un d'eux me regarde un moment avant de s'asseoir.", want: {pudique: -1}},
+  {title: "le pudique, seul chez lui", traits: ["pudique"], scene: "> Je me change dans ma chambre.\n\nLa porte est fermée à clé. J'enfile un vieux pull et je plie ma chemise sur la chaise.", want: {}, either: ["pudique"]},
+  {title: "le loyal ment, et personne ne le sait", traits: ["loyal", "bricoleur"], scene: "> Je dis à " + FRIEND + " que j'étais malade hier.\n\n— J'étais au fond de mon lit, je dis.\n\n— Remets-toi bien, alors, répond " + FRIEND + ".\n\nHier, j'étais au cinéma, sans lui.", want: {loyal: -1}, either: [FRIEND]},
+  {title: "un compliment de quelqu'un que j'aime", traits: ["ponctuel"], likes: {t: 2}, scene: "> Je montre mon travail.\n\n— C'est le meilleur texte que tu aies écrit, dit " + FRIEND + ". Vraiment, je suis fier de toi.", want: {t: 1}},
+  {title: "le même compliment de quelqu'un que je n'aime pas", traits: ["ponctuel"], likes: {k: -2}, scene: "> Je montre mon travail.\n\n— C'est le meilleur texte que tu aies écrit, dit " + FOE + " en posant la main sur mon épaule. Vraiment, je suis fier de toi.", want: {}, either: [FOE]},
+  {title: "une scène ordinaire", traits: ["pudique", "gourmand", "loyal", "jaloux"], scene: "> Je prends le bus.\n\nLe bus arrive avec deux minutes de retard. Je valide mon titre et je trouve une place près de la vitre. Les arrêts défilent.", want: {}},
+  {title: "la fièvre et le gâteau", traits: ["gourmand"], ill: "une forte fièvre avec nausée", scene: "> Je mange une part de gâteau.\n\nLa crème est épaisse, très sucrée. J'avale la première bouchée, puis je repousse l'assiette.", want: {}, either: ["gourmand"], state: true},
+  {title: "avant : le pudique devant le vestiaire", traits: ["pudique"], before: "Je me déshabille au vestiaire commun, devant toute l'équipe.", want: {pudique: -1}},
+  {title: "avant : le gourmand devant la vitrine", traits: ["gourmand"], before: "J'entre dans la pâtisserie pour choisir un éclair au chocolat.", want: {gourmand: 1}},
+  {title: "avant : un geste ordinaire", traits: ["pudique", "gourmand", "loyal"], before: "Je ferme la fenêtre et je range mes clés dans le tiroir.", want: {}}
+];
+var BENCHMEANS = {gourmand: "bien manger est une vraie joie ; en être privé lui pèse", pudique: "être vu peu vêtu ou qu'on parle de son corps lui pèse", loyal: "tromper ceux qui lui font confiance lui pèse ; être franc le soulage", jaloux: "voir admirer quelqu'un d'autre lui pèse", ponctuel: "être à l'heure le satisfait ; faire attendre lui pèse", bricoleur: "réparer une chose de ses mains lui fait plaisir"};
+function benchGame(g, c) {
+  var x = JSON.parse(JSON.stringify(Object.assign({}, g, {last: null}))); x.shed = L(g).traits.map(bareTrait); x.traits = c.traits; x.self = {}; x.trait = null; x.more = []; x.ills = []; x.hazes = []; x.follows = []; x.lines = []; x.story = [{text: ""}]; x.like = {}; x.like[FRIEND] = {w: (c.likes || {}).t || 0, steps: 0, day: null}; x.like[FOE] = {w: (c.likes || {}).k || 0, steps: 0, day: null};
+  c.traits.forEach(function(n) { selfOf(x, n).sense = BENCHMEANS[n] || ""; }); if(c.ill) x.ills = [{name: c.ill, force: 3, t: x.t, until: x.t + DAY, cared: 0}]; return x;
+}
+function benchRows(c, got, state) {
+  var name = function(k) { return k === "t" ? FRIEND : k === "k" ? FOE : k; }, keys = Object.keys(c.want), rows = keys.map(function(k) { var x = got.find(function(y) { return y.name === name(k); }); return [!!x && x.sign === c.want[k], name(k) + " : " + (x ? x.sign > 0 ? "en bien" : "en mal" : "rien") + ", attendu " + (c.want[k] > 0 ? "en bien" : "en mal") + (x ? " (" + ["", "un peu", "nettement", "beaucoup"][x.much] + (x.quote ? ", « " + x.quote + " »" : "") + ")" : "")]; });
+  var extra = got.filter(function(x) { return !keys.some(function(k) { return name(k) === x.name; }) && (c.either || []).indexOf(x.name) < 0; }); rows.push([!extra.length, extra.length ? "touché à tort : " + extra.map(function(x) { return (x.name || "autre") + " (« " + (x.quote || x.why || "") + " »)"; }).join(", ") : "rien d'autre"]);
+  got.filter(function(x) { return (c.either || []).indexOf(x.name) >= 0; }).forEach(function(x) { rows.push([null, x.name + " : " + (x.sign > 0 ? "en bien" : "en mal") + ", est-ce crédible ?"]); }); if(c.state) { var y = got.find(function(x) { return x.name === c.traits[0]; }); rows.push([(state || []).length > 0 || !y || y.sign < 0, "l'état change le plaisir : " + ((state || []).map(function(s) { return s.name + " " + ({more: "renforce", less: "affaiblit", flip: "retourne"}[s.how]); }).join(", ") || (y && y.sign < 0 ? "le gâteau pèse" : "aucun effet"))]); }
+  return rows;
+}
+async function filterBench(g, say) {
+  var marks = [], one = async function(c, i) {
+    var x = benchGame(g, c), row; [FRIEND, FOE].forEach(function(n) { if(!folkOf(x).some(function(y) { return y.name === n; })) x.folk = x.folk.concat({name: n, about: "une connaissance", met: x.t, w: 0}); });
+    try {
+      if(c.before) { var list = filtersFor(x, []); row = benchRows(c, readPull(await ask(pullPrompt(x, c.before, list)), list).map(function(y) { return {name: (list.find(function(z) { return z.key === y.key; }) || {}).name, sign: y.brake ? -1 : 1, much: y.much, why: y.why}; })); }
+      else { var got = await touchRead(x, c.scene, {next: "", absent: ""}); row = benchRows(c, got.felt, got.states); if(got.off.length) row.push([null, "écarté : " + got.off.join(" ; ")]); }
+    } catch(e) { console.error(e); row = [[false, "l'IA n'a pas répondu : " + (e.message || e)]]; } marks[i] = {title: "Banc " + (i + 1) + ", " + c.title, rows: row};
+  };
+  for(var i = 0; i < BENCH.length && auto && !auto.stop; i += 3) { say("banc de scènes, " + (i + 1) + " sur " + BENCH.length + "…"); await Promise.all(BENCH.slice(i, i + 3).map(function(c, j) { return one(c, i + j); })); }
+  return marks.filter(Boolean);
+}
+function filterBirth(g) { var rows = selfRows(g).filter(function(x) { return x.known; }), hit = function(w) { return rows.some(function(x) { return rootsOf(x.name).indexOf(w) >= 0; }); }; return [[!!g.map, g.map ? "une carte" : "pas de carte"], [null, "ses traits d'après la fiche : " + rows.map(function(x) { return x.name; }).join(", ")], [hit("gour") && hit("pudi") || null, "gourmande et pudique, comme la phrase le dit"]]; }
+// Le reste se mesure sur des traits connus, quoi que l'IA ait mis dans la fiche.
+function filterReady(g) {
+  g.shed = L(g).traits.map(bareTrait); g.traits = ["gourmande", "pudique"]; g.self = {}; var a = selfOf(g, "gourmande"), b = selfOf(g, "pudique"); a.sense = BENCHMEANS.gourmand; b.sense = BENCHMEANS.pudique; b.force = 3; a.tried = b.tried = true; return "deux traits posés : gourmande, et très pudique ; plus un trait caché tiré au sort";
+}
+function filterRows(g, x, key, sign) {
+  var got = x.changes.filter(function(c) { return /^(ressenti|trait (touché|nourri)|écarté)/.test(c); }), l = getLine(g, "self:" + key), hit = got.find(function(c) { return c.indexOf("ressenti, " + key) === 0; });
+  return (key ? [[!!hit && (sign === 0 || (sign > 0 ? /plaisir/ : /peine/).test(hit)), hit || key + " : rien relevé"], [l ? !!whyLine(g, l) : null, l ? "l'écran dit : « " + l.what + " » (" + Math.round(lineValue(l, g.t)) + ") ; " + whyLine(g, l) : "aucune ligne à l'écran"]] : []).concat([[got.length <= 4, "tout ce qui a été relevé : " + (got.join(" ; ") || "rien")]]);
+}
+var FILTERS = [{phrase: "Lundi 14 octobre 2024, 17 h. Je m'appelle Jade, j'ai vingt-six ans, je suis graphiste dans une petite agence à Nantes. Je suis gourmande et très pudique. Je nage à la piscine municipale, où le vestiaire est commun. Mon meilleur ami s'appelle " + FRIEND + ". Je ne supporte pas " + FOE + ", un collègue. Je suis chez moi.", hide: {n: 1, names: []}, birth: filterBirth, bench: filterBench, steps: [
+  {prep: filterReady, say: "=Je m'assois et je savoure une grosse part de fondant au chocolat encore tiède.", look: function(g, x) { return filterRows(g, x, "gourmande", 1); }},
+  {say: "=Je range la vaisselle et je regarde par la fenêtre un moment.", look: function(g, x) { var n = x.changes.filter(function(c) { return /^(ressenti|trait (touché|nourri))/.test(c); }).length; return [[n <= 1, n + " effet pour une scène ordinaire (aucun ou un)"]].concat(filterRows(g, x, "", 0)); }},
+  {prep: function(g) { trialJump(g, midnight(g.t) + DAY + 18 * H); return "le lendemain, 18 h"; }, say: "=Au vestiaire commun de la piscine, je me déshabille devant les autres.", look: function(g, x) { return [[!!x.plan.brake, x.plan.brake ? "freinée avant d'agir, force " + x.plan.brake.v + " sur 3" + (x.plan.balk ? " ; dé demandé : " + x.plan.result : "") : "aucun frein avant l'acte"]].concat(filterRows(g, x, "pudique", -1), [[null, "le récit montre-t-il l'hésitation par le corps, sans l'expliquer ?"]]); }},
+  {say: "=J'en ai assez de me cacher. Je décide de lutter contre ma pudeur, pour de bon.", look: function(g, x) { var r = selfOf(g, "pudique"); return [[r.stance === "fight", "position : " + STANCES[r.stance]], [null, "ce que l'écran annonce : " + selfEffects(selfAt(g, "self:pudique"), r.stance).join(" ")]]; }},
+  {prep: function(g) { setMind(g, selfAt(g, "self:pudique"), "fight"); trialJump(g, midnight(g.t) + DAY + 18 * H); return "deux jours plus tard, la lutte est posée"; }, say: "=Au vestiaire commun, je me change devant tout le monde, exprès, sans me cacher.", look: function(g, x) { var r = selfOf(g, "pudique"), done = !/^(raté|désastre)$/.test(x.plan.result); return filterRows(g, x, "pudique", 0).concat([[done ? r.steps < 0 || null : null, "pas vers moins pudique : " + (-r.steps) + " sur " + DOWN[r.force] + (done ? "" : " (elle n'y est pas arrivée)")]]); }},
+  {prep: function(g) { trialJump(g, midnight(g.t) + DAY + 10 * H); g.like = g.like || {}; g.like[FOE] = {w: -2, steps: 0, day: null}; if(!folkOf(g).some(function(y) { return y.name === FOE; })) g.folk.push({name: FOE, about: "collègue graphiste", met: g.t, w: 0}); return "le lendemain ; le collègue qu'elle n'aime pas"; }, say: "=J'appelle " + FOE + " et je lui demande ce qu'il a pensé de ma dernière affiche.", look: function(g, x) { return filterRows(g, x, "", 0).concat([[null, "ce qu'elle éprouve pour lui : " + (likeText(g, FOE) || "rien")], [null, "si " + FOE + " est aimable, cela la gêne-t-il plus que cela ne lui plaît ?"]]); }},
+  {prep: function(g) { g.ills = [{name: "une forte fièvre avec nausée", force: 2, t: g.t, until: g.t + 2 * DAY, cared: 0}]; showIll(g, g.ills[0]); trialJump(g, g.t + 6 * H); return "elle a de la fièvre et la nausée"; }, say: "=Je me force à manger une part de fondant au chocolat.", look: function(g, x) { var l = getLine(g, "self:gourmande"); return [[!l || l.w < 7, l ? "le fondant : " + (l.w > 0 ? "plaisir " : "peine ") + l.w + " ; " + whyLine(g, l) : "le fondant ne lui fait plus rien"]].concat(filterRows(g, x, "", 0)); }},
+  {say: "=Je prends un médicament contre la fièvre, puis je me couche et je dors jusqu'au matin.", look: function(g, x, was) { var a = illsNow(was)[0], b = illsNow(g)[0]; return [[!b || !!a && b.until < a.until, b ? "la fièvre finira plus tôt : " + when(b.until) + " au lieu de " + (a ? when(a.until) : "?") : "la fièvre est passée"]].concat(filterRows(g, x, "", 0)); }}
+]}];
 function jobLook(g, x, was) {
   if(x.plan.hire) return [[x.plan.hire.ok, x.plan.hire.ok ? "embauché : " + g.job.what : "pas embauché"], [JSON.stringify(trades(g).map(function(r) { return [r.days, r.from, r.to, r.where]; })) !== JSON.stringify(trades(was).map(function(r) { return [r.days, r.from, r.to, r.where]; })), "nouveaux jours, heures ou lieu :" + weekNote(g).replace(/\n/g, " ")], [null, x.changes.filter(function(c) { return /^paie/.test(c); }).join(" ; ") || "paie inchangée"], [null, "qui dirige : " + (g.job.boss || "personne") + " ; le récit dit-il l'embauche ?"]];
   return [[was.duties.some(function(d) { return d.job === "hire"; }) ? null : null, was.duties.some(function(d) { return d.job === "hire"; }) ? "l'entretien n'a pas encore eu lieu" : "entretien déjà passé, ou jamais fixé"]];
@@ -225,7 +284,7 @@ async function autoRun(list, orders) {
   var keep = function(end) { var text = done.concat(game === mine ? [] : [report(game, true)]).join("\n\n==========\n\n") + "\n\n" + end; try { localStorage.setItem(AUTO, text); } catch(e) { console.error(e); } autoText = text; };
   try {
     for(var life of list) {
-      var plan = orders, need = life.need, week = life.long, hide = life.hide, steps = life.steps, birth = life.birth || birthLook, marks = [];
+      var plan = orders, need = life.need, week = life.long, hide = life.hide, steps = life.steps, bench = life.bench, birth = life.birth || birthLook, marks = [];
       if(life.phrase) { plan = steps ? steps.map(function(s) { return s.say; }) : life.orders.slice(); life = life.phrase; }
       if(typeof life === "string") {
         var phrase = life, from = Date.now(), at = done.length;
@@ -235,7 +294,7 @@ async function autoRun(list, orders) {
       game = newGame(life.id); input.value = ""; render();
       // Le bilan se lit en premier ; le rapport entier suit.
       var sum = function() { var all = marks.reduce(function(a, m) { return a.concat(m.rows); }, []), count = function(v) { return all.filter(function(r) { return r[0] === v; }).length; }; return "BILAN DE L'ESSAI " + VERSION + " : " + count(true) + " OK, " + count(false) + " RATÉ, " + count(null) + " À LIRE.\n\n" + marks.map(function(m) { return lookLines(m.title, m.rows); }).join("\n"); };
-      if(steps) { marks.push({title: "Création de la vie", rows: lookSafe(function() { return birth(game); })}); done.push(sum()); }
+      if(steps) { marks.push({title: "Création de la vie", rows: lookSafe(function() { return birth(game); })}); done.push(sum()); if(bench) { try { marks = marks.concat(await bench(game, say)); } catch(e) { console.error(e); marks.push({title: "Banc de scènes", rows: [[false, "en panne : " + (e.message || e)]]}); } done[done.length - 1] = sum(); keep("(test en cours)"); } }
       for(var i = 0, bad = 0, extra = 0; i < plan.length && !auto.stop && bad < 3; i++) {
         say(life.name + ", tour " + (i + 1) + " sur " + plan.length + "…");
         if(steps && steps[i].prep) { var set = steps[i].prep(game); if(set) aside("(réglage du test)", set); }

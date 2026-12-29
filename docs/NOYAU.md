@@ -14,6 +14,8 @@ Tout le jeu tient dans deux cycles. Le premier dit ce que vit le héros, le seco
 | **je le ressens** | qu'est-ce que cela pèse ou porte ? | une ligne du moral, en plus ou en moins, parfois sans nom |
 | **me pousse** | qu'est-ce que j'en fais ? | c'est au joueur de décider ; le corps et l'esprit exécutent, plus ou moins |
 
+**La troisième étape est la même pour tous** : un trait (presque toujours là), un lien (il change lentement) et un état (il passe) sont des filtres. Ils ne cherchent aucun fait en particulier : à chaque tour, on demande de chacun si ce qui s'est passé le touche. Lutter, assumer ou cacher vient après : c'est ce que j'en fais, et mes choix répétés changent qui je suis.
+
 **Un système n'a sa place que s'il fait ce tour en entier.** Ce que le héros ne sentirait pas n'existe pas dans le jeu.
 
 ## Le cycle du récit
@@ -233,7 +235,7 @@ montrent en une ligne (« cette soirée »). Le calme, ce sont des lignes qui se
 1. « Quelque chose te pèse : −10, depuis 9 h 30. »
 2. La même circonstance la ramène, et la ligne la montre : « quand tu es avec Priya ou Hale ».
 3. Le joueur la nomme, et peut se tromper : une fausse cause ne fait pas partir la ligne.
-4. Nommée juste, elle s'affiche en clair (« j'ai menti à mon club ») et le trait entre dans ce que le héros sait de lui.
+4. Nommée juste, elle s'affiche en clair (« j'ai menti à mon club ») et le trait entre dans ce que le héros sait de lui. Savoir ne change pas ce qu'il pèse.
 
 **L'IA ne reçoit pas la cause cachée.** L'application lui demande un comportement (« il évite le regard de Priya »), jamais sa
 raison. Elle ne peut pas trahir ce qu'elle ignore.
@@ -304,10 +306,11 @@ Les règles sont **génériques** : l'application ne connaît aucun métier, vê
 | la météo | chaud, froid, pluie, et ce que le corps en sent | `climat.js` |
 | l'état des lieux | propreté, ambiance, tenue attendue, choses qui s'usent | `etats.js` |
 | ce qui trouble le jugement | alcool, produits, manque de sommeil | `trouble.js` |
+| les filtres | ce qu'un fait pèse selon les traits, les liens et l'état du héros ; ce que ses choix répétés changent en lui | `filtres.js` |
 | l'argent et le métier | revenus, charges, dettes, place qu'on garde ou qu'on perd | `argent.js` |
 
-**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.20.0, puis les essais courts de la 3.20.1, de la 3.21.0 et de la 3.21.1. La version 3.23.0 n'a été vérifiée qu'avec une fausse IA.
+**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.20.0, puis les essais courts de la 3.20.1, de la 3.21.0 et de la 3.21.1. Les versions 3.23.0 et 4.0.0 n'ont été vérifiées qu'avec une fausse IA.
 
 **Limites connues** : un lieu découvert en jeu n'a pas d'état ; un verre bu à l'initiative du conteur n'a pas d'effet ; l'armure n'est pas dans le test automatique.
 
-**Pensé, pas construit** : une liste commune de sensibilités (propreté, regard des autres, confort, argent, ordre, solitude) que tous les systèmes consulteraient, à la troisième étape du cycle du ressenti ; la mort et la fin d'une histoire.
+**Pensé, pas construit** : la mort et la fin d'une histoire.

@@ -1,10 +1,10 @@
 "use strict";
-FILES.tour = "3.23.0";
+FILES.tour = "4.0.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
   var life = L(g), full = near === undefined ? null : present(g, near).map(function(p) { return p.name; });
-  return "HÉROS : " + life.full + ", " + whoNow(g) + ". " + life.about + (life.phrase ? " Posé au départ par le joueur, et toujours respecté : « " + life.phrase + " »." : "") + " But : " + aimOf(g) + (g.won ? " (accompli)" : "") + ". Traits : " + life.traits.concat(g.traits, knownTraits(g)).join(", ") + ". " + life.odd
+  return "HÉROS : " + life.full + ", " + whoNow(g) + ". " + life.about + (life.phrase ? " Posé au départ par le joueur, et toujours respecté : « " + life.phrase + " »." : "") + " But : " + aimOf(g) + (g.won ? " (accompli)" : "") + ". Traits : " + selfSaid(g).join(", ") + ". " + life.odd
     + (g.follows.length ? "\nCE QUI TRAVAILLE LE HÉROS : " + g.follows.map(function(f, i) { return (i + 1) + ". " + followNote(f); }).join(" ; ") + "." : "")
     + (g.memory ? "\nDEPUIS LE DÉBUT : " + g.memory : "") + (formNotes(g).length ? "\nSON CORPS A CHANGÉ : " + formNotes(g).join(" ; ") + "." : "") + (g.kit ? kitPrompt(g) : "\nOBJETS : " + g.things.join(" ; ") + ".") + purseNote(g) + skillNote(g) + (lawsOf(life).length ? "\nRÈGLES DU LIEU : " + lawsOf(life).join(" ") : "")
     + "\nPERSONNES :\n" + folkOf(g).map(function(p) {
@@ -48,6 +48,7 @@ function understandPrompt(g, text) {
     + (g.follows.length ? "RÉSISTE : numéro de ce qui travaille @, puis une barre verticale et les mots du joueur, copiés, où il dit s'en retenir ou y résister ; sinon 0\n"
     + "CÈDE : numéro de ce qui travaille @ si le joueur choisit d'y céder dans cette action, puis une barre verticale et ses mots, copiés ; sinon 0\n"
     + "POSITION : seulement si le joueur prend une décision durable : numéro de ce qui travaille @ | lutte (décide d'arrêter ou de changer), assume (l'accepte), renonce (cesse de lutter) ou cache | les mots du joueur, copiés, qui le disent ; sinon rien. Résister ou ne pas y penser un moment n'est pas une décision\n" : "")
+    + mindAsk(g)
     + "HABITUDE : si cette action est un plaisir ou un soulagement immédiat dont on peut prendre l'habitude jusqu'à en avoir besoin, son nom en 1 à 3 mots, sinon rien. Une parole, un aveu ou un travail n'en est pas une" + (g.habits.length ? ". Déjà vus, à reprendre mot pour mot : " + g.habits.map(function(h) { return h.name; }).join(", ") : "") + "\n"
     + "SAVOIR : le savoir-faire que cette action exerce vraiment et qu'on améliore en pratiquant (un métier, un art, un sport, une langue, une façon de s'y prendre avec les gens), en 1 à 3 mots, sinon rien. Ce que chacun fait sans l'apprendre, marcher, manger, attendre, dire bonjour, n'en est pas un" + ((g.skills || []).length ? ". Déjà connus, à reprendre mot pour mot si l'un convient : " + g.skills.map(function(x) { return x.name; }).join(", ") : "") + "\n"
     + (g.kit ? "GESTE : le geste qui demande le plus au corps dans cette action, un seul de cette liste : " + GESTURES.join(", ") + ", ou rien\n"
@@ -140,6 +141,7 @@ function parseUnderstanding(g, raw, text) {
     type: /^question/.test(type) ? "question" : /^incomp/.test(type) ? "unclear" : "action", read: !!v.difficulte,
     stake: short(v.enjeu, 80), hard: only ? "facile" : /^imposs/.test(hard) ? "impossible" : /^tres/.test(hard) ? "très dur" : /^dur/.test(hard) ? "dur" : /^limite/.test(hard) ? "limite" : "facile",
     min: num(v.duree, 1, 4320, 10), morning: /jusqu[^.!?]{0,25}(matin|demain)|lendemain|toute la nuit/.test(norm(text)), evening: /reste de la journee|toute la journee|jusqu[^.!?]{0,12}soir/.test(norm(nowOnly(text, none(v.suite) ? "" : v.suite))), closing: /jusqu[^.!?]{0,12}(fermeture|fin (du|de mon|de la|de ma) (service|poste|garde|journee))/.test(norm(nowOnly(text, none(v.suite) ? "" : v.suite))), until: later ? null : untilIn(nowOnly(text || "", none(v.suite) ? "" : v.suite)), through: WHOLE.test(norm(nowOnly(text || "", none(v.suite) ? "" : v.suite))), sleep: (duty && duty.id === "sleep") || /\b(dormir|endormir|coucher)\b/.test(norm(v.enjeu)), timed: /\d|heure|minute|sieste|matin|midi|soir/.test(norm(text)), effort: effort, exam: /^oui/.test(norm(v.examen)),
+    mind: readMind(g, v.trait, text),
     help: /^aide/.test(norm(v.aide)) ? 1 : /^gene/.test(norm(v.aide)) ? -1 : 0, duty: duty ? duty.id : "", resist: quoteFound((v.resiste || "").split("|").slice(1).join(" "), text) && (g.follows[num(v.resiste, 0, 9, 0) - 1] || {}).id || "", givenSaid: short((v.cede || "").split("|").slice(1).join(" "), 200), given: quoteFound((v.cede || "").split("|").slice(1).join(" "), text) && (g.follows[num(v.cede, 0, 9, 0) - 1] || {}).id || "", stance: readStance(g, v.position, text), habit: none(v.habitude) ? "" : short(norm(v.habitude).replace(/\.$/, ""), 30), place: short((v.lieu || "").replace(/\.$/, ""), 50),
     dose: readDose(v.trouble, text),
     skill: none(v.savoir) || only ? "" : short(v.savoir.split(/[|(,;]/)[0].replace(/^(?:le |la |les |l'|un |une )/i, "").replace(/[.\s]+$/, "").toLowerCase(), 40),
@@ -197,6 +199,7 @@ function decide(g, p) {
   if(duty && (duty.goal || duty.job) && !p.sure && p.hard === "facile") p.hard = "limite"; // avancer vers son but n'est jamais acquis
   p.wait = !!(duty && duty.big && !p.manner && !g.asked[duty.id]);
   if(p.wait) { p.part = ""; tug = null; p.hard = "facile"; p.min = 1; p.effort = 0; p.next = ""; }
+  decidePull(g, p);
   var m = mood(g), base = {limite: 8, dur: 12, "très dur": 16}[p.hard];
   var bedtime = L(g).bed, wake = bedtime ? [(bedtime[0] + 8) % 24, bedtime[1]] : [7, 0], startsAt = new Date(start).getUTCHours();
   if((startsAt >= 14 || startsAt < 3) && (wake[0] < 3 || wake[0] > 12)) wake = [7, 0]; // qui vit la nuit et se couche un soir se lève au matin
@@ -234,7 +237,7 @@ function decide(g, p) {
     extra += hinder;
     var able = skillOf(g, p.skill); if(able && able.born) extra -= skillLevel(able);
     if(g.form && adult(g)) extra -= HEAVY.test(p.gesture) ? g.form.level.force : RUN.test(p.gesture) || p.gesture === "marcher longtemps" ? g.form.level.souffle : 0; // le corps qu'on s'est fait
-    p.goal = base + Math.max(-4, Math.min(2, extra)) + hazeGoal(g, p); // les gênes ne s'empilent pas : sinon un mauvais jour devient sans issue
+    p.goal = base + Math.max(-4, Math.min(2, extra)) + hazeGoal(g, p) + pullGoal(p); // les gênes ne s'empilent pas : sinon un mauvais jour devient sans issue
     p.roll = die(20);
     p.result = p.roll === 1 ? "désastre" : p.roll < p.goal ? "raté" : p.roll < p.goal + 3 ? "réussi de justesse" : "réussi";
   }
@@ -368,11 +371,12 @@ function tellPrompt(g, text, p) {
   var life = L(g), body = life.body;
   var how = {facile: "@ fait ce qu'~il voulait, sans difficulté. La réaction des autres reste libre.", "réussi": "@ réussit, pleinement. Si cela visait quelqu'un, cela marche sur cette personne, et on le comprend à ce qu'elle fait ou répond.", "réussi de justesse": "@ réussit de justesse, ou avec un petit prix.",
     "raté": "@ échoue, malgré un effort réel. L'échec change la situation. Ce n'est pas un renoncement.", "désastre": "@ échoue nettement, avec une conséquence fâcheuse mais crédible. Ce n'est pas un renoncement.", impossible: "C'est impossible. @ essaie peut-être, mais le corps ou le monde l'en empêche, avec une suite crédible."}[p.result];
+  if(p.balk && /^(raté|désastre)$/.test(p.result)) how = BALK;
   var facts = [], secrets = Object.keys(g.hidden).map(function(k) { return g.hidden[k]; });
   var tics = ticsOf(g), old = worn(g), near = p.trip || p.sleep ? [] : around(g).map(function(x) { return x.name; }), tired = old.people.filter(function(n) { return norm(text).indexOf(norm(n)) < 0 && near.indexOf(n) < 0; }), span = (p.to - p.start) / M;
   if(p.wait) facts.push("Arrête-toi à l'instant où cela va commencer : l'effort lui-même n'a pas commencé.");
   else if(p.manner) facts.push("Comment @ s'y prend : " + p.manner + ".");
-  facts = facts.concat(tripFacts(g, p));
+  facts = facts.concat(tripFacts(g, p), pullFacts(g, p));
   if(p.start > p.from + (p.trip ? p.trip.min + 3 : 0) * M) facts.push("Passe vite sur l'attente : l'action commence à " + hour(p.start) + ".");
   var task = p.duty && !p.wait && !p.cut && g.duties.find(function(d) { return d.id === p.duty && !d.body; });
   var brief = task && task.long >= 60 && (p.to - p.start) / M + (task.spent || 0) < task.long * 0.6;
@@ -548,13 +552,12 @@ function leaveOpen(told, p, text) {
 
 // ───── 4. Relever ─────
 function questionsFor(g, p) {
-  var tr = g.trait && traitOf(g), out = [
+  var out = [
     {key: "hurt", other: true, q: "Quelqu'un s'est-il montré blessé ou vexé par @ (un soupir, une surprise ou un agacement ne suffit pas) ?"},
     {key: "kind", other: true, q: "Quelqu'un a-t-il eu pour @ un geste personnel d'amitié ou de tendresse (faire son métier, un rire, un salut, un encouragement, un regard, une présence ou un service habituel ne compte pas) ?"},
     {key: "promise", q: "@ s'est-~il engagé~e à faire plus tard quelque chose pour quelqu'un (un geste immédiat, une menace, une vantardise, une question ou une façon de rassurer ne compte pas) ?", mine: true},
     {key: "things", q: "@ a-t-~il reçu, fabriqué, donné, perdu, abîmé ou consommé un objet" + (g.purse ? "" : ", ou reçu ou dépensé de l'argent") + " (tenir, porter ou montrer ce qu'~il avait déjà ne compte pas) ?"},
     {key: "moved", q: "@ a-t-~il enfilé, enlevé, rangé, posé, pris en main, mis dans son sac ou lavé un vêtement ou un objet à ~lui ?"}];
-  if(tr) out.push({key: "hit", q: tr.hit.q, mine: tr.hit.mine, other: !tr.hit.mine && !tr.hit.total, secret: true}, {key: "ease", q: tr.ease.q, mine: tr.ease.mine, other: !tr.ease.mine, secret: true});
   if(g.purse) out.push({key: "paid", q: "De l'argent a-t-il vraiment changé de mains pour @ dans la scène : payé, acheté à crédit, reçu, emprunté, prêté, remboursé ou mis de côté (un prix annoncé, une somme promise, demandée ou refusée ne compte pas) ?"});
   var post = g.duties.find(function(d) { return d.id === p.duty; });
   if((g.purse || g.job) && !p.wait && (post && (post.job && post.job !== "hire" || /chercher de quoi/.test(post.what)) || /\b(demission\w*|embauch\w*|promot\w*|promotion|licenci\w*|je quitte (mon|ma|ce|cette)|une? (place|poste|emploi|travail)|meilleure place|mon (poste|emploi|travail)|ma place)\b/.test(norm(p.said + " " + p.stake)))) out.push({key: "post", sure: true, q: "La place de @ dans un métier a-t-elle vraiment changé dans la scène : embauché~e, promu~e, renvoyé~e, ou @ a-t-~il quitté son travail pour de bon (partir avant la fin de sa journée ou en parler ne compte pas) ?"});
@@ -571,11 +574,6 @@ function questionsFor(g, p) {
   if(!g.kit) out = out.filter(function(x) { return x.key !== "moved"; });
   out.splice.apply(out, [4, 0].concat(siteQuestions(g, p)));
   return out.slice(0, 15).map(function(x) { x.q = fill(L(g), x.q.replace(/~lui/g, L(g).she ? "elle" : "lui")); return x; });
-}
-// Les autres traits cachés se lisent à part, avec les suivis.
-function secretQuestions(g) {
-  return (g.more || []).reduce(function(out, t) { var d = traitOf(g, t), k = traitKey(t); return out.concat({key: "hit:" + k, q: d.hit.q, mine: d.hit.mine, other: !d.hit.mine && !d.hit.total, secret: true}, {key: "ease:" + k, q: d.ease.q, mine: d.ease.mine, other: !d.ease.mine, secret: true}); }, [])
-    .map(function(x) { x.q = fill(L(g), x.q.replace(/~lui/g, L(g).she ? "elle" : "lui")); return x; });
 }
 function readPrompt(g, scene, qs, next) {
   return "Tu tiens l'état d'un jeu de rôle. Lis la scène, puis réponds aux questions sur ce qui s'y passe vraiment.\n\n"
@@ -778,32 +776,7 @@ function apply(g, text, p, answers, things, met, told) {
 
   // Les traits ignorés
   var lured = p.lure && traitAt(g, p.lure); if(lured) { lured.tried = g.lured = g.n; lured.asked = (lured.asked || 0) + 1; }
-  // Une scène ne réveille qu'un trait et n'en apaise qu'un : celui dont la scène reprend les mots, sinon le moins touché. Un même trait se repose deux tours.
-  var one = function(kind) {
-    var all = traitsOf(g).map(function(tr) { var end = traitKey(tr) === "trait" ? "" : ":" + traitKey(tr), a = got[kind + end]; if(!yes(kind + end) || tr[kind + "At"] !== undefined && g.n - tr[kind + "At"] < 3) return null;
-      var w = norm(a.quote).match(/[a-z]{5,}/g) || [], q = norm(a.q || traitOf(g, tr)[kind].q); return {tr: tr, near: w.filter(function(x) { return q.indexOf(x) >= 0; }).length, lured: p.lure === traitKey(tr) ? 1 : 0, seen: tr.hits.length + (tr.goods || 0)}; }).filter(Boolean);
-    return (all.sort(function(a, b) { return b.lured - a.lured || b.near - a.near || a.seen - b.seen; })[0] || {}).tr;
-  }, stirred = one("hit"), soothed = one("ease"); if(soothed && soothed === stirred) stirred = null;
-  var stung = false;
-  traitsOf(g).forEach(function(tr) {
-    var def = traitOf(g, tr), key = traitKey(tr), end = key === "trait" ? "" : ":" + key, hitKey = "hit" + end;
-    var lastAct = tr.act || tr.shown; tr.shown = lastAct; tr.act = "";
-    var hit = def.hit.total ? yes(hitKey) : tr === stirred, ease = tr === soothed; if(ease) tr.easeAt = g.n;
-    if(hit && def.hit.total) { tr.sum += (p.to - p.from) / M; hit = tr.sum >= def.hit.total; if(hit) tr.sum = 0; }
-    if(ease) {
-      tr.sum = 0;
-      var there = getLine(g, key);
-      if(!there && !tr.known && !(tr.good && g.t - tr.good < 20 * H)) {
-        if(tr.first === undefined) tr.first = g.t; tr.good = g.t; tr.goods = (tr.goods || 0) + 1; tr.locked = false; tr.choices = null;
-        addLine(g, {key: key, unnamed: true, what: "Quelque chose me fait du bien", w: 3, life: "fade"}); say("trait nourri");
-      } else if(there && there.w < 0) { dropLine(g, key); addLine(g, {key: "eased" + end.slice(1), what: tr.known ? "Un poids en moins" : "Quelque chose s'allège en moi", w: 7, life: "fade"}); say("trait apaisé"); }
-    } else if(hit) {
-      if(tr.first === undefined) tr.first = g.t; tr.hitAt = g.n; var prev = tr.hits[tr.hits.length - 1];
-      if(!prev || g.t - prev.t >= H) { tr.hits.push({t: g.t, who: def.hit.mine ? "" : personName(g, got[hitKey].who), place: g.place}); tr.locked = false; tr.choices = null; }
-      addLine(g, {key: key, unnamed: !tr.known, what: tr.known ? def.cause : "Quelque chose me pèse", w: tr.known || stung ? -3 : -7, life: "fade"}); stung = true; // une même scène n'écrase pas deux fois
-      tr.act = def.acts[tr.hits.length % def.acts.length]; if(tr.act === lastAct) tr.act = def.acts.find(function(x) { return x !== lastAct; }) || ""; say("trait touché");
-    }
-  });
+  applyTouch(g, p, (things || []).touch, say);
 
   liveBody(g, p, changes.indexOf("a mangé") >= 0, say); applySkills(g, p, say);
   applyDeeds(g, p, got, rows, say, text + "\n" + (told || ""));
@@ -874,7 +847,7 @@ function guess(g, id, t) {
   if(!l || t.known || t.locked || traitLacks(g, t)) return false;
   g.guesses = (g.guesses || []).concat(id === t.id ? "juste" : "faux");
   if(id !== t.id) { t.locked = true; t.wrong = (t.wrong || []).concat(id).slice(-20); return false; }
-  t.known = true; l.unnamed = false; l.what = fill(L(g), traitOf(g, t).cause); if(l.w < 0) l.w = notch(l.w, -1);
+  t.known = true; l.unnamed = false; if(!l.by || /^Quelque chose /.test(l.what)) l.what = fill(L(g), traitOf(g, t).cause); // savoir ne change pas ce que cela pèse
   return true;
 }
 function traitHint(g, t) {
@@ -950,10 +923,11 @@ function handed(f, unit) { var n = norm(f); return /\b(gliss|tend|donn|remet|ren
 function tugged(g, label) { var w = (norm(label).match(/[a-z]{5,}/g) || []).map(function(x) { return x.slice(0, 6); }); return g.follows.some(function(f) { var a = norm(f.act); return a && w.some(function(x) { return a.indexOf(x) >= 0; }); }); }
 async function readScene(g, scene, p, said) {
   var qs = questionsFor(g, p), read = async function(list) { return judge(g, list, parseReading(await ask(readPrompt(g, scene, list, p.next))), scene, p.next, said); };
-  var folk = peopleQuestions(g, scene, p).filter(function(x) { return x.key !== "meet" || p.aimed || speaks(said); }), more = followQuestions(g).concat(secretQuestions(g)), other = null;
+  var folk = peopleQuestions(g, scene, p).filter(function(x) { return x.key !== "meet" || p.aimed || speaks(said); }), more = followQuestions(g), other = null;
   // Peu de questions : une seule lecture à côté. Trop : une de plus.
   if(more.length + folk.length <= 9) { more = more.concat(folk); folk = []; }
   if(folk.length) other = read(folk).catch(function(e) { console.error(e); return null; });
+  var touch = touchRead(g, scene, p).catch(function(e) { console.error(e); return null; });
   var many = async function(list) { var parts = []; for(var i = 0; i < list.length; i += 10) parts.push(read(list.slice(i, i + 10))); return [].concat.apply([], await Promise.all(parts)); };
   var side = more.length ? many(more).catch(function(e) { console.error(e); return null; }) : null;
   var lost = function(a) { return a.why === "illisible"; }, answers;
@@ -989,7 +963,7 @@ async function readScene(g, scene, p, said) {
   }));
   await Promise.all(jobs); answers = answers.concat(others); things.money = cash;
   if((p.aimed || speaks(said)) && (answers.some(function(a) { return a.key === "meet" && a.ok === "oui"; }) || CANCELS.test(norm(said)) && movable(g, p).length)) try { meets = parseMeets(g, await ask(meetAsk(g, scene, p)), p, {text: said, told: scene.replace(/^>.*$/gm, ""), before: g.story.slice(-5, -2)}); } catch(e) { console.error(e); }
-  things.meets = meets;
+  things.meets = meets; things.touch = await touch;
   return {answers: answers, things: things, met: met};
 }
 async function finish(text, p, snap) {
@@ -1052,8 +1026,8 @@ function play() {
     note("Ton corps se met en mouvement…");
     if(game.map && !game.clim && !L(game).clim) setClim(game, null); // une partie d'avant la 3.12
     if(!game.map && !game.mapTry && L(game).source) note("Je dessine tes lieux et ta semaine…");
-    await learnMap(game); await learnSpots(game); await learnPasts(game); await learnFeel(game); snap = snapshot(game);
-    var from = Date.now(), p = parseUnderstanding(game, await ask(understandPrompt(game, text)), text);
+    await learnMap(game); await learnSpots(game); await learnPasts(game); await learnFeel(game); await learnSelf(game); snap = snapshot(game);
+    var from = Date.now(), both = await Promise.all([ask(understandPrompt(game, text)), foresee(game, text)]), p = parseUnderstanding(game, both[0], text); p.pull = both[1];
     p.seconds = Math.round((Date.now() - from) / 1000);
     if(p.type === "unclear") { note("Je n'ai pas compris. Dis-le autrement : rien ne s'est passé."); aside(text, "pas compris"); return; }
     if(p.type === "question") {
@@ -1085,8 +1059,8 @@ function answerPlayer(g, question) {
 function aside(text, answer) { game.asides = (game.asides || []).concat({after: game.n, text: text, answer: answer}); save(); }
 // Ce que le héros sent des autres après ce tour, en une phrase.
 function remembered(g) {
-  var said = (g.turns[g.turns.length - 1] || {changes: []}).changes, met = said.map(function(x) { return (x.match(/^rencontre : ([^,]+)/) || [])[1]; }).filter(Boolean), clue = said.map(function(x) { return (x.match(/^indice, (.+?) : /) || [])[1]; }).filter(Boolean), kept = said.map(function(x) { return (x.match(/^souvenir, (.+?) : [+-]/) || [])[1]; }).filter(Boolean);
-  return (met.length ? "Tu connais maintenant " + met[0] + ". " : "") + (kept.length ? kept.slice(0, 2).join(" et ") + (kept.length > 1 ? " s'en souviendront." : " s'en souviendra.") : "") + (clue.length ? " Tu as remarqué quelque chose chez " + clue[0] + " (voir Gens)." : "");
+  var said = (g.turns[g.turns.length - 1] || {changes: []}).changes, turn = said.map(function(x) { return (x.match(/^(?:je change|nouveau trait), (.+)$/) || [])[1]; }).filter(Boolean), met = said.map(function(x) { return (x.match(/^rencontre : ([^,]+)/) || [])[1]; }).filter(Boolean), clue = said.map(function(x) { return (x.match(/^indice, (.+?) : /) || [])[1]; }).filter(Boolean), kept = said.map(function(x) { return (x.match(/^souvenir, (.+?) : [+-]/) || [])[1]; }).filter(Boolean);
+  return (turn.length ? "Tu changes : " + turn[0].replace(" : ", ", ") + ". " : "") + (met.length ? "Tu connais maintenant " + met[0] + ". " : "") + (kept.length ? kept.slice(0, 2).join(" et ") + (kept.length > 1 ? " s'en souviendront." : " s'en souviendra.") : "") + (clue.length ? " Tu as remarqué quelque chose chez " + clue[0] + " (voir Gens)." : "");
 }
 // Autres mots, même dé, mêmes conséquences.
 function redo() {

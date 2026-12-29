@@ -1,5 +1,5 @@
 "use strict";
-FILES.vies = "3.23.0";
+FILES.vies = "4.0.0";
 // ───── Une vie tirée d'une phrase ─────
 // L'IA remplit une fiche en lignes « CLÉ : valeur », en trois fois ; l'app en fait une vie. Le joueur peut relire et corriger la même fiche.
 // Chaque ligne attendue est écrite : l'IA suit le modèle, elle oublie « deux lignes RÈGLE ». {A} : une initiale tirée au sort, sinon les mêmes prénoms reviennent toujours.
@@ -230,7 +230,7 @@ function upgrade(g) {
   if(g.look && g.look.body) { var bd = g.look.body; ["cm", "kg"].forEach(function(k) { if(!(ok0(bd[k]) && bd[k] > 0)) delete bd[k]; }); guessKg(bd); }
   if(!g.bonds) Object.assign(g, {goal: 0, need: 5 + die(4), steps: [], won: false, aim: "", memory: "", bonds: {}, news: [], renewed: g.t - DAY, late: false});
   if(Array.isArray(g.kit)) splitKit(g);
-  ["follows", "habits", "traits", "folk", "more", "own"].forEach(function(k) { g[k] = g[k] || []; }); g.ties = g.ties || {}; g.souls = g.souls || {}; g.pasts = cleanPasts(g.pasts); g.feel = cleanFeel(g.feel); if(g.metAt === undefined) g.metAt = g.t - DAY; if(g.map === undefined) g.map = null; if(!g.purse) g.purse = null; if(!g.job) g.job = null; if(!g.sites || !g.sites.by || !Array.isArray(g.sites.gear)) g.sites = null; g.hazes = (Array.isArray(g.hazes) ? g.hazes : []).filter(function(h) { return h && typeof h.name === "string" && Array.isArray(h.fx) && h.fx.every(function(k) { return EFFECTS[k]; }) && [h.on, h.end, h.force].every(ok0); });
+  ["follows", "habits", "traits", "folk", "more", "own"].forEach(function(k) { g[k] = g[k] || []; }); g.ties = g.ties || {}; g.souls = g.souls || {}; g.pasts = cleanPasts(g.pasts); g.feel = cleanFeel(g.feel); cleanSelf(g); if(g.metAt === undefined) g.metAt = g.t - DAY; if(g.map === undefined) g.map = null; if(!g.purse) g.purse = null; if(!g.job) g.job = null; if(!g.sites || !g.sites.by || !Array.isArray(g.sites.gear)) g.sites = null; g.hazes = (Array.isArray(g.hazes) ? g.hazes : []).filter(function(h) { return h && typeof h.name === "string" && Array.isArray(h.fx) && h.fx.every(function(k) { return EFFECTS[k]; }) && [h.on, h.end, h.force].every(ok0); });
   var f = g.form, ok = function(x) { return typeof x === "number" && isFinite(x); }; if(!f || !ok(f.at) || !ok(f.days) || !ok(f.ate) || ![f.now, f.usual].every(function(a) { return Array.isArray(a) && a.length === 2 && a.every(ok); }) || ![f.sum, f.level].every(function(o) { return o && Object.keys(FORM).every(function(k) { return ok(o[k]); }); })) g.form = null; else f.news = short(String(f.news || ""), 60);
   g.skills = (Array.isArray(g.skills) ? g.skills : []).filter(function(x) { return x && typeof x.name === "string" && x.name && /^[a-z]+\d+$/.test(x.id) && ok(x.xp) && ok(x.last) && ok(x.day) && ok(x.today); }).slice(0, MAXS); if(g.purse) g.purse.asks = (Array.isArray(g.purse.asks) ? g.purse.asks : []).filter(function(x) { return x && typeof x.who === "string" && ok(x.t); }).slice(-8); if(g.purse) g.purse.due = (Array.isArray(g.purse.due) ? g.purse.due : []).filter(function(x) { return x && typeof x.who === "string" && ok(x.sum) && ok(x.t); });
   return g;
@@ -307,6 +307,7 @@ function report(g, all) {
   if(g.folk.length) out.push("Rencontres : " + g.folk.map(function(x) { return x.name + ", " + x.about; }).join(" ;; ") + ".");
   if(all && Object.keys(g.feel || {}).length) out.push("Au fond : " + Object.keys(g.feel).map(function(n) { var x = g.feel[n]; return n + " affection " + x.warm + ", confiance " + x.trust + ", estime " + x.esteem + (x.way ? " (" + x.way + ")" : ""); }).join(" ;; ") + ".");
   if(Object.keys(g.ties).length) out.push("Liens : " + Object.keys(g.ties).map(function(n) { var x = g.ties[n]; return n + " " + x.w + " (" + x.log.map(function(y) { return y.what; }).join(" ; ") + ")"; }).join(" ;; ") + ".");
+  out.push("Mes filtres : " + selfReport(g, all));
   if(g.traits.length) out.push("Traits ajoutés : " + g.traits.join(", ") + ".");
   if(all && g.habits.length) out.push("Habitudes en germe : " + g.habits.map(function(h) { return h.name + " " + h.n + " fois, seuil " + h.need; }).join(" ; ") + ".");
   if((g.flags || []).length) out.push("Lignes signalées fausses : " + g.flags.join(" ; "));

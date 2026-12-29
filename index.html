@@ -69,7 +69,7 @@
     .jeu textarea, .jeu select, .jeu input:not([type]) { font-size: 16px !important; } /* sinon l'iPhone zoome à chaque saisie */
     .jeu button, .jeu select, .jeu .line button, .jeu .who button, .jeu .follow button, .jeu .mini { min-height: 40px; min-width: 40px; } .jeu .line .ask, .jeu .who .ask { min-height: 0; min-width: 0; } .jeu summary { padding: 6px 0; }
   }
-  .jeu .follow .wide { display: block; } .jeu .follow .wide select { display: block; width: 100%; max-width: 100%; margin-top: 4px; } .jeu .follow p { margin: 4px 0; }
+  .jeu .follow .wide { display: block; } .jeu .follow .wide select { display: block; width: 100%; max-width: 100%; margin-top: 4px; } .jeu .follow p { margin: 4px 0; } .jeu .self small { display: block; color: var(--soft); } .jeu .path .bar { margin: 6px 0 2px; }
   .jeu .piece .name { border: 0; background: none; padding: 6px 0; min-height: 0; font: inherit; color: inherit; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; } .jeu .deeds { grid-column: 1 / -1; }
 </style>
 
@@ -230,7 +230,7 @@
             <div class="note" id="pListNote" role="status"></div></details>
           <details id="pTry"><summary>Essais : le test automatique</summary>
             <p class="note">Une IA joue à ta place une vie tirée d'une phrase, puis tu copies le rapport. L'essai de la 3.21 joue deux vies courtes, une étudiante et un salarié : l'emploi du temps, les évaluations, les rendez-vous, le changement de travail. L'essai de la 3.19 joue 17 tours : un cours, les conversations. Leur bilan est en tête. Le test complet est bien plus long. Laisse la page ouverte. Ta partie n'est pas touchée.</p>
-            <div class="row"><button id="pAutoKin">Essai de la 3.23</button><button id="pAutoWeek">Essai de la 3.21</button><button id="pAutoNew">Essai de la 3.19</button><button id="pAutoRun">Test complet</button><button id="pAutoStop" hidden>Arrêter le test</button><button id="pAutoCopy" hidden>Copier le rapport du test</button></div>
+            <div class="row"><button id="pAutoSelf">Essai de la 4.0</button><button id="pAutoKin">Essai de la 3.23</button><button id="pAutoWeek">Essai de la 3.21</button><button id="pAutoNew">Essai de la 3.19</button><button id="pAutoRun">Test complet</button><button id="pAutoStop" hidden>Arrêter le test</button><button id="pAutoCopy" hidden>Copier le rapport du test</button></div>
             <div class="note" id="pAutoNote" role="status"></div>
             <div class="row" id="pMine"><button id="pCopy">Copier le rapport de ma partie</button><label><input type="checkbox" id="pDebug"> Tout montrer (révèle les secrets)</label></div>
             <pre id="pReport" hidden></pre></details>
@@ -254,6 +254,7 @@
 <script src="src/regard.js"></script>
 <script src="src/etats.js"></script>
 <script src="src/trouble.js"></script>
+<script src="src/filtres.js"></script>
 <script src="src/tour.js"></script>
 <script src="src/suivis.js"></script>
 <script src="src/vies.js"></script>
@@ -264,7 +265,7 @@
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.23.0", gens: "3.23.0", affaires: "3.20.2", lieux: "3.21.2", argent: "3.23.0", emploi: "3.21.2", presence: "3.21.1", climat: "3.20.2", armoire: "3.21.0", regard: "3.16.1", etats: "3.20.2", trouble: "3.20.1", tour: "3.23.0", suivis: "3.23.0", vies: "3.23.0", listes: "3.20.0", essais: "3.23.0", ecran: "3.23.0", gestes: "3.23.0"}, have = window.FILES || {};
+  var want = {base: "4.0.0", gens: "4.0.0", affaires: "3.20.2", lieux: "3.21.2", argent: "3.23.0", emploi: "3.21.2", presence: "3.21.1", climat: "3.20.2", armoire: "3.21.0", regard: "3.16.1", etats: "3.20.2", trouble: "3.20.1", filtres: "4.0.0", tour: "4.0.0", suivis: "4.0.0", vies: "4.0.0", listes: "3.20.0", essais: "4.0.0", ecran: "4.0.0", gestes: "4.0.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

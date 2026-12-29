@@ -8,6 +8,19 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 4.0.0 — 29 décembre 2026 : tout ce qui touche le héros passe par qui il est
+
+- **Un trait est un filtre** : un même fait pèse plus, moins ou autrement selon les traits du héros, la personne qui est là et son état. Les traits visibles, qui n'étaient que des mots, comptent maintenant comme les traits cachés ; un trait caché pèse autant qu'un autre, seul son nom manque.
+- **Aucune liste de faits** : après chaque scène, l'IA prend chaque trait, chaque personne présente et chaque état, et dit si la scène le touche, avec une citation. « Rien » est la réponse normale. L'application calcule : trois effets au plus, un même fait ne fait qu'une ligne, et la troisième fois de la journée ne fait presque plus rien.
+- **Avant d'agir** : ce qui tente ou freine le héros se voit dans le récit. Un frein très fort demande un dé, même pour un geste simple ; il ne décide jamais à la place du joueur.
+- **Laisser faire, assumer, lutter** (Moi) : cela vaut pour chaque trait. Assumé, il ne bouge plus et coûte moins, mais jamais rien. En luttant, chaque jour où l'on agit contre lui fait un pas : 5, 10 ou 20 selon sa force. Sans lutter, il bouge deux fois plus lentement, dans les deux sens.
+- **Un trait peut naître** de ce qu'on refait cinq jours différents ou, rarement, d'un choc.
+- **Ce que j'éprouve pour les autres** (Gens), distinct de ce qu'ils éprouvent pour moi, change lentement selon ce qu'on vit ensemble.
+- **Un état** (une fièvre, une entorse) passe avec le temps, le repos et les soins, et change ce que le reste fait ressentir.
+- **Le jeu dit pourquoi** : chaque ligne du moral montre ce qui la rend plus forte ou plus faible, et chaque trait montre les pas déjà faits.
+- **Un besoin contre lequel on lutte** ne disparaît plus toujours en 14 jours : 7, 14 ou 28 selon la vitesse à laquelle il revient.
+- **Essai de la 4.0** (Partie) : treize scènes écrites d'avance, lues par l'IA pour des héros différents, puis huit tours joués.
+
 ## 3.23.0 — 29 décembre 2026 : l'argent de la famille, et l'appel qu'on ne fait qu'ouvrir
 
 - **L'aide de tous les mois et le coup de main** (Affaires) : le jeu sait qui verse l'aide régulière, et la distingue d'une somme demandée en plus. Une somme promise en lettres (« quatre cents euros mardi ») est comprise ; la même somme n'est jamais promise ni versée deux fois.

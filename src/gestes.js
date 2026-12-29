@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.23.0";
+FILES.gestes = "4.0.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -7,6 +7,7 @@ if(!document.getElementById("pGo")) return; // tests sans page
 el("pVersion").textContent = "Version " + VERSION;
 el("pGo").addEventListener("click", play);
 el("pAutoStop").addEventListener("click", function() { if(auto) { auto.stop = true; el("pAutoNote").textContent = "Arrêt après ce tour…"; } });
+el("pAutoSelf").addEventListener("click", function() { if(!auto && !busy) autoRun(FILTERS); });
 el("pAutoKin").addEventListener("click", function() { if(!auto && !busy) autoRun(KINSHIP); });
 el("pAutoWeek").addEventListener("click", function() { if(!auto && !busy) autoRun(WEEKS); });
 el("pAutoNew").addEventListener("click", function() { if(!auto && !busy) autoRun([LATEST]); });
@@ -120,6 +121,8 @@ el("pFollows").addEventListener("click", function(e) {
   if(!confirm("Ne plus suivre « " + f.name + " » ?")) return;
   stopFollow(game, f); followBox(false); touched();
 });
+el("pLifeIn").addEventListener("toggle", function(e) { var k = (e.target.dataset || {}).mindfx; if(!k) return; if(e.target.open) openMind = k; else if(openMind === k) openMind = ""; }, true);
+el("pLifeIn").addEventListener("change", function(e) { var k = (e.target.dataset || {}).mind, x = k && selfAt(game, k); if(!x || busy || auto) return; setMind(game, x, e.target.value); touched(); });
 el("pFollowNew").addEventListener("click", function() { if(busy || auto) return; if(game.follows.length >= MAXF) { note("Cinq choses au plus à la fois. Retires-en une d'abord."); return; } followBox(true); });
 el("pFollowNo").addEventListener("click", function() { followBox(false); });
 el("pPropose").addEventListener("click", async function() {
@@ -130,7 +133,7 @@ el("pPropose").addEventListener("click", async function() {
     var x = await proposeFollow(game, want);
     if(x.follow && game.sites && houseFollow(x.follow)) say("C'est déjà compté : l'état de tes lieux se trouve dans Temps, avec qui s'en occupe.");
     else if(x.follow) { el("pFollowLine").value = onLines(followText(x.follow) + " | départ : " + x.follow.level); el("pFollowLine").hidden = el("pFollowOk").hidden = false; say("Corrige ce que tu veux, puis « Suivre »."); }
-    else if(x.trait) { if(game.traits.indexOf(x.trait) < 0) game.traits = game.traits.concat(x.trait).slice(-4); game.last = null; save(); say("Trait ajouté : " + x.trait + ". Il colore le récit, sans rien à mesurer."); }
+    else if(x.trait) { if(game.traits.indexOf(x.trait) < 0) game.traits = game.traits.concat(x.trait).slice(-4); game.last = null; save(); say("Trait ajouté : " + x.trait + ". Il règle maintenant ce que tu ressens : voir « Qui je suis »."); }
     else say(x.question);
   } catch(e) { console.error(e); say("Rien n'a été ajouté : " + (e.message || e) + "."); }
   busy = false; render();

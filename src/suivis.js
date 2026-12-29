@@ -1,5 +1,5 @@
 "use strict";
-FILES.suivis = "3.23.0";
+FILES.suivis = "4.0.0";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
@@ -89,11 +89,13 @@ function stanceEffects(g, f, to) {
   if(to === "assume" && f.up) out.push("Une fois sur deux, ce qui le fait monter me laisse tranquille.");
   if(f.act) out.push(to === "fight" ? "Céder soulage (+3), mais fait honte : −3 le premier jour, −7 ensuite, −12 après trois jours tenus." : "Céder soulage (+3) et ne fait pas honte" + (f.hidden ? ", sauf si mon corps lâche sans prévenir (−3)" : "") + ".");
   else if(f.up) out.push(to === "fight" ? "Quand cela monte, j'ai honte : " + (f.hidden ? "−7" : "−3") + "." : f.hidden ? "Quand cela monte, j'ai honte (−3), parce que je le cache." : "Quand cela monte, je n'ai pas honte.");
-  if(to === "fight" && f.act) out.push("Chaque jour tenu rend fier : +3, puis +7 à partir du troisième.", "Au plus haut (" + f.levels[3] + "), je peux craquer sans le vouloir.", "Après 14 jours de lutte, c'est fini : cela disparaît (+7). Une rechute efface la moitié du chemin." + (f.stance === "fight" ? " Il me reste " + Math.max(1, Math.ceil(14 - (g.t - f.since) / DAY)) + " jours." : ""));
+  if(to === "fight" && f.act) out.push("Chaque jour tenu rend fier : +3, puis +7 à partir du troisième.", "Au plus haut (" + f.levels[3] + "), je peux craquer sans le vouloir.", "Après " + fightDays(f) + " jours de lutte, c'est fini : cela disparaît (+7). Une rechute efface la moitié du chemin." + (f.stance === "fight" ? " Il me reste " + Math.max(1, Math.ceil(fightDays(f) - (g.t - f.since) / DAY)) + " jours." : ""));
   else out.push("Cela ne disparaît pas tout seul.");
   if(to === "assume" && f.stance === "fight" && f.level < 2) out.push("Cesser de lutter soulage tout de suite (+7), une fois par semaine au plus.");
   return out;
 }
+// Un besoin qui revient vite est une dépendance plus forte : il faut plus de jours tenus pour en sortir.
+function fightDays(f) { return !f.pace ? 14 : f.pace <= 4 ? 28 : f.pace <= 24 ? 14 : 7; }
 // La lutte est plus dure les trois premiers jours, puis l'envie revient de moins en moins vite.
 function paceOf(f, t) { var d = (t - f.since) / DAY; return f.pace * H * (f.stance !== "fight" ? 1 : d < 3 ? 0.7 : d < 7 ? 1.5 : 3); }
 function followNote(f) { return f.name + " (" + f.levels[f.level] + (f.stance === "fight" ? " ; lutte contre" : f.stance === "assume" ? " ; l'assume" : "") + (f.hidden ? " ; le cache" : "") + ")"; }
@@ -165,7 +167,7 @@ function applyFollows(g, text, p, got, say, told) {
       unveilLine(g, f, f.told, say); addLine(g, {key: "seen:" + f.id, what: (own ? "Je l'ai dit : " : "On l'a découvert : ") + f.name, w: own ? 3 : -7, life: "fade"}); say((own ? "avoué : " : "découvert : ") + f.name);
     }
     if(yes(k + "told")) { f.told = "quelqu'un"; addLine(g, {key: "seen:" + f.id, what: "J'ai dit que je luttais : " + f.name, w: 3, life: "fade"}); say("dit : lutte contre " + f.name); }
-    if(f.act && f.stance === "fight" && g.t - f.since >= 14 * DAY) { stopFollow(g, f); addLine(g, {key: "free:" + f.id, what: "Je n'y pense plus : " + f.name, w: 7, life: "fade"}); say("passé : " + f.name); return; }
+    if(f.act && f.stance === "fight" && g.t - f.since >= fightDays(f) * DAY) { stopFollow(g, f); addLine(g, {key: "free:" + f.id, what: "Je n'y pense plus : " + f.name, w: 7, life: "fade"}); say("passé : " + f.name); return; }
     if(f.level !== was) say(f.name + " : " + f.levels[f.level]);
     showFollow(g, f);
   });

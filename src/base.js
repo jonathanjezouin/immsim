@@ -1,8 +1,8 @@
 "use strict";
 var FILES = {}; // chaque fichier s'annonce avec sa version : index.html signale un fichier absent ou trop vieux
-FILES.base = "3.23.0";
+FILES.base = "4.0.0";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "3.23.0";
+var VERSION = "4.0.0";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -224,9 +224,10 @@ var STEPS = [3, 7, 12];
 function notch(w, by) { var i = STEPS.indexOf(Math.abs(w)); i = Math.max(0, Math.min(2, (i < 0 ? 0 : i) + by)); return Math.sign(w) * STEPS[i]; }
 function lineValue(l, t) {
   if(l.quiet && t < l.quiet) return 0;
-  if(l.life !== "fade") return l.w;
+  var by = l.f > 0 ? 1.6 : l.f < 0 ? 0.5 : 1; // réglé par qui je suis, voir filtres.js
+  if(l.life !== "fade") return l.w * by;
   var half = {3: 6, 7: 24, 12: 72}[Math.abs(l.w)] || 6;
-  return l.w * Math.pow(0.5, Math.max(0, t - l.t) / (half * H));
+  return l.w * by * Math.pow(0.5, Math.max(0, t - l.t) / (half * H));
 }
 function mood(g) { return Math.max(0, Math.min(100, Math.round(50 + g.lines.reduce(function(s, l) { return s + lineValue(l, g.t); }, 0)))); }
 function moodWord(m) { return m < 20 ? "au plus bas" : m < 35 ? "abattu~e" : m < 48 ? "maussade" : m < 60 ? "ça va" : m < 75 ? "bien" : "porté~e"; }
@@ -250,6 +251,7 @@ function addLine(g, l) {
   l.what = fill(L(g), l.what);
   dropLine(g, l.key);
   l.t = g.t;
+  var tune = tuneOf(g, l); if(tune) { l.f = tune.f; l.by = tune.by; } else delete l.f;
   g.lines.push(l);
   return l;
 }

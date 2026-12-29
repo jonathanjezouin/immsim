@@ -1,5 +1,5 @@
 "use strict";
-FILES.gens = "3.23.0";
+FILES.gens = "4.0.0";
 // ───── Les gens ─────
 // g.folk : ceux rencontrés en jeu ; g.ties : ce que chacun garde du héros. w va de -4 à 4 ; log : ce qui s'est passé, daté. Le héros sent où il en est, jamais un chiffre.
 function folkOf(g) { return L(g).people.concat(g.folk); }
@@ -444,7 +444,7 @@ function meet(g, name, about) {
   if(g.folk.length >= 12) { var worth = function(x) { var y = g.ties[x.name]; return y ? Math.abs(y.w) * 10 + y.log.length : 0; }; dropFolk(g, g.folk.slice().sort(function(a, b) { return worth(a) - worth(b); })[0].name); }
   g.folk.push({name: name, about: about || "rencontre récente", met: g.t}); g.metAt = g.t; if(g.spots && g.map && !g.map.road) g.spots[name] = {live: "", home: "", at: herePlace(g).home ? [] : [{where: g.map.here, days: null, span: null}]}; return true;
 }
-function dropFolk(g, name) { g.folk = g.folk.filter(function(x) { return x.name !== name; }); delete g.ties[name]; delete g.bonds[name]; delete g.souls[name]; if(g.feel) delete g.feel[name]; if(g.pasts) delete g.pasts[name]; if(g.spots) delete g.spots[name]; }
+function dropFolk(g, name) { g.folk = g.folk.filter(function(x) { return x.name !== name; }); delete g.ties[name]; delete g.bonds[name]; delete g.souls[name]; if(g.feel) delete g.feel[name]; if(g.like) delete g.like[name]; if(g.pasts) delete g.pasts[name]; if(g.spots) delete g.spots[name]; }
 // kept, lost : les attentes tenues ou manquées pendant ce tour. Ce qui porte le nom de quelqu'un le concerne.
 function applyPeople(g, p, got, say, kept, lost, born, met, told) {
   // Le temps passé avec quelqu'un, éveillé et au même endroit.
