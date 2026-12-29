@@ -1,5 +1,5 @@
 "use strict";
-FILES.suivis = "3.21.2";
+FILES.suivis = "3.23.0";
 // ───── Les suivis : une habitude, un besoin, une humeur, un regard sur soi ─────
 // Un suivi n'est que des données, écrites par le joueur ou proposées par l'IA : les règles ne savent pas de quoi il s'agit.
 // name ; levels : quatre degrés ; act : ce que fait le héros quand il cède, ou rien ; up, down : ce qui aggrave, ce qui apaise ; pace : heures pour monter seul d'un degré, 0 jamais.
@@ -257,6 +257,7 @@ function alike(a, b) { var w = norm(b).match(/[a-z]{5,}/g) || [], v = norm(a).ma
 function applyRenewal(g, x) {
   var out = [], last = goalReady(g); x.duties = settleDuties(g, x.duties); x.events.forEach(function(e) { settleEvent(g, e); });
   x.duties.forEach(function(d) {
+    if(askedAlready(g, d.what)) return void out.push("écarté, déjà demandé : " + d.what);
     // Le rendez-vous de quelqu'un qui vient réparer existe déjà : on ne garde que l'heure.
     var fixer = g.sites && g.sites.gear.find(function(y) { return y.coming && named(y.coming.who, d.what); }); if(!fixer && g.sites && g.sites.gear.some(function(y) { return y.coming && placeWords(y.what).some(function(w) { return w.length > 4 && norm(d.what).indexOf(w) >= 0; }); })) return; if(fixer) { if(d.at && d.at > g.t) fixer.coming.t = d.at; return; }
     if(!d.goal && g.duties.filter(function(y) { return !y.body && !y.round; }).length >= 9 || g.duties.some(function(y) { return alike(y.what, d.what) || y.round && y.at && d.at && Math.abs(y.at - d.at) < 30 * M; }) || !!d.at && !!g.map && g.map.rounds.some(function(y) { return y.work && (!y.days || y.days.indexOf(new Date(d.at).getUTCDay()) >= 0) && Math.abs((((d.at % DAY) + DAY) % DAY) / M - y.from) < 30; }) || !d.goal && (g.done || []).slice(-3).some(function(y) { return alike(y, d.what); }) || d.goal && g.duties.some(function(y) { return y.goal; })) return;

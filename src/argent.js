@@ -1,5 +1,5 @@
 "use strict";
-FILES.argent = "3.21.1";
+FILES.argent = "3.23.0";
 // ───── L'argent et le métier : ce qu'on a, ce qui rentre, ce qui sort, ce qu'on doit, et une place qu'on peut perdre ─────
 // g.purse = {unit, cash, saved, where, gains: [{what, sum, every, next, hand}], costs: [{what, sum, every, next, auto, who}], debts: [{who, sum, due, why, mine}], log}. every : mois, semaine, an, travail (à chaque journée faite) ou un nombre de jours.
 // g.job = {what, boss, next, w, run, missed, log, warned, out}. w va de -6 à 5 ; le héros sent où il en est, jamais un chiffre.
@@ -62,10 +62,10 @@ function setPurse(g, made) {
   var old = g.purse, was = g.job, who = function(n) { return (present(g, n)[0] || {name: n}).name; };
   if(made.unit) {
     g.purse = {unit: made.unit, cash: made.cash, saved: made.saved, where: made.where, log: old ? old.log : [],
-      gains: made.gains.map(function(x) { var e = x.every || "mois"; return {what: x.what.replace(/^(sa|son|ses) /, function(w) { return {"sa ": "ma ", "son ": "mon ", "ses ": "mes "}[w]; }), sum: x.sum, every: e, next: e === "travail" ? null : dateIn(g, x.when) || g.t - g.t % DAY + (e === "semaine" ? 5 : 12) * DAY + 9 * H, hand: x.hand}; }),
+      gains: made.gains.map(function(x) { var e = x.every || "mois"; return {what: x.what.replace(/^(sa|son|ses) /, function(w) { return {"sa ": "ma ", "son ": "mon ", "ses ": "mes "}[w]; }), sum: x.sum, every: e, next: e === "travail" ? null : dateIn(g, x.when) || g.t - g.t % DAY + (e === "semaine" ? 5 : 12) * DAY + 9 * H, hand: x.hand, who: x.who || ""}; }),
       costs: made.costs.map(function(x) { var e = x.every && x.every !== "travail" ? x.every : "mois"; return {what: x.what.replace(/^(sa|son|ses) /, function(w) { return {"sa ": "ma ", "son ": "mon ", "ses ": "mes "}[w]; }), sum: x.sum, every: e, next: dateIn(g, x.when) || g.t - g.t % DAY + (e === "semaine" ? 4 : 9) * DAY + 9 * H, auto: x.auto, who: x.who}; }),
       debts: made.debts.map(function(x) { return {who: who(x.what), sum: x.sum, due: dateIn(g, x.when), why: x.who, mine: x.mine}; })};
-    g.purse.gains.forEach(function(x) { var y = old && old.gains.find(function(z) { return z.what === x.what; }); if(y && y.less) x.less = y.less; });
+    g.purse.gains.forEach(function(x) { var y = old && old.gains.find(function(z) { return z.what === x.what; }); if(y && y.less) x.less = y.less; if(y && y.last) x.last = y.last; }); g.purse.asks = old && old.asks || [];
       // Le loyer écrit deux fois, comme charge et comme dette, n'est dû qu'une fois.
     g.purse.debts = g.purse.debts.filter(function(x) { return !(x.mine && g.purse.costs.some(function(c) { return c.sum === x.sum && c.who && norm(c.who) === norm(x.who); })); });
     g.purse.costs.forEach(function(x) { var y = old && old.costs.find(function(z) { return z.what === x.what; }); if(y && y.got) x.got = y.got; });
@@ -82,7 +82,7 @@ function setPurse(g, made) {
 function purseText(g) {
   var u = g.purse, day = function(t) { return "J+" + Math.max(0, Math.floor(t / DAY) - Math.floor(g.t / DAY)); }, line = function(k, c) { return k + " : " + c.filter(Boolean).join(" | "); }, n = function(x) { return coins(g, x); };
   return (u ? [line("ARGENT", [u.unit, "sur moi : " + n(u.cash), "de côté : " + n(u.saved) + (u.where ? ", " + u.where : "")])]
-    .concat(u.gains.map(function(x) { return line("REVENU", [x.what, n(x.sum), everyText(x.every), x.next ? day(x.next) : "", x.hand ? "en main" : "versé"]); }), u.costs.map(function(x) { return line("CHARGE", [x.what, n(x.sum), everyText(x.every), day(x.next), x.auto ? "prélevé tout seul" : "à payer moi-même", x.who]); }),
+    .concat(u.gains.map(function(x) { return line("REVENU", [x.what, n(x.sum), everyText(x.every), x.next ? day(x.next) : "", x.hand ? "en main" : "versé", x.who]); }), u.costs.map(function(x) { return line("CHARGE", [x.what, n(x.sum), everyText(x.every), day(x.next), x.auto ? "prélevé tout seul" : "à payer moi-même", x.who]); }),
       u.debts.map(function(x) { return line(x.mine ? "DETTE" : "CRÉANCE", [x.who, n(x.sum), x.due ? "avant " + day(x.due) : "sans date", x.why]); })) : [])
     .concat(g.job && !g.job.out ? line("EMPLOI", [g.job.what, g.job.boss || "personne", g.job.next || "rien", g.job.w > 1 ? "bien vu" : g.job.w < 0 ? "mal vu" : "ordinaire"]).replace("| personne |", "| rien |") : []).join("\n");
 }
@@ -90,15 +90,15 @@ function jobWord(j) { return j.w <= -3 ? "on songe à se passer de moi" : j.w < 
 // Ce qu'en lit l'IA.
 function purseNote(g) {
   var u = g.purse, j = g.job, n = function(x) { return coins(g, x); }, mine = u ? u.debts.filter(function(x) { return x.mine; }) : [], owed = u ? u.debts.filter(function(x) { return !x.mine; }) : [], list = function(k, x) { return x.length ? " " + k + " : " + x.join(" ; ") + "." : ""; };
-  return (u ? "\nARGENT DU HÉROS : " + n(u.cash) + " en poche" + (u.saved || u.where ? ", " + n(u.saved) + " de côté" + (u.where ? " (" + u.where + ")" : "") : "") + "." + list("On lui a promis", (u.due || []).map(function(x) { return n(x.sum) + ", " + x.who + ", " + when(x.t) + (x.hand ? " ; à aller chercher, pas encore reçu" : " ; pas encore reçu"); })) + list("Va recevoir", u.gains.map(function(x) { return x.what + ", " + n(x.sum) + (x.next ? ", " + dayOf(x.next) : ", " + everyText(x.every)); })) + list("Devra payer", u.costs.map(function(x) { return x.what + ", " + n(x.sum) + ", " + dayOf(x.next); }))
+  return (u ? "\nARGENT DU HÉROS : " + n(u.cash) + " en poche" + (u.saved || u.where ? ", " + n(u.saved) + " de côté" + (u.where ? " (" + u.where + ")" : "") : "") + "." + list("On lui a promis", (u.due || []).map(function(x) { return n(x.sum) + ", " + x.who + ", " + when(x.t) + (x.hand ? " ; à aller chercher, pas encore reçu" : " ; pas encore reçu"); })) + list("Va recevoir", u.gains.map(function(x) { return x.what + ", " + n(x.sum) + (x.next ? ", " + dayOf(x.next) : ", " + everyText(x.every)); })) + list("Devra payer", u.costs.map(function(x) { return x.what + ", " + n(x.sum) + ", " + dayOf(x.next); })) + familyNote(g)
       + list("Doit", mine.map(function(x) { return n(x.sum) + " à " + x.who + (x.due ? ", avant " + dayOf(x.due) : "") + (x.why ? " (" + x.why + ")" : ""); })) + list("On doit au héros", owed.map(function(x) { return x.who + ", " + n(x.sum) + (x.due ? ", avant " + dayOf(x.due) : ""); })) : "")
     + (j ? "\nMÉTIER DU HÉROS : " + (j.out ? "a perdu ou quitté sa place, n'a plus de travail." : j.what + (j.boss ? " ; " + j.boss + " décide de sa place" : "") + ". Le héros sent ceci : " + jobWord(j) + ".") : "");
 }
 function purseAsk(life, about) {
   return "Tu prépares un récit de vie. Décris l'argent du héros et sa place dans son métier : des sommes ordinaires et crédibles pour cette époque, ce monde et ce métier, assez justes pour que l'argent compte dans ses journées.\n\n" + (about || life.source || "").split("\n").filter(function(l) { return !/^(CONSTATS?|GÊNE|PLAISIR|EXCLURE|VÊTEMENT|RANGÉ|SOIN|GOÛT|MARQUE|MEUBLES|FOULE|APPARENCE)/.test(l); }).join("\n")
-    + "\n\nSi la fiche donne déjà une somme, une dette ou une facture, reprends-la telle quelle, une seule fois. Ce que quelqu'un d'autre paie pour lui, d'après la fiche, n'est pas une charge du héros. Sauf si la fiche parle de misère, de dettes ou de retard, ce qu'il a de côté suffit à payer le prochain loyer, ou sa paie tombe avant. J+0 est aujourd'hui.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
+    + "\n\nSi la fiche donne déjà une somme, une dette ou une facture, reprends-la telle quelle, une seule fois. Ce que quelqu'un d'autre paie pour lui, d'après la fiche, n'est pas une charge du héros. Si sa famille l'aide régulièrement, cette aide tient en une seule ligne REVENU, à part de sa paie, avec le nom du proche qui la verse. Sauf si la fiche parle de misère, de dettes ou de retard, ce qu'il a de côté suffit à payer le prochain loyer, ou sa paie tombe avant. J+0 est aujourd'hui.\n\nÉcris seulement ces lignes, en français, avec leur clé en majuscules et leurs barres verticales, sans rien d'autre :\n"
     + ["ARGENT : la monnaie de ce monde, en un mot ou un signe | sur lui : la somme en chiffres | de côté : la somme en chiffres, puis où elle est gardée",
-      "REVENU : ce qui lui rapporte de l'argent (sa paie, ses ventes, une aide), sinon rien | la somme à chaque fois | tous les mois, toutes les semaines ou chaque jour travaillé | la prochaine fois, comme J+6 | versé ou en main",
+      "REVENU : ce qui lui rapporte de l'argent (sa paie, ses ventes, une aide), sinon rien | la somme à chaque fois | tous les mois, toutes les semaines ou chaque jour travaillé | la prochaine fois, comme J+6 | versé ou en main | qui le verse, si c'est un proche, sinon rien",
       "CHARGE : ce qu'il paie pour se loger, sinon rien | la somme | tous les mois ou toutes les semaines | la prochaine fois, entre J+2 et J+9 | prélevé tout seul ou à payer soi-même | à qui", "CHARGE : une autre dépense qui revient, propre à cette vie, sinon rien | la somme | tous les mois ou toutes les semaines | la prochaine fois, comme J+12 | prélevé tout seul ou à payer soi-même | à qui",
       "DETTE : la personne ou l'endroit à qui le héros doit de l'argent, sinon rien | la somme | avant J+5, ou sans date | pourquoi, en peu de mots", "CRÉANCE : une personne qui doit de l'argent au héros, sinon rien | la somme | avant J+5, ou sans date | pourquoi",
       "EMPLOI : sa place exacte dans son métier ou ses études, en peu de mots, sinon rien | le nom de la personne qui décide de sa place, de préférence une des personnes de la fiche, sinon rien | la place un peu meilleure qu'il pourrait obtenir, sinon rien | bien vu, ordinaire ou mal vu"].join("\n");
@@ -136,7 +136,7 @@ function paysFor(g, p, what, who) {
 function shortfall(g) {
   var u = g.purse, left = u.cash + u.saved, all = [], end = g.t + 12 * DAY;
   u.gains.forEach(function(x) { if(x.every !== "travail") all.push({t: x.next, sum: x.sum - (x.less || 0)}); });
-  u.costs.forEach(function(x) { all.push({t: x.next + 1, sum: -x.sum, what: x.what}); }); u.debts.forEach(function(x) { if(x.due) all.push({t: x.due + 1, sum: x.mine ? -x.sum : 0, what: "ce que je dois à " + x.who}); });
+  u.costs.forEach(function(x) { all.push({t: x.next + 1, sum: -x.sum, what: x.what}); }); (u.due || []).forEach(function(x) { if(!x.hand) all.push({t: x.t, sum: x.sum}); }); u.debts.forEach(function(x) { if(x.due) all.push({t: x.due + 1, sum: x.mine ? -x.sum : 0, what: "ce que je dois à " + x.who}); });
   var daily = u.gains.filter(function(x) { return x.every === "travail"; }).reduce(function(s, x) { return s + x.sum; }, 0) * 5 / 7;
   all.sort(function(a, b) { return a.t - b.t; });
   for(var x of all) { if(x.t > end) break; left += x.sum; if(left + daily * Math.max(0, x.t - g.t) / DAY < 0) return x; }
@@ -175,16 +175,99 @@ var WAGE = /\b(paie|paye|salaire|solde|gages|traitement|cachet)/;
 // « Je te fais un virement de 150 € demain matin » : l'argent arrive au jour dit.
 function promised(g, p, told, came) {
   if(!g.purse || came || p.short || /^(raté|désastre|impossible)$/.test(p.result)) return null;
-  var unit = g.purse.unit.replace(/[^A-Za-zÀ-ÿ0-9]/g, "\\$&"), out = null;
+  told = digits(told); var unit = g.purse.unit.replace(/[^A-Za-zÀ-ÿ0-9]/g, "\\$&"), out = null;
   ((told || "").match(/(^|\n)\s*[—–-][^\n]+|«[^»]+»/g) || []).join("\n").split("\n").forEach(function(line) { line.split(/(?<=[.!?…»])\s+/).forEach(function(x, i, all) {
     if(!dateIn(g, norm(x)) && !/\bce soir\b/.test(norm(x))) x = all.slice(i, i + 3).join(" ");
     var n = norm(x), m = x.match(new RegExp("\\d[\\d \u00a0\u202f.,]*\\s*(?:" + unit + "|euros?)(?![A-Za-zÀ-ÿ])", "i")); if(out || !m || p.said && quoteFound(x.replace(/[«»—]/g, "").trim(), p.said)) return;
-    if(!/\b(virement|vire|vers\w*|donne\w*|avance\w*|envoie|envoy\w*|prete\w*|rembours\w*|rends?|rendrai|paie|paierai|auras|depose\w*|aurez|accorde\w*|recuperer|toucher\w*)\b/.test(n) || /\b(tu me (dois|donnes|rends|dois|paies|verses|rembourses)|vous me|rends-moi|donne-moi|si tu|si vous|pas d'|jamais|peux pas|pourrai pas)\b/.test(n)) return;
+    if(!/\b(virement|vire|vers\w*|donne\w*|avance\w*|envoie|envoy\w*|prete\w*|rembours\w*|rends?|rendrai|paie|paierai|auras|depose\w*|aurez|accorde\w*|recuperer|toucher\w*)\b/.test(n) || /\b(tu me (dois|donnes|rends|dois|paies|verses|rembourses)|vous me|rends-moi|donne-moi|si tu|si vous|pas d'|jamais|peux pas|pourrai pas|tous les mois|chaque mois|par mois|deja|t'ai|vous ai)\b/.test(n.replace(/’/g, "'"))) return;
     var early = ((g.t % DAY) + DAY) % DAY < 5 * H, t = /\bdemain\b/.test(n) && early ? dateIn(g, "aujourd'hui") : /\bce soir\b/.test(n) ? dateIn(g, "ce soir") + 11 * H : dateIn(g, n); if(!t || t <= g.t) return;
-    var by = present(g, (p.stake || "") + " " + (p.said || ""))[0] || present(g, told)[0]; out = {who: by ? by.name : "quelqu'un", sum: sumIn(m[0]), t: t, wage: /\b(avance|acompte)\b/.test(n + " " + norm(p.stake + " " + p.said)) && !!g.job && !!by && by.name === g.job.boss};
+    var by = p.asked && {name: p.asked.who} || present(g, (p.stake || "") + " " + (p.said || ""))[0] || p.line && {name: p.line} || present(g, told)[0]; out = {who: by ? by.name : "quelqu'un", sum: sumIn(m[0]), t: t, wage: /\b(avance|acompte)\b/.test(n + " " + norm(p.stake + " " + p.said)) && !!g.job && !!by && by.name === g.job.boss};
     if(/\b(passe|passez|viens|venez|recuperer|chercher)\b/.test(n)) out.hand = true; // il faut aller le chercher
   }); });
   return out && out.sum > 0 ? out : null;
+}
+// ───── L'argent de la famille : l'aide de tous les mois, le coup de main demandé, et qui a demandé quoi ─────
+// g.purse.asks : [{t, who, sum, why, out: "" | "accordé" | "refusé" | "arrivé", got, n}]. Un revenu peut avoir who (qui le verse), last (dernière fois), base (date habituelle quand il vient plus tôt).
+var NUMS = {un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, nonante: 90}, ABOUT = {dizaine: 10, quinzaine: 15, vingtaine: 20, trentaine: 30, quarantaine: 40, cinquantaine: 50, centaine: 100};
+// « quatre cents euros » devient « 400 euros » : le conteur écrit souvent les sommes en lettres.
+function digits(text) {
+  var w = "(?:" + Object.keys(NUMS).sort(function(a, b) { return b.length - a.length; }).join("|") + "|cents?|mille)";
+  return (text || "").replace(new RegExp("(?<![A-Za-zÀ-ÿ])(?:une )?(" + Object.keys(ABOUT).join("|") + ") (?=d['’])", "gi"), function(_, x) { return ABOUT[x.toLowerCase()] + " "; }).replace(/(\d) d['’](?=euros?)/gi, "$1 ")
+    .replace(new RegExp("(?<![A-Za-zÀ-ÿ-])" + w + "(?:(?:-| et |\\s)" + w + ")*(?=\\s+(?:euros?|balles|francs?|livres?|dollars?|crédits?|pièces?)(?![A-Za-zÀ-ÿ]))", "gi"), function(x) {
+      var all = 0, cur = 0, last = 0; x.toLowerCase().split(/-| et |\s+/).forEach(function(y) { if(/^cents?$/.test(y)) cur = (cur || 1) * 100; else if(y === "mille") { all += (cur || 1) * 1000; cur = 0; } else if(/^vingts?$/.test(y) && last === 4) cur += 76; else cur += NUMS[y] || 0; last = NUMS[y] || 0; }); return String(all + cur); });
+}
+var CASHWORD = /\b(argent|euros?|sous|thunes?|fric|pognon|balles|virement|loyer|decouvert|rallonge|fins? de mois|finir le mois|financ\w*|depann\w*|avance|avancer|coup de pouce|a sec|fauchee?)\b|\d ?[€$£]/;
+function parentsOf(g) { return folkOf(g).filter(function(x) { return /^(pere|mere)$/.test(kinOf(g, x)); }).map(function(x) { return x.name; }); }
+// Qui verse ce revenu, parmi les gens que l'on connaît ?
+function giversOf(g, x) { var t = (x.who || "") + " " + x.what.replace(/\b[sS](on|a|es) /g, "m$1 "), out = present(g, t).map(function(y) { return y.name; }); return /\b(parents?|famille|familiale?s?)\b/.test(norm(t)) && !out.length ? parentsOf(g) : out; }
+function helpFrom(g, name) { return g.purse && g.purse.gains.find(function(x) { return x.every !== "travail" && !(g.job && !g.job.out && name === g.job.boss) && giversOf(g, x).indexOf(name) >= 0; }) || null; }
+function asksOf(g) { return g.purse && g.purse.asks || []; }
+function lastAsk(g, who, within) { return asksOf(g).filter(function(x) { return x.who === who && g.t - x.t < within; }).slice(-1)[0] || null; }
+// Le héros demande-t-il de l'argent, à qui, et est-ce nouveau ? kind : extra (en plus), ahead (sur la prochaine aide), late (il parle de ce qui est déjà convenu).
+function askOf(g, text) {
+  if(!g.purse || !text) return null;
+  var n = norm(digits(text)).replace(/’/g, "'"), line = onLine(g), near = around(g), found = present(g, text)[0] || line[0] || (near.length === 1 ? near[0] : null), who = found ? found.name : /\bmes parents\b/.test(n) ? parentsOf(g)[0] : ""; if(!who || g.job && !g.job.out && who === g.job.boss) return null;
+  var m = n.match(/(\d[\d .,]*) ?(?:€|\$|£|euros?|balles|francs?|livres?|dollars?|credits?|pieces?)/), sum = m ? sumIn(m[1]) : null, was = lastAsk(g, who, 21 * DAY), open = was && !was.out && g.t - was.t < 3 * H;
+  var asks = n.split(/(?<=[.!?\n])\s+/).some(function(x, i, all) { var y = (i ? all[i - 1] + " " : "") + x; return CASHWORD.test(y) && !/\b(?:il|elle|on) (?:me|m')\s?(?:demande|reclame)|\bje (?:te|lui|vous|leur) (?:rends|rembourse|donne|prete)\b/.test(y) && (/\b(?:je |j'|pour |et |vais )(?:lui |leur |vous |te )?(?:re)?(?:demande\w*|reclame\w*|emprunte\w*|supplie\w*|sollicite\w*)\b/.test(x) || /\b(?:tu|vous) (?:peux|pourrais|pouvez|pourriez|veux bien|voudrais)\b[^.!]{0,30}\b(?:m'|me |aider|preter|avancer|envoyer|donner|depanner|faire un virement)|\b(?:peux-tu|pourrais-tu|pouvez-vous|tu (?:m'aides|m'avances|me pretes|m'envoies|me donnes|me depannes))\b|\b(?:prete|avance|envoie|donne|depanne|aide)-moi\b|\b(?:j'ai|j'aurais) besoin\b|\bil me (?:faut|faudrait|manque)\b/.test(x)); });
+  if(!asks && !(open && sum)) return null;
+  var help = helpFrom(g, who), due = (g.purse.due || []).find(function(x) { return x.who === who; }), known = due || was && was.out === "accordé" && was;
+  var more = /\b(encore|en plus|de plus|supplement\w*|autres?|rallonge)\b/.test(n), late = !more && (!!help && (!sum || Math.abs(sum - help.sum) < 1) && /\b(du mois|de ce mois|mensuel\w*|habituel\w*|comme d'habitude|en retard|pas (?:encore )?(?:recue?|arrivee?))\b/.test(n) || !!known && (!sum || sum <= (known.got || known.sum || 0)) || /\btu m'envoies (?:bien|toujours)\b/.test(n) && !!known);
+  return {who: who, sum: sum, kind: late ? "late" : help && /\b(avance\w*)\b/.test(n) && /\b(prochaine?|sur (?:l'aide|le virement|mon aide|le mois)|mois prochain)\b/.test(n) ? "ahead" : "extra", again: !late && !open && !!was, remote: line.some(function(x) { return x.name === who; }) || /\b(appel\w*|telephon\w*|ecri[st]\w*|message|sms|mail)\b/.test(n), loan: /\b(prete[rsz]?|pretes|preter\w*|emprunt\w*|je (?:te|vous|lui) (?:rembourse\w*|rendrai\w*|rends))\b/.test(n), open: !!open};
+}
+// Obtenir une rallonge ne va jamais de soi, et la deuxième fois encore moins.
+function decideAsk(g, p, text) {
+  p.asked = p.sleep || p.later || p.absent || p.opens ? null : askOf(g, text); var a = p.asked; if(!a) return; p.price = 0; if(p.hard === "impossible") return;
+  if(a.kind === "late" || a.open) p.hard = "facile"; else if(g.purse.sure) { p.hard = "facile"; p.sure = true; delete g.purse.sure; } else if(a.again) p.hard = "dur"; else if(p.hard === "facile") p.hard = "limite";
+  a.t = midnight(g.t) + DAY + 9 * H;
+}
+function askGives(p) { var a = p.asked; return !a.sum ? null : p.result === "réussi de justesse" ? Math.max(1, Math.round(a.sum / 10) * 5) : a.sum; }
+function helpNote(g, x) { return x.what + ", " + coins(g, x.sum) + " " + everyText(x.every) + ", convenu une fois pour toutes, sans que personne ait à le demander" + (x.last ? " ; reçu pour la dernière fois " + dayOf(x.last) : "") + " ; prochaine fois : " + dayOf(x.next); }
+function askNote(g, x) { return dayOf(x.t) + ", c'est le héros qui a demandé " + (x.sum ? coins(g, x.sum) : "de l'argent") + " à " + x.who + (x.n > 1 ? " (" + x.n + " fois)" : "") + " : " + (x.out === "accordé" ? "accordé" + (x.got ? ", " + coins(g, x.got) : "") + ", pas encore arrivé" : x.out === "arrivé" ? "accordé, " + (x.got ? coins(g, x.got) + " " : "") + "déjà reçu" : x.out || "pas de réponse nette"); }
+function familyNote(g) {
+  var help = g.purse.gains.filter(function(x) { return x.next && giversOf(g, x).length && !WAGE.test(norm(x.what)); }), asks = asksOf(g).filter(function(x) { return g.t - x.t < 30 * DAY; }).slice(-4);
+  return (help.length ? " Aide régulière : " + help.map(function(x) { return helpNote(g, x); }).join(" ; ") + "." : "") + (asks.length ? " Demandes d'argent déjà faites, en plus de toute aide régulière : " + asks.map(function(x) { return askNote(g, x); }).join(" ; ") + ". On n'y revient pas sans raison nouvelle." : "");
+}
+function askFacts(g, p, text) {
+  if(!g.purse || p.sleep || p.wait || p.opens) return []; var a = p.asked, out = [];
+  if(!a) {
+    var last = g.story.filter(function(x) { return !x.me; }).slice(-1)[0], who = present(g, text).concat(onLine(g)).map(function(x) { return x.name; }).find(function(n) { return helpFrom(g, n); });
+    return who && !CASHWORD.test(norm(digits(text))) && !(last && CASHWORD.test(norm(digits(last.text)).slice(-500))) ? ["@ ne demande pas d'argent dans cette scène, et " + who + " n'en propose pas."] : [];
+  }
+  var help = helpFrom(g, a.who), due = (g.purse.due || []).find(function(x) { return x.who === a.who; }), was = lastAsk(g, a.who, 21 * DAY), aid = help ? "l'aide régulière (" + coins(g, help.sum) + " " + everyText(help.every) + ", prochaine fois " + dayOf(help.next) + ")" : "";
+  if(a.kind === "late") return ["@ parle d'argent déjà convenu avec " + a.who + ", ce n'est pas une nouvelle demande : " + (due ? coins(g, due.sum) + ", " + when(due.t) : aid || "ce qui a été accordé") + ". " + a.who + " confirme cela, avec cette somme et ce jour, et n'accorde rien de plus."];
+  out.push("C'est @ qui demande de l'argent à " + a.who + ", et non l'inverse" + (a.sum ? " : " + coins(g, a.sum) : "") + ". " + a.who + " ne l'avait pas proposé.");
+  if(a.again && was) out.push("@ a déjà demandé de l'argent à " + a.who + " " + dayOf(was.t) + (was.out ? " (" + was.out + ")" : "") + " : " + a.who + " s'en souvient et le dit une seule fois.");
+  if(/^(facile|réussi)/.test(p.result)) {
+    var give = askGives(p); out.push(a.who + " accepte" + (give ? " de donner " + coins(g, give) + (give < a.sum ? ", pas plus" : "") : ", et dit une somme précise, en chiffres") + (a.loan ? ", à rendre" : "") + ". L'argent arrive " + (a.remote ? "demain, par virement : " + a.who + " le dit, rien n'est reçu maintenant" : "tout de suite, en main, ou demain par virement : " + a.who + " dit lequel") + "." + (aid ? a.kind === "ahead" ? " C'est pris sur " + aid + ", qui sera diminuée d'autant." : " Cela s'ajoute à " + aid + ", qui ne change pas : ne confonds pas les deux." : ""));
+  } else out.push(a.who + " refuse, avec sa raison, et ne promet ni somme ni date." + (aid ? " " + aid.charAt(0).toUpperCase() + aid.slice(1) + " n'est pas remise en cause." : ""));
+  return out;
+}
+// « Demander à papa de m'aider pour le loyer » : une tâche déjà faite, dès qu'on a demandé.
+function askTask(g, what) { var n = norm(what); if(!/\b(demander|redemander|reclamer|solliciter|emprunter|appeler|rappeler|parler|negocier|convaincre)\b/.test(n) || !/\baide\w*\b/.test(n) && !CASHWORD.test(n) || /\brembours/.test(n)) return []; var who = present(g, what).map(function(x) { return x.name; }); return who.length ? who : /\b(parents|famille)\b/.test(n) ? parentsOf(g) : []; }
+function askedAlready(g, what) { return askTask(g, what).some(function(n) { return !!lastAsk(g, n, 10 * DAY) || g.purse && (g.purse.due || []).some(function(x) { return x.who === n; }); }); }
+// L'aide du mois versée plus tôt ou plus tard reste l'aide du mois.
+function moveHelp(x, t) { if(!x.base) x.base = x.next; x.next = t; }
+function sameHelp(g, x, sum, t) { return !!x && Math.abs(x.sum - sum) < 1 && Math.abs((x.base || x.next) - t) <= 10 * DAY; }
+function settleAsk(g, p, word, came, told, say) {
+  var a = p.asked, u = g.purse, good = /^(facile|réussi)/.test(p.result), extra = /\b(en plus|de plus|supplement\w*|exceptionnel\w*|a cote)\b/.test(norm((p.said || "") + " " + (told || ""))), who = a ? a.who : word && word.who, help = who && helpFrom(g, who), due = who && u.due.find(function(x) { return x.who === who; });
+  if(a && a.kind === "late") { if(word && due && Math.abs(due.sum - word.sum) < 1) due.t = word.t; else if(word && sameHelp(g, help, word.sum, word.t)) moveHelp(help, word.t); return null; }
+  if(!a) {
+    if(!word) return null; if(!extra && sameHelp(g, help, word.sum, word.t)) { if(help.next !== word.t) { moveHelp(help, word.t); say("aide régulière : " + coins(g, help.sum) + ", " + dayOf(word.t)); } return null; }
+    if(due && !word.wage) { if(due.sum !== word.sum || due.t !== word.t) { due.sum = word.sum; due.t = word.t; say("argent promis, corrigé : " + coins(g, word.sum) + ", " + who + ", " + when(word.t)); } return null; }
+    return u.log.some(function(x) { return x.what === "promis par " + who && Math.abs(x.sum - word.sum) < 1 && g.t - x.t < 5 * DAY; }) ? null : word;
+  }
+  u.asks = asksOf(g); var row = u.asks.slice(-1)[0]; if(!row || row.who !== a.who || g.t - row.t > 3 * H || /^(accordé|arrivé)$/.test(row.out)) { row = {t: g.t, who: a.who, sum: a.sum, why: "", out: "", n: 0}; u.asks = u.asks.concat(row).slice(-8); } row.n++; if(a.again) feelMove(g, a.who, {trust: -0.25}); if(a.sum) row.sum = a.sum;
+  g.duties = g.duties.filter(function(d) { if(d.body || d.promise || d.id === p.duty || askTask(g, d.what).indexOf(a.who) < 0) return true; say("fait : " + d.what); g.done = (g.done || []).concat(d.what).slice(-10); return false; });
+  if(!good) { if(row.out !== "accordé") row.out = "refusé"; say("demande d'argent : " + a.who + " refuse"); return null; }
+  if(came) { row.out = "arrivé"; row.got = came.sum; say("demande d'argent : " + a.who + " donne " + coins(g, came.sum)); return null; }
+  // Accordé, mais dit sans somme ou sans jour : l'app connaît l'un et l'autre.
+  var give = askGives(p); if(!word && give && !/\b(non|hors de question|pas question|je (?:ne )?(?:peux|pourrai) pas|pas possible|debrouille-toi)\b/.test(norm(told || ""))) word = {who: a.who, sum: give, t: a.t};
+  if(!word) return null; word.who = a.who; row.out = "accordé"; row.got = word.sum; say("demande d'argent : " + a.who + " accepte");
+  if(a.kind === "ahead" && help) { if(word.sum >= help.sum - 1) { moveHelp(help, word.t); say("aide régulière avancée : " + dayOf(word.t)); return null; } word.ahead = help.what; }
+  if(a.loan) word.loan = true;
+  // Un nouvel accord du même ne remplace l'ancien que dans la même conversation.
+  if(due && row.n > 1) { due.sum = word.sum; due.t = word.t; return null; }
+  return word;
 }
 // Ce que paie un client pendant le service va au commerce, sauf un pourboire, ou si l'affaire est à soi.
 function tillMoney(g, r, quote) {
@@ -198,7 +281,7 @@ function applyMoney(g, p, got, rows, kept, lost, say, told) {
   var give = function(debt, sum, bank) {
     var paid = pay(g, Math.min(sum, debt.sum), bank); if(!paid) return; debt.sum = Math.round((debt.sum - paid) * 100) / 100; noteMoney(g, -paid, "rendu à " + debt.who, say);
     var friend = folkOf(g).some(function(x) { return x.name === debt.who; });
-    if(debt.sum < 0.5) { u.debts = u.debts.filter(function(x) { return x !== debt; }); addLine(g, {key: "owe:" + debt.who, what: "Je ne dois plus rien à " + debt.who, w: 7, life: "fade"}); if(friend) tie(g, debt.who, 1, "remboursé", true); }
+    if(debt.sum < 0.5) { u.debts = u.debts.filter(function(x) { return x !== debt; }); addLine(g, {key: "owe:" + debt.who, what: "Je ne dois plus rien à " + debt.who, w: 7, life: "fade"}); if(friend) { tie(g, debt.who, 1, "remboursé", true); feelMove(g, debt.who, {trust: 0.5}); } }
     else addLine(g, {key: "owe:" + debt.who, what: "J'ai rendu une partie à " + debt.who, w: 3, life: "fade"});
   };
   (yes("paid") ? rows || [] : []).forEach(function(r) {
@@ -216,6 +299,8 @@ function applyMoney(g, p, got, rows, kept, lost, say, told) {
       if(/\b(cheque|virement)\b/.test(norm(got.paid.quote))) r.bank = true;
       var due = (u.due || []).find(function(x) { return Math.abs(x.sum - r.sum) < 1; }); if(due) { u.due = u.due.filter(function(x) { return x !== due; }); r.what = r.what || due.who; }
       else if(u.log.some(function(x) { return /^promis par /.test(x.what) && Math.abs(x.sum - r.sum) < 1 && g.t - x.t < 36 * H; })) return; // déjà arrivé
+      var help = r.kind === "in" && (present(g, r.what).map(function(x) { return helpFrom(g, x.name); }).find(Boolean) || u.gains.find(function(x) { return /\b(parents|famille)\b/.test(norm(r.what)) && giversOf(g, x).length; }));
+      if(help && !due && Math.abs(help.sum - r.sum) < 1) { if(u.log.some(function(x) { return x.what.indexOf(help.what) === 0 && g.t - x.t < 3 * DAY; })) return; if(!p.asked && help.next > g.t && help.next - g.t <= 10 * DAY) { help.next = nextTime(help.base || help.next, help.every); help.last = g.t; delete help.base; r.what = help.what; } } // l'aide du mois, montrée par le récit : une seule fois
       debt = (r.kind === "back" || owed.some(function(x) { return named(x.who, r.what); })) && like(owed, r.what); u[r.bank ? "saved" : "cash"] += r.sum; noteMoney(g, r.sum, r.what || "reçu", say); var wages = (due && due.wage || /\b(avance|acompte)\b/.test(norm(r.what + (g.job && g.job.boss && named(g.job.boss, r.what) ? " " + p.said + " " + p.stake : "")))) && u.gains.find(function(x) { return x.every !== "travail" && WAGE.test(norm(x.what)); }); if(wages) { wages.less = (wages.less || 0) + r.sum; say("à retenir sur la prochaine paie : " + coins(g, r.sum)); } addLine(g, {key: "got", what: "De l'argent est rentré : " + (r.what || coins(g, r.sum)), w: 3, life: "fade"});
       if(debt) { debt.sum -= r.sum; if(debt.sum < 0.5) u.debts = u.debts.filter(function(x) { return x !== debt; }); }
     } else if(r.kind === "credit") { owe(g, who, r.sum, r.what || "un achat à crédit", g.t + 30 * DAY, true); addLine(g, {key: "owe:" + who, what: "J'ai acheté à crédit : " + (r.what || coins(g, r.sum)), w: -3, life: "fade"}); say("à crédit : " + coins(g, r.sum) + ", " + r.what); }
@@ -226,15 +311,15 @@ function applyMoney(g, p, got, rows, kept, lost, say, told) {
   // Une facture payée sans que la scène dise le prix : l'app le connaît.
   kept.forEach(function(d) { var c = d.cost && u.costs.find(function(x) { return x.what === d.cost; }); if(!c || done.indexOf(c) >= 0) return; done.push(c); var paid = pay(g, c.sum - (c.got || 0), !!c.who && u.saved >= c.sum); if(paid) noteMoney(g, -paid, c.what, say); settle(g, c, paid); });
   lost.forEach(function(d) { var c = d.cost && u.costs.find(function(x) { return x.what === d.cost; }); if(!c || done.indexOf(c) >= 0) return; done.push(c); c.next = nextTime(c.next, c.every); owe(g, c.who || c.what, c.sum - (c.got || 0), c.what, g.t + 10 * DAY, true); delete c.got; say("impayé, devenu une dette : " + c.what); });
-  var word = promised(g, p, told, yes("paid") && (rows || []).some(function(r) { return /^(in|back|borrow)$/.test(r.kind); }));
-  u.due = u.due || []; if(word && u.due.length < 5 && !u.due.some(function(x) { return x.who === word.who && x.sum === word.sum; })) { u.due.push(word); say("argent promis : " + coins(g, word.sum) + ", " + word.who + ", " + when(word.t)); }
-  u.due = u.due.filter(function(x) { if(x.t > g.t) return true; if(x.hand) return x.t + 7 * DAY > g.t; u.saved += x.sum; noteMoney(g, x.sum, "promis par " + x.who, say); addLine(g, {key: "pay", what: "L'argent promis est arrivé : " + x.who, w: 7, life: "fade"}); var w = x.wage && u.gains.find(function(y) { return y.every !== "travail" && WAGE.test(norm(y.what)); }); if(w) w.less = (w.less || 0) + x.sum; return false; });
+  var came = yes("paid") && (rows || []).find(function(r) { return /^(in|back|borrow)$/.test(r.kind); }), word = promised(g, p, told, came);
+  u.due = u.due || []; word = settleAsk(g, p, word, came, told, say); if(word && u.due.length < 5 && !u.due.some(function(x) { return x.who === word.who && x.sum === word.sum; })) { u.due.push(word); say("argent promis : " + coins(g, word.sum) + ", " + word.who + ", " + when(word.t)); }
+  u.due = u.due.filter(function(x) { if(x.t > g.t) return true; if(x.hand) return x.t + 7 * DAY > g.t; u.saved += x.sum; noteMoney(g, x.sum, "promis par " + x.who, say); asksOf(g).forEach(function(y) { if(y.who === x.who && y.out === "accordé") y.out = "arrivé"; }); if(x.loan) owe(g, x.who, x.sum, "un prêt", g.t + 30 * DAY, true); addLine(g, {key: "pay", what: "L'argent promis est arrivé : " + x.who, w: 7, life: "fade"}); var w = x.ahead && u.gains.find(function(y) { return y.what === x.ahead; }) || x.wage && u.gains.find(function(y) { return y.every !== "travail" && WAGE.test(norm(y.what)); }); if(w) w.less = (w.less || 0) + x.sum; return false; });
   // Ce qui rentre et sort tout seul, au jour dit.
   u.gains.forEach(function(x) {
     var wage = g.job && WAGE.test(norm(x.what));
     if(x.every === "travail") { kept.filter(function(d) { return d.work && d.long && Math.floor(d.at / DAY) !== x.day; }).slice(0, 1).forEach(function(d) { x.day = Math.floor(d.at / DAY); u[x.hand ? "cash" : "saved"] += x.sum; noteMoney(g, x.sum, x.what, say); }); return; }
     for(var k = 0; x.next <= g.t && k < 40; k++) {
-      x.next = nextTime(x.next, x.every); if(wage && g.job.out && !g.job.last) { x.over = true; continue; }
+      x.last = x.next; x.next = nextTime(x.base || x.next, x.every); delete x.base; if(wage && g.job.out && !g.job.last) { x.over = true; continue; }
       var cut = wage && g.job.missed ? Math.min(1, g.job.missed / (x.every === "mois" ? 21 : 5)) : 0, less = k ? 0 : Math.min(x.less || 0, Math.round(x.sum * (1 - cut))), sum = Math.round(x.sum * (1 - cut)) - less; if(less) x.less = x.less - less || undefined; u[x.hand ? "cash" : "saved"] += sum; noteMoney(g, sum, x.what + (cut ? ", moins les absences" : "") + (less ? ", moins l'avance" : ""), say);
       addLine(g, {key: "pay", what: cut ? "Ma paie est tombée, amputée de mes absences" : "L'argent est rentré : " + x.what, w: cut ? -3 : 7, life: "fade"}); if(wage) { g.job.missed = 0; if(g.job.out) { delete g.job.last; x.over = true; } }
     }

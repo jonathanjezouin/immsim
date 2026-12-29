@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.21.2";
+FILES.gestes = "3.23.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -7,6 +7,7 @@ if(!document.getElementById("pGo")) return; // tests sans page
 el("pVersion").textContent = "Version " + VERSION;
 el("pGo").addEventListener("click", play);
 el("pAutoStop").addEventListener("click", function() { if(auto) { auto.stop = true; el("pAutoNote").textContent = "Arrêt après ce tour…"; } });
+el("pAutoKin").addEventListener("click", function() { if(!auto && !busy) autoRun(KINSHIP); });
 el("pAutoWeek").addEventListener("click", function() { if(!auto && !busy) autoRun(WEEKS); });
 el("pAutoNew").addEventListener("click", function() { if(!auto && !busy) autoRun([LATEST]); });
 el("pAutoRun").addEventListener("click", function() { if(!auto && !busy) autoRun([TRIAL]); });

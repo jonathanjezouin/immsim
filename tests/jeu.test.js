@@ -957,7 +957,7 @@ test("without a list, the AI imagines the traits; a fact that names someone is a
   });
 });
 test("a hidden trait that never shows gets an occasion", () => {
-  let n = 0; for (let i = 0; i < 60; i++) { const g = start("fier"); g.duties = []; g.events = ["x"]; g.n = 6; const p = P.decide(g, plan(g)); if (p.lure) { n++; assert.equal(p.air, "occasion"); assert.ok(p.occasion); P.apply(g, "x", p, []); assert.equal(g.trait.tried, 6); } } assert.ok(n > 15, "lured " + n);
+  let n = 0; for (let i = 0; i < 300; i++) { const g = start("fier"); g.duties = []; g.events = ["x"]; g.n = 6; const p = P.decide(g, plan(g)); if (p.lure) { n++; assert.equal(p.air, "occasion"); assert.ok(p.occasion); P.apply(g, "x", p, []); assert.equal(g.trait.tried, 6); } } assert.ok(n > 75, "lured " + n);
 });
 test("pushing the door of a shop is leaving, the words around it are not", () => {
   const g = placed(); assert.equal(P.readDest(g, "0", "une boutique d'antiquités", "Je traverse la rue et je pousse la porte d'une petite boutique d'antiquités.").name, "boutique d'antiquités");
@@ -2041,4 +2041,55 @@ test("a class followed to its end may be cut into: the clock stops, the class st
 test("nothing cuts into sleep, a talk, an exam, a throw of the dice or a short act", () => lawful(g => {
   const p = more => { const x = { air: "occasion", start: at(14, 10), to: at(14, 12), result: "facile", occasion: "x", ...more }; for (let i = 0; i < 30; i++) { P.decideJolt(g, x, more.spell); if (x.jolt) return true; } return false; };
   assert.ok(p({})); for (const no of [{ sleep: true }, { talk: true }, { roll: 12 }, { to: at(14, 10, 30) }, { cut: "x" }, { price: 5 }, { trip: { after: true } }, { spell: { id: "e", at: at(14, 10), long: 120, exam: "study" } }]) assert.ok(!p(no), JSON.stringify(no));
+}));
+
+// ───── 3.23 : family money, opening a talk, and what people feel deep down ─────
+const kid = f => lawful(g => { g.purse.gains = [{ what: "l'aide de mes parents", sum: 400, every: "mois", next: at(25, 9), hand: false, who: "Marc" }]; g.purse.cash = 20; g.purse.saved = 90; g.purse.costs = []; g.purse.debts = []; g.purse.due = []; g.purse.asks = []; g.duties = []; g.t = at(14, 12, 5); g.renewed = g.t; g.lateFor = undefined; return f(g); }, "ARGENT : € | sur lui : 20 € | de côté : 90 €\n");
+const dadName = "Marc", call = "J'appelle papa. ", asking = (g, said, told, result, sure) => { const p = P.decide(g, plan(g, { type: "action", said, stake: "parler à Marc", min: 3 })); quiet(p); if (result) p.result = result; g.n++; p.log = P.apply(g, said, p, [], [], null, told); return p; };
+test("sums written in words are read as sums", () => {
+  for (const [a, b] of [["Je t'envoie quatre cents euros mardi.", "400 euros"], ["cent cinquante euros", "150 euros"], ["quatre-vingt-dix euros", "90 euros"], ["deux cent vingt-cinq euros", "225 euros"], ["mille deux cents euros", "1200 euros"], ["une cinquantaine d'euros", "50 euros"], ["vingt et un euros", "21 euros"], ["soixante-dix euros", "70 euros"]]) assert.ok(P.digits(a).includes(b), a + " → " + P.digits(a));
+  assert.equal(P.digits("J'ai un ami et deux idées."), "J'ai un ami et deux idées.");
+});
+test("who asks for money, how much, and whether it is new", () => kid(g => {
+  const a = t => { const x = P.askOf(g, t); return x && [x.who, x.sum, x.kind]; };
+  assert.deepEqual(a(call + "« Papa, il me manque 150 € pour finir le mois. Tu peux m'aider ? »"), [dadName, 150, "extra"]); assert.deepEqual(a("J'appelle papa pour lui demander cinquante euros."), [dadName, 50, "extra"]);
+  assert.deepEqual(a(call + "« Tu peux me faire une avance sur le virement du mois prochain, 100 € ? »"), [dadName, 100, "ahead"]); assert.deepEqual(a(call + "« J'ai besoin de savoir quand l'argent du mois arrive, le virement est en retard. »"), [dadName, null, "late"]);
+  for (const t of [call + "« Ça va ? »", "Papa me demande 50 €, je dis non.", call + "« Je te rends tes 50 € demain. »", "Je demande à papa comment va maman.", "J'ai besoin d'argent."]) assert.equal(P.askOf(g, t), null, t);
+}));
+test("one request, one promise, one payment; the monthly help does not move", () => kid(g => {
+  const u = g.purse, p = asking(g, call + "« Papa, il me manque 150 € pour finir le mois. Tu peux m'aider ? »", "— Bon. Je t'envoie cent cinquante euros demain.", "réussi");
+  assert.equal(p.asked.kind, "extra"); assert.notEqual(p.hard, "facile"); assert.equal(u.due.length, 1); assert.equal(u.due[0].sum, 150); assert.equal(u.asks.length, 1); assert.equal(u.asks[0].out, "accordé");
+  assert.match(P.tellPrompt(g, "x", p), /C'est @?.*qui demande de l'argent à Marc, et non l'inverse/);
+  g.t += 2 * M; const q = asking(g, call + "« Donc tu m'envoies bien les 150 € ? »", "— Oui, 150 € demain, je t'ai dit."); assert.equal(q.asked.kind, "late"); assert.equal(q.hard, "facile"); assert.equal(u.due.length, 1); assert.equal(u.asks.length, 1);
+  g.t += 5 * M; const r = asking(g, call + "« Il me faudrait encore 100 € de plus, tu peux ? »", "— Non, là c'est trop.", "raté"); assert.equal(r.asked.kind, "extra"); assert.ok(r.asked.again); assert.equal(r.hard, "dur"); assert.equal(u.due.length, 1); assert.deepEqual([...u.asks.map(x => x.out)], ["accordé", "refusé"]);
+  g.t = at(15, 10); step(g, {}, []); assert.equal(u.saved, 240); assert.equal(u.due.length, 0); assert.equal(u.asks[0].out, "arrivé"); step(g, {}, []); assert.equal(u.saved, 240);
+  assert.equal(u.gains[0].next, at(25, 9)); g.t = at(25, 10); step(g, {}, []); assert.equal(u.saved, 640); assert.equal(u.gains[0].last, at(25, 9)); assert.ok(u.gains[0].next > at(50, 0) || u.gains[0].next > at(25, 9) + 480 * H);
+}));
+test("a granted request arrives even when the story forgets the day", () => kid(g => {
+  asking(g, call + "« Tu peux m'envoyer 80 € ? »", "— Oui, d'accord. Je te fais ça.", "réussi"); assert.equal(g.purse.due.length, 1); assert.equal(g.purse.due[0].sum, 80); assert.equal(g.purse.due[0].t, at(15, 9));
+}));
+test("father announcing the monthly help is not a second gift", () => kid(g => {
+  asking(g, call + "« Salut papa, ça va ? »", "— Ça va. Je t'envoie quatre cents euros mardi."); assert.equal(g.purse.due.length, 0); const x = g.purse.gains[0], moved = x.next; assert.ok(moved < at(25, 0)); assert.equal(x.base, at(25, 9));
+  g.t = moved + H; step(g, {}, []); assert.equal(g.purse.saved, 490); assert.equal(x.base, undefined); assert.ok(x.next > at(25, 9) + 600 * H);
+  asking(g, call + "« Salut papa. »", "— Je t'envoie déjà 400 € tous les mois, le 25."); assert.equal(g.purse.due.length, 0);
+}));
+test("money asked for is not asked again by the story, and what is promised eases the worry", () => kid(g => {
+  g.purse.costs = [{ what: "mon loyer", sum: 200, every: "mois", next: at(20, 9), auto: true, who: "" }]; assert.ok(P.shortfall(g)); asking(g, call + "« Tu peux m'envoyer 150 € pour le loyer ? »", "— D'accord, 150 € demain.", "réussi"); assert.equal(P.shortfall(g), null);
+  const out = P.applyRenewal(g, { duties: [{ id: "x", what: "demander à papa de l'aide pour le loyer", at: null, due: g.t + 20 * H, q: "?", miss: ["zut", -3] }], events: [], bonds: [], spots: [], memory: "" }); assert.ok(!g.duties.some(d => /demander à papa/.test(d.what)), JSON.stringify(out));
+  assert.match(P.tellPrompt(g, "x", quiet(P.decide(g, plan(g, {})))), /Aide régulière[\s\S]*Demandes d'argent déjà faites/);
+}));
+test("opening a talk stops at the other one's first words", () => kid(g => {
+  const said = "Je sors de l'amphi et me dirige vers le restaurant universitaire. Mais avant d'y rentrer, je m'isole pour appeler papa à 12h30", o = P.opensWith(g, said); assert.ok(o); assert.equal(o.who, dadName); assert.ok(o.call); assert.equal(o.at, 750);
+  const p = quiet(P.decide(g, plan(g, { type: "action", said, stake: "appeler papa", min: 15, hard: "limite" }))); assert.ok(p.opens); assert.equal(p.start, at(14, 12, 30)); assert.equal(p.to, at(14, 12, 32)); assert.equal(p.roll, undefined); const t = P.tellPrompt(g, said, p); assert.match(t, /s'arrête dès que Marc a parlé/); assert.match(t, /qui appelle Marc/);
+  const told = "Je m'isole contre un mur gris.\n\n— Bonjour, papa, je dis d'une voix neutre.\n\n— Bonjour. On ne va pas perdre de temps, répond-il. Je t'envoie quatre cents euros mardi, mais c'est la dernière fois.\n\n— Merci. Je sais.\n\nIl raccroche sans un mot de plus.";
+  assert.equal(P.openOnly(g, told, p), "Je m'isole contre un mur gris.\n\n— Bonjour, papa, je dis d'une voix neutre.\n\n— Bonjour. On ne va pas perdre de temps, répond-il."); assert.equal(P.openOnly(g, told, {}), told);
+  for (const no of ["J'appelle papa pour lui demander 50 €.", "J'appelle papa. « Allô ? »", "J'appelle papa et je lui raconte ma journée.", "J'appelle un taxi.", "Je m'appelle Paul.", "Je n'appelle pas papa.", "Je discute avec papa pendant une heure."]) assert.equal(P.opensWith(g, no), null, no);
+}));
+test("a gruff father who loves softens; affection, trust and esteem live apart", () => kid(g => {
+  const made = P.readFeel(g, "ATTACHE : Marc | affection : profonde | confiance : fragile | estime : bonne | montre : il demande toujours si j'ai mangé\nATTACHE : Lise | affection : neutre | confiance : ordinaire | estime : grande | montre : rien");
+  assert.deepEqual([made.Marc.warm, made.Marc.trust, made.Marc.esteem], [3, -1, 2]); g.feel = made; const note = P.feelNotes(g, ["Marc", "Lise"]); assert.match(note, /Marc tient énormément[\s\S]*s'adoucit nettement[\s\S]*mangé/); assert.match(note, /Lise admire/); assert.doesNotMatch(note, /@|~/);
+  assert.equal(P.readFeel(g, "ATTACHE : Marc | affection : froide | confiance : ordinaire | estime : ordinaire | montre : rien").Marc.warm, 1);
+  assert.ok(P.favour(g, "Marc") > P.favour(g, "Marc", true)); P.tie(g, "Marc", -2, "une dispute", true); assert.match(P.feelNotes(g, ["Marc"]), /blessé, pas cruel/);
+  const e = start(); e.feel = { Priya: { warm: 2, trust: "x", esteem: 9, way: 4 } }; const back = P.fromFile(P.toFile(e)).game.feel.Priya; assert.equal(JSON.stringify(back), JSON.stringify({ warm: 2, trust: 0, esteem: 3, way: "" }));
+  g.feel.Lise.warm = 0; const day = n => { g.t = at(15 + n, 12); const p = quiet(P.decide(g, plan(g, { type: "action", said: "Je discute avec Lise.", stake: "discuter avec Lise", min: 10 }))); p.talk = true; p.absent = ""; P.apply(g, "x", p, [], [], null, "— Ça va ? dit Lise."); }; for (let i = 0; i < 5; i++) { day(i); day(i); } assert.ok(Math.abs(g.feel.Lise.warm - 0.5) < 0.01, "once a day: " + g.feel.Lise.warm);
 }));

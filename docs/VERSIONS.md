@@ -8,6 +8,14 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.23.0 — 29 décembre 2026 : l'argent de la famille, et l'appel qu'on ne fait qu'ouvrir
+
+- **L'aide de tous les mois et le coup de main** (Affaires) : le jeu sait qui verse l'aide régulière, et la distingue d'une somme demandée en plus. Une somme promise en lettres (« quatre cents euros mardi ») est comprise ; la même somme n'est jamais promise ni versée deux fois.
+- **Qui a demandé quoi** : chaque demande d'argent est gardée, avec la réponse. Redemander est plus difficile ; demander « ça arrive quand ? » ne crée pas une nouvelle promesse. La suite de la vie ne redonne plus la tâche de réclamer ce qui est réglé, et l'argent promis compte pour savoir si l'on pourra payer.
+- **Ouvrir une conversation** (Tour) : « je m'isole pour appeler papa à 12 h 30 » s'arrête quand il décroche et dit son premier mot. C'est le héros qui appelle.
+- **Ce que chacun ressent au fond** (Gens) : trois choses séparées, l'affection, la confiance et l'estime, en plus de ce qui s'est passé ces jours-ci. Le ton en vient : quelqu'un de bourru s'adoucit avec qui il aime. Cela bouge lentement (conversations, promesses tenues ou non, dettes rendues, demandes d'argent répétées) et compte quand on demande quelque chose.
+- **Essai de la 3.23** (Réglages) : une étudiante aidée par ses parents, en neuf étapes.
+
 ## 3.22.0 — 29 décembre 2026 : le monde coupe la parole
 
 - **Interrompu en pleine action** (Tour) : pendant une action d'au moins trois quarts d'heure, même « jusqu'à la fin », quelqu'un peut s'adresser au héros avant qu'elle finisse. L'heure s'arrête là, le cours ou le travail reste en cours, et le joueur répond, puis le reprend. En cours, c'est souvent le professeur ou un voisin ; au travail, un collègue ou un client. Jamais pendant une évaluation, le sommeil, une conversation ou une action jouée au dé.

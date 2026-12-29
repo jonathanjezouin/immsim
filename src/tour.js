@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.22.0";
+FILES.tour = "3.23.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -159,7 +159,15 @@ function decide(g, p) {
   var duty = g.duties.find(function(d) { return d.id === p.duty; }), arrive = g.t + (p.trip && !p.trip.after ? p.trip.min * M : 0), start = Math.max(arrive, duty && duty.at !== null && duty.at > g.t && !(duty.soft && duty.at - arrive <= 45 * M) ? duty.at : g.t);
   // On ne sert personne dans le vide.
   p.absent = absentOf(g, p, p.said); if(p.absent) { p.hard = "impossible"; p.min = Math.min(p.min, 3); p.price = 0; p.facing = ""; }
-  if(p.absent) p.deeds = null; decideDeeds(g, p);
+  if(p.absent) p.deeds = null;
+  // Ouvrir une conversation n'est pas la tenir ; demander de l'argent n'est pas le recevoir.
+  var typed = p.whole || p.said || "", mainDuty = g.duties.find(function(d) { return d.id === p.duty; }); p.line = (onLine(g)[0] || {name: ""}).name;
+  p.opens = p.sleep || p.later || p.absent || p.type && p.type !== "action" || p.trip && p.trip.after || mainDuty && (mainDuty.job || mainDuty.exam || mainDuty.big) ? null : opensWith(g, typed); if(p.opens && p.line === p.opens.who) p.opens = null;
+  p.calling = p.opens || !CALLS.test(norm(typed.replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ")).replace(/’/g, "'")) ? "" : (present(g, typed.replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " "))[0] || {name: ""}).name; if(p.calling === p.line) p.calling = "";
+  if(p.opens) { if(p.hard !== "impossible") p.hard = "facile"; p.sure = true; p.price = 0; p.harsh = ""; if(p.opens.at !== null) { var ring = nextAt(g.t - H, Math.floor(p.opens.at / 60), p.opens.at % 60); if(ring > start && ring - start < 3 * H) start = ring; } }
+  p.door = !!p.trip && !p.trip.after && /\bavant d(?:'y|e) (?:r?entrer|passer la porte|pousser la porte)\b/.test(norm(typed).replace(/’/g, "'"));
+  decideAsk(g, p, typed);
+  decideDeeds(g, p);
   // On ne paie pas avec ce qu'on n'a pas.
   // Rendre ce qu'on doit, quand on l'a sur soi, ne demande la permission de personne.
   if(/^(facile|limite|dur|très dur)$/.test(p.hard) && p.price && g.purse && p.price <= g.purse.cash + g.purse.saved && /\b(rembours\w*|rend(s|re)|verse\w*|pa(ie|ye|yer))\b/.test(norm(p.stake)) && !/\b(negoci\w*|convain\w*|persuad\w*|delai|obten\w*|demand\w*|report\w*|baiss\w*)\b/.test(norm(p.stake)) && (g.purse.costs.some(function(x) { return paysFor(g, p, x.what, x.who) && (names({what: x.what}, p.stake) || x.who && named(x.who, p.stake)); }) || g.purse.debts.some(function(x) { return x.mine && (named(x.who, p.stake) || present(g, p.stake + " " + (p.said || "")).some(function(y) { return y.name === x.who; })); }))) { p.hard = "facile"; p.sure = true; }
@@ -213,12 +221,13 @@ function decide(g, p) {
   if(p.until !== null && p.until !== undefined && !p.sleep && !p.wait) { var stop = ((p.until - (start / M % 1440 + 1440) % 1440) % 1440 + 1440) % 1440; if(stop >= 5 && stop < 14 * 60) p.min = Math.round(stop); }
   if(p.trip) p.out = false;
   if(p.wait && p.trip && p.trip.after) p.trip = null;
+  if(p.wait) p.opens = null; if(p.opens) { p.min = 2; p.effort = 0; p.part = duty && duty.long >= 30 ? duty.id : ""; }
   p.from = g.t; p.start = start; p.to = p.wait ? Math.max(start, g.t + M) : start + (p.min + (p.trip && p.trip.after ? p.trip.min : 0)) * M; p.result = p.hard === "impossible" ? "impossible" : "facile"; p.event = null; p.cut = "";
   if(base) {
     var extra = (m < 30 ? 2 : m > 70 ? -2 : 0) - 2 * p.help;
     if(p.effort > 0 && g.lines.some(function(l) { return /^(body|eat|sleep|rest)$/.test(l.key) && lineValue(l, g.t) <= -7; })) extra += 2;
     // Obtenir quelque chose de quelqu'un dépend de ce qu'il garde du héros.
-    var facing = p.hard === "limite" && present(g, p.stake || "")[0], bound = facing ? (g.ties[facing.name] || {w: 0}).w : 0;
+    var facing = p.hard === "limite" && present(g, p.stake || "")[0], bound = facing ? favour(g, facing.name, !!p.asked) : 0;
     if(Math.abs(bound) > 1) { extra += bound > 0 ? -2 : 2; p.facing = facing.name; }
     if(p.hard === "limite" && g.kit) extra -= 2 * (p.fit || 0) + (facing ? 2 * charm(g, facing.name) : 0); // la bonne tenue ouvre des portes
     var aura = facing && (g.souls[facing.name] || {}).poise; if(aura) extra += aura === "forte" ? 1 : aura === "effacée" ? -1 : 0; // quelqu'un qui en impose se laisse moins convaincre
@@ -288,6 +297,7 @@ function decide(g, p) {
   var shy = !p.wait && !p.sleep && !p.event && !p.harsh && p.air !== "occasion" && g.n > 0 && g.n - (g.lured || -9) >= 3 ? traitsOf(g).filter(function(t) { return !t.known && g.n - (t.tried === undefined ? 0 : t.tried) >= (t.tried === undefined ? 1 : 4); }) : [];
   p.lure = "";
   if(shy.length && rnd() < 0.6) { shy = shy.sort(function(a, b) { return a.hits.length + (a.goods || 0) - b.hits.length - (b.goods || 0); })[0]; p.lure = traitKey(shy); p.air = "occasion"; p.occasion = traitOf(g, shy).occasion; }
+  if(p.opens) { p.air = "calm"; p.lure = ""; }
   if(p.talk && !p.lure) p.air = "calm"; // on ne coupe pas une conversation
   // De temps en temps, l'occasion est quelqu'un de nouveau.
   p.meet = p.air === "occasion" && !p.lure && !p.sleep && g.t - g.metAt > 20 * H && rnd() < 0.4;
@@ -366,10 +376,10 @@ function tellPrompt(g, text, p) {
   if(p.start > p.from + (p.trip ? p.trip.min + 3 : 0) * M) facts.push("Passe vite sur l'attente : l'action commence à " + hour(p.start) + ".");
   var task = p.duty && !p.wait && !p.cut && g.duties.find(function(d) { return d.id === p.duty && !d.body; });
   var brief = task && task.long >= 60 && (p.to - p.start) / M + (task.spent || 0) < task.long * 0.6;
-  var bit = p.part && g.duties.find(function(d) { return d.id === p.part; });
+  var bit = p.part && !p.opens && g.duties.find(function(d) { return d.id === p.part; });
   if(bit) { brief = true; facts.push("Ceci dure jusqu'à " + hour(bit.at + bit.long * M) + " et n'est pas terminé : " + bit.what + ". Raconte ce morceau par un ou deux moments vécus de près, puis arrête-toi en plein milieu, à " + hour(p.to) + ", sur quelque chose qui appelle une réaction de @ : une question qu'on lui pose, un mot glissé par quelqu'un, une consigne, une tâche qui coince, un temps mort. Ne raconte ni la fin, ni la sortie, ni ce qui suit."); }
   else if(brief) facts.push("Ceci dure de " + hour(task.at) + " à " + hour(task.at + task.long * M) + " et n'est pas terminé à la fin de la scène : " + task.what + ".");
-  if(!brief && task && /^(facile|réussi)/.test(p.result)) facts.push("Sauf si le joueur n'en fait volontairement qu'un morceau ou s'y prépare seulement, ceci est fait et terminé à la fin de la scène, montre-le : " + task.what + ".");
+  if(!brief && task && !p.opens && /^(facile|réussi)/.test(p.result)) facts.push("Sauf si le joueur n'en fait volontairement qu'un morceau ou s'y prépare seulement, ceci est fait et terminé à la fin de la scène, montre-le : " + task.what + ".");
   if(!brief && task && span >= 30) facts.push("Raconte l'action jusqu'au bout, avec un ou deux moments précis et ce qu'elle a donné.");
   if(p.short) facts.push("Il faudrait " + coins(g, p.short) + " et @ n'a en tout que " + coins(g, g.purse.cash + g.purse.saved) + " : ~il ne peut pas payer. Montre le moment où cela se voit, et ce que son corps en ressent.");
   else if(p.credit && !p.wait) facts.push(/^réussi/.test(p.result) ? "@ obtient de payer plus tard : " + coins(g, p.price) + " en tout. Rien n'est versé maintenant." : "On ne lui fait pas crédit : @ repart sans la chose.");
@@ -377,6 +387,7 @@ function tellPrompt(g, text, p) {
   else if(p.price && g.purse && !p.wait) facts.push("Si @ paie, c'est environ " + coins(g, p.price) + ". ~il a cette somme sur ~lui, montre-le en un geste".replace("~lui", life.she ? "elle" : "lui") + (p.price > (g.purse.cash + g.purse.saved) * 0.3 ? " ; pour ~lui c'est beaucoup, cela se sent".replace("~lui", life.she ? "elle" : "lui") : "") + ".");
   if(task && task.job) facts.push(/^réussi/.test(p.result) ? (task.job === "rise" ? "La réponse est oui, et elle est claire." : "L'explication est entendue.") : "La réponse est non, ou l'explication passe mal.");
   else if(g.job && !g.job.out && (task && task.work || present(g, text).some(function(x) { return x.name === g.job.boss; }))) facts.push("Personne ne renvoie @ et personne ne change sa place dans son métier, sauf si le joueur s'en va de lui-même ou l'obtient par ce qu'il tente ici.");
+  facts = facts.concat(openFacts(g, p, text), askFacts(g, p, text)); if(p.door) facts.push("@ s'arrête devant et n'entre pas : la scène finit dehors.");
   if(p.ask) facts.push("Ne réponds pas à cette question, elle ne fait pas partie du récit : " + p.ask);
   if(p.harsh && !p.wait) facts.push("Ces mots visent " + p.harsh + " et lui font mal, même dits sur le ton de la plaisanterie : montre-le tout de suite, dans son visage, sa voix ou ce que cette personne fait ensuite, à la mesure des mots, sans éclat de théâtre. Elle n'en rit pas de bon cœur.");
   // Une facture ne se règle pas parce que le conteur y pense.
@@ -426,7 +437,7 @@ function tellPrompt(g, text, p) {
   var gone2 = p.sleep || p.wait ? [] : g.duties.filter(function(d) { return !d.body && !d.at && !d.promise && !d.cost && d.id !== p.duty && d.due > p.from && d.due <= p.to && !names(d, text); }).slice(0, 1); if(gone2.length && p.to - p.from >= 45 * M) facts.push("@ laisse passer l'heure de ceci sans le faire, et s'en rend compte vers la fin, en une phrase : " + gone2[0].what + ".");
   if(p.aimed && !quoted) facts.push("Tout ce que le joueur écrit ici est dit à voix haute par @, à la personne à qui cela s'adresse.");
   var close = facedBy(g, p).map(function(x) { return x.name; }).concat(near, present(g, text + (p.event ? " " + eventOf(g, p).text : "")).map(function(x) { return x.name; })).filter(function(n, i, all) { return all.indexOf(n) === i && n !== p.absent; });
-  return fill(life, "Tu racontes un récit dont le joueur est la conscience du héros, @. C'est un roman qui s'écrit page après page : mis bout à bout, tes textes se lisent seuls, sans l'application et sans les phrases du joueur. Écris en français, au présent, à la première personne : c'est @ qui raconte, « je » est toujours @, " + (life.she ? "au féminin" : "au masculin") + ", même si le récit plus bas dit « tu ». Entre guillemets ou après un tiret, « je » est la personne qui parle.\n\n" + sheet(g, true) + pastNotes(g, close) + address(g, close)
+  return fill(life, "Tu racontes un récit dont le joueur est la conscience du héros, @. C'est un roman qui s'écrit page après page : mis bout à bout, tes textes se lisent seuls, sans l'application et sans les phrases du joueur. Écris en français, au présent, à la première personne : c'est @ qui raconte, « je » est toujours @, " + (life.she ? "au féminin" : "au masculin") + ", même si le récit plus bas dit « tu ». Entre guillemets ou après un tiret, « je » est la personne qui parle.\n\n" + sheet(g, true) + pastNotes(g, close) + feelNotes(g, close) + address(g, close)
     + (p.talk && soonList(g, p) ? "\n\nCE QUE @ A DE PRÉVU, seulement si la conversation y vient : " + soonList(g, p) + "." : "") + "\n\nAVANT CETTE SCÈNE : " + when(g.t) + ". Lieu : " + g.place + ". Humeur : " + moodWord(mood(g)) + ".\nCE QUI PÈSE OU PORTE : " + openLines(g).join(" ; ") + "."
     + (g.past.length ? "\nDÉJÀ ARRIVÉ : " + g.past.slice(-20).join(" ; ") + "." : "") + (secrets.length ? "\nCE QUE LES AUTRES IGNORENT, sauf si @ le dit dans cette scène : " + secrets.join(" ; ") + "." : "")
     + "\n\nRÉCIT JUSQU'ICI (une ligne qui commence par > est la demande du joueur, pas le récit) :\n" + storyTail(g, 9000)
@@ -660,7 +671,8 @@ function apply(g, text, p, answers, things, met, told) {
   if(p.tardy) addLine(g, {key: "tardy", what: "Je suis arrivé~e en retard : " + p.tardy.what, w: -3, life: "fade"}) && say("en retard de " + p.tardy.min + " min : " + p.tardy.what);
   // Quitter son poste se sent en partant, pas des heures après. Revenir le reprend.
   if(p.trip && !p.wait && g.map) g.duties.forEach(function(d) { if(d.spent && !d.left && !(d.seen && d.exam === "study") && d.where === g.map.here && p.trip.to !== d.where && d.at + d.long * M > (p.trip.after ? p.to - p.trip.min * M : p.from) + 10 * M) { d.left = p.trip.after ? p.to - p.trip.min * M : p.from; addLine(g, {key: "left", what: "J'ai quitté mon poste avant la fin : " + d.what, w: -3, life: "fade"}); say("quitté avant la fin : " + d.what); } });
-  applyLeave(g, p, say); g.t = p.to; if(p.place) g.place = p.place; applyTrip(g, p, say);
+  applyLeave(g, p, say); g.t = p.to; if(p.place) g.place = p.place; applyTrip(g, p, say); if(p.door && g.map && !g.map.road) { g.out = true; g.place = "devant, " + g.map.here; }
+  g.duties.forEach(function(d) { if(onlyOpened(p, d) && (d.id === p.duty || present(g, d.what).some(function(x) { return x.name === p.opens.who; }))) { delete got["duty:" + d.id]; d.due = Math.max(d.due, g.t + 45 * M); } });
   g.duties.forEach(function(d) { if(d.left && g.map && !g.map.road && d.where === g.map.here && g.t < d.at + d.long * M) { d.gone = (d.gone || 0) + Math.round((p.start - d.left) / M); delete d.left; dropLine(g, "left"); say("revenu à : " + d.what); } }); g.sense = p.sense; if(p.wait) g.asked[p.duty] = true; if(p.air !== "calm") g.airAt = g.t;
 
   things = settleThings(g, p, things);
@@ -724,7 +736,7 @@ function apply(g, text, p, answers, things, met, told) {
     // Être à son poste à l'heure où il commence, c'est y être, même si la lecture ne le dit pas.
     var onsite = d.long >= 60 && d.at && p.to > d.at && !p.sleep && !p.wait && g.map && !g.map.road && d.where === (stood || g.map.here) && p.start < d.at + d.long * M;
     // Faire à l'heure dite, sur place, ce que dit le rendez-vous, c'est y être, même si la lecture l'oublie.
-    if(!d.goal && !d.body && d.at && !bad && !p.sleep && !p.wait && !p.cut && !p.later && p.to > d.at && p.from < d.at + H && (!d.where || !g.map || !g.map.road && d.where === (stood || g.map.here)) && sameTask(d.what, p.stake)) whole[d.id] = true;
+    if(!onlyOpened(p, d) && !d.goal && !d.body && d.at && !bad && !p.sleep && !p.wait && !p.cut && !p.later && p.to > d.at && p.from < d.at + H && (!d.where || !g.map || !g.map.road && d.where === (stood || g.map.here)) && sameTask(d.what, p.stake)) whole[d.id] = true;
     // Ranger son bureau ne se fait pas depuis la salle de classe.
     if(!d.at && !d.body && d.where && g.map && !p.trip && d.where !== stood && /^(ranger|nettoyer|laver|balayer|repasser|arroser|reparer|trier|vider)\b/.test(norm(d.what))) return true;
     if(!onsite && !whole[d.id] && !(d.id === p.ahead && yes("ahead")) && (d.at ? !some("duty:" + d.id) : !yes("duty:" + d.id))) return true;
@@ -987,7 +999,7 @@ async function finish(text, p, snap) {
   if(small()) showTab("pTale"); render(); toLast();
   var here = g.story[g.story.length - 1];
   // Le récit doit être écrit à partir de l'histoire d'avant : ces deux derniers morceaux n'y sont pas encore.
-  var before = JSON.parse(snap), raw = "", tell = async function(more, live) { raw = await ask(tellPrompt(before, text, p) + (more || ""), live); return varySay(stay(leaveOpen(dropRepeat(wholeStory(cleanStory(raw)), before.story, text), p, text), p, text), before); }, told = await tell("", function(s) { here.text = cleanStory(s); showLive(here.text); });
+  var before = JSON.parse(snap), raw = "", tell = async function(more, live) { raw = await ask(tellPrompt(before, text, p) + (more || ""), live); return varySay(stay(openOnly(before, leaveOpen(dropRepeat(wholeStory(cleanStory(raw)), before.story, text), p, text), p), p, text), before); }, told = await tell("", function(s) { here.text = cleanStory(s); showLive(here.text); });
   if(!told) throw new Error("le récit est vide");
   // Quelqu'un est là sans raison, ou parle à la place du héros : on récrit une fois.
   var both = await Promise.all([intruders(before, p, text, told), fillGaps(raw, told)]), seen = both[0], cast = miscast(before, told, text) >= 0; told = both[1]; p.ghosts = null; if(cast) p.miscast = true;
@@ -1040,7 +1052,7 @@ function play() {
     note("Ton corps se met en mouvement…");
     if(game.map && !game.clim && !L(game).clim) setClim(game, null); // une partie d'avant la 3.12
     if(!game.map && !game.mapTry && L(game).source) note("Je dessine tes lieux et ta semaine…");
-    await learnMap(game); await learnSpots(game); await learnPasts(game); snap = snapshot(game);
+    await learnMap(game); await learnSpots(game); await learnPasts(game); await learnFeel(game); snap = snapshot(game);
     var from = Date.now(), p = parseUnderstanding(game, await ask(understandPrompt(game, text)), text);
     p.seconds = Math.round((Date.now() - from) / 1000);
     if(p.type === "unclear") { note("Je n'ai pas compris. Dis-le autrement : rien ne s'est passé."); aside(text, "pas compris"); return; }
