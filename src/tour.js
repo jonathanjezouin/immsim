@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.21.1";
+FILES.tour = "3.21.2";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -506,7 +506,7 @@ function dropRepeat(told, story, text) {
   var parts = told.split(/\n\n+/), first = plain(parts[0]).split(" "), last = story.filter(function(x) { return !x.me; }).slice(-1)[0];
   if(last && parts.length > 1 && /^\s*[—–-]\s/.test(parts[0]) && first.length > 4 && plain(text || "").indexOf(first.slice(0, 3).join(" ")) < 0 && last.text.split(/\n\n+/).some(function(y, i, all) { var w = plain(y).split(" "); return /^\s*[—–-]\s/.test(y) && (i >= all.length - 2 && w.slice(0, 3).join(" ") === first.slice(0, 3).join(" ") || first.length > 7) && first.filter(function(z) { return w.indexOf(z) >= 0; }).length >= first.length * 0.8; })) parts.shift();
   var inside = near.map(function(o) { return " " + o.join(" ") + " "; });
-  var left = parts.filter(function(x) { var n = plain(x); return n.length < 30 || !old[n]; }).map(function(x) { return spoken(x).length ? x : x.split(/(?<=[.!?…])\s+/).filter(function(z) { var n = plain(z), w = n.match(/[a-z]{4,}/g) || []; return n.length < 30 || !old[n] && !inside.some(function(o) { return o.indexOf(" " + n + " ") >= 0; }) && !(w.length > 4 && near.some(function(o) { return w.filter(function(y) { return o.indexOf(y) >= 0; }).length >= w.length * 0.8; })); }).join(" "); }).filter(Boolean).join("\n\n");
+  var left = parts.filter(function(x) { var n = plain(x); return n.length < 30 || !old[n]; }).map(function(x) { if(spoken(x).length) { var bits = x.split(/(?<=[.!?…])\s+/); while(bits.length > 1 && !/[«»“”"]|^\s*[—–-]\s/.test(bits[0]) && plain(bits[0]).length >= 30 && old[plain(bits[0])]) bits.shift(); return bits.join(" "); } return x.split(/(?<=[.!?…])\s+/).filter(function(z) { var n = plain(z), w = n.match(/[a-z]{4,}/g) || []; return n.length < 30 || !old[n] && !inside.some(function(o) { return o.indexOf(" " + n + " ") >= 0; }) && !(w.length > 4 && near.some(function(o) { return w.filter(function(y) { return o.indexOf(y) >= 0; }).length >= w.length * 0.8; })); }).join(" "); }).filter(Boolean).join("\n\n");
   return left.length < 60 ? told : left;
 }
 
@@ -1014,7 +1014,8 @@ function play() {
   return run(async function() {
     note("Ton corps se met en mouvement…");
     if(game.map && !game.clim && !L(game).clim) setClim(game, null); // une partie d'avant la 3.12
-    await learnSpots(game); await learnPasts(game); snap = snapshot(game);
+    if(!game.map && !game.mapTry && L(game).source) note("Je dessine tes lieux et ta semaine…");
+    await learnMap(game); await learnSpots(game); await learnPasts(game); snap = snapshot(game);
     var from = Date.now(), p = parseUnderstanding(game, await ask(understandPrompt(game, text)), text);
     p.seconds = Math.round((Date.now() - from) / 1000);
     if(p.type === "unclear") { note("Je n'ai pas compris. Dis-le autrement : rien ne s'est passé."); aside(text, "pas compris"); return; }

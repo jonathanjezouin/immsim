@@ -1960,3 +1960,48 @@ test("small stumbles of the AI: a broken word, the player's own sentence, a line
   const was = [{ text: "— Marc ? C'est toi qui gères la zone B aujourd'hui ? demande-t-il d'un ton neutre.\n\nJe hoche la tête.\n\n— Il manque trois cartons sur le lot 402." }], next = "Je parcours les allées, je compte et recompte les boîtes jusqu'à retrouver les trois cartons.";
   assert.equal(P.dropRepeat("— C'est toi qui gères la zone B aujourd'hui ? demande l'homme.\n\n" + next, was, "Je travaille."), next);
 }));
+
+// ───── 3.21.2 : a life without a map, and appointments that were none ─────
+const reborn = (g, life) => { P.LIVES.push(life); return () => P.LIVES.splice(P.LIVES.indexOf(life), 1); };
+test("an unreadable map is replaced: home, school, shops, and a full week", async () => {
+  const life = P.readLife("nomap", LAW.replace(/(ENDROIT|HABITUEL|FOULE).*\n/g, ""), "x").life;
+  await withAi(() => "Je ne sais pas.", async () => { await assert.rejects(P.makeMap(life, [], "")); const map = await P.addWeek(life, P.plainMap(life, life.place)), r = P.readMap(map);
+    assert.ok(r.places.some(p => p.home)); assert.ok(r.places.length >= 4); assert.ok(P.weekHours(r.rounds) >= 10); assert.equal(new Set(r.rounds.filter(x => x.trade).flatMap(x => [...x.days])).size, 5); });
+  const work = P.plainWeek({ who: "magasinier", year: 2024 }, []); assert.match(work, /du lundi au vendredi/); assert.equal(P.plainWeek({ who: "retraité", year: 2024 }, []), "");
+  await withAi(() => "ENDROIT : Studio | chez lui | départ\nENDROIT : Campus | 9 min | à pied | neutre", async () => { const p = P.readMap(await P.makeMap(life, [], "")).places; assert.equal(p.filter(x => x.home).length, 1); assert.ok(p.some(x => x.name === "Campus")); assert.ok(p.length >= 4); });
+});
+test("a life already started without a map gets its week at the next turn, once", async () => {
+  const life = P.readLife("nomap2", LAW.replace(/(ENDROIT|HABITUEL|FOULE|PASSAGE|ÉTAT|DEDANS).*\n/g, "") + "ATTENTE : cours de psychopathologie | à J+0 08:30 exactement | zut | nettement\nATTENTE : réviser l'intégralité du chapitre | à J+1 19:00 exactement | zut | nettement\nATTENTE : gérer un appel non sollicité de Marc | vers J+4 21:00 | zut | un peu\n", "x").life, off = reborn(null, life);
+  try { const g = P.newGame("nomap2"); assert.equal(g.map, null); let asked = 0;
+    await withAi(q => { asked++; return /semaine ordinaire/.test(q) ? LAW.match(/HABITUEL.*/g).join("\n") : LAW.match(/ENDROIT.*/g).join("\n"); }, async () => { await P.learnMap(g); await P.learnMap(g); });
+    assert.equal(asked, 2); assert.ok(P.trades(g).length >= 3); assert.ok(g.job.exam, "a first exam is set"); const has = n => g.duties.find(d => d.what.includes(n));
+    assert.ok(!has("psychopathologie"), "the timetable says it"); assert.ok(!has("appel non"), "nobody plans an unexpected call"); assert.equal(has("réviser").at, null); assert.equal(new Date(has("réviser").due).getUTCHours(), 21);
+    assert.ok(P.weekView(g, 7).filter(x => x.rows.length).length >= 5);
+  } finally { off(); }
+});
+test("an appointment, a task, or nothing", () => {
+  for(const x of ["gérer un appel non sollicité d'Ismaël", "faire l'inventaire surprise des connecteurs", "croiser Paul", "recevoir un appel de sa mère", "rester calme", "faire face à son stress"]) assert.ok(P.chancy(x), x);
+  for(const x of ["préparer la fête surprise de Lise", "appeler sa mère", "dîner avec Luc", "rendre son projet", "croiser Lise à la sortie des cours", "accompagner Zoé à la gare", "passer un examen"]) assert.ok(!P.chancy(x), x);
+  lawful(g => { const one = (what, more) => P.plainTask(g, { id: "z", what, at: at(14, 19), due: at(14, 19, 20), q: "@ a-t-~il pris part à ceci : " + what + " ?", ...more });
+    assert.equal(one("ranger sa chambre").at, null); assert.equal(one("ranger sa chambre").due, at(14, 21)); assert.match(one("réviser le chapitre").q, /fait ceci en entier/);
+    for(const x of ["réviser avec Marc", "préparer le dîner de Marc", "voir le médecin", "répéter une pièce", "passer un examen"]) assert.equal(one(x).at, at(14, 19), x); assert.equal(one("ranger", { guest: "Lise" }).at, at(14, 19)); });
+  assert.ok(P.PARTS[2].ask.includes("vrai rendez-vous")); lawful(g => assert.match(P.renewPrompt(g), /vrai rendez-vous/));
+});
+test("applying is not a throw of the dice, nor the mail to Pierre", () => clerk(g => {
+  g.duties.push({ id: "aim", goal: true, what: "envoyer un mail à Pierre", at: null, due: at(20, 12), q: "?", miss: ["x", -7] });
+  let p = act(g, "Je cherche un autre travail : je regarde les annonces.", { min: 60, hard: "limite", duty: "aim" }); assert.equal(p.roll || 0, 0); assert.ok(p.hunt);
+  g.offers = [{ id: "o1", what: "vendeur", where: "Halle", min: 10, boss: "Anne", days: [1, 2, 3, 4, 5], from: 600, to: 1000, sum: 1500, every: "mois", until: at(28, 0), sure: true }];
+  p = act(g, "Je postule à la première annonce, j'envoie ma candidature.", { hard: "limite", duty: "aim" }); assert.equal(p.roll || 0, 0); assert.equal(p.duty, ""); assert.match(p.log.join(), /entretien : vendeur/); assert.ok(g.duties.some(d => d.job === "hire")); assert.ok(g.duties.some(d => d.id === "aim"));
+}));
+test("the week as the AI writes it: glued boxes, bare names, twin lines, workshops", () => {
+  const r = P.readMap(P.keepMap("HABITUEL : cours de droit civil | lundi | 08:30 à 12:00 | Faculté de Droit ;’je vais perdre le fil’ | beaucoup | stricte | études\nHABITUEL : cours de droit | mardi | 08:30 à 12:00 | Faculté de Droit ;’est la base de mon futur métier’ | beaucoup | stricte | études\nHABITUEL : perso | lundi, jeudi | 17:30 à 20:00 | Bibliothèque | x | beaucoup | stricte | études")).rounds;
+  assert.deepEqual([r[0].where, r[0].miss, r[1].where, r[1].miss], ["Faculté de Droit", "je vais perdre le fil", "Faculté de Droit", ""]); assert.equal(r[2].what, "avancer dans mes cours"); assert.ok(!r[2].trade && r[2].soft);
+  clerk(g => { P.setMap(g, P.readMap("ENDROIT : Studio | chez lui\nENDROIT : Dépôt | 20 min | à pied\nENDROIT : Papeterie | 9 min | à pied\nHABITUEL : travail | lundi, mercredi | de 09:00 à 17:00 | Dépôt | x | stricte | métier\nHABITUEL : travail | mardi | de 09:00 à 17:00 | Dépôt | x | stricte | métier\nHABITUEL : atelier avec Pierre | mercredi | de 18:00 à 20:00 | Papeterie | x | souple | études"));
+    assert.equal(P.trades(g).length, 1); assert.deepEqual([...P.trades(g)[0].days], [1, 2, 3]); const n = () => g.duties.filter(d => d.trade).length, was = n(); g.map.rounds.forEach(x => { delete x.last; }); P.keepRounds(g); assert.equal(n(), was, "never written twice"); });
+});
+test("calling in sick cancels classes, not homework; a repeated opening is cut even before a line of speech", () => lawful(g => {
+  g.duties.push({ id: "hw", what: "rédiger un commentaire", at: at(14, 18), due: at(14, 19), q: "?", miss: ["x", -7] });
+  P.applyMeets(g, { off: { days: [] } }, [{ kind: "annule", id: "hw" }], () => {}); assert.ok(g.duties.some(d => d.id === "hw")); P.applyMeets(g, {}, [{ kind: "annule", id: "hw" }], () => {}); assert.ok(!g.duties.some(d => d.id === "hw"));
+  const s = "Soudain, je me rappelle que je voulais acheter un nouveau carnet de croquis.", next = "Je clique sur le bouton « envoyer » de la première annonce, et une notification apparaît presque aussitôt.";
+  assert.equal(P.dropRepeat(s + " " + next, [{ text: "Je reste là.\n\n" + s }], "Je postule."), next);
+}));

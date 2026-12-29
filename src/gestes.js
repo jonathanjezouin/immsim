@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.21.0";
+FILES.gestes = "3.21.2";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -201,9 +201,9 @@ el("pTimeIn").addEventListener("click", async function(e) {
   if(chore) { el("pInput").value = (el("pInput").value.trim() + " " + chore).trim(); showTab(small() ? "pTale" : "pTime"); el("pInput").focus(); return note("Ajoute ce que tu veux, ou envoie tel quel."); }
   if(e.target.id === "pSiteMake") return addSites();
   if(e.target.id !== "pMapMake") return;
-  var g = game, life = L(g), list = g.duties.filter(function(d) { return !d.body; }), say = function(x, bad) { el("pTimeNote").textContent = x; el("pTimeNote").className = "note" + (bad ? " bad" : ""); };
+  var g = game, say = function(x, bad) { el("pTimeNote").textContent = x; el("pTimeNote").className = "note" + (bad ? " bad" : ""); };
   busy = true; render(); say("Je dessine ta carte…");
-  try { setMap(g, readMap(await makeMap(life, list, sheet(g) + "\nLIEU : " + g.place)), list); g.last = null; save(); say("Ta carte est prête. Corrige ce que tu veux."); }
+  try { await mapNow(g, true); g.last = null; save(); say("Ta carte est prête. Corrige ce que tu veux."); }
   catch(err) { console.error(err); say("La carte n'a pas pu être écrite : " + (err.message || err) + ". Tu peux réessayer.", true); }
   busy = false; render();
 });

@@ -1,5 +1,5 @@
 "use strict";
-FILES.vies = "3.21.0";
+FILES.vies = "3.21.2";
 // ───── Une vie tirée d'une phrase ─────
 // L'IA remplit une fiche en lignes « CLÉ : valeur », en trois fois ; l'app en fait une vie. Le joueur peut relire et corriger la même fiche.
 // Chaque ligne attendue est écrite : l'IA suit le modèle, elle oublie « deux lignes RÈGLE ». {A} : une initiale tirée au sort, sinon les mêmes prénoms reviennent toujours.
@@ -15,9 +15,9 @@ var PARTS = [
         return "PERSONNE : nom court commençant par {A} | âge, lien avec le héros, ce que cette personne fait de ses journées, ce qu'elle veut, ce qu'elle pense du héros, avec nuance ; ici, " + who + " | " + (i === 1 || i === 2 ? "un fait précis que cette personne lui cache" : "rien"); })
       .concat(["OBJET : son argent, avec le montant exact | où il le garde", "OBJET : un vêtement | ce qui gêne quand on le porte", "OBJET : un objet abîmé | son défaut", "OBJET : un outil de son métier | son état", "OBJET : un souvenir | son état"],
         Array(6).fill("GÊNE : un petit désagrément du quotidien dans ce monde, sans suite"), Array(6).fill("PLAISIR : une petite chose agréable dans ce monde, sans suite"), ["DURÉES : deux activités habituelles et leurs minutes, comme « Laver le linge : 60. Aller en ville : 40. »"])},
-  {name: "ce qui t'attend", days: true, need: ["attente", "attente", "joie"], ask: "Invente ce qui attend le héros dans les cinq jours qui viennent. Des ennuis ordinaires, qui se gênent entre eux ; aucun drame spectaculaire. Ce que la phrase du joueur annonce est une de ces attentes, à son heure et avec la bonne personne : adapte la ligne la plus proche. Chacun agit de là où il vit : qui habite ailleurs appelle, écrit, ou vient à une heure normale. " + FOLLOWRULES + " J+0 est le jour de départ. Chaque attente commence par un verbe à l'infinitif et tient en quelques mots. Remplace HH:MM par une heure qui convient à ses journées.",
-    lines: [["son travail, ou sa tâche du jour, à l'heure où elle commence", "à J+0 HH:MM exactement", "nettement"], ["une chose à faire pour un proche", "avant J+0 HH:MM", "un peu"], ["un long effort, dont la manière compte", "à J+1 HH:MM exactement, effort", "beaucoup"],
-        ["une corvée qui tombe mal", "avant J+2 HH:MM", "un peu"], ["un premier petit pas vers son but", "avant J+3 HH:MM, vers le but", "nettement"], ["un moment qu'il redoute, avec une de ces personnes", "à J+4 HH:MM exactement si l'heure est stricte, ou vers J+4 HH:MM si elle est souple", "beaucoup"]].map(function(x) {
+  {name: "ce qui t'attend", days: true, need: ["attente", "attente", "joie"], ask: "Invente ce qui attend le héros dans les cinq jours qui viennent. Des ennuis ordinaires, qui se gênent entre eux ; aucun drame spectaculaire. Ce que la phrase du joueur annonce est une de ces attentes, à son heure et avec la bonne personne : adapte la ligne la plus proche. Chacun agit de là où il vit : qui habite ailleurs appelle, écrit, ou vient à une heure normale. " + FOLLOWRULES + " J+0 est le jour de départ. Chaque attente commence par un verbe à l'infinitif et tient en quelques mots." + TASKRULE + " Remplace HH:MM par une heure qui convient à ses journées.",
+    lines: [["son travail, ou sa tâche du jour, à l'heure où elle commence", "à J+0 HH:MM exactement", "nettement"], ["une chose précise à faire pour un proche, avec un résultat qu'on peut voir", "avant J+0 HH:MM", "un peu"], ["un long effort où on l'attend à cette heure, dont la manière compte : une épreuve, un service, une présentation, une séance", "à J+1 HH:MM exactement, effort", "beaucoup"],
+        ["une corvée qui tombe mal", "avant J+2 HH:MM", "un peu"], ["un premier petit pas vers son but", "avant J+3 HH:MM, vers le but", "nettement"], ["un moment qu'il redoute, convenu à l'avance avec une de ces personnes", "à J+4 HH:MM exactement si l'heure est stricte, ou vers J+4 HH:MM si elle est souple", "beaucoup"]].map(function(x) {
         return "ATTENTE : " + x[0] + " | " + x[1] + " | ce que le héros se dira s'il le manque, à la première personne, comme « J'ai oublié sa lettre » | " + x[2]; })
       .concat(["CORPS : ce qui, dans son corps, est douloureux ou usé aux yeux d'un soignant, comme « son dos » ; jamais son apparence, son regard ni sa peur | quelqu'un qui sait soigner, dans ce monde | ce qui l'aggrave", "CONSTATS : ce que ce soignant dit au héros si c'est léger | sa phrase si c'est net | sa phrase si c'est grave et qu'il impose trois jours de repos | sa phrase si c'est très grave et qu'il impose deux semaines de repos",
         "DOULEUR : ce que le héros sent à cet endroit, à la première personne | la même chose en pire | la même chose guérie", "SECRET : ce que le héros cache, à la première personne, en peu de mots | le même fait à la troisième personne, avec son prénom | le nom de la personne à qui il le cache",
@@ -201,15 +201,14 @@ async function makeLife(phrase, id, say, hide) {
   source += "\nPHRASE : " + short(phrase.replace(/[|{}[\]<>*#@~]/g, " ").replace(/\s+/g, " ").trim(), 400);
   made = readLife(id, source, "").life;
   say("J'imagine tes journées, ton argent et le caractère de chacun… (4 sur 5)");
-  // Sans garde-robe ou sans carte, la vie se joue quand même : un bouton permet de les demander plus tard.
+  // Sans garde-robe, la vie se joue quand même : un bouton permet de la demander plus tard. Sans carte lisible, l'app en écrit une ordinaire.
   var numbered = []; made.duties.forEach(function(d) { numbered[d.id.slice(1)] = d; }); numbered = Array.from(numbered, function(d) { return d || {what: "rien"}; });
   var about = "HÉROS : " + made.full + ", " + made.who + ". " + made.about + " Traits visibles : " + made.traits.join(", ") + ". PERSONNES : " + made.people.map(function(x) { return x.name + ", " + x.about; }).join(" ; ");
   var secret = hide.n ? describeTraits(hide.names, about, made.people, made.traits).catch(function(e) { console.error(e); return hide.names.map(function(x) { return "CACHÉ : " + (stockTrait(x) ? x : plainTrait(x)); }); }) : Promise.resolve([]);
   var others = moreFollows(phrase, made.follows.map(function(f) { return f.name; })).catch(function(e) { console.error(e); return ""; });
-  var extra = await Promise.all([makeKit(made, made.things), makeMap(made, numbered), makeSouls(made, made.people), makePurse(made), makePasts(made, made.people)].map(function(x) { return x.catch(function(e) { console.error(e); return ""; }); }));
+  var extra = await Promise.all([makeKit(made, made.things), makeMap(made, numbered).catch(function(e) { console.error(e); return plainMap(made, made.place); }), makeSouls(made, made.people), makePurse(made), makePasts(made, made.people)].map(function(x) { return x.catch(function(e) { console.error(e); return ""; }); }));
   if(extra[1]) {
-    var spots = readMap(extra[1]).places, week = await makeWeek(made, spots).catch(function(e) { console.error(e); return ""; });
-    if(week) extra[1] = extra[1].split("\n").filter(function(l) { return !/^HABITUEL/.test(l); }).join("\n") + "\n" + week;
+    var spots = readMap(extra[1]).places; extra[1] = await addWeek(made, extra[1]); var week = extra[1].split("\n").filter(function(l) { return /^HABITUEL/.test(l); }).join("\n");
     extra = extra.concat(await Promise.all([makePresence(made, spots, source + (week ? "\n" + week : "")), makeClim(made, spots), makeSites(made, spots)].map(function(x) { return x.catch(function(e) { console.error(e); return ""; }); })));
   }
   say("Je remplis ton armoire… (4 sur 5)"); // après l'argent : une armoire coûte ce que ses moyens permettent

@@ -8,6 +8,14 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.21.2 — 29 décembre 2026 : l'essai de la 3.21.1
+
+- **Plus de vie sans carte** (Lieux, Emploi, Vies) : si l'IA répond mal à la création, l'app écrit une carte et une semaine ordinaires. Une vie déjà commencée sans carte la reçoit au tour suivant, avec sa semaine de cours ou de travail et sa première évaluation. Le bouton « Décrire mes lieux et mes habitudes » demande lui aussi la semaine entière.
+- **De vrais rendez-vous** (Emploi, Vies, Suivis) : réviser ou ranger seul est une tâche à faire dans la journée, sans heure. Un appel ou une visite que personne ne peut prévoir n'est plus écrit dans l'emploi du temps. « Cours de… » isolé laisse la place à la semaine de cours.
+- **Changer de travail** (Emploi) : chercher ou postuler ne se rate plus, même quand l'IA rattache le geste au but du héros, et ne compte plus pour une autre tâche.
+- **La semaine** (Lieux) : une habitude nommée « perso » reçoit un vrai nom, réviser à la bibliothèque n'est plus un cours, un atelier ne fait plus d'un salarié un élève, une journée de travail ne s'écrit plus deux fois.
+- **Prévenir d'une absence** n'annule plus les devoirs personnels. **Le récit** ne rouvre plus sur la dernière phrase de la scène d'avant.
+
 ## 3.21.1 — 29 décembre 2026 : l'essai de la 3.21.0
 
 - **La journée de travail** (Lieux) : « gérer les stocks à 9 h » écrit sur la fiche ne remplace plus la journée de travail ; le point sur le travail a donc lieu. Lire chez soi le soir n'est plus un cours.

@@ -1,5 +1,5 @@
 "use strict";
-FILES.emploi = "3.21.1";
+FILES.emploi = "3.21.2";
 // ───── L'emploi du temps complet, et la vie du métier ou des études ─────
 // Une habitude (g.map.rounds) porte aussi trade (« work » le métier, « study » les études), off (les jours où elle n'a pas lieu) et since (son premier jour).
 // g.job.exam : {day, what, from, kind, prep}, la prochaine évaluation. g.job.marks : les résultats. g.study : les études de qui a aussi un emploi. g.offers : les places trouvées en cherchant.
@@ -29,7 +29,7 @@ function lawsOf(life) {
 function weekAsk(life, places) {
   return "Tu prépares un récit de vie. Écris la semaine ordinaire du héros, complète, comme elle se répète toute l'année.\n\n" + (life.source || "").split("\n").filter(function(l) { return /^(PRÉNOM|MÉTIER|ÉPOQUE|COUCHER|HISTOIRE|BUT|PERSONNE|PHRASE)/.test(l); }).join("\n")
     + "\n\nENDROITS : " + places.map(function(p) { return p.name; }).join(" ; ")
-    + "\n\nD'abord ce qui occupe ses journées, avec de vrais horaires pour ce métier ou ce niveau d'études, à cette époque :\n- S'il étudie : une ligne par cours, 6 à 10 lignes, des matières différentes, d'une à quatre heures chacune, avec des trous et des jours plus légers ; chaque ligne commence par « cours de » ou « cours d' ».\n- S'il travaille : une à quatre lignes, tous ses jours de travail ; les heures peuvent changer selon les jours.\n- S'il fait les deux, les deux. S'il ne fait ni l'un ni l'autre : trois obligations qui reviennent.\nPuis trois à cinq choses à lui, le soir ou les jours libres : un loisir, la famille ou les amis, les courses, une corvée.\n\nAu moins un jour sans travail ni cours. Rien n'est en même temps que le reste. Chaque nom dit de quoi il s'agit et avec qui, jamais un mot seul : « dîner chez sa mère », pas « visite ». Les cours ont lieu dans leur école ou leur faculté, pas à la bibliothèque. « études » ne sert qu'à de vrais cours, avec un professeur : lire ou apprendre seul, c'est « perso ». Si PHRASE donne des jours ou des heures, ils sont respectés à la lettre et rien ne s'y ajoute.\n\nÉcris seulement ces lignes, en français, sans rien d'autre, sur ce modèle :\n"
+    + "\n\nD'abord ce qui occupe ses journées, avec de vrais horaires pour ce métier ou ce niveau d'études, à cette époque :\n- S'il étudie : une ligne par cours, 6 à 10 lignes, des matières différentes, d'une à quatre heures chacune, avec des trous et des jours plus légers ; chaque ligne commence par « cours de » ou « cours d' ».\n- S'il travaille : une à quatre lignes, tous ses jours de travail ; les heures peuvent changer selon les jours.\n- S'il fait les deux, les deux. S'il ne fait ni l'un ni l'autre : trois obligations qui reviennent.\nPuis trois à cinq choses à lui, le soir ou les jours libres : un loisir, la famille ou les amis, les courses, une corvée.\n\nAu moins un jour sans travail ni cours. Rien n'est en même temps que le reste. Chaque nom dit de quoi il s'agit et avec qui, jamais un mot seul : « dîner chez sa mère », pas « visite », et jamais « perso » ni « études » dans la première case. Réviser ou lire à la bibliothèque, c'est « perso », et souple. Les cours ont lieu dans leur école ou leur faculté, pas à la bibliothèque. « études » ne sert qu'à de vrais cours, avec un professeur : lire ou apprendre seul, c'est « perso ». Si PHRASE donne des jours ou des heures, ils sont respectés à la lettre et rien ne s'y ajoute.\n\nÉcris seulement ces lignes, en français, sans rien d'autre, sur ce modèle :\n"
     + "HABITUEL : ce que c'est, en 1 à 6 mots | les jours, comme lundi, jeudi | de HH:MM à HH:MM | l'endroit, un des ENDROITS ; s'il y manque, le vrai lieu de ce travail ou de ces cours, avec un nom court | ce que le héros se dira s'il le manque, à la première personne | un peu, nettement ou beaucoup | stricte ou souple | métier, études ou perso";
 }
 function weekHours(rounds) { return rounds.reduce(function(n, r) { return n + (r.trade ? lasts(r) / 60 * (r.days ? r.days.length : 7 / (r.every || 1)) : 0); }, 0); }
@@ -40,6 +40,15 @@ async function makeWeek(life, places) {
     if(seen.length >= 3 && n > most) { best = raw; most = n; } if(seen.length >= 4 && n >= 8) return raw;
   }
   if(!best) throw new Error("aucune semaine lisible"); return best;
+}
+// L'IA n'a rien donné de lisible : une semaine ordinaire de cours ou de travail, plutôt que rien.
+function plainWeek(life, places) {
+  var n = norm(life.who || ""), study = isStudy(n), known = life.year < NOWHERE, row = function(what, days, from, to, where, kind) { return "HABITUEL : " + what + " | " + days + " | de " + from + " à " + to + " | " + (where || "rien") + " | J'ai manqué ceci : " + what + " | " + (kind === "perso" ? "un peu | souple" : "nettement | stricte") + " | " + kind; };
+  var away = places.filter(function(p) { return !p.home; }), at = (away.find(function(p) { return (study ? /\b(fac\w*|universite|ecole|lycee|college|campus|institut|iut)\b/ : /\b(travail|bureau|atelier|entrepot|usine|hopital|chantier|agence)\b/).test(norm(p.name)); }) || {}).name || (study ? "École" : "Lieu de travail"), shop = (away.find(function(p) { return /magasin|marche|epicerie|courses/.test(norm(p.name)); }) || {}).name;
+  if(!n || IDLE.test(n)) return ""; if(!known) return row(study ? "cours" : "travail", "un jour sur 2", "9:00", "16:00", at, study ? "études" : "métier");
+  var young = /lyceen|collegien|ecolier|eleve|terminale/.test(n), rows = !study ? [row("travail", "du lundi au vendredi", "9:00", "17:00", at, "métier")] : young ? [row("cours de français", "lundi, jeudi", "8:30", "10:30", at, "études"), row("cours de mathématiques", "lundi, mardi, vendredi", "10:30", "12:00", at, "études"), row("cours d'histoire", "mardi, vendredi", "8:30", "10:30", at, "études"), row("cours d'anglais", "mercredi, jeudi", "10:30", "12:00", at, "études"), row("cours de sciences", "lundi, jeudi", "14:00", "16:00", at, "études"), row("cours de sport", "mardi", "14:00", "16:00", at, "études")]
+    : [row("cours magistral", "lundi, jeudi", "8:30", "10:30", at, "études"), row("cours de méthode", "lundi", "14:00", "16:00", at, "études"), row("cours en petit groupe", "mardi, vendredi", "10:00", "12:00", at, "études"), row("cours d'anglais", "mercredi", "10:00", "12:00", at, "études"), row("cours d'option", "jeudi", "14:00", "17:00", at, "études")];
+  return rows.concat([row("faire les courses", "samedi", "10:30", "11:30", shop, "perso"), row("appeler un proche", "dimanche", "18:00", "18:30", "", "perso")]).join("\n");
 }
 // « J'ai cours du lundi au vendredi de 9 h à midi » : ces heures-là, et pas d'autres.
 function saidHours(phrase) {
@@ -84,7 +93,7 @@ var TRADEWORDS = /\b(travail\w*|boulot|bureau|cours|classe|ecole|lycee|college|f
 var AFTERWORK = /\b(sortie|fin|apres|sortant)\b[^,;]{0,12}\b(cours|classe|travail|boulot|service|ecole|lycee|college|fac|bureau)\b/;
 function proText(g, text, where) { var n = norm(text); return TRADEWORDS.test(n) || !!where && trades(g).some(function(r) { return r.where && r.where === where; }) || posts(g).some(function(j) { return j.boss && named(j.boss, text); }); }
 function justGoing(g, what) {
-  var n = norm(what); if(!/^(aller|se rendre|retourner|suivre|assister|assurer|commencer|prendre|reprendre|faire|travailler|etre|arriver|rejoindre|partir)\b/.test(n)) return false;
+  var n = norm(what); if(/^(un |le |son |mon )?(cours|td|journee de (travail|cours))\b/.test(n) && !/\b(rendre|remettre|examen|partiel|controle|expose|evaluation)\b/.test(n)) return true; if(!/^(aller|se rendre|retourner|suivre|assister|assurer|commencer|prendre|reprendre|faire|travailler|etre|arriver|rejoindre|partir)\b/.test(n)) return false;
   var spots = trades(g).reduce(function(a, r) { return a.concat(placeWords(r.where), placeWords(r.what)); }, []);
   return /^travailler\b/.test(n) && n.length < 14 || TRADEWORDS.test(n) && !placeWords(n.replace(new RegExp(TRADEWORDS.source, "g"), " ")).slice(1).some(function(w) { return w.length > 2 && spots.indexOf(w) < 0 && !/^(jour|journee|matin|premier|premiere|heure|poste|service|rendre)$/.test(w); });
 }
@@ -103,7 +112,22 @@ function fixDuty(g, d, said) {
   if(d.at && !pro && !(said || []).some(function(m) { return Math.abs(m * M - (d.at - day)) < M; }) && rows.some(function(r) { return d.at > day + (r.from - 15) * M && d.at < day + (r.from + lasts(r) - 5) * M; })) { var free = Math.ceil((ends(day) / M + 45) / 15) * 15 * M; if(free <= day + 21 * H) set(free); }
   return d;
 }
-function settleDuties(g, list) { var said = hoursIn(L(g).phrase || ""); return trades(g).length ? list.map(function(d) { return fixDuty(g, d, said); }).filter(Boolean) : list; }
+// ───── Un rendez-vous, une tâche, ou rien ─────
+// Un rendez-vous : quelqu'un ou un lieu attend le héros à cette heure. Une tâche qu'il fait seul n'a qu'une limite. Ce qu'il ne peut pas prévoir n'est ni l'un ni l'autre.
+var TASKRULE = " Une attente avec une heure précise est un vrai rendez-vous : quelqu'un ou un lieu attend le héros à cette heure-là, et il le sait déjà. Une tâche qu'il fait seul, comme réviser, ranger ou écrire, commence par « avant » dans la case du moment. Ce qu'il ne peut pas prévoir (un appel reçu, une visite, une surprise, une rencontre) n'est jamais une attente. Une humeur ou une bonne intention non plus : on doit pouvoir constater que c'est fait.";
+var SOLO = /^(re)?(revis|redig|ecri(re|s)|rang(er|e)|tri(er|e)|nettoy|lav(er|e)|lire|relire|prepar|termin|fini(r|s)|complet|corrig|repar(er|e)|etudi(er|e)|synthetis|class(er|e)|recopi|apprend|plani|organis|chercher|consult(er|e) (un|le|la|les|son|ses|des) (livre|ouvrage|cours|notes?|site|annonces?)|faire (la|le|sa|son|du|une) (lessive|menage|vaisselle|rangement|cuisine|tri|liste|fiches?)|passer l'aspirateur|mettre (a jour|de l'ordre))/;
+function chancy(what) {
+  var n = norm(what); if(/\b(fete|cadeau|anniversaire|gateau|soiree|diner|faire (une|la)) surprise\b/.test(n)) return false;
+  return /\b(non sollicitee?s?|inattendue?s?|imprevue?s?|inopinee?s?|surprise|a l'improviste|par hasard)\b/.test(n) || /^(croiser|tomber sur|subir|supporter|endurer|recevoir (un|l'|une|des) ?(appels?|messages?|sms|visites?|mauvaise|bonne)|gerer (un|l'|une) ?(appel|visite|message|dispute|remarque)|etre (derange|interrompu|surpris))/.test(n) && !AFTERWORK.test(n)
+    || /^(se sentir|rester (calme|concentre|positi)|garder (son|le) (calme|sang-froid)|accepter (de|que|son|sa)|penser a (soi|lui|elle)|reflechir\b(?! avec)|prendre confiance|faire (preuve|face)|ne (pas|plus) |eviter de|oser\b|surmonter|affronter (sa|son|ses) (peur|angoisse|stress|anxiete))/.test(n);
+}
+function plainTask(g, d) {
+  if(d.body || d.round || d.guest || d.promise || d.cost || d.job || d.last || !L(g).source) return d; if(chancy(d.what)) return null;
+  var n = norm(d.what); if(!d.at || !SOLO.test(n) || /\b(avec|ensemble|chez|devant|reunion|rendez-vous|examen|concours|epreuve)\b/.test(n) || folkOf(g).some(function(x) { return named(x.name, d.what); }) || (hoursIn(L(g).phrase || "")).some(function(m) { return Math.abs(m * M - (d.at - midnight(d.at))) < M; })) return d;
+  var day = midnight(d.at), ends = proText(g, d.what, d.where) && tradeOf(g.job) === "work" ? tradeDay(g, day).reduce(function(m, r) { return Math.max(m, day + (r.from + lasts(r)) * M); }, 0) : 0;
+  d.due = Math.max(ends || day + 21 * H, d.at + H, g.t + H); d.at = null; delete d.soft; d.q = d.q.replace("pris part à ceci : ", "fait ceci en entier, pas seulement un petit morceau : "); return d;
+}
+function settleDuties(g, list) { var said = hoursIn(L(g).phrase || ""); list = list.map(function(d) { return plainTask(g, d); }).filter(Boolean); return trades(g).length ? list.map(function(d) { return fixDuty(g, d, said); }).filter(Boolean) : list; }
 function settleEvent(g, e) { var day = midnight(e.at), next = e.yes && trades(g).length && proText(g, e.yes.text) && !tradeDay(g, day).length ? nextTradeDay(g, day) : null; if(next !== null) e.at += next - day; return e; }
 
 // ───── La semaine qui vient, jour par jour ─────
@@ -198,7 +222,9 @@ var APPLIES = /\b(postul\w*|candidat\w*|me propose|reponds? a (l'|cette |une )?(
 // Lire des annonces ou écrire une candidature se fait là où l'on est, et ne se rate pas.
 function decideHunt(g, p) {
   var n = norm(p.said || ""); if(!g.map || p.wait || p.sleep || !(hunting(g, p) || APPLIES.test(n) && (g.offers || []).length)) return;
-  if(/^(limite|dur|très dur)$/.test(p.hard)) p.hard = "facile"; if(LEAVES.test(n)) return;
+  // La tâche rattachée doit parler de cette recherche : postuler n'est pas « envoyer un mail à Pierre ».
+  var tied = g.duties.find(function(x) { return x.id === p.duty; }); if(tied && !tied.job && !/\b(annonces?|offres?|candidat\w*|postul\w*|cv|emploi|travail|poste|boulot|chercher de quoi)\b/.test(norm(tied.what))) p.duty = "";
+  p.sure = true; if(/^(limite|dur|très dur)$/.test(p.hard)) p.hard = "facile"; if(LEAVES.test(n)) return;
   p.dest = null; p.only = false; var d = g.duties.find(function(x) { return x.id === p.duty; }); if(d && d.where && d.where !== g.map.here) p.duty = "";
 }
 // « Je vais au travail » : là où l'on travaille aujourd'hui, même si l'IA pense à l'ancienne place.
