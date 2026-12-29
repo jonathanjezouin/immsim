@@ -8,6 +8,10 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.21.3 — 29 décembre 2026 : la réponse appartient au joueur
+
+- **Le récit** (Tour) : quand quelqu'un aborde le héros, cela vient à la fin de la scène, et le récit s'arrête sur sa demande. Le héros ne dit plus oui ou non, même d'un signe de tête, si le joueur ne l'a pas écrit ; si l'IA le fait quand même, le jeu coupe après la demande.
+
 ## 3.21.2 — 29 décembre 2026 : l'essai de la 3.21.1
 
 - **Plus de vie sans carte** (Lieux, Emploi, Vies) : si l'IA répond mal à la création, l'app écrit une carte et une semaine ordinaires. Une vie déjà commencée sans carte la reçoit au tour suivant, avec sa semaine de cours ou de travail et sa première évaluation. Le bouton « Décrire mes lieux et mes habitudes » demande lui aussi la semaine entière.

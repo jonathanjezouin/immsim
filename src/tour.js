@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.21.2";
+FILES.tour = "3.21.3";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -407,7 +407,7 @@ function tellPrompt(g, text, p) {
   if(p.tardy) facts.push("@ arrive avec " + p.tardy.min + " minutes de retard pour ceci : " + p.tardy.what + ". On le lui fait sentir.");
   if(p.event) facts.push("À " + hour(p.to) + ", à la fin de la scène : " + eventOf(g, p).text + " Si cette personne ne peut pas se trouver là, @ en voit seulement la trace ou l'apprend. Arrête-toi là.");
   if(p.cut) facts.push("Arrête le récit à " + hour(p.to) + " : " + p.cut + ".");
-  if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.air === "occasion" ? "Au cours de la scène, si c'est crédible : " + p.occasion + ". Montre-le par un acte ou une parole, sans reprendre ces mots-là." + (p.home && (alone || night >= 22 || night < 7) ? " Ici et maintenant, personne ne vient frapper : ce ne peut être qu'un message, un souvenir, un objet, ou quelqu'un qui vit ici." : "") : bit ? "Aucun incident grave, aucune mauvaise nouvelle." : p.talk ? "Rien n'interrompt la conversation : ni visite, ni bruit, ni incident." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
+  if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.air === "occasion" ? (p.sleep ? "Au cours de la scène" : "Tout à la fin de la scène, une fois l'action racontée") + ", si c'est crédible : " + p.occasion + ". Montre-le par un acte ou une parole, sans reprendre ces mots-là." + (p.sleep ? "" : " Arrête-toi là, sur cet acte ou cette parole : la réaction de @ appartient au joueur.") + (p.home && (alone || night >= 22 || night < 7) ? " Ici et maintenant, personne ne vient frapper : ce ne peut être qu'un message, un souvenir, un objet, ou quelqu'un qui vit ici." : "") : bit ? "Aucun incident grave, aucune mauvaise nouvelle." : p.talk ? "Rien n'interrompt la conversation : ni visite, ni bruit, ni incident." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
   var tell = traitsOf(g).find(function(t) { return t.act; }); if(tell) facts.push("Détail à montrer en passant, avec tes propres mots, sans jamais l'expliquer : " + fill(life, tell.act) + ".");
   var again = refrains(g), quoted = (text.match(/«[^»]*»|"[^"]*"|“[^”]*”/g) || []).join(" ");
   if(quoted) facts.push("C'est @ qui dit ceci, à voix haute, et personne d'autre ne le dit à sa place : " + quoted);
@@ -425,7 +425,7 @@ function tellPrompt(g, text, p) {
     + "\n\nRÈGLES :\n"
     + "- Enchaîne avec la dernière phrase du récit, comme si la page n'avait pas été tournée : même moment, mêmes gens, même sujet. Si l'on change d'heure ou de lieu, passe de l'un à l'autre en quelques mots. Chaque phrase découle de la précédente ; pas de constats posés côte à côte.\n"
     + "- Le lecteur ne verra pas la phrase du joueur : ce que @ fait et dit doit être dans ton récit. Raconte l'acte avec tes mots. Ses paroles, écris-les en réplique, à leur place dans l'échange : même sens, mêmes mots forts, rien d'ajouté ni d'adouci, tournées comme @ les dirait à voix haute. Si le joueur résume (« je lui raconte ma journée »), une réplique ou deux suffisent, sans inventer de fait. Puis raconte ce qui en découle. Si le joueur a écrit ce que fait quelqu'un d'autre, ce n'est qu'un espoir : cette personne réagit comme quelqu'un d'ordinaire, selon ses raisons et le résultat décidé.\n"
-    + "- N'ajoute à @ aucune décision, aucun accord, aucun aveu, aucune promesse, aucune tâche que le joueur n'a pas écrits, aucune pensée en mots : « je » dit ce qu'~il fait, perçoit et sent, sans s'analyser ni commenter sa vie. « Je » ne sait pas ce que les autres pensent ou cachent : montre leurs gestes, leurs paroles, rien de plus. Son corps et son humeur peuvent réagir d'eux-mêmes : montre-le sans l'expliquer.\n"
+    + "- N'ajoute à @ aucune décision, aucun accord, aucun aveu, aucune promesse, aucune tâche que le joueur n'a pas écrits, aucune pensée en mots : « je » dit ce qu'~il fait, perçoit et sent, sans s'analyser ni commenter sa vie. Si quelqu'un lui demande, lui propose ou lui offre quelque chose et que le joueur n'y a pas répondu, @ ne répond ni par un mot, ni par un signe de tête, ni par un geste : la scène s'arrête sur la demande. « Je » ne sait pas ce que les autres pensent ou cachent : montre leurs gestes, leurs paroles, rien de plus. Son corps et son humeur peuvent réagir d'eux-mêmes : montre-le sans l'expliquer.\n"
     + (p.talk ? "- La conversation porte la scène : deux à cinq répliques en tout, en paragraphes commençant par un tiret. On répond d'abord à ce qui vient d'être dit, puis on relance, on demande, on taquine, on n'est pas d'accord : chacun a son avis et sa raison d'être là. Peu de gestes entre les répliques, aucune sensation obligée. Finis sur une réplique ou un silence auquel @ peut répondre.\n- Si cela vient naturellement, quelqu'un peut proposer de se revoir, ou de déplacer ce qui était prévu, en disant quand. @ ne dit oui que si le joueur l'a écrit.\n" : "- Une seule sensation, précise et nouvelle" + (p.sense ? ", plutôt par " + p.sense : "") + ", liée à ce qui change dans cette scène. Pas de décor d'ambiance.\n")
     + (again.length ? "- Images déjà employées, interdites ici : " + again.join(", ") + ".\n" : "")
     + SPEECH
@@ -508,6 +508,21 @@ function dropRepeat(told, story, text) {
   var inside = near.map(function(o) { return " " + o.join(" ") + " "; });
   var left = parts.filter(function(x) { var n = plain(x); return n.length < 30 || !old[n]; }).map(function(x) { if(spoken(x).length) { var bits = x.split(/(?<=[.!?…])\s+/); while(bits.length > 1 && !/[«»“”"]|^\s*[—–-]\s/.test(bits[0]) && plain(bits[0]).length >= 30 && old[plain(bits[0])]) bits.shift(); return bits.join(" "); } return x.split(/(?<=[.!?…])\s+/).filter(function(z) { var n = plain(z), w = n.match(/[a-z]{4,}/g) || []; return n.length < 30 || !old[n] && !inside.some(function(o) { return o.indexOf(" " + n + " ") >= 0; }) && !(w.length > 4 && near.some(function(o) { return w.filter(function(y) { return o.indexOf(y) >= 0; }).length >= w.length * 0.8; })); }).join(" "); }).filter(Boolean).join("\n\n");
   return left.length < 60 ? told : left;
+}
+
+// « Je peux jeter un œil ? » Je hoche la tête et on sort ensemble : la réponse appartient au joueur. Le récit s'arrête sur la demande.
+var CONSENT = /\b(j'accepte|j'acquiesce|j'approuve|je (?:lui |leur )?(?:dis|reponds|fais signe) (?:que )?(?:oui|non)|je (?:lui |leur )?(?:tends|donne|prete|promets|refuse|cede|decline)|je (?:la|le|les) suis|je secoue la tete|je (?:(?!\b(?:elle|il|on|qui)\b)[^.!?]){0,60}?\b(?:hoche|acquiesce|accepte|opine|refuse)|(?:on|nous) (?:sort|sortons|part|partons|s'eloigne|marche|marchons|descend|va|allons) (?:[a-z]+ )?ensemble)\b/, YESNO = /^\W*(oui|ouais|non|nan|ok|okay|d'accord|bien sur|volontiers|carrement|pas de (souci|probleme)|avec plaisir|vas-y|desolee?)\b/;
+function leaveOpen(told, p, text) {
+  if(p.sleep || p.wait || p.trip && p.trip.after) return told;
+  var said = norm(text || "").replace(/’/g, "'"); if(CONSENT.test(said) || /\b(oui|ouais|non|ok|d'accord|accepte\w*|refuse\w*|propose\w*|bien sur|volontiers)\b/.test(said)) return told;
+  var parts = told.split(/\n\n+/), line = function(x) { return /^\s*[—–-]\s/.test(x); }, mine = function(x) { return /(?<![a-z])(?:je |j')(?:lui |leur )?(?:dis|demande|reponds|lance|souffle|murmure|glisse|ajoute|fais|lache|propose)\b/.test(norm(x.replace(/’/g, "'")).split(/[?!.]/).pop() || norm(x)) || /,? (?:je|j')\s?(?:lui |leur )?(?:dis|demande|reponds|lance|souffle|murmure|glisse|ajoute|fais|lache|propose)\b[^?]*$/.test(norm(x).replace(/’/g, "'")); };
+  for(var i = parts.length - 2; i >= Math.max(0, parts.length - 4); i--) {
+    if(!line(parts[i]) || parts[i].indexOf("?") < 0 || mine(parts[i])) continue;
+    var after = parts.slice(i + 1), kept = parts.slice(0, i + 1).join("\n\n");
+    // Une vraie question banale au milieu d'une longue scène n'arrête rien : seulement un accord ou un refus donné à la place du joueur.
+    if(kept.length >= 120 && after.some(function(x) { var n = norm(x).replace(/’/g, "'"); return line(x) ? YESNO.test(n) : CONSENT.test(n); }) && after.filter(line).length <= 1) return kept;
+  }
+  return told;
 }
 
 // ───── 4. Relever ─────
@@ -962,7 +977,7 @@ async function finish(text, p, snap) {
   if(small()) showTab("pTale"); render(); toLast();
   var here = g.story[g.story.length - 1];
   // Le récit doit être écrit à partir de l'histoire d'avant : ces deux derniers morceaux n'y sont pas encore.
-  var before = JSON.parse(snap), raw = "", tell = async function(more, live) { raw = await ask(tellPrompt(before, text, p) + (more || ""), live); return varySay(stay(dropRepeat(wholeStory(cleanStory(raw)), before.story, text), p, text), before); }, told = await tell("", function(s) { here.text = cleanStory(s); showLive(here.text); });
+  var before = JSON.parse(snap), raw = "", tell = async function(more, live) { raw = await ask(tellPrompt(before, text, p) + (more || ""), live); return varySay(stay(leaveOpen(dropRepeat(wholeStory(cleanStory(raw)), before.story, text), p, text), p, text), before); }, told = await tell("", function(s) { here.text = cleanStory(s); showLive(here.text); });
   if(!told) throw new Error("le récit est vide");
   // Quelqu'un est là sans raison, ou parle à la place du héros : on récrit une fois.
   var both = await Promise.all([intruders(before, p, text, told), fillGaps(raw, told)]), seen = both[0], cast = miscast(before, told, text) >= 0; told = both[1]; p.ghosts = null; if(cast) p.miscast = true;

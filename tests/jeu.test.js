@@ -2006,3 +2006,17 @@ test("calling in sick cancels classes, not homework; a repeated opening is cut e
   const s = "Soudain, je me rappelle que je voulais acheter un nouveau carnet de croquis.", next = "Je clique sur le bouton « envoyer » de la première annonce, et une notification apparaît presque aussitôt.";
   assert.equal(P.dropRepeat(s + " " + next, [{ text: "Je reste là.\n\n" + s }], "Je postule."), next);
 }));
+
+// ───── 3.21.3 : the answer belongs to the player ─────
+test("a request ends the scene: the hero neither nods nor agrees unless the player wrote it", () => {
+  const p = { }, head = "Plusieurs heures passent. La lumière change, devenant plus crue, et une chaleur douce s'installe dans la pièce. Je range mes affaires dans mon sac.\n\nUne étudiante avec un sac coloré s'approche de moi.\n\n— Salut, t'es Apolline ? On m'a dit que t'avais résumé le chapitre deux, je peux jeter un œil ?";
+  const nod = "\n\nJe la regarde, surprise, et hoche la tête. Elle sourit, soulagée, et on sort ensemble de la salle alors que les autres s'évaporent vers le déjeuner.";
+  assert.equal(P.leaveOpen(head + nod, p, "Je suis le cours jusqu'à la fin."), head);
+  assert.equal(P.leaveOpen(head + "\n\n— Oui, bien sûr, je réponds.\n\nElle sourit.", p, "Je suis le cours."), head);
+  for (const [tail, plan, said] of [[nod, p, "J'accepte de prêter mes notes."], [nod, { sleep: true }, "Je dors."], [nod, { trip: { after: true } }, "Je suis le cours puis je rentre."], ["\n\nElle attend, son sac contre elle.", p, "Je suis le cours."], ["\n\nJe la regarde et elle sourit et hoche la tête.", p, "Je suis le cours."], ["\n\n— C'est bon, tout est rangé, je réponds.\n\nElle s'éloigne vers son bureau.", p, "Je travaille."]])
+    assert.equal(P.leaveOpen(head + tail, plan, said), head + tail, said);
+  const own = head.replace(/— Salut[\s\S]*/, "— Tu peux me passer tes notes ? je demande."), yes = "\n\nElle me tend son cahier et hoche la tête.";
+  assert.equal(P.leaveOpen(own + yes, p, "Je lui demande ses notes."), own + yes, "someone else may agree");
+  const g = start(), q = quiet(P.decide(g, plan(g, {}))); q.air = "occasion"; q.occasion = "quelqu'un a besoin d'aide"; const t = P.tellPrompt(g, "Je range.", q);
+  assert.match(t, /Tout à la fin de la scène[^\n]*appartient au joueur/); assert.match(t, /la scène s'arrête sur la demande/);
+});
