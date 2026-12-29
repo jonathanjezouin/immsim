@@ -9,6 +9,8 @@ function load() {
   return box;
 }
 const box = load(), P = box.Partie;
+// Tests about durations and hours need an action to go to its end: chance interruptions are off, except in their own tests and in the long balance tests.
+const realJolt = box.decideJolt, calmJolt = (g, p) => { p.jolt = 0; }, jolting = work => { box.decideJolt = realJolt; try { return work(); } finally { box.decideJolt = calmJolt; } }; box.decideJolt = calmJolt;
 const at = (d, h, m = 0) => Date.UTC(2025, 0, d, h, m);
 const start = (trait = "loyal", level = 1, life = "eric") => { const x = P.newGame(life); x.trait.id = trait; if (x.body) x.body.g = level; return x; };
 const plan = (g, more) => ({ type: "action", stake: "agir", hard: "facile", min: 10, effort: 0, help: 0, duty: "", place: "", manner: "à fond", next: "", exam: false, ...more });
@@ -83,7 +85,7 @@ test("a serious examination cancels training during the rest", () => {
 test("a failed reading changes nothing but time", () => {
   const g = start(); const p = quiet(P.decide(g, plan(g, {}))); P.apply(g, "x", p, null); assert.equal(g.t, at(14, 8, 20)); assert.ok(P.getLine(g, "secret"));
 });
-for (const life of ["eric", "anselme"]) test("balance: mood stays playable over 400 random weeks, " + life, () => {
+for (const life of ["eric", "anselme"]) test("balance: mood stays playable over 400 random weeks, " + life, () => jolting(() => {
   const ends = [];
   for (let i = 0; i < 400; i++) {
     const g = P.newGame(life), first = g.t;
@@ -97,7 +99,7 @@ for (const life of ["eric", "anselme"]) test("balance: mood stays playable over 
   }
   ends.sort((a, b) => a - b); console.log(life + ": mood after five days: 10% " + ends[40] + ", median " + ends[200] + ", 90% " + ends[360]);
   assert.ok(ends[200] > 35 && ends[200] < 85);
-});
+}));
 
 // From the first real game (24 December): five turns, and the match never began.
 test("the player who says how they play is never stopped at the threshold, and the match runs", () => {
@@ -2020,3 +2022,23 @@ test("a request ends the scene: the hero neither nods nor agrees unless the play
   const g = start(), q = quiet(P.decide(g, plan(g, {}))); q.air = "occasion"; q.occasion = "quelqu'un a besoin d'aide"; const t = P.tellPrompt(g, "Je range.", q);
   assert.match(t, /Tout à la fin de la scène[^\n]*appartient au joueur/); assert.match(t, /la scène s'arrête sur la demande/);
 });
+
+// ───── 3.22 : the world may cut in before the end ─────
+test("a class followed to its end may be cut into: the clock stops, the class stays open, then ends", () => {
+  let cut = 0, whole = 0, teacher = 0;
+  for (let i = 0; i < 300; i++) jolting(() => lawful(g => {
+    g.t = at(14, 10); g.lateFor = undefined; g.duties = g.duties.filter(d => !d.trade); g.job.exam = null; g.map.rounds.forEach(r => { delete r.last; }); g.map.here = "Faculté"; g.atHome = false; g.t = at(14, 9, 58); P.keepRounds(g);
+    const d = g.duties.find(x => /histoire/.test(x.what) && x.at === at(14, 10)); assert.ok(d); g.duties = [d];
+    const p = P.decide(g, plan(g, { said: "Je suis le cours jusqu'à la fin.", stake: "suivre le cours", duty: d.id, min: 120, through: true }));
+    if (!p.jolt) { if (!p.event && !p.cut) { whole++; assert.equal(p.to, at(14, 12)); } return; }
+    cut++; assert.equal(p.to, at(14, 12) - p.jolt * M); assert.ok(p.jolt >= 10 && p.jolt <= 45); assert.equal(p.part, d.id); if (/professeur/.test(p.occasion)) teacher++;
+    const t = P.tellPrompt(g, "Je suis le cours jusqu'à la fin.", p); assert.match(t, /interrompue avant sa fin/); assert.doesNotMatch(t, /jusqu'au bout|Tout à la fin de la scène/);
+    g.n++; P.apply(g, "x", p, yes("duty:" + d.id)); assert.ok(g.duties.includes(d), "still going on"); assert.ok(d.spent >= 60);
+    const q = P.decide(g, plan(g, { said: "Je suis le cours jusqu'à la fin.", stake: "suivre le cours", duty: d.id, min: 120, through: true })); assert.equal(q.jolt, 0); assert.equal(q.to, at(14, 12)); g.n++; P.apply(g, "x", q, yes("duty:" + d.id)); assert.ok(!g.duties.includes(d), "and then done");
+  }));
+  assert.ok(cut > 15 && whole > cut, cut + " cut, " + whole + " whole"); assert.ok(teacher > 0);
+});
+test("nothing cuts into sleep, a talk, an exam, a throw of the dice or a short act", () => lawful(g => {
+  const p = more => { const x = { air: "occasion", start: at(14, 10), to: at(14, 12), result: "facile", occasion: "x", ...more }; for (let i = 0; i < 30; i++) { P.decideJolt(g, x, more.spell); if (x.jolt) return true; } return false; };
+  assert.ok(p({})); for (const no of [{ sleep: true }, { talk: true }, { roll: 12 }, { to: at(14, 10, 30) }, { cut: "x" }, { price: 5 }, { trip: { after: true } }, { spell: { id: "e", at: at(14, 10), long: 120, exam: "study" } }]) assert.ok(!p(no), JSON.stringify(no));
+}));

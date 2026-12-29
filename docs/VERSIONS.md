@@ -8,6 +8,10 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.22.0 — 29 décembre 2026 : le monde coupe la parole
+
+- **Interrompu en pleine action** (Tour) : pendant une action d'au moins trois quarts d'heure, même « jusqu'à la fin », quelqu'un peut s'adresser au héros avant qu'elle finisse. L'heure s'arrête là, le cours ou le travail reste en cours, et le joueur répond, puis le reprend. En cours, c'est souvent le professeur ou un voisin ; au travail, un collègue ou un client. Jamais pendant une évaluation, le sommeil, une conversation ou une action jouée au dé.
+
 ## 3.21.3 — 29 décembre 2026 : la réponse appartient au joueur
 
 - **Le récit** (Tour) : quand quelqu'un aborde le héros, cela vient à la fin de la scène, et le récit s'arrête sur sa demande. Le héros ne dit plus oui ou non, même d'un signe de tête, si le joueur ne l'a pas écrit ; si l'IA le fait quand même, le jeu coupe après la demande.

@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "3.21.3";
+FILES.tour = "3.22.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -292,8 +292,18 @@ function decide(g, p) {
   // De temps en temps, l'occasion est quelqu'un de nouveau.
   p.meet = p.air === "occasion" && !p.lure && !p.sleep && g.t - g.metAt > 20 * H && rnd() < 0.4;
   if(p.meet) p.occasion = "quelqu'un que @ ne connaît pas encore a une raison ordinaire de lui adresser la parole ; son prénom vient naturellement, dans la bouche de quelqu'un ou parce que cela sert, jamais comme une présentation plaquée";
+  decideJolt(g, p, spell);
   decideSlips(g, p, (p.whole || p.said || "") + " " + (p.stake || ""));
   decideTrade(g, p); return p;
+}
+
+// Le monde n'attend pas toujours la fin : un quart d'heure avant, le professeur se tourne vers le héros. L'horloge s'arrête là, et ce qui était en cours le reste.
+function decideJolt(g, p, spell) {
+  p.jolt = 0; var duty = g.duties.find(function(d) { return d.id === p.duty; }), span = Math.round((p.to - p.start) / M), busy = spell && spell.long >= 60 && p.start >= spell.at - M && p.start < spell.at + spell.long * M;
+  if(p.air !== "occasion" || span < 45 || p.wait || p.sleep || p.talk || p.trip && (p.trip.after || p.trip.cut) || p.cut || p.event || p.part || p.absent || p.later || p.roll || p.result === "impossible" || p.price || p.chore || p.gear || p.deeds && (p.deeds.buy.length || p.deeds.sell.length || p.deeds.mend.length) || duty && (!busy || duty.job || duty.goal) || busy && (spell.big || spell.exam === "study" && !spell.seen) || rnd() >= 0.6) return;
+  p.jolt = Math.max(10, Math.min(60, Math.round(span * (0.1 + 0.25 * rnd()) / 5) * 5)); p.to -= p.jolt * M;
+  if(!busy) return; p.part = spell.id;
+  if((spell.trade || spell.work) && !p.lure && rnd() < 0.5) { p.meet = false; p.occasion = (spell.trade === "study" ? "le professeur, ou quelqu'un assis à côté," : "quelqu'un avec qui @ travaille, ou pour qui @ travaille,") + " s'adresse soudain à @ sur ce qui se fait à ce moment-là : une question, une remarque ou une demande précise"; }
 }
 
 // ───── 3. Raconter : l'IA ne reçoit ni le trait caché ni sa cause ─────
@@ -407,7 +417,7 @@ function tellPrompt(g, text, p) {
   if(p.tardy) facts.push("@ arrive avec " + p.tardy.min + " minutes de retard pour ceci : " + p.tardy.what + ". On le lui fait sentir.");
   if(p.event) facts.push("À " + hour(p.to) + ", à la fin de la scène : " + eventOf(g, p).text + " Si cette personne ne peut pas se trouver là, @ en voit seulement la trace ou l'apprend. Arrête-toi là.");
   if(p.cut) facts.push("Arrête le récit à " + hour(p.to) + " : " + p.cut + ".");
-  if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.air === "occasion" ? (p.sleep ? "Au cours de la scène" : "Tout à la fin de la scène, une fois l'action racontée") + ", si c'est crédible : " + p.occasion + ". Montre-le par un acte ou une parole, sans reprendre ces mots-là." + (p.sleep ? "" : " Arrête-toi là, sur cet acte ou cette parole : la réaction de @ appartient au joueur.") + (p.home && (alone || night >= 22 || night < 7) ? " Ici et maintenant, personne ne vient frapper : ce ne peut être qu'un message, un souvenir, un objet, ou quelqu'un qui vit ici." : "") : bit ? "Aucun incident grave, aucune mauvaise nouvelle." : p.talk ? "Rien n'interrompt la conversation : ni visite, ni bruit, ni incident." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
+  if(!p.event) facts.push(p.air === "nuisance" || p.air === "pleasant" ? "Un détail au choix, en une demi-phrase, sans suite, seulement s'il est crédible dans ce lieu et à ce moment, sinon aucun : " + p.small.join(" / ") + "." : p.jolt ? "L'action de @ est interrompue avant sa fin, à " + hour(p.to) + " : il restait encore environ " + p.jolt + " minutes. Raconte d'abord ce qui précède, puis, sous une forme crédible ici : " + p.occasion + ". Montre-le par un acte ou une parole, sans reprendre ces mots-là, et arrête-toi là : ni la fin de l'action, ni la réaction de @, qui appartient au joueur." + (p.home && (alone || night >= 22 || night < 7) ? " Personne ne vient frapper : ce ne peut être qu'un message, un appel ou quelqu'un qui vit ici." : "") : p.air === "occasion" ? (p.sleep ? "Au cours de la scène" : "Tout à la fin de la scène, une fois l'action racontée") + ", si c'est crédible : " + p.occasion + ". Montre-le par un acte ou une parole, sans reprendre ces mots-là." + (p.sleep ? "" : " Arrête-toi là, sur cet acte ou cette parole : la réaction de @ appartient au joueur.") + (p.home && (alone || night >= 22 || night < 7) ? " Ici et maintenant, personne ne vient frapper : ce ne peut être qu'un message, un souvenir, un objet, ou quelqu'un qui vit ici." : "") : bit ? "Aucun incident grave, aucune mauvaise nouvelle." : p.talk ? "Rien n'interrompt la conversation : ni visite, ni bruit, ni incident." : "Rien d'autre n'arrive : aucun incident, aucune mauvaise nouvelle, aucune visite. Laisse le moment tranquille.");
   var tell = traitsOf(g).find(function(t) { return t.act; }); if(tell) facts.push("Détail à montrer en passant, avec tes propres mots, sans jamais l'expliquer : " + fill(life, tell.act) + ".");
   var again = refrains(g), quoted = (text.match(/«[^»]*»|"[^"]*"|“[^”]*”/g) || []).join(" ");
   if(quoted) facts.push("C'est @ qui dit ceci, à voix haute, et personne d'autre ne le dit à sa place : " + quoted);
