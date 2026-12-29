@@ -336,7 +336,7 @@ function plainMap(life, place) {
 }
 // La semaine se demande à part, une fois les endroits connus ; la carte seule n'en donne que deux lignes.
 async function addWeek(life, raw) {
-  var seen = readMap(raw), week = await makeWeek(life, seen.places).catch(function(e) { console.error(e); return ""; }); if(!week && weekHours(seen.rounds) < 8) week = plainWeek(life, seen.places);
+  var seen = readMap(raw), week = await makeWeek(life, seen.places).catch(function(e) { console.error(e); return ""; }); if(!week && !seen.rounds.some(function(r) { return r.trade || r.from !== null && lasts(r) >= 120; })) week = plainWeek(life, seen.places);
   return week ? raw.split("\n").filter(function(l) { return !/^HABITUEL/.test(l); }).join("\n") + "\n" + week : raw;
 }
 // Une vie restée sans carte en reçoit une au tour suivant, avec sa semaine et sa première évaluation.

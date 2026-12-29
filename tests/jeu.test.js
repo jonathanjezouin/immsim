@@ -1967,6 +1967,7 @@ test("an unreadable map is replaced: home, school, shops, and a full week", asyn
   const life = P.readLife("nomap", LAW.replace(/(ENDROIT|HABITUEL|FOULE).*\n/g, ""), "x").life;
   await withAi(() => "Je ne sais pas.", async () => { await assert.rejects(P.makeMap(life, [], "")); const map = await P.addWeek(life, P.plainMap(life, life.place)), r = P.readMap(map);
     assert.ok(r.places.some(p => p.home)); assert.ok(r.places.length >= 4); assert.ok(P.weekHours(r.rounds) >= 10); assert.equal(new Set(r.rounds.filter(x => x.trade).flatMap(x => [...x.days])).size, 5); });
+  await withAi(() => "Je ne sais pas.", async () => { const own = "ENDROIT : Studio | chez lui\nHABITUEL : cours de dessin | lundi, mardi | de 09:00 à 12:00 | Atelier | x | stricte"; assert.equal(await P.addWeek(life, own), own, "classes already given are kept"); });
   const work = P.plainWeek({ who: "magasinier", year: 2024 }, []); assert.match(work, /du lundi au vendredi/); assert.equal(P.plainWeek({ who: "retraité", year: 2024 }, []), "");
   await withAi(() => "ENDROIT : Studio | chez lui | départ\nENDROIT : Campus | 9 min | à pied | neutre", async () => { const p = P.readMap(await P.makeMap(life, [], "")).places; assert.equal(p.filter(x => x.home).length, 1); assert.ok(p.some(x => x.name === "Campus")); assert.ok(p.length >= 4); });
 });
