@@ -300,12 +300,13 @@ Les règles sont **génériques** : l'application ne connaît aucun métier, vê
 | le corps et les affaires | taille, poids, forme qui change, sac, encombrement | `affaires.js` |
 | les vêtements | armoire, usure, propreté, valeur ; ce qui se voit, se devine ou se cache | `armoire.js`, `regard.js` |
 | le temps et les lieux | trajets, horaires, obligations qui reviennent, heures strictes ou souples, rendez-vous convenus en parlant | `lieux.js` |
+| l'emploi du temps et le métier | semaine complète, sept jours affichés, absences, évaluations, changement de travail | `emploi.js` |
 | la météo | chaud, froid, pluie, et ce que le corps en sent | `climat.js` |
 | l'état des lieux | propreté, ambiance, tenue attendue, choses qui s'usent | `etats.js` |
 | ce qui trouble le jugement | alcool, produits, manque de sommeil | `trouble.js` |
 | l'argent et le métier | revenus, charges, dettes, place qu'on garde ou qu'on perd | `argent.js` |
 
-**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.20.0, puis l'essai court de la 3.20.1. La version 3.20.2 n'a été vérifiée qu'avec une fausse IA.
+**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.20.0, puis l'essai court de la 3.20.1. Les versions 3.20.2 et 3.21.0 n'ont été vérifiées qu'avec une fausse IA.
 
 **Limites connues** : un lieu découvert en jeu n'a pas d'état ; un verre bu à l'initiative du conteur n'a pas d'effet ; l'armure n'est pas dans le test automatique.
 

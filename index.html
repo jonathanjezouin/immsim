@@ -54,6 +54,7 @@
   .jeu .who { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .95rem; line-height: 1.45; overflow-wrap: anywhere; } .jeu .who > button { float: right; } .jeu .who ul { color: var(--soft); font-size: .9rem; }
   .jeu .piece { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .94rem; line-height: 1.35; } .jeu .piece select { width: 100%; } .jeu .piece.new { background: var(--tint); }
   .jeu .sub { font-size: .8rem; font-weight: 600; margin: 12px 0 2px; opacity: .75; } .jeu #pWearIn details details { margin: 4px 0; }
+  .jeu #pPlanHour { font: inherit; color: inherit; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 40px; }
   .jeu .piece strong.sum { text-align: right; font-variant-numeric: tabular-nums; }
   .jeu pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); padding: 10px; border-radius: 8px; font-size: .78rem; max-height: 50vh; overflow-y: auto; }
 
@@ -165,8 +166,12 @@
           <h2>Mon temps et mes lieux</h2>
           <div class="note" id="pTimeNote" role="status"></div>
           <div id="pTimeIn"></div>
+          <details id="pPlan"><summary>Prendre un rendez-vous</summary>
+            <p class="note">Seul, c'est noté tout de suite. Avec quelqu'un, une phrase s'écrit pour lui proposer : c'est à cette personne de répondre.</p>
+            <div class="row"><input id="pPlanWhat" maxlength="80" placeholder="Quoi" aria-label="Quoi"><select id="pPlanWho" aria-label="Avec qui"></select></div>
+            <div class="row"><select id="pPlanDay" aria-label="Quel jour"></select><input id="pPlanHour" type="time" value="18:00" aria-label="À quelle heure"><select id="pPlanWhere" aria-label="Où"></select><button id="pPlanOk">Ajouter</button></div></details>
           <details id="pMapEdit"><summary>Modifier mes lieux et mes habitudes</summary>
-            <p class="note">Une ligne par endroit (ENDROIT), pour les heures de foule (FOULE) et pour chaque obligation qui revient (HABITUEL), avec « stricte » ou « souple » pour son heure. Les minutes se comptent depuis chez moi.</p>
+            <p class="note">Une ligne par endroit (ENDROIT), pour les heures de foule (FOULE) et pour chaque chose qui revient (HABITUEL), avec « stricte » ou « souple » pour son heure, et « métier » ou « études » si elle en fait partie. Les minutes se comptent depuis chez moi.</p>
             <textarea id="pMapText" rows="10" aria-label="Mes lieux et mes habitudes"></textarea>
             <div class="row"><button id="pMapOk">Appliquer</button></div></details>
           <details id="pSiteEdit"><summary>Modifier l'état des lieux</summary>
@@ -224,8 +229,8 @@
             </div>
             <div class="note" id="pListNote" role="status"></div></details>
           <details id="pTry"><summary>Essais : le test automatique</summary>
-            <p class="note">Une IA joue à ta place une vie tirée d'une phrase, puis tu copies le rapport. L'essai de la 3.19 joue 17 tours : le cours, les conversations, les rendez-vous ; son bilan est en tête. Le test complet est bien plus long. Laisse la page ouverte. Ta partie n'est pas touchée.</p>
-            <div class="row"><button id="pAutoNew">Essai de la 3.19</button><button id="pAutoRun">Test complet</button><button id="pAutoStop" hidden>Arrêter le test</button><button id="pAutoCopy" hidden>Copier le rapport du test</button></div>
+            <p class="note">Une IA joue à ta place une vie tirée d'une phrase, puis tu copies le rapport. L'essai de la 3.21 joue deux vies courtes, une étudiante et un salarié : l'emploi du temps, les évaluations, les rendez-vous, le changement de travail. L'essai de la 3.19 joue 17 tours : un cours, les conversations. Leur bilan est en tête. Le test complet est bien plus long. Laisse la page ouverte. Ta partie n'est pas touchée.</p>
+            <div class="row"><button id="pAutoWeek">Essai de la 3.21</button><button id="pAutoNew">Essai de la 3.19</button><button id="pAutoRun">Test complet</button><button id="pAutoStop" hidden>Arrêter le test</button><button id="pAutoCopy" hidden>Copier le rapport du test</button></div>
             <div class="note" id="pAutoNote" role="status"></div>
             <div class="row" id="pMine"><button id="pCopy">Copier le rapport de ma partie</button><label><input type="checkbox" id="pDebug"> Tout montrer (révèle les secrets)</label></div>
             <pre id="pReport" hidden></pre></details>
@@ -242,6 +247,7 @@
 <script src="src/affaires.js"></script>
 <script src="src/lieux.js"></script>
 <script src="src/argent.js"></script>
+<script src="src/emploi.js"></script>
 <script src="src/presence.js"></script>
 <script src="src/climat.js"></script>
 <script src="src/armoire.js"></script>
@@ -258,7 +264,7 @@
 <script>
 // Un fichier oublié ou d'une autre version : on le dit, au lieu d'une page morte. Un test vérifie cette liste.
 (function() {
-  var want = {base: "3.20.2", gens: "3.20.2", affaires: "3.20.2", lieux: "3.20.2", argent: "3.20.1", presence: "3.20.1", climat: "3.20.2", armoire: "3.16.1", regard: "3.16.1", etats: "3.20.2", trouble: "3.20.1", tour: "3.20.2", suivis: "3.20.2", vies: "3.20.0", listes: "3.20.0", essais: "3.20.2", ecran: "3.20.2", gestes: "3.20.0"}, have = window.FILES || {};
+  var want = {base: "3.21.0", gens: "3.20.2", affaires: "3.20.2", lieux: "3.21.0", argent: "3.21.0", emploi: "3.21.0", presence: "3.20.1", climat: "3.20.2", armoire: "3.21.0", regard: "3.16.1", etats: "3.20.2", trouble: "3.20.1", tour: "3.21.0", suivis: "3.21.0", vies: "3.21.0", listes: "3.20.0", essais: "3.21.0", ecran: "3.21.0", gestes: "3.21.0"}, have = window.FILES || {};
   var gone = Object.keys(want).filter(function(k) { return !have[k]; }), old = Object.keys(want).filter(function(k) { return have[k] && have[k] !== want[k]; }), box = document.getElementById("pMissing");
   if(!gone.length && !old.length) return;
   box.hidden = false;

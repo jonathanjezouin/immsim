@@ -1,5 +1,5 @@
 "use strict";
-FILES.argent = "3.20.1";
+FILES.argent = "3.21.0";
 // ───── L'argent et le métier : ce qu'on a, ce qui rentre, ce qui sort, ce qu'on doit, et une place qu'on peut perdre ─────
 // g.purse = {unit, cash, saved, where, gains: [{what, sum, every, next, hand}], costs: [{what, sum, every, next, auto, who}], debts: [{who, sum, due, why, mine}], log}. every : mois, semaine, an, travail (à chaque journée faite) ou un nombre de jours.
 // g.job = {what, boss, next, w, run, missed, log, warned, out}. w va de -6 à 5 ; le héros sent où il en est, jamais un chiffre.
@@ -110,9 +110,10 @@ async function makePurse(life, about) {
 // Le travail : ce qui revient, dure et compte le plus. Tout rendez-vous au même endroit en fait partie.
 function markWork(g) {
   if(!g.map) return;
-  var size = function(r) { return (r.to - r.from + 1440) % 1440; }, best = g.job && !g.job.out ? g.map.rounds.filter(function(r) { return size(r) >= 120; }).sort(function(a, b) { return size(b) - size(a) || a.w - b.w; })[0] : null;
-  g.map.rounds.forEach(function(r) { r.work = r === best; });
-  g.duties.forEach(function(d) { if(d.at) d.work = !!best && !d.job && !d.goal && (d.round ? d.what === best.what : !!d.where && d.where === best.where && !(placeNamed(g, d.where) || {}).home); });
+  var size = function(r) { return (r.to - r.from + 1440) % 1440; }, j = g.job && !g.job.out ? g.job : null, told = g.map.rounds.filter(function(r) { return r.trade; }), own = j ? told.filter(function(r) { return r.trade === tradeOf(j); }) : [], best = j && !own.length ? g.map.rounds.filter(function(r) { return size(r) >= 120 && !r.trade; }).sort(function(a, b) { return size(b) - size(a) || a.w - b.w; })[0] : null;
+  var works = own.length ? own : best ? [best] : j ? told : [];
+  g.map.rounds.forEach(function(r) { r.work = works.indexOf(r) >= 0; });
+  g.duties.forEach(function(d) { if(d.at) d.work = !d.job && !d.goal && works.some(function(r) { return d.round ? (d.base || d.what) === r.what : !!d.where && d.where === r.where && !(placeNamed(g, d.where) || {}).home; }); });
 }
 // Ce qu'il faut payer soi-même devient une attente quelques jours avant.
 function billDuties(g) {
@@ -231,7 +232,7 @@ function applyMoney(g, p, got, rows, kept, lost, say, told) {
   // Ce qui rentre et sort tout seul, au jour dit.
   u.gains.forEach(function(x) {
     var wage = g.job && WAGE.test(norm(x.what));
-    if(x.every === "travail") { kept.filter(function(d) { return d.work && d.long; }).forEach(function() { u[x.hand ? "cash" : "saved"] += x.sum; noteMoney(g, x.sum, x.what, say); }); return; }
+    if(x.every === "travail") { kept.filter(function(d) { return d.work && d.long && Math.floor(d.at / DAY) !== x.day; }).slice(0, 1).forEach(function(d) { x.day = Math.floor(d.at / DAY); u[x.hand ? "cash" : "saved"] += x.sum; noteMoney(g, x.sum, x.what, say); }); return; }
     for(var k = 0; x.next <= g.t && k < 40; k++) {
       x.next = nextTime(x.next, x.every); if(wage && g.job.out && !g.job.last) { x.over = true; continue; }
       var cut = wage && g.job.missed ? Math.min(1, g.job.missed / (x.every === "mois" ? 21 : 5)) : 0, less = k ? 0 : Math.min(x.less || 0, Math.round(x.sum * (1 - cut))), sum = Math.round(x.sum * (1 - cut)) - less; if(less) x.less = x.less - less || undefined; u[x.hand ? "cash" : "saved"] += sum; noteMoney(g, sum, x.what + (cut ? ", moins les absences" : "") + (less ? ", moins l'avance" : ""), say);
@@ -253,32 +254,32 @@ function moveJob(g, by, why, say) {
 }
 function loseJob(g, chosen, say) {
   var j = g.job; j.out = true; j.last = !chosen || undefined;
-  g.duties = g.duties.filter(function(d) { return !d.work && !d.job; }); if(g.map) g.map.rounds = g.map.rounds.filter(function(r) { return !r.work; });
+  g.duties = g.duties.filter(function(d) { return !d.work && !(d.job && d.job !== "hire"); }); if(g.map) g.map.rounds = g.map.rounds.filter(function(r) { return !r.work; });
   if(g.purse) g.purse.gains = g.purse.gains.filter(function(x) { return x.every !== "travail" || !/\b(paie|paye|salaire|gages|cachet|journee)/.test(norm(x.what)); });
-  addLine(g, {key: "lostjob", what: chosen ? "J'ai quitté mon travail" : "J'ai perdu ma place", w: chosen ? -3 : -12, life: "fade"}); addLine(g, {key: "jobless", what: "Je n'ai plus de travail", w: -3, life: "hold", fixed: true});
+  j.exam = null; var study = tradeOf(j) === "study"; addLine(g, {key: "lostjob", what: study ? chosen ? "J'ai arrêté mes études" : "On m'a renvoyé~e de mes études" : chosen ? "J'ai quitté mon travail" : "J'ai perdu ma place", w: chosen ? -3 : -12, life: "fade"}); addLine(g, {key: "jobless", what: study ? "Je n'étudie plus, et je n'ai pas de travail" : "Je n'ai plus de travail", w: -3, life: "hold", fixed: true});
   g.ids = (g.ids || 0) + 1; g.duties.push({id: "j" + g.ids, what: "chercher de quoi gagner ma vie", at: null, due: g.t + 5 * DAY, q: "@ a-t-~il cherché du travail ou de quoi gagner sa vie ?", miss: ["Je n'ai rien cherché", -3]});
   say(chosen ? "A QUITTÉ SA PLACE" : "A PERDU SA PLACE");
 }
 // Une meilleure place, ou une première : la paie suit.
 function takeJob(g, what, sum, say) {
-  var fresh = !g.job || g.job.out, j = g.job = Object.assign({boss: "", next: "", log: []}, fresh ? {} : g.job, {what: what, w: 1, run: 0, missed: 0, warned: 0, out: false}); if(!fresh) j.next = ""; delete j.last;
+  var fresh = !g.job || g.job.out, j = g.job = Object.assign({boss: "", next: "", log: []}, fresh ? {} : g.job, {what: what, w: 1, run: 0, missed: 0, warned: 0, out: false, changed: true}); if(!fresh) j.next = ""; delete j.last;
   var wage = g.purse && g.purse.gains.find(function(x) { return /\b(paie|paye|salaire|solde|gages|cachet)/.test(norm(x.what)); });
   if(wage) wage.sum = sum || (fresh ? wage.sum : Math.round(wage.sum * 1.12)); else if(g.purse && sum) g.purse.gains.push({what: "ma paie", sum: sum, every: "mois", next: g.t - g.t % DAY + 30 * DAY + 9 * H, hand: false});
   ["jobless", "lostjob", "job"].forEach(function(k) { dropLine(g, k); }); addLine(g, {key: "newjob", what: (fresh ? "J'ai trouvé une place : " : "J'ai obtenu une meilleure place : ") + what, w: 12, life: "fade"}); say("NOUVELLE PLACE : " + what); markWork(g);
 }
 function applyJob(g, p, got, rows, kept, lost, part, bossWas, say) {
-  var j = g.job || {out: true}, ok = got.post && got.post.ok === "oui", post = ok && (rows || []).find(function(r) { return r.kind === "post"; }), bad = /^(raté|désastre|impossible)$/.test(p.result), duty = kept.concat(g.duties).find(function(d) { return d.id === p.duty; });
-  if(post && !bad) { if(post.what) { if(norm(post.what) !== norm(j.what) || j.out) takeJob(g, post.what, post.sum, say); } else if(!j.out) loseJob(g, true, say); return; }
+  var j = g.job || {out: true}, ok = got.post && got.post.ok === "oui", post = ok && !p.hire && (rows || []).find(function(r) { return r.kind === "post"; }), bad = /^(raté|désastre|impossible)$/.test(p.result), duty = kept.concat(g.duties).find(function(d) { return d.id === p.duty; });
+  if(post && !bad) { if(post.what) { if(norm(post.what) !== norm(j.what) || j.out) { var up = !j.out && (alike(post.what, j.what) || !!j.next && alike(post.what, j.next) || /\bpromo/.test(norm(p.said + " " + p.stake + " " + got.post.quote))); if(!up && !j.out && g.map) g.map.rounds = g.map.rounds.filter(function(r) { return !r.work || r.trade === "study"; }); takeJob(g, post.what, post.sum, say); if(!up) { g.job.blank = true; g.job.asked = post.sum; } } } else if(!j.out) loseJob(g, true, say); return; }
   if(!g.job || j.out) return;
   var bump = function(by, why) { moveJob(g, by, why, say); }, full = kept.filter(function(d) { return d.work && d.long >= 60; });
   if(p.tardy && p.tardy.min > 10) { var d0 = kept.concat(g.duties, part).find(function(d) { return d.id === p.tardy.id; }); if(d0 && d0.work) bump(-1, "en retard de " + p.tardy.min + " min"); }
   lost.filter(function(d) { return d.work; }).slice(0, 1).forEach(function(d) { j.run = 0; var day = Math.floor((d.at || g.t) / DAY); if(j.gone === day) return; j.gone = day; j.missed++; bump(-2, "absent : " + d.what); }); // une journée manquée ne se paie qu'une fois
   part.filter(function(d) { return d.work; }).slice(0, 1).forEach(function(d) { j.run = 0; bump(-1, d.left ? "parti avant la fin" : "pas resté assez longtemps"); });
-  full.forEach(function(d) { if(d.gone > 45) { j.run = 0; bump(-1, "absent " + Math.round(d.gone / 60 * 10) / 10 + " h en plein travail"); return; } j.run++; if(j.w < 0 || j.run % 3 === 0 && j.w < 4) bump(1, "du travail bien fait, jour après jour"); });
+  full.forEach(function(d) { if(d.gone > 45) { j.run = 0; bump(-1, "absent " + Math.round(d.gone / 60 * 10) / 10 + " h en plein travail"); return; } if(j.good === Math.floor(d.at / DAY)) return; j.good = Math.floor(d.at / DAY); j.run++; if(j.w < 0 || j.run % 3 === 0 && j.w < 4) bump(1, "du travail bien fait, jour après jour"); });
   if(duty && duty.work && p.roll && !(j.shone && g.t - j.shone < 12 * H)) { if(/^réussi$/.test(p.result) && j.w < 5) { j.shone = g.t; bump(1, "réussi : " + p.stake); } else if(p.result === "désastre") { j.shone = g.t; bump(-1, "raté : " + p.stake); } }
   if(j.boss && g.ties[j.boss] && g.ties[j.boss].w < bossWas) bump(-1, j.boss + " m'en veut");
   // Les entretiens
-  var talk = kept.find(function(d) { return d.job; });
+  var talk = kept.find(function(d) { return d.job && d.job !== "hire"; });
   if(talk && talk.job === "rise") { if(bad) { j.w = 2; bump(-1, "l'entretien s'est mal passé"); } else takeJob(g, j.next, 0, say); }
   else if(talk) bump(bad ? -1 : 1, bad ? "mal expliqué" : "je me suis expliqué");
   var ask = function(kind, what, miss) { g.ids = (g.ids || 0) + 1; g.duties.push({id: "j" + g.ids, job: kind, what: what, at: null, due: g.t + 3 * DAY, q: "@ a-t-~il fait ceci : " + what + " ?", miss: miss}); }, boss = j.boss || "la personne qui décide";

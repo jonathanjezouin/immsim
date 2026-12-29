@@ -1,12 +1,12 @@
 "use strict";
-FILES.tour = "3.20.2";
+FILES.tour = "3.21.0";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
   var life = L(g), full = near === undefined ? null : present(g, near).map(function(p) { return p.name; });
-  return "HÉROS : " + life.full + ", " + life.who + ". " + life.about + (life.phrase ? " Posé au départ par le joueur, et toujours respecté : « " + life.phrase + " »." : "") + " But : " + aimOf(g) + (g.won ? " (accompli)" : "") + ". Traits : " + life.traits.concat(g.traits, knownTraits(g)).join(", ") + ". " + life.odd
+  return "HÉROS : " + life.full + ", " + whoNow(g) + ". " + life.about + (life.phrase ? " Posé au départ par le joueur, et toujours respecté : « " + life.phrase + " »." : "") + " But : " + aimOf(g) + (g.won ? " (accompli)" : "") + ". Traits : " + life.traits.concat(g.traits, knownTraits(g)).join(", ") + ". " + life.odd
     + (g.follows.length ? "\nCE QUI TRAVAILLE LE HÉROS : " + g.follows.map(function(f, i) { return (i + 1) + ". " + followNote(f); }).join(" ; ") + "." : "")
-    + (g.memory ? "\nDEPUIS LE DÉBUT : " + g.memory : "") + (formNotes(g).length ? "\nSON CORPS A CHANGÉ : " + formNotes(g).join(" ; ") + "." : "") + (g.kit ? kitPrompt(g) : "\nOBJETS : " + g.things.join(" ; ") + ".") + purseNote(g) + skillNote(g) + "\nRÈGLES DU LIEU : " + life.laws.join(" ")
+    + (g.memory ? "\nDEPUIS LE DÉBUT : " + g.memory : "") + (formNotes(g).length ? "\nSON CORPS A CHANGÉ : " + formNotes(g).join(" ; ") + "." : "") + (g.kit ? kitPrompt(g) : "\nOBJETS : " + g.things.join(" ; ") + ".") + purseNote(g) + skillNote(g) + (lawsOf(life).length ? "\nRÈGLES DU LIEU : " + lawsOf(life).join(" ") : "")
     + "\nPERSONNES :\n" + folkOf(g).map(function(p) {
       if(full && full.indexOf(p.name) < 0) return "- " + p.name + " : " + short(p.about, 60) + "." + (spotNote(g, p.name) ? " Présence : " + spotNote(g, p.name) + "." : "");
       var tie = g.ties[p.name], log = tie ? tie.log.slice(-3) : [];
@@ -150,7 +150,7 @@ function parseUnderstanding(g, raw, text) {
 // ───── 2. Trancher : tout le hasard du tour est tiré ici, « Refaire le texte » le garde ─────
 var SENSES = ["un bruit", "une lumière ou une couleur", "le toucher", "la chaleur ou le froid", "un poids ou une tension du corps", "un goût ou une odeur"];
 function decide(g, p) {
-  var far = g.duties.find(function(d) { return d.id === p.duty; });
+  decideOff(g, p); var far = g.duties.find(function(d) { return d.id === p.duty; });
   p.ahead = "";
   if(far && far.at !== null && far.at - g.t > 6 * H) { p.ahead = p.min >= 30 && !far.round ? far.id : ""; p.duty = ""; } // relire ses fiches n'emmène pas au rendez-vous du lendemain
   // Une tâche à faire ici, que personne n'attend, se fait maintenant : pas trois heures d'attente devant les verres à polir.
@@ -207,7 +207,7 @@ function decide(g, p) {
   if(p.evening && !p.sleep && !p.wait) { var e0 = bedtime && bedtime[0] >= 18 ? bedtime[0] - 2 : 20, left = Math.round((nextAt(start - H, e0) - start) / M); if(left > p.min && left < 16 * 60) p.min = left; }
   // « jusqu'à la fermeture », « jusqu'à la fin du service » : l'heure où finit le travail ici, sinon celle où l'endroit ferme.
   if(p.closing && !p.sleep && !p.wait && g.map) {
-    var spot = p.trip && !p.trip.after && placeNamed(g, p.trip.to) || herePlace(g), shift = g.duties.find(function(d) { return d.long >= 60 && d.at && d.where === spot.name && d.at <= start + H && d.at + d.long * M > start; }), over = shift ? shift.at + shift.long * M : spot.open && openAt(spot, start) ? nextAt(start, Math.floor(spot.open[1] / 60) % 24, spot.open[1] % 60) : 0, till = Math.round((over - start) / M);
+    var spot = p.trip && !p.trip.after && placeNamed(g, p.trip.to) || herePlace(g), shift = g.duties.find(function(d) { return d.long >= 60 && d.at && d.where === spot.name && d.at <= start + H && d.at + d.long * M > start; }), over = shift ? g.duties.reduce(function(m, d) { return shift.trade && d.trade && d.at && d.where === shift.where && midnight(d.at) === midnight(shift.at) ? Math.max(m, d.at + d.long * M) : m; }, shift.at + shift.long * M) : spot.open && openAt(spot, start) ? nextAt(start, Math.floor(spot.open[1] / 60) % 24, spot.open[1] % 60) : 0, till = Math.round((over - start) / M);
     if(over && till > 0 && till < 16 * 60) p.min = till;
   }
   if(p.until !== null && p.until !== undefined && !p.sleep && !p.wait) { var stop = ((p.until - (start / M % 1440 + 1440) % 1440) % 1440 + 1440) % 1440; if(stop >= 5 && stop < 14 * 60) p.min = Math.round(stop); }
@@ -292,7 +292,7 @@ function decide(g, p) {
   p.meet = p.air === "occasion" && !p.lure && !p.sleep && g.t - g.metAt > 20 * H && rnd() < 0.4;
   if(p.meet) p.occasion = "quelqu'un que @ ne connaît pas encore a une raison ordinaire de lui adresser la parole ; son prénom vient naturellement, dans la bouche de quelqu'un ou parce que cela sert, jamais comme une présentation plaquée";
   decideSlips(g, p, (p.whole || p.said || "") + " " + (p.stake || ""));
-  return p;
+  decideTrade(g, p); return p;
 }
 
 // ───── 3. Raconter : l'IA ne reçoit ni le trait caché ni sa cause ─────
@@ -377,7 +377,7 @@ function tellPrompt(g, text, p) {
   if((p.to - p.start) / M <= 10 && !p.sleep && !p.wait) facts.push("Tout tient en quelques minutes : un seul moment, sans saut dans le temps, et aucune heure plus tardive.");
   var before = norm(g.story.filter(function(x) { return !x.me; }).slice(-1).map(function(x) { return x.text; }).join(" ")), gone = p.trip || p.sleep || !g.n || /\b(appel\w*|telephon\w*|ecri\w*|message|sms|lettre|chez)\b/.test(norm(text)) ? [] : present(g, text).filter(function(x) { return !named(x.name, before) && !called(g, x, before) && !(task && named(x.name, task.what)); });
   var cast = castOf(g, p, text), alone = !!g.spots && !!p.home && !cast.here.length && !cast.comes.length; gone = gone.filter(function(x) { return !g.spots || cast.here.concat(cast.away, cast.comes).indexOf(x.name) < 0; });
-  facts = facts.concat(presenceFacts(g, p, text), climFacts(g, p), siteFacts(g, p), stateFacts(g, p), deedFacts(g, p));
+  facts = facts.concat(presenceFacts(g, p, text), climFacts(g, p), siteFacts(g, p), stateFacts(g, p), deedFacts(g, p), tradeFacts(g, p));
   if(p.invite && !p.absent) facts.push(p.invite.no ? p.invite.who + " refuse ou ne peut pas venir : montre-le simplement, par le moyen que le joueur emploie." : p.invite.who + " accepte ce rendez-vous (" + when(p.invite.at) + "), à sa façon et en peu de mots, par le moyen que le joueur emploie.");
   if(gone.length) facts.push("N'était pas là juste avant : " + gone.map(function(x) { return x.name; }).join(", ") + ". Cette personne n'est là que si l'heure et le lieu le rendent naturel ; sinon @ se tourne vers une absence, ou doit la joindre autrement. Montre-le simplement.");
   if(p.next) facts.push("Pas encore, n'en raconte rien : " + p.next + ".");
@@ -520,7 +520,7 @@ function questionsFor(g, p) {
   if(tr) out.push({key: "hit", q: tr.hit.q, mine: tr.hit.mine, other: !tr.hit.mine && !tr.hit.total, secret: true}, {key: "ease", q: tr.ease.q, mine: tr.ease.mine, other: !tr.ease.mine, secret: true});
   if(g.purse) out.push({key: "paid", q: "De l'argent a-t-il vraiment changé de mains pour @ dans la scène : payé, acheté à crédit, reçu, emprunté, prêté, remboursé ou mis de côté (un prix annoncé, une somme promise, demandée ou refusée ne compte pas) ?"});
   var post = g.duties.find(function(d) { return d.id === p.duty; });
-  if((g.purse || g.job) && !p.wait && (post && (post.job || /chercher de quoi/.test(post.what)) || /\b(demission\w*|embauch\w*|promot\w*|promotion|licenci\w*|je quitte (mon|ma|ce|cette)|une? (place|poste|emploi|travail)|meilleure place|mon (poste|emploi|travail)|ma place)\b/.test(norm(p.said + " " + p.stake)))) out.push({key: "post", sure: true, q: "La place de @ dans un métier a-t-elle vraiment changé dans la scène : embauché~e, promu~e, renvoyé~e, ou @ a-t-~il quitté son travail pour de bon (partir avant la fin de sa journée ou en parler ne compte pas) ?"});
+  if((g.purse || g.job) && !p.wait && (post && (post.job && post.job !== "hire" || /chercher de quoi/.test(post.what)) || /\b(demission\w*|embauch\w*|promot\w*|promotion|licenci\w*|je quitte (mon|ma|ce|cette)|une? (place|poste|emploi|travail)|meilleure place|mon (poste|emploi|travail)|ma place)\b/.test(norm(p.said + " " + p.stake)))) out.push({key: "post", sure: true, q: "La place de @ dans un métier a-t-elle vraiment changé dans la scène : embauché~e, promu~e, renvoyé~e, ou @ a-t-~il quitté son travail pour de bon (partir avant la fin de sa journée ou en parler ne compte pas) ?"});
   if(p.exam && !g.body.known) out.push({key: "exam", q: "Quelqu'un qui s'y connaît (" + L(g).body.expert + ") a-t-il examiné " + L(g).body.of + " ?"});
   L(g).marks.forEach(function(x) { out.push({key: "mark:" + x.key, q: x.q}); });
   g.lines.forEach(function(l) { if(l.q) out.push({key: "line:" + l.key, q: l.q, mine: l.mine, sure: l.sure}); });
@@ -787,7 +787,7 @@ function apply(g, text, p, answers, things, met, told) {
     addLine(g, {key: "miss:" + d.id, what: d.miss[0], w: d.miss[1], life: "fade"}); lost.push(d); say("manqué : " + d.what); return false;
   });
   applyPeople(g, p, got, say, kept, lost, born, met, told);
-  applyMoney(g, p, got, rows, kept, lost, say, told); applyJob(g, p, got, rows, kept, lost, part, bossWas, say);
+  applyMoney(g, p, got, rows, kept, lost, say, told); applyJob(g, p, got, rows, kept, lost, part, bossWas, say); applyTrade(g, p, lost, say);
   keepRounds(g);
   if(p.stake) g.past.push(hour(p.from) + " " + p.stake + (p.roll ? " (" + p.result + ")" : p.result === "impossible" ? " (impossible)" : ""));
   g.past = g.past.slice(-30);
@@ -978,6 +978,7 @@ async function finish(text, p, snap) {
   try { read = await readScene(g, scene, p, text); g.unread = ""; } catch(e) { console.error(e); error = e.message || String(e); g.unread = scene.slice(-6000); }
   g.n++;
   var changes = apply(g, text, p, read && read.answers, read && read.things, read && read.met, told);
+  if(p.hunt || g.job && g.job.blank) changes = changes.concat(await learnTrade(g, p));
   if(needsMore(g, p)) {
     note("Ta vie continue sans attendre…");
     try { changes = changes.concat(await renew(g)); } catch(e) { console.error(e); g.late = true; g.renewed = g.t - 9 * H; changes.push("suite de la vie : échec, nouvel essai plus tard" + (auto ? " : " + (e.message || e) : "")); }
@@ -1034,13 +1035,13 @@ function play() {
 // Ce que l'app sait calculer, l'IA n'a qu'à le redire.
 function minor(g, d) { return !!d.round && (Math.abs(d.miss[1]) <= 3 && !(d.long >= 45 && g.map && d.where && d.where !== g.map.here) || !!(g.map && d.where && (placeNamed(g, d.where) || {}).home)); } // une petite habitude, ou une chose qu'on fait chez soi
 function nextFact(g) {
-  var all = agenda(g).filter(function(y) { return y.d.at > g.t; }), x = all.find(function(y) { return !minor(g, y.d); }) || all[0]; if(!x) return nearLimit(g);
-  var say = function(y) { return dutyText(y.d) + (y.far ? ". Partir à " + when(y.out) + " (" + y.far + " min de trajet)" : y.to ? ". C'est ici, pas de trajet" : ""); }, more = all.filter(function(y) { return y !== x; }).slice(0, 3);
-  return "\nPROCHAIN RENDEZ-VOUS, que le héros connaît : " + say(x) + "." + (more.length ? "\nLES SUIVANTS : " + more.map(say).join(" ; ") + "." : "") + nearLimit(g);
+  var all = agenda(g).filter(function(y) { return y.d.at > g.t; }), x = all.find(function(y) { return !minor(g, y.d); }) || all[0]; if(!x) return dayNote(g) + nearLimit(g);
+  var say = function(y) { return dutyText(y.d) + (y.far ? ". Partir à " + when(y.out) + " (" + y.far + " min de trajet)" : y.to ? ". C'est ici, pas de trajet" : ""); }, more = all.filter(function(y) { return y !== x; }).sort(function(a, b) { return !!a.d.trade - !!b.d.trade || a.d.at - b.d.at; }).slice(0, 3);
+  return "\nPROCHAIN RENDEZ-VOUS, que le héros connaît : " + say(x) + "." + (more.length ? "\nLES SUIVANTS : " + more.map(say).join(" ; ") + "." : "") + dayNote(g) + nearLimit(g);
 }
 function nearLimit(g) { var x = g.duties.filter(function(d) { return !d.body && !d.at && d.due > g.t && d.due - g.t < 30 * H; }); return x.length ? "\nÀ FAIRE AVANT UNE LIMITE PROCHE, que le héros connaît aussi : " + x.map(dutyText).join(" ; ") + "." : ""; }
 function answerPlayer(g, question) {
-  return ask("Réponds en une ou deux phrases, à la première personne, à la place du héros, à la question du joueur sur sa partie. Dis seulement ce que le héros sait lui-même. Son argent, ses rendez-vous, leurs heures et ses limites, écrits plus bas, il les sait toujours : donne-les, avec les chiffres. Pour le reste, s'il ne le sait pas, réponds : je ne le sais pas encore. N'invente rien.\n\n" + sheet(g) + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + "." + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + "\nATTENTES : " + g.duties.map(departText.bind(null, g)).join(" ; ") + "." + nextFact(g) + (g.clim ? "\nLE TEMPS ET LES VÊTEMENTS, il les sent : " + climHtml(g).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") : "") + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 3000) + "\n\nQUESTION : " + question);
+  return ask("Réponds en une ou deux phrases, à la première personne, à la place du héros, à la question du joueur sur sa partie. Dis seulement ce que le héros sait lui-même. Son argent, ses rendez-vous, leurs heures et ses limites, écrits plus bas, il les sait toujours : donne-les, avec les chiffres. Pour le reste, s'il ne le sait pas, réponds : je ne le sais pas encore. N'invente rien.\n\n" + sheet(g) + weekNote(g) + "\n\nMAINTENANT : " + when(g.t) + ", " + g.place + ".\nEN COURS : " + openLines(g).join(" ; ") + "." + (g.map ? "\nENDROITS : " + fill(L(g), placeList(g)) + "." : "") + "\nATTENTES : " + g.duties.map(departText.bind(null, g)).join(" ; ") + "." + nextFact(g) + (g.clim ? "\nLE TEMPS ET LES VÊTEMENTS, il les sent : " + climHtml(g).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") : "") + "\n\nFIN DU RÉCIT :\n" + storyTail(g, 3000) + "\n\nQUESTION : " + question);
 }
 function aside(text, answer) { game.asides = (game.asides || []).concat({after: game.n, text: text, answer: answer}); save(); }
 // Ce que le héros sent des autres après ce tour, en une phrase.

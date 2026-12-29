@@ -1,5 +1,5 @@
 "use strict";
-FILES.essais = "3.20.2";
+FILES.essais = "3.21.0";
 // ───── Le test automatique : une IA joue le joueur, avec une consigne par tour ─────
 var auto = null, force = 0, AUTO = SAVE + "test";
 function playerPrompt(g, order) {
@@ -86,6 +86,48 @@ var LATEST = {phrase: "Lundi 14 octobre 2024, 8 h 15. Je m'appelle Sami, j'ai di
   {say: "=Je me pose à table avec ma mère. « T'as passé une bonne journée ? »", look: function(g, x) { return [[x.plan.absent ? null : !!x.plan.talk, x.plan.absent ? "la mère n'était pas là : non testé" : "conversation reconnue : " + (x.plan.talk ? "oui" : "non")], [miscast(g, x.told, x.text) < 0, miscast(g, x.told, x.text) < 0 ? "la question est posée par le héros" : "la mère dit les paroles du héros"], [null, "parle-t-elle autrement que Karim ?"]]; }},
   {say: "=Je vais me coucher et je dors jusqu'au matin.", look: function(g, x) { var long = (x.plan.to - x.at) / H > 5, m = x.changes.filter(function(c) { return /^mémoire/.test(c); }); return [[long ? true : x.plan.event ? null : false, "réveil à " + when(x.plan.to)], [m.length ? true : null, m.length ? "souvenirs ajoutés : " + m.join(" ; ") : "aucun souvenir ajouté ce tour (normal si la suite de la vie n'a pas été écrite cette nuit)"]]; }}
 ]};
+// ───── L'essai de la 3.21 : une semaine complète, l'évaluation, les rendez-vous, l'absence, le changement de travail ─────
+// Le test saute à une heure donnée : ce qui est passé entre-temps est oublié, sans rien coûter.
+function trialJump(g, t) {
+  if(t <= g.t) return; g.t = t; g.duties = g.duties.filter(function(d) { return d.body || !d.at && d.due > t || d.at > t; }); g.duties.forEach(function(d) { if(d.body) d.due = t + 6 * H; }); g.woke = t - H; g.airAt = t; g.renewed = t; delete g.map.road; var home = g.map.places.find(function(p) { return p.home; }); g.map.here = g.place = home.name; if(g.kit) g.atHome = true; ["eat", "sleep"].forEach(function(k) { dropLine(g, k); });
+  g.map.rounds.forEach(function(r) { r.last = t; }); g.lateFor = undefined; keepRounds(g);
+}
+function weekLook(g) {
+  var rows = g.map ? trades(g) : [], week = g.map ? weekView(g, 7) : [], full = week.filter(function(x) { return x.rows.length; }).length, by = [0, 1, 2, 3, 4, 5, 6].filter(function(i) { return rows.some(function(r) { return !r.days || r.days.indexOf(i) >= 0; }); }), hours = weekHours(rows.map(function(r) { return Object.assign({}, r, {trade: r.trade || "work"}); })), own = g.duties.filter(function(d) { return !d.body && !d.round && !d.goal; });
+  var pro = own.filter(function(d) { return d.at && proText(g, d.what, d.where) && !tradeDay(g, midnight(d.at)).length; }), ghost = own.filter(function(d) { return d.at && AFTERWORK.test(norm(d.what)) && !tradeDay(g, midnight(d.at)).length; }), clash = rows.filter(function(a) { return rows.some(function(b) { return a !== b && a.from < b.from + lasts(b) && b.from < a.from + lasts(a) && by.some(function(i) { return (!a.days || a.days.indexOf(i) >= 0) && (!b.days || b.days.indexOf(i) >= 0); }); }); }), hole = week.filter(function(x) { return tradeDay(g, x.day).some(function(r) { return x.day + r.from * M > g.t; }) && !x.rows.length; }), perso = g.map ? g.map.rounds.filter(function(r) { return !r.trade && !r.work; }) : [], j = posts(g)[0];
+  return [[!lawsOf(L(g)).length, lawsOf(L(g)).length ? "des règles s'affichent : " + lawsOf(L(g)).join(" ") : "aucune règle affichée dans un monde ordinaire"], [by.length >= 3 && hours >= 10, "travail ou cours : " + by.length + " jours, " + Math.round(hours) + " h par semaine, " + rows.length + " lignes"], [by.indexOf(0) < 0 ? true : null, by.indexOf(0) < 0 ? "dimanche libre" : "travail ou cours le dimanche : est-ce normal pour cette vie ?"],
+    [!hole.length, hole.length ? "jour de travail vide : " + dayOf(hole[0].day + H) : "chaque jour de travail des sept prochains est rempli"], [full >= 5 ? true : null, full + " jours sur 7 ont quelque chose"], [!pro.length, pro.length ? "professionnel ou scolaire un jour libre : " + pro.map(dutyText).join(" ; ") : "rien de professionnel ni de scolaire un jour libre"], [!ghost.length, ghost.length ? "après des cours ou un travail qui n'existent pas : " + ghost[0].what : "pas de « sortie de cours » sans cours"], [!clash.length, clash.length ? "en même temps : " + clash.map(function(r) { return r.what; }).join(", ") : "rien en même temps"],
+    [perso.length >= 2, "habitudes à soi : " + (perso.map(function(r) { return r.what; }).join(", ") || "aucune")], [!!(j && j.exam && tradeDay(g, j.exam.day).length), j && j.exam ? "évaluation prévue " + dayOf(j.exam.day + H) + " : " + j.exam.what : "aucune évaluation prévue"], [null, "la semaine est-elle crédible ?" + weekNote(g).replace(/\n/g, " ")]];
+}
+function nextWeekLook(g) { var week = weekView(g, 7), empty = week.slice(1).filter(function(x) { return tradeDay(g, x.day).length && !x.rows.length; }); return [!empty.length, empty.length ? "un jour de travail est vide : " + dayOf(empty[0].day + H) : "les sept jours suivants restent remplis : " + week.map(function(x) { return x.rows.length; }).join(", ")]; }
+function withTheo(g) { return g.duties.filter(function(d) { return !d.round && !d.body && d.at && named("Théo", (d.guest || "") + " " + d.what) && !/^d\d/.test(d.id); }); }
+var WEEKS = [
+  {phrase: "Dimanche 13 octobre 2024, 17 h. Je m'appelle Louise, j'ai vingt ans, je suis étudiante en deuxième année de droit à Lyon. Je suis chez moi, dans mon studio. Théo est mon meilleur ami, il habite à côté.", hide: {n: 1, names: []}, birth: weekLook, steps: [
+    {say: "=Je révise pendant une heure pour ma prochaine évaluation.", look: function(g, x) { var j = posts(g)[0], n = j && j.exam && j.exam.prep || 0; return [[x.plan.cut || x.plan.event ? n > 0 || null : n >= 45, "préparation comptée : " + n + " min"]]; }},
+    {say: "=J'écris à Théo : « On se voit mercredi à 20 h 30 ? »", look: function(g) { var d = withTheo(g); return [[d.length === 1 ? true : d.length ? false : null, d.length ? "noté : " + d.map(dutyText).join(" ; ") : "rien de noté : Théo a-t-il refusé ?"], [d.length ? new Date(d[0].at).getUTCDay() === 3 && hour(d[0].at) === "20 h 30" : null, "attendu : mercredi, 20 h 30"]]; }},
+    {say: "=J'écris à Théo : « Finalement je peux pas venir mercredi, on annule, désolée. »", look: function(g, x, was) { return [[withTheo(was).length ? !withTheo(g).length : null, withTheo(was).length ? withTheo(g).length ? "le rendez-vous est toujours noté" : "rendez-vous annulé" : "rien à annuler : non testé"]]; }},
+    {prep: function(g) { var d = nextTradeDay(g, midnight(g.t) + DAY); trialJump(g, d - DAY + 19 * H); return "la veille d'un jour de cours, à 19 h"; }, say: "=J'écris à l'administration : « Je serai absente demain, je suis malade. »", look: function(g) { var d = midnight(g.t) + DAY; return [[(g.offs || []).indexOf(d) >= 0, "absence notée pour demain"], [!tradeDay(g, d).length && !weekView(g, 2)[1].rows.some(function(y) { return y.d ? y.d.trade : y.r.trade; }), "plus de cours demain dans l'emploi du temps"]]; }},
+    {prep: function(g) { var d = nextTradeDay(g, midnight(g.t) + DAY), j = posts(g)[0], r = tradeDay(g, d)[0]; if(!j) return "pas d'études : non testé"; j.exam = {day: d, what: r.what, from: r.from, kind: tradeOf(j), prep: 90}; trialJump(g, d + (r.from - 60) * M); return "le matin d'une évaluation, une heure avant"; }, say: "=Je vais en cours.", look: function(g) { var d = g.duties.find(function(y) { return y.exam; }); return [[!!d, d ? "l'évaluation est écrite : " + d.what : "l'évaluation n'est pas dans l'emploi du temps"], [!d || !d.where || g.map.here === d.where ? true : null, "ici : " + g.map.here]]; }},
+    {say: "=Je m'assois et je passe l'évaluation jusqu'à la fin.", look: function(g, x) { var j = posts(g)[0], m = j && (j.marks || [])[0]; return [[!!m, m ? "évaluation passée : " + EXAMWORDS[m.level] + ", note à venir" : "évaluation non passée"], [null, "le récit la montre-t-il, sans donner de note ?"]]; }},
+    {say: "=Je rentre chez moi et je dors jusqu'au matin.", look: function(g) { return [nextWeekLook(g)]; }},
+    {prep: function(g) { trialJump(g, midnight(g.t) + 3 * DAY + 18 * H); return "trois jours plus tard"; }, say: "=Je regarde si ma note est arrivée.", look: function(g, x) { var j = posts(g)[0], m = j && (j.marks || [])[0]; return [[m ? !!m.told : null, m && m.told ? "note reçue : " + markSay(g, m) : "pas de note reçue"], nextWeekLook(g)]; }}
+  ]},
+  {phrase: "Mardi 15 octobre 2024, 8 h 15. Je m'appelle Marc, j'ai trente-quatre ans, je suis magasinier dans un entrepôt à Nantes, du lundi au vendredi de 9 h à 17 h. Je gagne 1500 € par mois. Je suis chez moi, habillé, et je voudrais changer de travail.", hide: {n: 1, names: []}, birth: weekLook, steps: [
+    {prep: function(g) { var j = g.job, r = tradeDay(g, midnight(g.t))[0]; if(!j || !r) return "pas de travail aujourd'hui : non testé"; j.exam = {day: midnight(g.t), what: r.what, from: r.from, kind: "work", prep: 0}; g.duties = g.duties.filter(function(d) { return !(d.round && d.trade); }); g.map.rounds.forEach(function(y) { if(y.trade) delete y.last; }); keepRounds(g); return "un point sur son travail est prévu aujourd'hui"; }, say: "=Je vais au travail.", look: function(g) { return [[!(herePlace(g) || {}).home, "ici : " + g.map.here], [g.duties.some(function(d) { return d.exam === "work"; }), "le point sur le travail est écrit dans la journée"]]; }},
+    {say: "=Je travaille.", look: function(g) { var m = g.job && (g.job.marks || [])[0]; return [[!!m, m ? "point passé : " + EXAMWORDS[m.level] : "le point sur le travail n'a pas eu lieu"], [null, "le récit le montre-t-il ?"]]; }},
+    {say: "=Je travaille jusqu'à la fin de ma journée.", look: function(g, x) { return [[x.plan.cut || x.plan.event ? null : new Date(x.plan.to).getUTCHours() >= 16, "arrivée à " + hour(x.plan.to)]]; }},
+    {say: "=Je rentre chez moi.", look: function(g) { return [[!!(herePlace(g) || {}).home, "ici : " + g.map.here]]; }},
+    {say: "=Je cherche un autre travail : je regarde les annonces pendant une heure.", look: function(g) { var o = g.offers || []; return [[o.length > 0, o.length ? "places trouvées : " + o.map(offerText.bind(null, g)).join(" ; ") : "aucune place trouvée"], [o.length ? o.every(function(y) { return y.sum > 0; }) : null, "chaque place a sa paie"], [null, "ces places sont-elles crédibles ?"]]; }},
+    {prep: function(g) { (g.offers || []).forEach(function(o) { o.sure = true; }); return "la prochaine candidature sera acceptée"; }, say: "=Je postule à la première annonce, j'envoie ma candidature.", look: function(g) { var d = g.duties.find(function(y) { return y.job === "hire"; }); return [[!!d, d ? dutyText(d) : "aucun entretien fixé"], [d ? new Date(d.at).getUTCDay() % 6 !== 0 : null, "un jour de semaine"]]; }},
+    {prep: function(g) { var d = g.duties.find(function(y) { return y.job === "hire"; }); if(!d) return "pas d'entretien : non testé"; var keep = d, t = d.at - 60 * M; trialJump(g, t); if(g.duties.indexOf(keep) < 0) g.duties.push(keep); return "une heure avant l'entretien"; }, say: "=Je vais à mon entretien d'embauche et je réponds à toutes les questions, calmement.", look: jobLook},
+    {say: "Remercie la personne en face, avec une courte parole entre guillemets, puis termine l'entretien.", look: jobLook},
+    {say: "=Je rentre chez moi et je dors jusqu'au matin.", look: function(g) { return [nextWeekLook(g)]; }},
+    {prep: function(g) { var d = nextTradeDay(g, midnight(g.t) + DAY), r = d !== null && tradeDay(g, d)[0]; if(!r) return "pas de travail : non testé"; trialJump(g, d + (r.from - 60) * M); return "un jour de travail, une heure avant"; }, say: "=Je vais au travail.", look: function(g) { var r = trades(g)[0]; return [[!!r && g.map.here === r.where, "ici : " + g.map.here + ", attendu : " + (r ? r.where : "?")], nextWeekLook(g)]; }}
+  ]}];
+function jobLook(g, x, was) {
+  if(x.plan.hire) return [[x.plan.hire.ok, x.plan.hire.ok ? "embauché : " + g.job.what : "pas embauché"], [JSON.stringify(trades(g).map(function(r) { return [r.days, r.from, r.to, r.where]; })) !== JSON.stringify(trades(was).map(function(r) { return [r.days, r.from, r.to, r.where]; })), "nouveaux jours, heures ou lieu :" + weekNote(g).replace(/\n/g, " ")], [null, x.changes.filter(function(c) { return /^paie/.test(c); }).join(" ; ") || "paie inchangée"], [null, "qui dirige : " + (g.job.boss || "personne") + " ; le récit dit-il l'embauche ?"]];
+  return [[was.duties.some(function(d) { return d.job === "hire"; }) ? null : null, was.duties.some(function(d) { return d.job === "hire"; }) ? "l'entretien n'a pas encore eu lieu" : "entretien déjà passé, ou jamais fixé"]];
+}
 function moveLook(g, x, was) {
   var a = withPal(was)[0], b = a && g.duties.find(function(d) { return d.id === a.id; }); if(!a) return [[null, "pas de rendez-vous à déplacer : non testé"]];
   if(!b) return [[false, "le rendez-vous a disparu"]]; if(b.at !== a.at) return [[true, "déplacé de " + when(a.at) + " à " + when(b.at)]].concat(withPal(g).length > 1 ? [[false, "l'ancien rendez-vous est noté en double"]] : []);
@@ -152,7 +194,7 @@ async function autoRun(list, orders) {
   var keep = function(end) { var text = done.concat(game === mine ? [] : [report(game, true)]).join("\n\n==========\n\n") + "\n\n" + end; try { localStorage.setItem(AUTO, text); } catch(e) { console.error(e); } autoText = text; };
   try {
     for(var life of list) {
-      var plan = orders, need = life.need, week = life.long, hide = life.hide, steps = life.steps, marks = [];
+      var plan = orders, need = life.need, week = life.long, hide = life.hide, steps = life.steps, birth = life.birth || birthLook, marks = [];
       if(life.phrase) { plan = steps ? steps.map(function(s) { return s.say; }) : life.orders.slice(); life = life.phrase; }
       if(typeof life === "string") {
         var phrase = life, from = Date.now(), at = done.length;
@@ -162,9 +204,10 @@ async function autoRun(list, orders) {
       game = newGame(life.id); input.value = ""; render();
       // Le bilan se lit en premier ; le rapport entier suit.
       var sum = function() { var all = marks.reduce(function(a, m) { return a.concat(m.rows); }, []), count = function(v) { return all.filter(function(r) { return r[0] === v; }).length; }; return "BILAN DE L'ESSAI " + VERSION + " : " + count(true) + " OK, " + count(false) + " RATÉ, " + count(null) + " À LIRE.\n\n" + marks.map(function(m) { return lookLines(m.title, m.rows); }).join("\n"); };
-      if(steps) { marks.push({title: "Création de la vie", rows: lookSafe(function() { return birthLook(game); })}); done.push(sum()); }
+      if(steps) { marks.push({title: "Création de la vie", rows: lookSafe(function() { return birth(game); })}); done.push(sum()); }
       for(var i = 0, bad = 0, extra = 0; i < plan.length && !auto.stop && bad < 3; i++) {
         say(life.name + ", tour " + (i + 1) + " sur " + plan.length + "…");
+        if(steps && steps[i].prep) { var set = steps[i].prep(game); if(set) aside("(réglage du test)", set); }
         var before = game.n + (game.asides || []).length, was = steps && JSON.parse(JSON.stringify(game)), played = game.turns.length;
         try {
           // La suite rendue par le jeu est envoyée telle quelle une fois sur deux, comme le ferait un joueur.

@@ -1,5 +1,5 @@
 "use strict";
-FILES.armoire = "3.16.1";
+FILES.armoire = "3.21.0";
 // ───── Ce que vaut un vêtement : d'où il vient, comment il est fait, dans quel état il est ─────
 // x.from : marque, artisan, région ou histoire. x.grade : qualité, de -1 à 2. x.fame : renom, de 0 à 2. x.shape : état, de 0 à 4. x.price : ce qu'il coûte neuf.
 var GRADES = ["qualité médiocre", "qualité ordinaire", "bonne qualité", "excellente qualité"], FAMES = ["sans nom", "connu", "prestigieux"], SHAPES = ["état neuf", "bon état", "usure visible", "mauvais état", "hors d'usage"], WEARS = [6, 15, 30, 60];
@@ -168,7 +168,7 @@ function feelWorth(g, others, say) {
 // ───── Ce qui se vend ici ─────
 function shopNow(g) { return !!g.shop && !!g.map && !g.map.road && g.shop.where === g.map.here && g.t - g.shop.t < 12 * H; }
 function shopAsk(g) {
-  return "Tu prépares un récit de vie. Dis quels vêtements le héros peut acheter exactement là où il est.\n\n" + short(L(g).full + ", " + L(g).who + ". " + L(g).about, 400) + "\nRÈGLES DU LIEU : " + L(g).laws.join(" ") + "\nMAINTENANT : " + when(g.t) + ". ENDROIT : " + g.map.here + (g.place && norm(g.place) !== norm(g.map.here) ? ", " + g.place : "") + ". " + climNow(g) + "\nMONNAIE : " + moneyWords(g.purse) + (SELLS.test(norm(g.map.here)) ? "\n\nCet endroit est ouvert et vend des vêtements. Écris cinq lignes" : "\n\nSi personne ne vend de vêtements dans cet endroit, écris seulement : rien. Sinon, écris cinq lignes")
+  return "Tu prépares un récit de vie. Dis quels vêtements le héros peut acheter exactement là où il est.\n\n" + short(L(g).full + ", " + L(g).who + ". " + L(g).about, 400) + (lawsOf(L(g)).length ? "\nRÈGLES DU LIEU : " + lawsOf(L(g)).join(" ") : "") + "\nMAINTENANT : " + when(g.t) + ". ENDROIT : " + g.map.here + (g.place && norm(g.place) !== norm(g.map.here) ? ", " + g.place : "") + ". " + climNow(g) + "\nMONNAIE : " + moneyWords(g.purse) + (SELLS.test(norm(g.map.here)) ? "\n\nCet endroit est ouvert et vend des vêtements. Écris cinq lignes" : "\n\nSi personne ne vend de vêtements dans cet endroit, écris seulement : rien. Sinon, écris cinq lignes")
     + ", cinq pièces différentes, neuves ou d'occasion selon l'endroit, à des prix ordinaires et variés, dont une utile par ce temps, une bon marché et une qui fait envie, trop chère pour lui. En français, avec la clé en majuscules et les barres verticales, sans rien d'autre :\n"
     + garmentLine("un nom court et précis, avec sa couleur ou sa matière", "accessoire, dessous, dessus ou manteau", "", !adult(g));
 }

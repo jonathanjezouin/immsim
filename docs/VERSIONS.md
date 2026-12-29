@@ -8,6 +8,19 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 3.21.0 — 29 décembre 2026 : l'emploi du temps et le métier
+
+- **Une semaine entière** (Emploi, nouveau fichier ; Lieux, Vies) : à la création, une question à part demande la semaine ordinaire, avec un cours par matière ou les vrais jours et heures de travail, puis le sport, la famille, les courses. Les heures dites dans la phrase du joueur sont respectées à la minute.
+- **Sept jours affichés** (Écran) : l'onglet Temps montre toujours les sept jours qui viennent, puis ce qui est plus loin.
+- **Rien de professionnel un jour libre** (Emploi, Suivis) : l'IA connaît les jours de la semaine et la semaine du héros ; ce qu'elle place mal est déplacé au prochain jour travaillé. « La sortie des cours » suit la vraie fin des cours. Ce qui est privé ne tombe plus au milieu d'un cours.
+- **Prendre, décaler, annuler** (Écran, Gestes) : un petit formulaire et des boutons. Avec quelqu'un, le bouton écrit une phrase à envoyer. Annuler clairement suffit : cela ne dépend plus de la lecture de l'IA.
+- **Prévenir d'une absence** : maladie ou congé, accepté ou refusé selon le délai et la fréquence.
+- **Évaluations** : contrôles pour qui étudie, avec une note quelques jours après ; point sur le travail pour les autres, avec parfois une augmentation. Réviser compte.
+- **Changer de travail** (Argent, Emploi) : chercher, postuler, passer l'entretien, puis d'autres jours, un autre lieu, un autre responsable et une autre paie. Une place obtenue dans le récit reçoit aussi ses horaires. On peut demander une augmentation.
+- **Études et emploi ensemble** : les deux tiennent dans la même semaine.
+- **Les règles d'ici** : plus demandées ni affichées dans un monde ordinaire d'aujourd'hui.
+- **Essai de la 3.21** : deux vies courtes, une étudiante et un salarié, 18 tours, avec un bilan en tête.
+
 ## 3.20.2 — 28 décembre 2026 : l'essai court de la 3.20.1
 
 - **Affaires** : un sac posé au pied de la chaise repart avec le héros ; un même vêtement n'est plus noté deux fois ; le téléphone du héros n'est plus un équipement du lycée.

@@ -1,5 +1,5 @@
 "use strict";
-FILES.gestes = "3.20.0";
+FILES.gestes = "3.21.0";
 // ───── Les gestes du joueur : chaque bouton, et le démarrage ─────
 (function() {
 if(!document.getElementById("pGo")) return; // tests sans page
@@ -7,6 +7,7 @@ if(!document.getElementById("pGo")) return; // tests sans page
 el("pVersion").textContent = "Version " + VERSION;
 el("pGo").addEventListener("click", play);
 el("pAutoStop").addEventListener("click", function() { if(auto) { auto.stop = true; el("pAutoNote").textContent = "Arrêt après ce tour…"; } });
+el("pAutoWeek").addEventListener("click", function() { if(!auto && !busy) autoRun(WEEKS); });
 el("pAutoNew").addEventListener("click", function() { if(!auto && !busy) autoRun([LATEST]); });
 el("pAutoRun").addEventListener("click", function() { if(!auto && !busy) autoRun([TRIAL]); });
 el("pInput").addEventListener("keydown", function(e) { if(e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if(!auto) play(); } });
@@ -175,7 +176,21 @@ el("pWearIn").addEventListener("click", function(e) {
 });
 el("pTimeIn").addEventListener("click", function(e) {
   var id = (e.target.dataset || {}).strict, d = id && game.duties.find(function(x) { return x.id === id; }); if(!d || busy || auto) return;
-  d.soft = d.soft ? undefined : true; d.due = d.at + slack(d) * M; var r = d.round && game.map && game.map.rounds.find(function(x) { return x.what === d.what; }); if(r) r.soft = !!d.soft; touched();
+  d.soft = d.soft ? undefined : true; d.due = d.at + slack(d) * M; var r = d.round && game.map && game.map.rounds.find(function(x) { return x.what === (d.base || d.what); }); if(r) r.soft = !!d.soft; touched();
+});
+// Une phrase toute prête : le joueur la relit, la change ou l'envoie.
+function offerSay(text, tab) { el("pInput").value = (el("pInput").value.trim() + " " + text).trim(); showTab(small() ? "pTale" : tab); el("pInput").focus(); note("Change ce que tu veux, ou envoie tel quel."); }
+el("pTimeIn").addEventListener("click", function(e) {
+  var x = e.target.dataset || {}; if(!x.week || busy || auto) return;
+  var out = weekDeed(game, x.week, x.id); if(out.say) return offerSay(out.say, "pTime"); if(out.done) touched();
+});
+el("pPlanOk").addEventListener("click", function() {
+  if(busy || auto) return; var v = function(k) { return el("pPlan" + k).value; }, out = addPlan(game, {what: v("What"), who: v("Who"), day: v("Day"), hour: v("Hour"), where: v("Where")}), say = el("pTimeNote");
+  say.className = "note" + (out.bad ? " bad" : ""); say.textContent = out.bad || (out.done ? "C'est noté." : ""); if(out.bad) return; el("pPlan").open = false; el("pPlanWhat").value = ""; if(out.say) return offerSay(out.say, "pTime"); touched();
+});
+el("pMoneyIn").addEventListener("click", function(e) {
+  var x = e.target.dataset || {}; if(busy || auto) return; var o = x.offer && (game.offers || []).find(function(y) { return y.id === x.offer; });
+  if(o) offerSay("Je postule à cette place : " + o.what + ", " + o.where + ".", "pMoney"); else if(x.hunt) offerSay("Je cherche un autre travail : je regarde les annonces pendant une heure.", "pMoney");
 });
 el("pTimeIn").addEventListener("change", function(e) { var id = (e.target.dataset || {}).where, d = game.duties.find(function(x) { return x.id === id; }); if(!d || busy || auto) return; if(e.target.value) d.where = e.target.value; else delete d.where; touched(); });
 el("pTimeIn").addEventListener("click", async function(e) {
