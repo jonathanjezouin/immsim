@@ -129,7 +129,7 @@ C'est le cycle du récit :
 
 ### Tout ce qui peut arriver à un objet
 
-Un rond vert a changé depuis le départ. « Apparaît ? » reste à trancher.
+Un rond vert a changé depuis le départ. Le cercle violet est l'idée que le héros se fait de l'objet : **plus il est décalé, plus l'idée est fausse**. Sans cercle violet, le héros ignore l'objet. L'idée est dessinée près de son objet pour montrer l'écart, mais elle se trouve dans la psyché. « Apparaît ? » reste à trancher.
 
 ![Toutes les possibilités](schemas/possibilites.png)
 
