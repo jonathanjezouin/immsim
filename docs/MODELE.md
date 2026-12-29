@@ -6,7 +6,7 @@ L'image de départ est le *Truman Show* : le joueur est Truman, l'application et
 
 ## 1. Le héros et les objets
 
-**Un objet est tout ce qui n'est pas le héros** : un vêtement, un lieu, un évènement, un NPC.
+**Un objet est tout ce qui n'est pas le héros** : un vêtement, un lieu, un évènement, un NPC. Le corps et ses parties ne sont pas des objets : ils font partie du héros.
 
 Le héros a trois couches :
 
@@ -127,6 +127,12 @@ C'est le cycle du récit :
 - **la pente** dit comment l'objet change sans le héros ;
 - **le metteur en scène** choisit quand et sous quel angle il entre en contact, jamais l'issue.
 
+### Tout ce qui peut arriver à un objet
+
+Un rond vert a changé depuis le départ. « Apparaît ? » reste à trancher.
+
+![Toutes les possibilités](schemas/possibilites.png)
+
 ## 9. Ce que les deux cycles ajoutent
 
 Présent dans les cycles de [NOYAU.md](NOYAU.md), pas encore placé dans ce modèle :
@@ -141,6 +147,5 @@ Présent dans les cycles de [NOYAU.md](NOYAU.md), pas encore placé dans ce mod�
 
 - **La faim et la fatigue dans le moral** : aucun objet ne les porte. Proposition : l'état du corps compte dans la somme, comme une idée.
 - **Le plus et le moins** : proposition, garder les deux totaux à côté de la somme, pour distinguer un héros indifférent d'un héros partagé.
-- **La distinction entre psyché et corps** : gardée pour l'instant, peut-être artificielle.
 - **Les objets nouveaux** : le metteur en scène peut-il en faire naître, ou doivent-ils découler de ce qui existe déjà ?
 - **« Ce que le héros ne sentirait pas n'existe pas dans le jeu »** (NOYAU.md) : à concilier avec les objets éloignés, qui existent sans être sentis.
