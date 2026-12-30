@@ -1,8 +1,8 @@
 "use strict";
 var FILES = {}; // chaque fichier s'annonce avec sa version : index.html signale un fichier absent ou trop vieux
-FILES.base = "4.0.0";
+FILES.base = "4.0.1";
 // À changer à chaque livraison, avec une entrée en tête de docs/VERSIONS.md (un test le vérifie).
-var VERSION = "4.0.0";
+var VERSION = "4.0.1";
 var M = 60000, H = 60 * M, DAY = 24 * H, SAVE = "partie3", WAIT = 90000;
 var DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -196,7 +196,10 @@ function newGame(id) {
   few(hand, life.draw === undefined ? 1 : life.draw).forEach(function(x, i) { var t = newTrait(x.id, i, pool); if(i) g.more.push(t); else g.trait = t; });
   // Ce qui porte au départ n'est ni toujours là, ni toujours fort, et s'use : aux jours suivants d'apporter autre chose.
   var glad = rnd(); effect(g, {add: life.lines.filter(function(l) { return !/^(joy|worry0)$/.test(l.key) || life.source === undefined || glad >= 0.15; }).map(function(l) { return l.key === "joy" && life.source !== undefined ? Object.assign({}, l, {w: glad < 0.6 ? 3 : 7, life: "fade"}) : l; })});
-  (life.follows || []).forEach(function(f) { startFollow(g, f); });
+  (life.follows || []).forEach(function(f) {
+    // Un suivi sans rythme qui redit un trait compterait deux fois : le trait suffit, avec la position dite.
+    var same = life.source !== undefined && !f.pace && selfRows(g).find(function(x) { return x.known && sameTrait(x.name, f.name); }); if(same) setMind(g, same, f.stance); else startFollow(g, f);
+  });
   if(life.kit) setKit(g, readKit(life.kit));
   if(life.souls) setSouls(g, readSouls(life.souls));
   if(life.pasts) setPasts(g, readPasts(life.pasts));

@@ -1,5 +1,5 @@
 "use strict";
-FILES.filtres = "4.0.0";
+FILES.filtres = "4.0.1";
 // ───── Les filtres : ce qui arrive ne pèse que selon qui je suis, qui est là et dans quel état je suis ─────
 // Tout trait, connu ou non, est un filtre : même calcul, seul le nom peut manquer. On ne cherche aucun fait en particulier : à chaque tour, l'IA prend chaque filtre et dit si ce qui vient de se passer le touche ; l'app calcule.
 // g.self[nom] : ce que l'app sait d'un trait visible ; un trait caché porte les mêmes champs. force : 1 peu marqué, 2, 3 très marqué ; sense : ce que ce trait veut dire ; on : thèmes qui pèsent plus (1) ou moins (-1) ;
@@ -22,6 +22,8 @@ function selfRows(g) {
   return seenNames(g).slice(0, MAXSELF).map(function(n) { return {key: "self:" + bareTrait(n), name: n, known: true, rec: selfOf(g, n)}; })
     .concat(traitsOf(g).map(function(t) { return {key: traitKey(t), name: traitName(g, t), known: !!t.known, rec: wholeSelf(t), dark: t}; }));
 }
+// « Sa pudeur » et « pudique », « jalousie » et « jaloux » : le même trait.
+function sameTrait(a, b) { var stems = function(x) { return (norm(x).replace(/\bpud(eur|ibond\w*)\b/g, "pudique").match(/[a-z]{5,}/g) || []).map(function(w) { return w.slice(0, 5); }); }, v = stems(b); return sameMatter(a, b) || stems(a).some(function(w) { return v.indexOf(w) >= 0; }); }
 function selfAt(g, key) { return selfRows(g).find(function(x) { return x.key === key; }); }
 function forceWord(n) { return ["", "peu marqué", "", "très marqué"][n] || ""; }
 function withForce(name, rec) { return name + (forceWord(rec.force) ? " (" + forceWord(rec.force) + ")" : ""); }
@@ -57,7 +59,7 @@ function statesNow(g) {
   var out = illsNow(g).map(function(x) { return {key: "ill:" + x.name, name: x.name, ill: x}; }), st = stateOf(g, g.t); if(st.top) out.push({key: "haze", name: st.names.join(", ")});
   [["eat", "a faim"], ["sleep", "épuisé~e"], ["body", "a mal quelque part"], ["cold", "a froid"]].forEach(function(x) { var l = getLine(g, x[0]); if(l && l.w <= -7) out.push({key: x[0], name: fill(L(g), x[1])}); });
   g.follows.filter(function(f) { return f.level > 1; }).slice(0, 2).forEach(function(f) { out.push({key: "f:" + f.id, name: f.name + ", " + f.levels[f.level]}); });
-  if(mood(g) < 30) out.push({key: "low", name: "moral au plus bas"}); return out.slice(0, 5);
+  return out.slice(0, 5); // le moral n'en est pas un : bas, il rendrait tout plus lourd, et on ne remonterait plus
 }
 
 // ── Avant : ce qui le tente ou le freine ──
@@ -69,19 +71,19 @@ function filterList(g, list) { return list.map(function(x, i) { return (i + 1) +
 function pullPrompt(g, text, list) {
   return "Dans un récit de vie, le héros s'apprête à faire quelque chose. Dis ce qui, en lui, le tente ou le freine à cet instant, avant d'agir.\n\nHÉROS : " + L(g).full + ", " + whoNow(g) + ".\nMAINTENANT : " + when(g.t) + ", " + g.place + (around(g).length ? ", avec " + around(g).map(function(x) { return x.name; }).join(", ") : "") + ".\n\nFIN DU RÉCIT :\n" + storyTail(g, 1200)
     + "\n\nCE QU'IL VEUT FAIRE :\n" + text + "\n\nCE QU'IL EST :\n" + filterList(g, list)
-    + "\n\nPrends chaque numéro l'un après l'autre. Compte seulement ce que cette action-là lui ferait, ici et devant ces gens, à cause de ce numéro : par son sens, pas par un mot qui se ressemble. Le plus souvent, une action ordinaire ne tente ni ne freine : écris alors rien. Beaucoup est rare.\n\nÉcris une ligne par numéro, sans rien d'autre :\nnuméro | rien\nou\nnuméro | tente, ou freine | un peu, nettement ou beaucoup | pourquoi, en moins de huit mots";
+    + "\n\nPrends chaque numéro l'un après l'autre. Compte seulement ce que cette action-là lui ferait, ici et devant ces gens, à cause de ce numéro : par son sens, pas par un mot qui se ressemble. Juge l'action telle qu'elle est écrite, sans rien y ajouter : ni mensonge, ni témoin, ni suite que ces mots ne disent pas. Le plus souvent, une action ordinaire ne tente ni ne freine : écris alors rien. Beaucoup est rare.\n\nÉcris une ligne par numéro, sans rien d'autre :\nnuméro | rien\nou\nnuméro | tente, ou freine | un peu, nettement ou beaucoup | les mots de l'action qui le montrent, copiés | pourquoi, en moins de huit mots";
 }
 function amountOf(s) { var n = norm(s).trim(), i = AMOUNTS.findIndex(function(x) { return x[1].test(n); }); return i < 0 ? 0 : i + 1; }
 function filterLines(raw) { return dropOwn(raw || "").replace(/[*#~{}[\]]/g, "").split("\n").map(function(l) { var m = l.trim().match(/^[-•|\s]*(\d{1,2}|autre|[ée]tat|soigne|tendance)\b\s*[.):|-]*\s*(.*)$/i); return m && {id: norm(m[1]), c: m[2].split("|").map(function(x) { return x.trim(); }).filter(function(x, i) { return i || x; })}; }).filter(Boolean); }
-function readPull(raw, list) {
-  var seen = {}; return filterLines(raw).map(function(r) { var x = list[r.id - 1], n = norm(r.c[0]), much = amountOf(r.c[1]); if(!x || seen[r.id] || !/^(tente|freine)/.test(n) || !much) return null; seen[r.id] = true; return {key: x.key, kind: x.kind, brake: /^freine/.test(n), much: much, why: short((r.c[2] || "").replace(/[|.]+$/, ""), 60)}; }).filter(Boolean);
+function readPull(raw, list, text) {
+  var seen = {}; return filterLines(raw).map(function(r) { var x = list[r.id - 1], n = norm(r.c[0]), much = amountOf(r.c[1]); if(!x || seen[r.id] || !/^(tente|freine)/.test(n) || !much || !r.c[2] || !quoteFound(r.c[2], text)) return null; seen[r.id] = true; return {key: x.key, kind: x.kind, brake: /^freine/.test(n), much: much, why: short((r.c[3] || "").replace(/[|.]+$/, ""), 60)}; }).filter(Boolean);
 }
-async function foresee(g, text) { var list = filtersFor(g, present(g, text).concat(around(g)).map(function(x) { return x.name; }).filter(function(n, i, all) { return all.indexOf(n) === i; })); if(!list.length) return []; try { return readPull(await ask(pullPrompt(g, text, list)), list); } catch(e) { console.error(e); return []; } }
+async function foresee(g, text) { var list = filtersFor(g, present(g, text).concat(around(g)).map(function(x) { return x.name; }).filter(function(n, i, all) { return all.indexOf(n) === i; })); if(!list.length) return []; try { return readPull(await ask(pullPrompt(g, text, list)), list, text); } catch(e) { console.error(e); return []; } }
 // La force d'un effet : ce que cela ferait à quelqu'un, réglé par la force du filtre.
 function strength(much, force) { return Math.max(1, Math.min(3, Math.floor((much + force) / 2))); }
 // Un frein très fort devant un geste simple demande un dé : on peut ne pas y arriver. Il ne décide jamais à la place du joueur.
 function decidePull(g, p) {
-  p.brake = p.lean = null; p.balk = false; if(p.wait || p.sleep || p.later || p.hard === "impossible") return;
+  p.brake = p.lean = null; p.balk = false; if(p.vow || p.wait || p.sleep || p.later || p.hard === "impossible") return;
   (p.pull || []).forEach(function(x) {
     var s = x.kind === "self" && selfAt(g, x.key), who = x.kind === "who" && x.key.slice(4), v = strength(x.much, s ? s.rec.force : who ? Math.max(1, Math.abs(likeOf(g, who))) : 1); if(s && s.rec.stance === "assume") v = Math.max(1, v - 1);
     var way = x.brake ? "brake" : "lean"; if(!p[way] || v > p[way].v) p[way] = {key: x.key, v: v, name: s && s.known ? s.name : who || "", why: x.why};
@@ -101,27 +103,30 @@ var BALK = "@ n'y arrive pas : au moment de le faire, quelque chose l'arrête ne
 // ── Après : ce que cela lui a fait ──
 function touchPrompt(g, scene, list, p) {
   var ills = illsNow(g), traces = (g.traces || []).map(function(x) { return x.name; });
-  return "Tu tiens l'état d'un récit de vie. Lis la scène, puis dis ce qu'elle a fait au héros, sachant qui il est. Peu importe que cela vienne de lui ou des autres.\n\nHÉROS : " + L(g).full + ", « je » dans la scène, sauf dans une réplique dite par quelqu'un d'autre. Une ligne qui commence par > est ce qu'il voulait faire ; la suite montre ce qui est vraiment arrivé." + (p && p.next ? " Pas encore arrivé, seulement annoncé : " + p.next + "." : "") + "\n\nSCÈNE :\n" + scene + "\n\nCE QU'IL EST :\n" + (filterList(g, list) || "(rien de particulier)")
-    + "\n\nCOMMENT RÉPONDRE :\n- Prends chaque numéro l'un après l'autre et demande-toi : à cause de ce trait, de cette personne ou de cet état, quelque chose de cette scène lui a-t-il fait plaisir ou de la peine, plus ou autrement qu'à n'importe qui ? Juge par le sens du trait : un gourmand peut être touché par un repas, une odeur de cuisine, un frigo vide ou un régime.\n- La réponse normale est rien. Une scène ordinaire ne touche qu'un ou deux numéros, souvent aucun.\n- Chaque effet s'appuie sur une citation courte, copiée mot à mot de la scène, qui montre ce qui l'a causé : un fait, un acte, une parole ou une chose perçue, jamais une réaction de son corps.\n- Un acte du héros le touche aussi : mentir peut peser sans témoin.\n- Ce qui dit pourquoi est écrit à la première personne, au passé composé, en moins de huit mots, sans nommer le trait : « on m'a vu me changer »."
-    + "\n\nÉcris une ligne par numéro, sans rien d'autre.\nTRAIT :\nnuméro | rien\nou\nnuméro | plaisir ou peine | un peu, nettement ou beaucoup | selon (il a choisi d'agir comme ce trait l'y pousse), contre (il a choisi d'agir contre ce trait, ou lui a résisté) ou subi (il n'a rien choisi) | citation | ce qui l'a touché\nPERSONNE : ce qui vient d'elle, reçu selon ce qu'il éprouve pour elle ; un compliment de quelqu'un qu'on n'aime pas peut gêner :\nnuméro | rien\nou\nnuméro | plaisir ou peine | un peu, nettement ou beaucoup | subi | citation | ce qui l'a touché\nÉTAT : ne s'écrit pas comme un effet, il change ceux des autres lignes :\nnuméro | rien\nou\nnuméro | renforce, affaiblit ou retourne (le plaisir devient peine, ou l'inverse) | les numéros des lignes changées, ou AUTRE"
-    + "\n\nPuis, seulement si la scène le montre, une ligne au plus de chaque :\nAUTRE | plaisir ou peine | un peu, nettement ou beaucoup | subi | citation | ce qui l'a touché : une chose marquante qui toucherait n'importe qui et qu'aucun numéro ne dit. Ni la fatigue, la faim, le froid, l'argent, un retard ou une humeur : ils sont déjà comptés\nTENDANCE | un trait qu'il n'a pas, en 1 à 3 mots | habitude ou choc | citation : habitude s'il a choisi d'agir d'une façon qui, répétée, ferait de lui quelqu'un de tel (mentir sans gêne, se méfier) ; choc seulement si un évènement grave vient de le marquer" + (traces.length ? ". Déjà notées, à reprendre mot pour mot si c'est la même : " + traces.join(", ") : "")
+  return "Tu tiens l'état d'un récit de vie. Lis la scène, puis dis ce qu'elle a fait au héros, sachant qui il est. Peu importe que cela vienne de lui ou des autres.\n\nHÉROS : " + L(g).full + ", « je » dans la scène, sauf dans une réplique dite par quelqu'un d'autre. Une ligne qui commence par > est ce qu'il voulait faire ; la suite montre ce qui est vraiment arrivé." + (p && p.next ? " Pas encore arrivé, seulement annoncé : " + p.next + "." : "") + "\n\nSCÈNE :\n" + scene + "\n\nCE QU'IL EST :\n" + (filterList(g, list) || "(rien de particulier)") + ((g.lately || []).length ? "\n\nDÉJÀ COMPTÉ, les jours d'avant ou plus tôt : " + g.lately.map(function(x) { return "« " + x + " »"; }).join(", ") + ". Si la scène ne fait qu'y repenser, en garder le goût ou l'oublier, écris rien." : "")
+    + "\n\nCOMMENT RÉPONDRE :\n- Prends chaque numéro l'un après l'autre et demande-toi : à cause de ce trait, de cette personne ou de cet état, quelque chose de cette scène lui a-t-il fait plaisir ou de la peine, plus ou autrement qu'à n'importe qui ? Juge par le sens du trait : un gourmand peut être touché par un repas, une odeur de cuisine, un frigo vide ou un régime.\n- La réponse normale est rien. Une scène ordinaire ne touche qu'un ou deux numéros, souvent aucun.\n- Chaque effet s'appuie sur une citation courte, copiée mot à mot de la scène, qui montre ce qui l'a causé : un fait, un acte, une parole ou une chose perçue, jamais une réaction de son corps ni un effort qu'il fait.\n- La citation doit parler du numéro lui-même : un paysage vide ou un silence ne touchent pas quelqu'un qui craint d'être jugé.\n- Un peu : il n'y pensera plus dans une heure. Nettement : il y repensera ce soir. Beaucoup : il s'en souviendra encore dans un mois ; c'est rare. Un repas, un regard, un compliment ou une petite critique ne vont pas plus loin que nettement.\n- Un acte du héros le touche aussi : mentir peut peser sans témoin.\n- Ce qui dit pourquoi est écrit à la première personne, au passé composé, en moins de huit mots, sans nommer le trait, écrit par " + (fill(L(g), "vu~e") === "vue" ? "une femme" : "un homme") + " : « on m'a " + fill(L(g), "vu~e") + " me changer »."
+    + "\n\nÉcris une ligne par numéro, sans rien d'autre.\nTRAIT :\nnuméro | rien\nou\nnuméro | plaisir ou peine | un peu, nettement ou beaucoup | selon (il a choisi d'agir comme ce trait l'y pousse), contre (il a choisi d'agir contre ce trait, ou lui a résisté) ou subi (il n'a rien choisi) | citation | ce qui l'a touché\nPERSONNE : ce qu'elle fait ou dit dans la scène, pas un message encore fermé ni une pensée pour elle, reçu selon ce qu'il éprouve pour elle ; un compliment de quelqu'un qu'on n'aime pas peut gêner :\nnuméro | rien\nou\nnuméro | plaisir ou peine | un peu, nettement ou beaucoup | subi | citation | ce qui l'a touché\nÉTAT : ne s'écrit pas comme un effet, il change ceux des autres lignes :\nnuméro | rien\nou\nnuméro | renforce, affaiblit ou retourne (le plaisir devient peine, ou l'inverse) | les numéros des lignes changées, ou AUTRE"
+    + "\n\nPuis, seulement si la scène le montre, une ligne au plus de chaque :\nAUTRE | plaisir ou peine | un peu, nettement ou beaucoup | subi | citation | ce qui l'a touché : une chose marquante qui toucherait n'importe qui et qu'aucun numéro ne dit. Ni le décor, le silence, la lumière ou l'ambiance, ni la fatigue, la faim, le froid, l'argent, un retard ou une humeur : ils sont déjà comptés\nTENDANCE | un trait qu'il n'a pas, en 1 à 3 mots | habitude ou choc | citation : habitude s'il a choisi d'agir d'une façon qui, répétée, ferait de lui quelqu'un de tel (mentir sans gêne, se méfier) ; choc seulement si un drame (un deuil, un accident, une trahison) vient de le marquer ; jamais le contraire d'un trait contre lequel il agit exprès" + (traces.length ? ". Déjà notées, à reprendre mot pour mot si c'est la même : " + traces.join(", ") : "")
     + "\nÉTAT | ce qu'il vient d'attraper ou de se faire et qui passera (une fièvre, une entorse, une gueule de bois) | un peu, nettement ou beaucoup | heures avant que cela passe | citation" + (ills.length ? "\nSOIGNE | " + ills.map(function(x) { return x.name; }).join(", ou ") + " | citation : seulement s'il a reçu ou pris de vrais soins, ou un remède" : "");
 }
 // Deux citations qui parlent du même moment : le gâteau tiède et le gâteau qu'on me tend.
 function sameQuote(a, b) { var x = norm(a), y = norm(b); if(!x || !y) return false; if(x.indexOf(y) >= 0 || y.indexOf(x) >= 0) return true; var w = x.match(/[a-z]{4,}/g) || [], v = y.match(/[a-z]{4,}/g) || [], n = w.filter(function(z) { return v.indexOf(z) >= 0; }).length; return n > 1 && n >= Math.min(w.length, v.length) * 0.6; }
 var DULL = /\b(fatigu|epuis|faim|soif|froid|chaud|ivre|ivress|alcool|triste|stress|anxi|angoiss|peur|colere|honte|sommeil|humeur|gene)\w*/, NOFACT = /^(rien|aucune?|non|neant)\b/;
+var INNER = /^(?:le|mon|ma|mes|les|avec le|avec un|un) (?:corps|bras|jambes|visage|regard|noeud)\b(?! de )|^(?:mais )?je (?:me )?(?:force|fige|raidis|crispe|tremble|ronge)\b/, AMBIENT = /^(?:le|la|l'|un|une|dans le|dans la)? ?(?:long |grand |lourd |douce? )?(?:silence|obscurite|lumiere|penombre|vide|calme|ciel|nuit|air|odeur|bruit de fond|pluie)\b/;
 function readTouch(g, raw, list, scene, next) {
   var out = {felt: [], states: [], trend: null, ill: null, heal: "", off: []}, seen = {}, hero = scene;
-  var judge0 = function(quote) { return !quote || NOFACT.test(norm(quote)) || !quoteFound(quote, hero) ? "citation introuvable" : next && quoteFound(quote, next) ? "seulement annoncé" : OWNBODY.test(norm(quote)) ? "son propre corps" : ""; };
+  var judge0 = function(quote) { return !quote || NOFACT.test(norm(quote)) || !quoteFound(quote, hero) ? "citation introuvable" : next && quoteFound(quote, next) ? "seulement annoncé" : OWNBODY.test(norm(quote)) || INNER.test(norm(quote)) ? "son propre corps" : ""; };
   filterLines(raw).forEach(function(r) {
     var x = list[r.id - 1], c = r.c, first = norm(c[0]); if(seen[r.id] || !c.length || NOFACT.test(first)) return;
     if(r.id === "tendance") { seen[r.id] = true; var t = traitList((c[0] || "").replace(/[,;]/g, " "))[0], bad = judge0(c[2]); if(t && t.length < 35 && !bad) out.trend = {name: t, shock: /^choc/.test(norm(c[1])), quote: c[2]}; else if(t) out.off.push("tendance, " + t + " : " + bad); return; }
+    // « ÉTAT | renforce | 1 » : l'IA a écrit le mot à la place du numéro.
+    var lone = list.filter(function(y) { return y.kind === "state"; }); if(r.id === "etat" && /^(renforc|affaibl|retourn)/.test(first)) { if(lone.length === 1 && !seen[list.indexOf(lone[0]) + 1]) { x = lone[0]; r.id = list.indexOf(x) + 1; } else return; }
     if(r.id === "etat") { seen[r.id] = true; var h = Number((norm(c[2]).match(/\d+/) || [0])[0]) * (/jour/.test(norm(c[2])) ? 24 : 1), why = judge0(c[3]); if(!h || !amountOf(c[1]) || DULL.test(first)) why = why || "pas un état qui passe"; if(!why) out.ill = {name: short(c[0].toLowerCase(), 40), force: amountOf(c[1]), hours: Math.max(3, Math.min(240, h)), quote: c[3]}; else out.off.push("état, " + short(c[0], 40) + " : " + why); return; }
     if(r.id === "soigne") { seen[r.id] = true; if(!judge0(c[1])) out.heal = c[0]; return; }
     if(r.id !== "autre" && !x) return;
     if(x && x.kind === "state") { var how = /^renforc/.test(first) ? "more" : /^affaibl/.test(first) ? "less" : /^retourn/.test(first) ? "flip" : ""; if(how) { seen[r.id] = true; out.states.push({key: x.key, name: x.name, how: how, on: (norm(c[1]).match(/\d+|autre/g) || [])}); } return; }
     var sign = /^plaisir/.test(first) ? 1 : /^peine/.test(first) ? -1 : 0, much = amountOf(c[1]); if(!sign || !much) return; seen[r.id] = true;
-    var act = /^selon/.test(norm(c[2])) ? "selon" : /^contre/.test(norm(c[2])) ? "contre" : "subi", name = x ? x.name : "autre", off = judge0(c[3]);
+    var act = /^selon/.test(norm(c[2])) ? "selon" : /^contre/.test(norm(c[2])) ? "contre" : "subi", name = x ? x.name : "autre", off = judge0(c[3]) || (r.id === "autre" && AMBIENT.test(norm(c[3])) ? "une ambiance" : "");
     if(!off && x && x.kind === "who" && isHero(g, x.name)) off = "c'est le héros"; if(off) { out.off.push((x && x.kind === "self" && !x.known ? "trait caché" : name) + " : " + off); return; }
     out.felt.push({id: r.id, key: x ? x.key : "other", kind: x ? x.kind : "other", name: x ? x.name : "", sign: sign, much: much, act: act, quote: short(c[3].replace(/^[«"\s]+|[»"\s]+$/g, ""), 140), cause: sayCause(g, x, c[4])});
   });
@@ -148,7 +153,7 @@ function applyTouch(g, p, got, say) {
     if(p.balk && /^(raté|désastre)$/.test(p.result) && f.act === "contre") f = Object.assign({}, f, {act: "subi"}); // il n'y est pas arrivé : le trait a tenu
     var x = f.kind === "self" ? selfAt(g, f.key) : null, r = Object.assign({by: []}, f); if(f.kind === "self" && !x) return null;
     var w = f.kind === "who" ? likeOf(g, f.name) : 0; r.v = x ? strength(f.much, x.rec.force) : f.kind === "who" ? strength(f.much, Math.max(1, Math.abs(w))) : f.much === 3 ? 3 : f.much; if(f.kind === "other" && f.much < 2) r.v = 1;
-    r.by.push({k: f.key, s: Math.sign(r.v - f.much)});
+    var deep = x ? x.rec.force : 0; r.by.push({k: f.key, s: x ? (deep > 2 ? 1 : deep < 2 ? -1 : 0) : f.kind === "who" ? Math.sign(r.v - f.much) : 0});
     if(x && x.rec.stance === "assume" && r.sign < 0) { if(r.v > 1) r.v--; r.by.push({k: "assume", s: -1}); }
     got.states.filter(function(s) { return s.on.indexOf(f.id) >= 0; }).slice(0, 2).forEach(function(s) { if(s.how === "flip") r.sign = -r.sign; else r.v = Math.min(3, r.v + (s.how === "more" ? 1 : -1)); r.by.push({k: s.key, n: s.name, s: s.how === "more" ? 1 : s.how === "less" ? -1 : 0, flip: s.how === "flip"}); });
     if(x) { var n = habitOf(x.rec, g, r.sign); if(n > 1) { r.v -= n > 2 ? 3 : 1; r.by.push({k: "again", s: -1}); } }
@@ -157,6 +162,9 @@ function applyTouch(g, p, got, say) {
   // Un même fait ne fait qu'une ligne : qui touche à deux endroits dans le même sens touche plus fort ; dans deux sens, il reste deux lignes.
   var heads = []; rows.filter(function(r) { return r.v > 0; }).sort(function(a, b) { return b.v - a.v || (a.kind === "self" ? 0 : 1) - (b.kind === "self" ? 0 : 1); }).forEach(function(r) { var h = heads.find(function(y) { return y.sign === r.sign && sameQuote(y.quote, r.quote); }); if(!h) return heads.push(Object.assign(r, {all: [r]})); h.all.push(r); if(h.all.length === 2) h.v = Math.min(3, h.v + 1); h.by = h.by.concat(r.by); });
   heads.slice(3).forEach(function(h) { h.all.forEach(function(r) { r.cut = true; }); }); heads = heads.slice(0, 3);
+  // Plusieurs choses à la fois ne s'additionnent pas tout à fait : la deuxième dans le même sens pèse un cran de moins, la troisième deux.
+  heads.forEach(function(h, i) { var n = heads.slice(0, i).filter(function(y) { return y.sign === h.sign; }).length, was = h.v; h.v = Math.max(1, h.v - n); if(h.v < was) h.by.push({k: "crowd", s: -1}); });
+  g.lately = (g.lately || []).concat(heads.map(function(h) { return h.cause || short(h.quote, 60); })).filter(function(x, i, all) { return x && all.lastIndexOf(x) === i; }).slice(-6);
   heads.forEach(function(h) {
     var x = h.kind === "self" && selfAt(g, h.key), dark = x && !x.known, key = h.kind === "self" ? h.key : h.kind === "who" ? "felt:" + h.name : "felt:" + g.n, there = getLine(g, key), last = there && there.w < 0 && h.sign > 0; if(last) h.by.push({k: "eased", s: 1});
     var w = STEPS[h.v - 1] * h.sign; if(last && Math.abs(w) < 7) w = 7;
@@ -196,8 +204,8 @@ function shedSelf(g, x) {
 // Un trait naît de ce qu'on refait, cinq jours différents ; ou, rarement, d'un choc.
 function bornSelf(g, p, got, say) {
   g.traces = (g.traces || []).filter(function(x) { return g.t - x.t < 12 * DAY; }); var x = got.trend; if(!x) return;
-  if(selfRows(g).some(function(y) { return bareTrait(y.name) === bareTrait(x.name) || sameMatter(y.name, x.name); }) || g.follows.some(function(f) { return sameMatter(x.name, f.name + " " + f.act); })) return;
-  var day = midnight(g.t), was = g.traces.find(function(y) { return bareTrait(y.name) === bareTrait(x.name) || sameMatter(y.name, x.name); }), shock = x.shock && got.felt.some(function(f) { return f.sign < 0 && f.much > 2; }) && !(g.shockAt && g.t - g.shockAt < 30 * DAY);
+  if(selfRows(g).some(function(y) { return bareTrait(y.name) === bareTrait(x.name) || sameTrait(y.name, x.name); }) || g.follows.some(function(f) { return sameTrait(x.name, f.name + " " + f.act); })) return;
+  var day = midnight(g.t), was = g.traces.find(function(y) { return bareTrait(y.name) === bareTrait(x.name) || sameTrait(y.name, x.name); }), shock = x.shock && got.felt.some(function(f) { return f.kind === "other" && f.sign < 0 && f.much > 2; }) && !(g.shockAt && g.t - g.shockAt < 30 * DAY);
   if(!was) g.traces = g.traces.concat(was = {name: x.name, n: 0, day: null, t: g.t}).slice(-6); if(was.day !== day) { was.day = day; was.n++; was.t = g.t; } if(!shock && was.n < BIRTH) return void say("tendance, " + was.name + " : " + was.n + " sur " + BIRTH);
   if(seenNames(g).length >= MAXSELF) return; if(shock) g.shockAt = g.t; g.traces = g.traces.filter(function(y) { return y !== was; }); g.shed = (g.shed || []).filter(function(n) { return n !== bareTrait(was.name); });
   g.traits = g.traits.concat(was.name); selfOf(g, was.name).force = 1; addLine(g, {key: "change", what: (shock ? "Cela m'a changé~e : " : "C'est devenu moi : ") + was.name, w: shock ? -7 : 3, life: "fade"}); say("nouveau trait, " + was.name + (shock ? " : après un choc" : " : à force de le faire"));
@@ -206,8 +214,8 @@ function bornSelf(g, p, got, say) {
 // ── Un état passe avec le temps, le repos et les soins ; lutter ne le chasse pas ──
 function showIll(g, x) { addLine(g, {key: "ill:" + x.name, what: x.name.charAt(0).toUpperCase() + x.name.slice(1), w: -STEPS[x.force - 1], life: "hold", until: x.until, fixed: true}); }
 function catchIll(g, got, say) {
-  g.ills = g.ills || []; if(got.heal) { var y = illsNow(g).find(function(x) { return sameMatter(x.name, got.heal) || norm(got.heal).indexOf(norm(x.name)) >= 0; }) || illsNow(g).length === 1 && illsNow(g)[0]; if(y && !(y.cared && g.t - y.cared < 12 * H)) { y.cared = g.t; y.until = g.t + (y.until - g.t) / 2; if(y.force > 1) y.force--; showIll(g, y); say("soigné : " + y.name + ", jusqu'à " + when(y.until)); } }
-  var x = got.ill; if(!x || illsNow(g).length >= 2 || illsNow(g).some(function(z) { return sameMatter(z.name, x.name) || norm(z.name) === norm(x.name); }) || g.illAt && g.t - g.illAt < 3 * DAY || L(g).body && sameMatter(x.name, L(g).body.of)) return;
+  g.ills = g.ills || []; if(got.heal) { var y = illsNow(g).find(function(x) { return sameTrait(x.name, got.heal) || norm(got.heal).indexOf(norm(x.name)) >= 0; }) || illsNow(g).length === 1 && illsNow(g)[0]; if(y && !(y.cared && g.t - y.cared < 12 * H)) { y.cared = g.t; y.until = g.t + (y.until - g.t) / 2; if(y.force > 1) y.force--; showIll(g, y); say("soigné : " + y.name + ", jusqu'à " + when(y.until)); } }
+  var x = got.ill; if(!x || illsNow(g).length >= 2 || illsNow(g).some(function(z) { return sameTrait(z.name, x.name) || norm(z.name) === norm(x.name); }) || g.illAt && g.t - g.illAt < 3 * DAY || L(g).body && sameTrait(x.name, L(g).body.of)) return;
   g.illAt = g.t; var z = {name: x.name, force: x.force, t: g.t, until: g.t + x.hours * H, cared: 0}; g.ills.push(z); showIll(g, z); say("état : " + z.name + ", jusqu'à " + when(z.until));
 }
 function passIlls(g, p, say) {
@@ -225,7 +233,7 @@ function tuneOf(g, l) {
 // Pourquoi ce poids : chaque filtre est dit, sauf le nom d'un trait encore caché.
 function whyLine(g, l) {
   return (l.by || []).map(function(b) {
-    var how = b.flip ? "l'inverse" : b.s > 0 ? "plus fort" : b.s < 0 ? "moins fort" : ""; if(b.k === "assume") return "je l'assume : moins fort"; if(b.k === "again") return "déjà senti aujourd'hui : moins fort"; if(b.k === "eased") return "efface ce qui me pesait"; if(b.k === "other") return "";
+    var how = b.flip ? "l'inverse" : b.s > 0 ? "plus fort" : b.s < 0 ? "moins fort" : ""; if(b.k === "assume") return "je l'assume : moins fort"; if(b.k === "again") return "déjà senti aujourd'hui : moins fort"; if(b.k === "crowd") return "beaucoup de choses à la fois : moins fort"; if(b.k === "eased") return "efface ce qui me pesait"; if(b.k === "other") return "";
     if(/^who:/.test(b.k)) { var n = b.k.slice(4), w = likeWord(likeOf(g, n)); return n + (w ? ", " + w : "") + (how ? " : " + how : ""); }
     var x = selfAt(g, b.k); if(x && !x.known) { var c = Math.min(3, x.rec.hits.length + (x.rec.goods || 0)); return "quelque chose en moi" + (b.s > 0 ? " rend cela plus fort" : b.s < 0 ? " atténue cela" : " y est sensible") + (c ? " (" + c + (c === 1 ? "re" : "e") + " fois sur 3)" : ""); }
     if(x) return withForce(x.name, x.rec) + (how ? " : " + how : ""); return b.n ? b.n + (how ? " : " + how : "") : "";
@@ -252,7 +260,7 @@ async function learnSelf(g) {
 }
 // « Je décide de vaincre ma pudeur » : une décision durable, sur un trait que le héros se connaît.
 function readMind(g, said, text) {
-  var c = (said || "").split("|"), n = norm(c[1]), to = /lutt/.test(n) ? "fight" : /assum/.test(n) ? "assume" : /renonc/.test(n) ? "ignore" : "", x = selfRows(g).find(function(y) { return y.known && (bareTrait(y.name) === bareTrait(c[0]) || c[0] && sameMatter(y.name, c[0])); });
+  var c = (said || "").split("|"), n = norm(c[1]), to = /lutt/.test(n) ? "fight" : /assum/.test(n) ? "assume" : /renonc/.test(n) ? "ignore" : "", x = selfRows(g).find(function(y) { return y.known && (bareTrait(y.name) === bareTrait(c[0]) || c[0] && sameTrait(y.name, c[0])); });
   return x && to && x.rec.stance !== to && quoteFound(c.slice(2).join(" "), text) ? {key: x.key, to: to} : null;
 }
 function mindAsk(g) { var known = selfRows(g).filter(function(x) { return x.known; }); return known.length ? "TRAIT : seulement si le joueur prend ici une décision durable sur un de ces traits (" + known.map(function(x) { return x.name; }).join(", ") + ") : ce trait | lutte (veut s'en défaire), assume (l'accepte) ou renonce (cesse de lutter) | les mots du joueur, copiés, qui le disent ; sinon rien\n" : ""; }
@@ -280,6 +288,7 @@ function selfReport(g, all) {
 // Ce qui vient d'un fichier est relu.
 function cleanSelf(g) {
   var num = function(x, a, b, or) { return typeof x === "number" && isFinite(x) ? Math.max(a, Math.min(b, x)) : or; }, obj = function(x) { return x && typeof x === "object" && !Array.isArray(x) ? x : {}; };
+  g.lately = (Array.isArray(g.lately) ? g.lately : []).filter(function(x) { return typeof x === "string"; }).slice(-6);
   var fix = function(r) { r.force = Math.round(num(r.force, 1, 3, 2)); r.steps = num(r.steps, -20, 20, 0); r.sense = typeof r.sense === "string" ? short(r.sense, 220) : ""; if(!STANCES[r.stance]) r.stance = "ignore"; r.hits = (Array.isArray(r.hits) ? r.hits : []).filter(function(h) { return h && ok0(h.t); }); r.goods = num(r.goods, 0, 999, 0); var on = obj(r.on); r.on = {}; Object.keys(THEMES).forEach(function(k) { var v = on[THEMES[k]]; if(v === 1 || v === -1) r.on[THEMES[k]] = v; }); var s = obj(r.seen); r.seen = {up: num(s.up, 0, 99, 0), down: num(s.down, 0, 99, 0)}; return r; };
   var self = obj(g.self); g.self = {}; Object.keys(self).slice(0, 30).forEach(function(k) { var r = self[k]; if(r && typeof r.name === "string" && r.name) g.self[k] = fix(wholeSelf(r)); }); if(Array.isArray(g.more)) traitsOf(g).forEach(function(t) { if(t && typeof t === "object" && Array.isArray(t.hits)) fix(wholeSelf(t)); });
   var like = obj(g.like); g.like = {}; Object.keys(like).forEach(function(n) { var x = obj(like[n]); g.like[n] = {w: Math.round(num(x.w, -3, 3, 0)), steps: num(x.steps, -9, 9, 0), day: ok0(x.day) ? x.day : null, last: num(x.last, -2, 2, 0)}; });

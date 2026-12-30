@@ -1,5 +1,5 @@
 "use strict";
-FILES.lieux = "3.21.2";
+FILES.lieux = "4.0.1";
 // ───── Le temps et les lieux : des endroits à quelques minutes de chez soi, des trajets qui se sentent, des obligations qui reviennent ─────
 // g.map.places : {name, min (de chez soi), way, ease −1..1, trip (ce qu'on sent en route), open [début, fin] en minutes, home}. here : le nom de l'endroit où l'on est.
 // g.map.rush : {spans, what}, l'heure où tout le monde se déplace. g.map.rounds : {what, days, every, from, to, where, miss, w}. L'app ne connaît aucun endroit ni aucun métier.
@@ -92,6 +92,11 @@ function mapText(g) {
     .concat(g.map.rush ? "FOULE : " + g.map.rush.spans.map(function(s) { return clockText(s[0]) + " à " + clockText(s[1]); }).join(", ") + " | " + g.map.rush.what : [], g.map.rounds.map(function(r) { return "HABITUEL : " + [r.what, daysText(r), clockText(r.from) + " à " + clockText(r.to), r.where || "rien", r.miss, r.w <= -12 ? "beaucoup" : r.w <= -7 ? "nettement" : "un peu", softRound(r) ? "souple" : "stricte", r.trade ? r.trade === "study" ? "études" : "métier" : ""].filter(Boolean).join(" | "); })).join("\n");
 }
 // list : les attentes, dans l'ordre où l'IA les a numérotées.
+// Un endroit est ouvert quand le héros y a ses habitudes : le restaurant du dîner ne ferme pas à 14 h 30.
+function keepOpen(g) {
+  var wide = function(where, from, to) { var p = where && placeNamed(g, where); if(!p || !p.open || p.open[0] >= p.open[1] || to > 1440 || to <= from) return; p.open = [Math.min(p.open[0], from), Math.max(p.open[1], to)]; };
+  g.map.rounds.forEach(function(r) { wide(r.where, r.from, r.from + lasts(r)); }); g.duties.forEach(function(d) { if(d.at && !d.body) { var m = (d.at - midnight(d.at)) / M; wide(d.where, m, Math.min(1440, m + 90)); } });
+}
 function setMap(g, made, list) {
   var old = g.map; if(!made.places.length) return false;
   g.map = {places: made.places, rush: made.rush, rounds: made.rounds, here: "", road: undefined, trips: old ? old.trips : 0};
@@ -117,6 +122,7 @@ function setMap(g, made, list) {
   g.map.rounds = clearClashes(old ? g.map.rounds : holdHours(g.map.rounds, L(g).phrase));
   if(old) g.map.rounds.forEach(function(r) { var was = old.rounds.find(function(x) { return x.what === r.what && x.from === r.from; }); if(was) { if(was.off) r.off = was.off; if(was.since) r.since = was.since; } });
   else g.duties = settleDuties(g, g.duties);
+  if(!old) keepOpen(g);
   g.duties = g.duties.filter(function(d) { return !(d.round && d.at > g.t); });
   keepRounds(g, !old && !g.n); return true;
 }

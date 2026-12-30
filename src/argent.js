@@ -1,5 +1,5 @@
 "use strict";
-FILES.argent = "3.23.0";
+FILES.argent = "4.0.1";
 // ───── L'argent et le métier : ce qu'on a, ce qui rentre, ce qui sort, ce qu'on doit, et une place qu'on peut perdre ─────
 // g.purse = {unit, cash, saved, where, gains: [{what, sum, every, next, hand}], costs: [{what, sum, every, next, auto, who}], debts: [{who, sum, due, why, mine}], log}. every : mois, semaine, an, travail (à chaque journée faite) ou un nombre de jours.
 // g.job = {what, boss, next, w, run, missed, log, warned, out}. w va de -6 à 5 ; le héros sent où il en est, jamais un chiffre.
@@ -35,7 +35,9 @@ function readPurse(text) {
     if(k === "emploi") {
       var j = {what: short(c[0].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(x) { return x.toLowerCase(); }), 80), boss: "", next: "", w: 0}, rest = [];
       c.slice(1).forEach(function(x) { var n = norm(x); if(/^((plutot |tres |assez )?(bien|mal) vue?|ordinaire|apprecie|en danger|menacee?)\b/.test(n)) j.w = /^(plutot |tres |assez )?bien|^apprecie/.test(n) ? 2 : /^ordinaire/.test(n) ? 0 : -2; else rest.push(x); });
-      if(!none(rest[0])) j.boss = short(rest[0], 40); if(!none(rest[1])) j.next = short(rest[1].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(x) { return x.toLowerCase(); }), 80);
+      if(!none(rest[0])) j.boss = short(rest[0], 40);
+      // « Marc (oncle) / patron de l'agence » : deux personnes, et le patron n'a pas de nom
+      if(/^[^/]*\)\s*\/\s*[^/]*\b(patron|chef|direct|respons|gerant)/.test(norm(rest[0] || ""))) j.boss = ""; if(!none(rest[1])) j.next = short(rest[1].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(x) { return x.toLowerCase(); }), 80);
       out.job = j; out.seen++; return;
     }
     var x = {what: short(c[0].replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, function(y) { return k === "revenu" || k === "charge" ? y.toLowerCase() : y; }), 70), sum: null, every: "", when: "", auto: false, hand: false, who: ""};

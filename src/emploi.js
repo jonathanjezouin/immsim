@@ -1,5 +1,5 @@
 "use strict";
-FILES.emploi = "3.21.2";
+FILES.emploi = "4.0.1";
 // ───── L'emploi du temps complet, et la vie du métier ou des études ─────
 // Une habitude (g.map.rounds) porte aussi trade (« work » le métier, « study » les études), off (les jours où elle n'a pas lieu) et since (son premier jour).
 // g.job.exam : {day, what, from, kind, prep}, la prochaine évaluation. g.job.marks : les résultats. g.study : les études de qui a aussi un emploi. g.offers : les places trouvées en cherchant.
@@ -109,7 +109,11 @@ function fixDuty(g, d, said) {
     if(spot) at = Math.max(spot.from, Math.min(at, spot.from + lasts(spot) - 30)); set(next + at * M); return d;
   }
   // Le reste ne tombe pas au beau milieu d'un cours ou du travail, sauf si le joueur a dit cette heure.
-  if(d.at && !pro && !(said || []).some(function(m) { return Math.abs(m * M - (d.at - day)) < M; }) && rows.some(function(r) { return d.at > day + (r.from - 15) * M && d.at < day + (r.from + lasts(r) - 5) * M; })) { var free = Math.ceil((ends(day) / M + 45) / 15) * 15 * M; if(free <= day + 21 * H) set(free); }
+  if(d.at && !pro && !(said || []).some(function(m) { return Math.abs(m * M - (d.at - day)) < M; }) && rows.some(function(r) { return d.at > day + (r.from - 15) * M && d.at < day + (r.from + lasts(r) - 5) * M; })) { var free = Math.ceil((ends(day) / M + 45) / 15) * 15 * M; if(free <= day + 21 * H) {
+      // Un déjeuner repoussé après le travail devient un dîner.
+      if(free >= day + 16 * H && /\bdejeuner\b/.test(norm(d.what)) && !/petit.dejeuner/.test(norm(d.what))) { free = Math.max(free, day + 19 * H); ["what", "q"].forEach(function(k) { if(d[k]) d[k] = d[k].replace(/déjeuner/g, "dîner").replace(/Déjeuner/g, "Dîner"); }); }
+      set(free);
+    } }
   return d;
 }
 // ───── Un rendez-vous, une tâche, ou rien ─────

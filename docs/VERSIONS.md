@@ -8,6 +8,18 @@ Le numéro est affiché en bas de la page et en tête de chaque rapport. Il se c
 
 L'ancienne application s'arrête à la version 2.25.0 ; elle est archivée dans l'historique git, au commit `b48777b`. Le jeu repensé de zéro commence donc à 3.0.0.
 
+## 4.0.1 — 30 décembre 2026 : des effets mieux dosés
+
+- **Le moral ne plonge plus en quelques tours** : « beaucoup » est réservé à ce dont on se souvient un mois plus tard, plusieurs effets dans le même sens ne s'additionnent plus tout à fait, et un moral bas ne rend plus tout plus lourd.
+- **Ce qui est déjà compté ne l'est plus une deuxième fois** : repenser le soir à une critique ne fait pas une nouvelle peine. Le silence, la lumière ou un paysage ne sont pas des évènements, un corps tendu n'est pas une cause.
+- **Un trait ne naît d'un choc** que lors d'un vrai drame.
+- **Décider de lutter contre un trait** est une décision : pas de dé, et le corps ne lâche pas.
+- **Avant d'agir**, ce qui tente ou freine doit s'appuyer sur les mots de l'action.
+- **Un suivi qui redit un trait** (sa pudeur, pour quelqu'un de pudique) ne compte plus en double.
+- **L'écran** ne dit plus « moins fort » pour un trait de force ordinaire.
+- **Création** : quelqu'un nommé ainsi, « Karim, un collègue », est toujours dans la fiche ; un déjeuner repoussé après le travail devient un dîner ; un endroit est ouvert quand le héros y a ses habitudes.
+- **Essai de la 4.0** : trois scènes de plus, et le moral de chaque tour.
+
 ## 4.0.0 — 29 décembre 2026 : tout ce qui touche le héros passe par qui il est
 
 - **Un trait est un filtre** : un même fait pèse plus, moins ou autrement selon les traits du héros, la personne qui est là et son état. Les traits visibles, qui n'étaient que des mots, comptent maintenant comme les traits cachés ; un trait caché pèse autant qu'un autre, seul son nom manque.

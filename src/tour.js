@@ -1,5 +1,5 @@
 "use strict";
-FILES.tour = "4.0.0";
+FILES.tour = "4.0.1";
 // ───── 1. Comprendre ─────
 // near : le texte où chercher qui compte en ce moment ; des autres, on ne donne que le lien.
 function sheet(g, teller, near) {
@@ -193,6 +193,8 @@ function decide(g, p) {
   var needs = L(g).body && L(g).body.needs;
   while(needs && p.effort > 0 && p.min < needs[p.effort]) p.effort--;
   var hinder = decideKit(g, p); decideSite(g, p); decideState(g, p);
+  // Se promettre de changer n'est pas un acte à réussir : pas de dé, pas de corps qui lâche. Les actes viendront après.
+  p.vow = !!p.mind && p.min <= 5 && !p.trip && !p.talk && !duty; if(p.vow) { p.hard = "facile"; p.resist = ""; }
   // Vouloir ne suffit pas : résister à ce qui te tient demande un dé, d'autant plus dur que c'est fort.
   var tug = g.follows.find(function(f) { return f.id === p.resist; });
   p.yields = ""; p.shrug = rnd() < 0.5; p.need = force || (rnd() < 0.4 ? 99 : 2 + die(4)); // quatre personnes sur dix ne prennent pas cette habitude
@@ -251,7 +253,7 @@ function decide(g, p) {
   p.burst = false; p.body = false;
   if(!p.wait && !p.sleep && !p.yields && !p.given) {
     var own = g.follows.find(function(f) { return f.reflex && !WILLED.test(norm(f.act)) && f.act && f.level > 0 && f.id !== p.resist && !(f.burst && g.t - f.burst < 4 * H); });
-    if(own && rnd() < [0, 0.08, 0.2, 0.4][own.level] + (m < 30 ? 0.1 : 0)) { p.yields = own.id; p.burst = true; }
+    if(own && !p.vow && rnd() < [0, 0.08, 0.2, 0.4][own.level] + (m < 30 ? 0.1 : 0)) { p.yields = own.id; p.burst = true; }
     else if(!(g.bodyAt && g.t - g.bodyAt < 6 * H) && rnd() < (m < 25 ? 0.3 : g.lines.some(function(l) { return Math.abs(l.w) >= 7 && l.life === "fade" && g.t - l.t < H; }) ? 0.2 : 0)) p.body = true;
   }
   var loud = g.follows.filter(function(f) { return f.level > 1; }); p.sign = !p.yields && loud.length && rnd() < 0.4 ? pick(loud).id : "";
@@ -415,6 +417,7 @@ function tellPrompt(g, text, p) {
     else if(getLine(g, "body") && !p.exam) facts.push("On connaît déjà sa douleur, pour " + body.of + " : une demi-phrase au plus, et seulement si l'action en dépend.");
   }
   var tug = g.follows.find(function(f) { return f.id === (p.yields || p.resist); }), sign = g.follows.find(function(f) { return f.id === p.sign; });
+  if(p.vow) facts.push("Ce tour est une décision que @ prend pour ~lui-même, là où ~il est, dans la tenue où ~il est : une pensée nette et un petit geste ordinaire. ~il ne la met pas encore en acte. Quelques phrases suffisent.");
   if(tug) facts.push(p.yields && p.yields === p.given ? "Le joueur choisit de céder, montre-le : " + (tug.act || tug.name) + "." : p.burst ? "Le corps de @ le fait tout seul, sans prévenir et sans décision, à un moment qui tombe mal ou qui surprend : " + tug.act + ". Montre-le, et ce que cela change pour ceux qui le voient." : p.yields ? "C'est plus fort que @ : " + (tug.act ? "~il finit par céder, malgré sa volonté, et on le voit faire ceci : " + tug.act : "ceci prend le dessus : " + tug.name) + "." : tug.level > 1 ? "@ résiste vraiment à ceci : " + tug.name + ". Montre ce que cela lui coûte." : "Ceci est faible pour l'instant, n'en fais pas un évènement : " + tug.name + ".");
   var not = g.follows.filter(function(f) { return f.act && f.id !== p.yields; }).map(function(f) { return f.act; });
   if(not.length) facts.push("Ceci n'arrive pas dans cette scène, même en passant, sauf si le joueur l'a écrit : " + not.join(" ; ") + ".");

@@ -1,5 +1,5 @@
 "use strict";
-FILES.vies = "4.0.0";
+FILES.vies = "4.0.1";
 // ───── Une vie tirée d'une phrase ─────
 // L'IA remplit une fiche en lignes « CLÉ : valeur », en trois fois ; l'app en fait une vie. Le joueur peut relire et corriger la même fiche.
 // Chaque ligne attendue est écrite : l'IA suit le modèle, elle oublie « deux lignes RÈGLE ». {A} : une initiale tirée au sort, sinon les mêmes prénoms reviennent toujours.
@@ -37,9 +37,11 @@ function kinIn(phrase, hero) {
     var words = rel.trim().split(/\s+/), k = words.findIndex(function(w) { return KINDRED.test(norm(w).replace(/œ/g, "oe")); });
     if(k < 0 || k > 3 || hero && norm(name) === norm(hero) || out.some(function(x) { return norm(x.name) === norm(name); })) return;
     words[k] = ({maman: "mère", papa: "père"}[norm(words[k])] || words[k]) + " du héros"; out.push({name: name, rel: short(words.join(" "), 80)});
-  }, m, a = /(?<![\wÀ-ÿ])([A-ZÀ-Ý][a-zà-ÿœ'-]+(?: [A-ZÀ-Ý][a-zà-ÿœ'-]+)?),? (?:est|c'est|était) (?:mon|ma) ([^.;,!?]+?)(?=[.;,!?]| et | qui | mais |$)/g, b = /(?<![\wÀ-ÿ])(?:[Mm]on|[Mm]a) ((?:[a-zà-ÿœ'-]+ ){0,3}?[a-zà-ÿœ'-]+),? (?:s'appelle |c'est )?([A-ZÀ-Ý][a-zà-ÿœ'-]+)/g;
+  }, m, a = /(?<![\wÀ-ÿ])([A-ZÀ-Ý][a-zà-ÿœ'-]+(?: [A-ZÀ-Ý][a-zà-ÿœ'-]+)?),? (?:est|c'est|était) (?:mon|ma) ([^.;,!?]+?)(?=[.;,!?]| et | qui | mais |$)/g, b = /(?<![\wÀ-ÿ])(?:[Mm]on|[Mm]a) ((?:[a-zà-ÿœ'-]+ ){0,3}?[a-zà-ÿœ'-]+),? (?:s'appelle |c'est )?([A-ZÀ-Ý][a-zà-ÿœ'-]+)/g,
+    c = /(?<![\wÀ-ÿ])([A-ZÀ-Ý][a-zà-ÿœ'-]+), ((?:mon|ma|une?) [^.;,!?]+?)(?=[.;,!?]| et | qui | que | mais |$)/g; // « je ne supporte pas Karim, un collègue »
   while((m = a.exec(phrase || ""))) add(m[1], m[2]);
   while((m = b.exec(phrase || ""))) { var w = m[1].split(" "); if(KINDRED.test(norm(w[w.length - 1]).replace(/œ/g, "oe")) || /enfance$/.test(m[1])) add(m[2], m[1]); }
+  while((m = c.exec(phrase || ""))) add(m[1], m[2]);
   return out.slice(0, 5);
 }
 // Leurs lignes portent d'avance leur nom et leur lien.

@@ -309,7 +309,7 @@ Les règles sont **génériques** : l'application ne connaît aucun métier, vê
 | les filtres | ce qu'un fait pèse selon les traits, les liens et l'état du héros ; ce que ses choix répétés changent en lui | `filtres.js` |
 | l'argent et le métier | revenus, charges, dettes, place qu'on garde ou qu'on perd | `argent.js` |
 
-**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.20.0, puis les essais courts de la 3.20.1, de la 3.21.0 et de la 3.21.1. Les versions 3.23.0 et 4.0.0 n'ont été vérifiées qu'avec une fausse IA.
+**Éprouvé sur Perchance** par les tests automatiques du joueur, jusqu'à la version 3.20.0, puis les essais courts de la 3.20.1, de la 3.21.0 et de la 3.21.1. La version 4.0.1 n'a été vérifiée qu'avec une fausse IA.
 
 **Limites connues** : un lieu découvert en jeu n'a pas d'état ; un verre bu à l'initiative du conteur n'a pas d'effet ; l'armure n'est pas dans le test automatique.
 
