@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dans la peau, concepts</title>
+<meta name="claude:search" content="Concepts et maquette jouable d’un jeu de simulation de vie en texte : le joueur écrit ce que veut son personnage, et le corps, l’argent, le logement et les autres décident de ce qui en sort. On manipule une balance, on lit les règles, on joue la journée d’une infirmière de nuit, on coche ses choix. Cuisine jaune, fenêtre bleue. Autres noms : game design document, fiction interactive, simulateur de vie.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--mur:light-dark(#f5c84c,#3a2e10);--encre:light-dark(#1c1a15,#f8eccb);--papier:light-dark(#fff,#1b170c);--fiche:light-dark(#fff,#57481f);--doux:light-dark(#5f5643,#cdbf98);--filet:light-dark(#d9cfb6,#4b4126);
+--bleu:light-dark(#1f3f70,#16294a);--surbleu:#f1f5fc;--brique:light-dark(#ae3420,#ffa28a);
+--serif:Newsreader,Georgia,"Times New Roman",serif;--sans:Archivo,"Helvetica Neue",Arial,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--papier);color:var(--encre);font:17px/1.55 var(--sans);overflow-x:clip}
+[hidden]{display:none!important}
+h1,h2{font-family:var(--serif);font-weight:600;line-height:1.06;letter-spacing:-.012em;text-wrap:balance;margin:0}
+h1{font-size:clamp(35px,5.4vw,52px)}
+h2{font-size:clamp(29px,4vw,40px);margin-bottom:.5em}
+h3{font-size:19px;line-height:1.25;font-weight:700;margin:0 0 6px}
+p{margin:0 0 1em;text-wrap:pretty}
+a{color:inherit;text-underline-offset:3px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brique);outline-offset:3px}
+.band{padding:clamp(44px,6vw,88px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.lisible{max-width:66ch}
+.scroll{overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:clamp(24px,4vw,56px)}
+.quatre{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.jaune{background:var(--mur)}.bleu{background:var(--bleu);color:var(--surbleu)}
+.bouton{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:10px 22px;border:0;border-radius:3px;background:var(--encre);color:var(--papier);font-weight:700;text-decoration:none;text-align:center}
+.bouton:hover{background:var(--brique)}
+.bouton.pale{background:none;color:var(--encre);box-shadow:inset 0 0 0 2px currentColor}.bouton.pale:hover{color:var(--brique)}
+.scene{font:400 20px/1.52 var(--serif)}.scene p:last-child{margin-bottom:0}
+
+/* Bandeau */
+.tete{background:var(--mur);border-bottom:2px solid var(--encre)}
+.tete .in{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 max(5vw,16px);max-width:none}
+.nom{font:600 21px/1 var(--serif);text-decoration:none;white-space:nowrap}
+.tete nav{display:flex;gap:4px}
+.tete nav a{display:flex;align-items:center;min-height:52px;padding:0 12px;text-decoration:none;font-weight:600;font-size:16px;white-space:nowrap}
+.tete nav a[aria-current]{background:var(--encre);color:var(--mur)}
+
+/* La balance */
+.hero .in{display:grid;gap:clamp(30px,5vw,64px)}
+.hero .chapo{font-size:18px;margin:20px 0 0;max-width:56ch}
+.mobile{--d:0;container-type:inline-size;position:relative;padding-top:46px}
+.mobile::before{content:"";position:absolute;left:50%;top:6px;height:60px;border-left:2px solid var(--encre);margin-left:-1px}
+.mobile::after{content:"";position:absolute;left:50%;top:0;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:var(--encre)}
+.fleau{position:relative;z-index:1;margin:0;text-align:center;border-bottom:5px solid var(--encre);transform:rotate(calc(var(--d)*1.25deg));transform-origin:50% 100%;transition:transform .8s cubic-bezier(.3,1.5,.5,1)}
+.fleau span{display:inline-block;background:var(--fiche);padding:10px 18px 12px;font:500 clamp(19px,4.3cqw,26px)/1.22 var(--serif)}
+.cotes{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,5cqw,36px);padding:0 clamp(0px,2cqw,18px)}
+.cote{position:relative;padding-top:28px;transform:translateY(calc(var(--d)*var(--s)*.545cqw));transition:transform .8s cubic-bezier(.3,1.5,.5,1)}
+.cote::before,.cote button::before,.cote .poids::before{content:"";position:absolute;left:50%;border-left:2px solid var(--encre);margin-left:-1px;top:0;height:28px}
+.cote h3{margin:0;padding:7px 8px;background:var(--encre);color:var(--mur);text-align:center;font-size:15px}
+.cote button,.cote .poids{position:relative;display:block;width:100%;min-height:56px;margin-top:12px;padding:8px 12px 10px;border:0;border-radius:2px;background:var(--fiche);text-align:left;font-weight:600;font-size:16px;line-height:1.25}
+.cote button::before,.cote .poids::before{top:-12px;height:12px}
+.cote small{display:block;font-weight:400;font-size:13px;color:var(--doux)}
+.cote button:hover{background:var(--encre);color:var(--mur)}.cote button:hover small{color:inherit}
+.issues{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border:2px solid var(--encre)}
+.issues li{padding:9px 8px;text-align:center;font-size:15px;line-height:1.2;font-weight:600;display:grid;place-items:center}
+.issues li+li{border-left:2px solid var(--encre)}
+.issues [aria-current]{background:var(--encre);color:var(--mur)}
+#demo-scene{margin:16px 0 0;min-height:7.6em}
+.petit{font-size:15px}
+
+.sommaire{background:var(--papier);border-bottom:1px solid var(--filet)}
+.sommaire .in{display:flex;gap:4px;padding:0 max(5vw,16px);max-width:none}
+.sommaire a{flex:none;display:flex;align-items:center;min-height:50px;padding:0 10px;font-size:15px;text-decoration:none}
+.sommaire a:hover{text-decoration:underline}
+
+/* Savoir, sentir, ignorer */
+.savoirs>div{display:grid;grid-row:span 3;grid-template-rows:subgrid;gap:0}
+.ex{margin:8px 0 18px}
+.ex.chiffre{font-weight:800;font-stretch:70%;font-size:28px;line-height:1.1}.ex.chiffre b{display:block;font-size:80px;line-height:.95}
+.ex.mot{font:italic 400 33px/1.14 var(--serif)}
+.ex.signe{font:400 28px/1.24 var(--serif)}
+.ex.signe i{display:inline-block;width:6em;height:.86em;vertical-align:-.1em;background:var(--surbleu)}
+
+/* Quotidien */
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:14px 20px 14px 0;border-top:1px solid var(--filet)}
+thead th{border:0;padding-top:0;font-size:15px;font-weight:600;color:var(--doux)}
+tbody th{font:600 22px/1.2 var(--serif);width:24%}
+tbody td:last-child{font:400 18px/1.4 var(--serif);width:33%;padding-right:0}
+@media(max-width:700px){thead{display:none}tbody tr{display:block;border-top:1px solid var(--filet);padding:14px 0}tbody th,tbody td,tbody td:last-child{display:block;width:auto;border:0;padding:0 0 4px}tbody td:last-child::before{content:"Une histoire : ";font:600 15px var(--sans);color:var(--doux)}}
+
+/* Une journée */
+.frise{position:relative;height:96px;background:linear-gradient(90deg,#27457f,#8fb0d8 4%,#cfdfec 9%,#e4ebef 28%,#f0b089 37%,#3b4e86 42%,#0e1730 50%,#0e1730 90%,#27457f)}
+.frise i{position:absolute;top:24px;bottom:24px;width:3px;background:#1c1a15}
+.frise i.n{background:#f8eccb}
+.frise b{position:absolute;top:0;bottom:0;display:grid;place-items:center;text-align:center;font-weight:600;font-size:15px;line-height:1.2;color:#1c1a15;padding:0 6px}
+.frise b.nuit{color:#f8eccb}
+.frise b.file::before{content:"";position:absolute;left:4px;right:4px;bottom:22px;border-top:3px dotted #1c1a15}
+.heures{display:flex;justify-content:space-between;font-size:14px;color:var(--doux);padding:6px 0 0;position:relative;height:30px}
+.heures span{position:absolute}
+
+/* À l’écran */
+.cinq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:520px;margin:0 0 24px;padding:0;list-style:none;text-align:center;font-size:15px;line-height:1.25}
+.cinq svg{display:block;width:min(64px,90%);height:64px;margin:0 auto 6px}
+.revele p{font:400 20px/1.4 var(--serif);margin-bottom:.5em}
+.phrase{background:var(--mur);padding:14px 18px;font:italic 400 21px/1.35 var(--serif);margin-bottom:18px}
+.voix{display:grid;gap:8px}
+.voix button,.voix p{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:center;width:100%;min-height:54px;margin:0;padding:8px 14px;border:0;border-radius:2px;background:var(--mur);color:var(--encre);text-align:left}
+.voix button:hover{background:var(--encre);color:var(--mur)}
+.voix small{font:500 14px/1.2 var(--sans)}
+.voix .corps b{font:800 19px/1.15 var(--sans);font-stretch:122%}
+.voix .tete-v b{font:600 20px/1.15 var(--sans);font-stretch:66%;letter-spacing:.01em}
+.voix .envie b{font:italic 500 22px/1.15 var(--serif)}
+
+/* À trancher */
+fieldset{border:0;margin:0 0 26px;padding:0}
+legend{padding:0;font:600 23px/1.2 var(--serif);margin-bottom:8px}
+.choix label{display:flex;gap:12px;align-items:center;min-height:46px;padding:9px 14px;background:var(--fiche);margin-top:4px;cursor:pointer;line-height:1.35}
+.choix label:has(:checked){background:var(--encre);color:var(--mur);font-weight:600}
+.choix input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--brique)}
+.choix em{font-style:normal;font-weight:400;font-size:15px;margin-left:auto;flex:none}
+textarea,input[type=text]{width:100%;min-height:50px;padding:12px 14px;border:2px solid var(--encre);border-radius:2px;background:var(--papier);font-size:17px}
+textarea{resize:vertical}
+::placeholder{color:var(--doux);opacity:1}
+
+/* L’extrait */
+.jeu{--w:#f2c244;--w2:#d6a22c;--t:#fbeec6;--c1:#27457f;--c2:#8fb0d8;--f1:#5f7ca8;--f2:#3a5182;--lit:#ffd977;--off:#2c3f68;--l:1;--b:#fff6d0}
+.jeu[data-phase=jour]{--w:#f7de92;--w2:#dfbd62;--t:#fffaea;--c1:#b5cde4;--c2:#f1f4f3;--f1:#cf9a88;--f2:#a4543d;--lit:#5d6f80;--off:#5d6f80;--l:0;--b:#cfd6de}
+.jeu[data-phase=soir]{--w:#eaaa3b;--w2:#c68722;--t:#f5d18a;--c1:#3b4e86;--c2:#f0a27a;--f1:#80607e;--f2:#583a56;--lit:#ffd27a;--off:#3f2a42;--l:.7}
+.jeu[data-phase=nuit]{--w:#dc9f30;--w2:#b37b1e;--t:#ecc474;--c1:#0e1730;--c2:#22345e;--f1:#1f2e53;--f2:#141e38;--lit:#ffc95e;--off:#0d1529}
+.jeu[data-phase=noir]{--w:#2c2412;--w2:#211b0d;--t:#393019;--c1:#0b1224;--c2:#1a2747;--f1:#18233f;--f2:#101931;--lit:#e0a83f;--off:#0b1224;--l:0;--b:#3b3a3a}
+.vue{position:relative;overflow:hidden;height:clamp(290px,46vw,380px);background:var(--w)}
+.cuisine{position:absolute;bottom:0;left:50%;height:139%;aspect-ratio:4/5;transform:translateX(-50%);overflow:visible}
+.cuisine *{transition:fill .9s,opacity .9s,stop-color .9s}
+.objets{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;max-width:540px;margin:auto;padding:0 8px 8px}
+.objets button{border:0;background:none;padding:0;display:grid;justify-items:center;gap:0;min-height:72px;align-content:end}
+.objets svg{width:52px;height:52px;filter:drop-shadow(0 3px 0 rgb(0 0 0/.22));transition:transform .2s}
+.objets button:hover svg,.objets [aria-expanded=true] svg{transform:translateY(-6px)}
+.objets span{background:#fff;color:#1c1a15;padding:1px 7px 2px;font-size:14px;font-weight:600;line-height:1.3;white-space:nowrap}
+.objets [aria-expanded=true] span{background:#1c1a15;color:#f5c84c}
+.jeu[data-phase=noir] .vie,.jeu[data-phase=noir] .objets{display:none}
+.jeu:not([data-tas~=ouvert]) .ouvert,.jeu[data-tas~=ouvert] .tas,.jeu:not([data-tas~=poireaux]) .poireaux,.jeu:not([data-tas~=pain]) .pain,.jeu[data-tas~=propre] .tache,.jeu:not([data-tas~=compris]) .face,.jeu[data-tas~=compris] .dos{display:none}
+.panneau{position:relative;background:var(--papier);border-bottom:2px solid var(--encre);padding:20px max(5vw,16px) 22px}
+.panneau h2{font-size:26px;margin-bottom:12px;padding-right:52px}
+.panneau .ferme{position:absolute;top:10px;right:max(5vw,12px);width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1}
+.panneau dl{margin:0}.panneau dt{font-weight:600;font-size:15px;color:var(--doux)}.panneau dd{margin:0 0 12px;line-height:1.4}
+.panneau dd s{color:var(--doux)}
+.panneau ul{margin:0;padding:0;list-style:none}.panneau li{padding:3px 0}
+.panneau .bouton{margin:4px 0 0;min-height:44px;padding:8px 16px}
+.panneau form{display:grid;gap:8px;margin-top:4px}
+.texte{padding:22px max(5vw,16px) 56px}
+.quand{font-weight:600;margin-bottom:14px}
+.dit{font-size:18px;font-weight:600;border-top:2px solid var(--encre);padding-top:14px;margin-bottom:4px;overflow-wrap:anywhere}
+.verdict{color:var(--brique);font-weight:700;margin-bottom:12px}
+.tour .scene{font-size:21px}
+.tour+.tour{margin-top:30px;border-top:2px solid var(--encre);padding-top:16px}
+.pese{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0 0;padding:14px 0;border-block:1px solid var(--filet);font-size:16px;line-height:1.35}
+.pese h3{font-size:15px;color:var(--doux);font-weight:600}.pese p{margin:0 0 5px}
+.sorties{margin-top:18px}.sorties p{margin-bottom:10px}
+.sorties div{display:flex;flex-wrap:wrap;gap:8px}
+.note{margin:22px 0 0;padding:14px 16px 15px;background:var(--bleu);color:var(--surbleu);font-size:16px;line-height:1.45}
+.note b{display:block;font-size:14px;font-weight:600;opacity:.8}
+.sansnotes .note{display:none}
+.faire{margin-top:26px}
+.faire h2{font-size:24px;margin-bottom:12px}
+.faire form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.hors{margin:14px 0 4px;font-size:16px;color:var(--brique);font-weight:600}
+details{margin-top:14px;border-top:1px solid var(--filet)}
+summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font-weight:600;font-size:16px}
+summary::before{content:"+";width:22px;font-weight:700}details[open]>summary::before{content:"–"}
+.puces{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px}
+.puces button{min-height:44px;padding:6px 13px;border:1px solid var(--encre);border-radius:2px;background:none;font-size:16px}
+.puces button:hover{background:var(--encre);color:var(--papier)}
+.relu{padding-bottom:12px}.relu .tour{margin:0 0 22px}
+.pied{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;margin-top:16px;font-size:16px}
+.pied label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.pied input{width:19px;height:19px;accent-color:var(--brique)}
+.pied button{border:0;background:none;padding:0;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.bilan{list-style:none;margin:0 0 24px;padding:0}.bilan li{padding:12px 0;border-top:1px solid var(--filet);font:400 20px/1.42 var(--serif)}
+.bilan small{display:block;font:600 14px/1.3 var(--sans);color:var(--doux)}
+.apparait p{animation:vient .7s both}
+@keyframes vient{from{opacity:0;transform:translateY(8px)}}
+
+@media(min-width:900px){.sommaire{position:sticky;top:0;z-index:3}}
+@media(min-width:1000px){
+.hero .in{grid-template-columns:5fr 6fr;align-items:center}
+.jeu{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);align-items:start}
+.gauche{position:sticky;top:0;height:min(100vh,940px)}
+.vue{height:100%}.cuisine{height:100%}
+.objets{padding:0 18px 22px}.objets svg{width:68px;height:68px}
+.panneau{position:absolute;left:24px;right:24px;bottom:150px;max-height:calc(100% - 174px);overflow:auto;border:0;padding:20px 22px;box-shadow:0 10px 0 rgb(0 0 0/.16)}
+.panneau .ferme{right:8px}
+.texte{padding:34px clamp(30px,4vw,64px) 70px;max-width:760px}
+}
+@media(max-width:520px){.issues{grid-template-columns:1fr 1fr}.issues li:nth-child(3){border-left:0}.issues li:nth-child(n+3){border-top:2px solid var(--encre)}.tete nav a{padding:0 9px;font-size:15px}.nom{font-size:18px}.choix label{flex-wrap:wrap}.choix label span{flex:1 1 70%}.choix em{margin-left:30px}.cote button,.cote .poids{font-size:15px;padding-inline:9px}.voix button,.voix p{grid-template-columns:76px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="o-argent" viewBox="0 0 64 64"><path fill="#a64a35" d="M12 27a20 13 0 0 1 40 0z"/><path fill="#8c3626" d="M7 26h50v21a9 9 0 0 1-9 9H16a9 9 0 0 1-9-9z"/><path fill="#6e2719" d="M7 44h50v3a9 9 0 0 1-9 9H16a9 9 0 0 1-9-9z"/><path fill="none" stroke="#e9c46a" stroke-width="3.500" d="M9 27h46M12 27a20 13 0 0 1 40 0"/><circle cx="28.500" cy="13" r="4" fill="#e9c46a"/><circle cx="35.500" cy="13" r="4" fill="#d8ad47"/></symbol>
+<symbol id="o-agenda" viewBox="0 0 64 64"><path fill="#fff" d="M16 13h38v45H16z"/><path fill="#d8d2c2" d="M16 54h38v4H16z"/><path fill="#1f3f70" d="M11 7h38a4 4 0 0 1 4 4v42H11z"/><path fill="#142b4e" d="M11 7h7v46h-7z"/><path fill="#f8eccb" d="M24 15h22v15H24z"/><path fill="#1f3f70" d="M28 20h14v2H28zM28 24h9v2h-9z"/><path fill="#d9482b" d="M40 46h6v17l-3-3-3 3z"/></symbol>
+<symbol id="o-gens" viewBox="0 0 64 64"><rect x="17" y="4" width="30" height="56" rx="5" fill="#23262e"/><rect x="20.500" y="9" width="23" height="43" rx="2" fill="#cfe0f5"/><path fill="#5d7fa8" d="M24 15h13v6H24zM27 25h13v6H27zM24 35h9v6h-9z"/><circle cx="32" cy="56" r="1.800" fill="#8a93a3"/></symbol>
+<symbol id="o-chez" viewBox="0 0 64 64"><path fill="#9aa5b1" d="M19 27l5 32h-6l-1-6h-5l-.800-6H16l-3-20z"/><path fill="#c99a2e" d="M31 24l25 25-5 5-4-4-4 4-4-4 4-4-17-17z"/><circle cx="23" cy="18" r="12" fill="none" stroke="#5c6672" stroke-width="4.500"/></symbol>
+<symbol id="o-toi" viewBox="0 0 64 64"><path fill="#6b3f22" d="M28 40h8v18a4 4 0 0 1-8 0z"/><circle cx="32" cy="24" r="21" fill="#a5693f"/><circle cx="32" cy="24" r="16" fill="#d3e3ef"/><path fill="#fff" d="M20 28a13 13 0 0 1 11-15l4 1a14 14 0 0 0-11 16z"/></symbol>
+</svg>
+
+<header class="tete"><div class="in"><a class="nom" href="#concepts">Dans la peau</a><nav aria-label="Parties"><a href="#concepts" data-vue="concepts">Concepts</a><a href="#extrait" data-vue="extrait">Jouer l’extrait</a></nav></div></header>
+
+<main id="concepts">
+<section class="band jaune hero"><div class="in">
+<div>
+<h1>Tu joues sa volonté. Le reste de sa personne te répond.</h1>
+<p class="chapo">Tu écris ce que tu veux faire. La personne que tu incarnes le fait, le paie, le fait de travers ou n’y arrive pas, selon ce qui la porte et ce qui la retient à ce moment-là.</p>
+<p class="chapo">Touche une étiquette pour la changer de côté : la même phrase ne donne pas la même scène.</p>
+</div>
+<div>
+<div class="mobile" id="mobile"><p class="fleau"><span>« J’invite Hélène à dîner chez moi. »</span></p>
+<div class="cotes"><div class="cote" style="--s:-1" id="porte"><h3>Ce qui te porte</h3></div><div class="cote" style="--s:1" id="retient"><h3>Ce qui te retient</h3></div></div></div>
+<ol class="issues" id="issues"></ol>
+<p class="scene" id="demo-scene" aria-live="polite"></p>
+</div>
+</div></section>
+
+<nav class="sommaire scroll" aria-label="Sections"><div class="in"><a href="#resister">La résistance</a><a href="#savoir">Ce que tu ignores</a><a href="#quotidien">Le quotidien</a><a href="#autres">Les autres, les histoires</a><a href="#temps">Le temps</a><a href="#creer">Créer quelqu’un</a><a href="#ecran">À l’écran</a><a href="#ia">L’IA et les règles</a><a href="#trancher">À trancher</a></div></nav>
+
+<section class="band" id="resister"><div class="in">
+<h2>Quand ça résiste, tu gardes la main</h2>
+<p class="lisible">Dans l’exemple, chaque chose pèse pareil. Dans le jeu, le poids dépend de la personne : l’évier plein arrête l’une et fait rire l’autre. La plupart des actions passent sans qu’on en parle. Quand tu touches à un point sensible, la scène s’arrête juste avant, et tu as trois sorties.</p>
+<div class="cols">
+<div><h3>Changer les circonstances</h3><p>Dormir d’abord. Y aller à deux. Écrire au lieu de parler. Attendre qu’il n’y ait plus personne.</p></div>
+<div><h3>Te forcer</h3><p>Ça passe toujours. Tu le paies plus tard : une mauvaise nuit, un mot de trop, quelqu’un qui s’éloigne.</p></div>
+<div><h3>Renoncer</h3><p>Le soulagement est immédiat. La prochaine fois sera un peu plus dure.</p></div>
+</div>
+<p class="lisible">Ce que tu réussis deux fois te coûte moins, ce que tu évites grossit. Il n’y a ni points ni niveaux : la progression, c’est cette personne qui change.</p>
+</div></section>
+
+<section class="band bleu" id="savoir"><div class="in">
+<h2>Tu sais, tu sens, tu ignores</h2>
+<div class="cols savoirs">
+<div><h3>Ce que tu sais est en chiffres</h3><p class="ex chiffre"><b>214 €</b> samedi, au distributeur</p><p>Une somme, une date, une adresse. Seulement ce que tu as regardé : le solde affiché est le dernier que tu as vu, le vrai a pu bouger.</p></div>
+<div><h3>Ce que tu sens est en mots</h3><p class="ex mot">les jambes lourdes, une colère qui cherche où se poser</p><p>Corps et humeur n’ont pas de jauge. « Stress 72/100 » se gère de l’extérieur ; « la mâchoire serrée » se ressent.</p></div>
+<div><h3>Ce que tu ignores laisse des signes</h3><p class="ex signe">Tu poses le courrier à l’envers, parce que <i role="img" aria-label="cause inconnue"></i></p><p>Le récit montre le geste et n’explique jamais. À toi de rapprocher les signes et d’essayer : « Je crois que je… ». Si tu tombes juste, ce qui te retenait pèse moins, pour de bon.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="quotidien"><div class="in">
+<h2>Le quotidien te rend capable, ou non</h2>
+<p class="lisible">Payer, ranger, dormir, s’habiller ne remplissent pas des barres. Ils changent ce que tu es en état de faire, et chacun lance ses propres histoires.</p>
+<table><thead><tr><th>Ce qui t’occupe</th><th>Ce que ça change</th><th>Une histoire que ça lance</th></tr></thead><tbody>
+<tr><th scope="row">L’argent</th><td>Dire oui, dire non, choisir tes horaires. Les prélèvements tombent à leur date, que tu regardes ou pas.</td><td>Un paiement refusé ; un prêt à rendre à ta sœur.</td></tr>
+<tr><th scope="row">Le logement</th><td>Te reposer, recevoir, te cacher. Un lieu use ou répare.</td><td>Une fuite chez le voisin du dessous.</td></tr>
+<tr><th scope="row">Les obligations</th><td>Être là où on t’attend. L’agenda avance même quand tu ne l’ouvres pas.</td><td>Deux promesses pour la même heure.</td></tr>
+<tr><th scope="row">Le métier</th><td>Gagner ta vie, y laisser du corps, compter pour quelqu’un.</td><td>On te demande de couvrir une erreur.</td></tr>
+<tr><th scope="row">Les relations</th><td>Demander, confier, te faire aider.</td><td>Une amie qui n’appelle plus.</td></tr>
+<tr><th scope="row">La place dans la société</th><td>Être cru, attendre, être tutoyé. Ça s’entend dans la façon dont on te parle ; il n’y a pas de score de réputation.</td><td>Un dossier refusé au guichet ; un dîner dans un milieu qui n’est pas le tien.</td></tr>
+<tr><th scope="row">Les vêtements, l’apparence</th><td>Entrer quelque part sans y penser. Le linge propre s’épuise, et on t’aborde selon ce que tu portes.</td><td>Un entretien demain, plus une chemise.</td></tr>
+<tr><th scope="row">Le corps</th><td>Sommeil, faim, douleur, désir. Il parle le premier.</td><td>Une douleur que tu remets à plus tard.</td></tr>
+<tr><th scope="row">L’humeur, les affects</th><td>Ils choisissent ce que tu remarques et le ton sur lequel tu parles.</td><td>Une colère qui sort sur la mauvaise personne.</td></tr>
+<tr><th scope="row">Les goûts</th><td>Ils rechargent vraiment. Sans eux, tout coûte plus cher.</td><td>Une chose que tu aimais faire, retrouvée au fond d’un placard.</td></tr>
+</tbody></table>
+<p class="lisible" style="margin:22px 0 0">J’ajouterais à ta liste : les repas, les papiers et l’administration, les souvenirs qu’une odeur ramène, les rêves, l’ennui, et la façon de parler. Tu écris « je l’envoie promener » ; la personne trop polie que tu incarnes dit « ce n’est pas très grave ».</p>
+</div></section>
+
+<section class="band jaune" id="autres"><div class="in cols" style="align-items:center">
+<div>
+<h2>Les autres ont leur propre journée</h2>
+<p>De chacun, trois choses te sont cachées : ce qu’il attend vraiment de toi, ce qu’il pense sans le dire, ce qu’il a fait pendant que tu étais ailleurs. Tu n’en vois que la conduite. Il peut refuser, se tromper sur toi, t’en vouloir pour une chose oubliée, ou arriver avec des poireaux un jour où ça tombe bien.</p>
+<h2 style="margin-top:36px">Les histoires viennent de ce qui reste en plan</h2>
+<p>Une échéance laissée de côté, quelqu’un qui veut quelque chose, une chose que la vie pose là : une panne, une rencontre, une bonne nouvelle. Une seule à la fois, avec du temps vide entre elles. Ni complot, ni lettre mystérieuse.</p>
+</div>
+<div>
+<div class="mobile"><p class="fleau"><span>Un dilemme : la balance ne penche pas</span></p>
+<div class="cotes"><div class="cote" style="--s:-1"><div class="poids" style="margin:0"><small>Une valeur</small>Vendredi, 18 h 30 : le match de Sami. Tu as dit que tu viendrais.</div></div><div class="cote" style="--s:1"><div class="poids" style="margin:0"><small>Un besoin</small>Vendredi, 20 h : une nuit de travail en plus, 130 €.</div></div></div></div>
+<p style="margin:26px 0 0">Les deux se défendent. Le jeu ne dit jamais ce qu’il fallait faire et ne compte pas de points de moralité. Tu vis avec : on t’en reparle, et tu y repenses la nuit.</p>
+</div>
+</div></section>
+
+<section id="temps"><div class="band" style="padding-bottom:26px"><div class="in"><h2>Trois vitesses pour une journée</h2><p class="lisible" style="margin:0">Je vise une journée jouée en vingt minutes environ. Il n’y a ni mission ni partie perdue : tu peux perdre un logement ou un ami, et le lendemain arrive quand même.</p></div></div>
+<div class="frise" role="img" aria-label="Une journée de 8 h à 8 h le lendemain : des gestes rapprochés le matin et le soir, des heures qui filent entre les deux, puis la nuit où le jeu avance seul."><i class="n" style="left:1.700%"></i><i style="left:2.900%"></i><i style="left:4%"></i><b class="file" style="left:5%;width:22%">les heures filent</b><i style="left:28%"></i><i style="left:30%"></i><i style="left:31.200%"></i><i style="left:34.700%"></i><i style="left:38.200%"></i><i class="n" style="left:43.700%"></i><i class="n" style="left:48.600%"></i><b class="nuit" style="left:50%;width:50%">la nuit, le jeu avance sans toi</b></div>
+<div class="band" style="padding-top:0"><div class="in"><div class="cols" style="margin-top:28px">
+<div><h3>L’instant</h3><p>Une conversation, un geste. Tu écris, on te répond, quelques minutes passent.</p></div>
+<div><h3>L’heure</h3><p>« Laisser filer » une heure, ou la semaine : le temps coule jusqu’à ce que quelque chose t’appelle.</p></div>
+<div><h3>La nuit</h3><p>Les paiements passent, les autres décident, un rêve ramène ce que tu as évité. Au matin, ce que tu as osé pèse un peu moins.</p></div>
+</div></div></div></section>
+
+<section class="band" style="padding-top:0"><div class="in cols">
+<div id="creer">
+<h2>Une phrase suffit pour exister</h2>
+<p>Une phrase ou une page. Tout ce que tu écris est vrai et le reste ; le jeu invente la suite avec des choses précises : une rue, un loyer, cinq proches, trois goûts, deux désirs, deux valeurs, quatre peurs ou difficultés, deux habitudes. Et deux vérités que la personne ne connaît pas. Tu dis aussi d’avance ce que tu ne veux pas vivre.</p>
+<p class="phrase">Une infirmière de nuit, à Roubaix. Elle n’a pas ouvert son courrier depuis trois semaines.</p>
+<div class="revele"><p>Tu t’appelles Nadia Belkacem. Tu as quarante et un ans.</p><p>Samedi, au distributeur, il te restait 214 €.</p><p>Tu aimes les clémentines et rouler la nuit.</p><p>Il y a deux choses que tu ignores de toi.</p></div>
+</div>
+<div id="ecran">
+<h2>Cinq objets, trois voix</h2>
+<p>Ni tableau de bord ni avatar. Devant toi, cinq objets que tout le monde possède : ce que tu sais y est rangé.</p>
+<ul class="cinq"><li><svg aria-hidden="true"><use href="#o-argent"/></svg>Argent</li><li><svg aria-hidden="true"><use href="#o-agenda"/></svg>Agenda</li><li><svg aria-hidden="true"><use href="#o-gens"/></svg>Gens</li><li><svg aria-hidden="true"><use href="#o-chez"/></svg>Chez toi</li><li><svg aria-hidden="true"><use href="#o-toi"/></svg>Toi</li></ul>
+<p>Et trois voix qui proposent, rarement d’accord entre elles. Tu en suis une, ou tu écris autre chose.</p>
+<div class="voix"><p class="corps"><small>Ton corps</small><b>Dormir, tout de suite.</b></p><p class="tete-v"><small>Ta tête</small><b>Ouvrir ce courrier.</b></p><p class="envie"><small>Ton envie</small><b>Une clémentine, à la fenêtre.</b></p></div>
+</div>
+</div></section>
+
+<section class="band bleu"><div class="in cols" style="align-items:center">
+<div><h2>Une journée de Nadia</h2><p style="margin:0">Huit heures vingt-cinq, elle rentre de la clinique. Compte cinq à dix minutes. Elle est écrite d’avance, sans IA, pour que tu juges les concepts en jouant. L’une des deux choses qu’elle ignore peut être trouvée.</p></div>
+<div><a class="bouton" style="background:#f5c84c;color:#1c1a15;font-size:20px;min-height:62px;width:100%" href="#extrait">Jouer l’extrait</a></div>
+</div></section>
+
+<section class="band" id="ia"><div class="in">
+<h2>L’IA raconte, les règles se souviennent</h2>
+<p class="lisible">Laissée seule, une IA dit oui à tout, oublie ton solde et ajoute des drames. Ici, elle ne décide jamais si tu réussis : elle reçoit l’issue et la raconte.</p>
+<div class="cols">
+<div><h3>À l’IA</h3><p>Inventer la vie de départ. Comprendre ce que tu veux faire. Raconter la scène. Donner une voix aux autres. Juger si ce que tu crois de toi touche juste.</p></div>
+<div><h3>Aux règles</h3><p>Les comptes et les échéances. L’heure, les lieux, qui est là. Ce qui est dur pour toi, et combien. Les promesses. L’issue de chaque action.</p></div>
+</div>
+<h2 style="margin-top:44px">Ce qui peut rater</h2>
+<div class="cols quatre">
+<div><h3>La corvée</h3><p>Si tout coûte, on ferme. Quatre actions sur cinq doivent passer sans friction.</p></div>
+<div><h3>Le misérabilisme</h3><p>Chaque vie reçoit autant de raisons de se lever que d’ennuis.</p></div>
+<div><h3>La psychologie bavarde</h3><p>Le récit ne nomme pas les émotions et n’en donne pas la cause. Il montre des gestes.</p></div>
+<div><h3>Le texte qui radote</h3><p>Une IA gratuite se répète, et écrira moins bien que l’extrait. C’est le vrai risque sur Perchance, à éprouver dès le premier essai.</p></div>
+</div>
+</div></section>
+
+<section class="band jaune" id="trancher"><div class="in" style="max-width:860px">
+<h2>À trancher avec toi</h2>
+<p class="lisible">Mes propositions sont cochées. Change ce qui ne te va pas, copie, colle dans la conversation.</p>
+<form class="choix" id="choix"></form>
+<label for="remarques" style="font:600 23px/1.2 var(--serif);display:block;margin-bottom:8px">Autre chose ?</label>
+<textarea id="remarques" rows="3" placeholder="Ce qui manque, ce qui sonne faux"></textarea>
+<p style="margin:16px 0 0"><button class="bouton" id="copier" type="button">Copier mes réponses</button></p>
+<p id="copie" role="status" style="margin:12px 0 0;font-weight:600"></p>
+<textarea id="secours" rows="8" readonly hidden aria-label="Tes réponses à copier"></textarea>
+</div></section>
+</main>
+
+<main id="extrait" hidden>
+<div class="jeu" id="jeu" data-phase="noir">
+<div class="gauche">
+<div class="vue">
+<svg class="cuisine" viewBox="0 0 800 1000" role="img" aria-label="Une cuisine : la fenêtre sur les maisons de brique, une horloge, une étagère, une table avec un saladier de clémentines.">
+<defs>
+<linearGradient id="g-ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient>
+<linearGradient id="g-cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d0" stop-opacity=".8"/><stop offset="1" stop-color="#fff6d0" stop-opacity="0"/></linearGradient>
+<pattern id="p-nappe" width="64" height="46" y="770" patternUnits="userSpaceOnUse"><path fill="#f6f3ea" d="M0 0h64v46H0z"/><path fill="#1f3f70" fill-opacity=".3" d="M0 0h32v46H0z"/><path fill="#1f3f70" fill-opacity=".3" d="M0 0h64v23H0z"/></pattern>
+<pattern id="p-faience" width="60" height="60" y="650" patternUnits="userSpaceOnUse"><path style="fill:var(--t)" d="M0 0h60v60H0z"/><path style="fill:var(--w2)" d="M0 0h60v2.500H0zM0 0h2.500v60H0z"/></pattern>
+<clipPath id="k-bol"><path d="M256 704h188c0 48-34 80-94 80s-94-32-94-80z"/></clipPath><clipPath id="k-vitre"><path d="M138 308h324v312H138z"/></clipPath>
+</defs>
+<path style="fill:var(--w)" d="M-1200-400h3200v1400h-3200z"/>
+<path style="opacity:var(--l)" fill="url(#g-cone)" d="M196 214h208l230 556H-34z"/>
+<path fill="url(#p-faience)" d="M-1200 650h3200v120h-3200z"/>
+<g clip-path="url(#k-vitre)">
+<path fill="url(#g-ciel)" d="M138 308h324v312H138z"/>
+<path style="fill:var(--f1)" d="M378 338h20l9 270h-38zM373 338h30v9h-30z"/>
+<path style="fill:var(--f1)" d="M138 486l26-26h110l22 24h166v60H138z"/>
+<path style="fill:var(--f2)" d="M138 512l16-20h292l16 20v110H138zM182 466h17v32h-17zM296 466h17v32h-17zM424 466h17v32h-17z"/>
+<path style="fill:var(--lit)" d="M156 528h24v36h-24zM318 528h24v36h-24z"/>
+<path style="fill:var(--off)" d="M204 528h24v36h-24zM252 528h24v36h-24zM366 528h24v36h-24zM414 528h24v36h-24z"/>
+<path fill="#fff" fill-opacity=".88" d="M138 556h324v50q-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0-13.500 15-27 0z"/>
+<path fill="#b98b2e" d="M138 552h324v5H138z"/>
+</g>
+<path fill="#fbf6e8" fill-rule="evenodd" d="M120 290h360v348H120zM138 308v312h154V308zM308 308v312h154V308z"/>
+<path fill="#fbf6e8" d="M104 634h392v16H104z"/><path style="fill:var(--w2)" d="M104 650h392v8H104z"/>
+<path fill="#1c1a15" d="M298-400h4v520h-4z"/><path fill="#1f3f70" d="M300 112c14 0 20 10 22 20 46 10 78 44 84 82H194c6-38 38-72 84-82 2-10 8-20 22-20z"/><ellipse cx="300" cy="214" rx="106" ry="9" fill="#14294a"/><ellipse cx="300" cy="215" rx="58" ry="6" style="fill:var(--b)"/>
+<g transform="translate(630 366)"><circle r="58" fill="#1f3f70"/><circle r="48" fill="#fbf6e8"/><path stroke="#1c1a15" stroke-width="4" d="M0-43v8M0 43v-8M43 0h-8M-43 0h8"/><path id="a-heure" stroke="#1c1a15" stroke-width="7" stroke-linecap="round" d="M0 5v-28"/><path id="a-minute" stroke="#1c1a15" stroke-width="4" stroke-linecap="round" d="M0 8v-43"/><circle r="5" fill="#ae3420"/></g>
+<g transform="translate(-32)"><path fill="#7a4a2b" d="M540 556h222v12H540z"/><path style="fill:var(--w2)" d="M540 568h222v6H540z"/>
+<path stroke="#1c1a15" stroke-width="3" d="M640 506l20-36"/><path fill="#ae3420" d="M556 504h92v52h-92z"/><circle cx="582" cy="531" r="17" fill="#7e2416"/><path fill="#fbf6e8" d="M608 515h32v11h-32z"/><circle cx="616" cy="541" r="5" fill="#fbf6e8"/><circle cx="633" cy="541" r="5" fill="#fbf6e8"/>
+<g class="dos"><path fill="#6b4327" d="M682 490h56v66h-56z"/><path fill="#8a5a33" d="M688 496h44v54h-44z"/><path fill="#53331c" d="M706 516h8v40h-8z"/></g>
+<g class="face"><path fill="#6b4327" d="M682 490h56v66h-56z"/><path fill="#cfe0f5" d="M689 497h42v52h-42z"/><path fill="#8d8f94" d="M698 520a12 14 0 0 1 24 0v8h-24z"/><circle cx="710" cy="521" r="8.500" fill="#d9a47c"/><path fill="#ae3420" d="M693 549c1-12 8-17 17-17s16 5 17 17z"/></g></g>
+<g class="vie"><path fill="#7a4a2b" d="M560 618h14v180h-14zM706 618h14v180h-14zM560 640h160v14H560z"/><path fill="#fff" d="M584 624h36l20 28 20-28h36l24 24-17 28-13-9v116h-100V667l-13 9-17-28z"/><path fill="#d5dfe9" d="M660 624h36l24 24-17 28-13-9v116h-22V640z"/><path fill="#eef3f8" d="M604 694h30v28h-30z"/><path fill="#ae3420" d="M610 686h4v15h-4z"/><path fill="#1f3f70" d="M619 684h4v17h-4z"/><path class="tache" fill="#c79a55" d="M646 706c12-6 22 2 20 13-2 10-12 9-14 17-3 8-14 6-14-4-1-10-2-20 8-26z"/></g>
+<path fill="url(#p-nappe)" d="M-1200 770h3200v300h-3200z"/><path fill="#fff" fill-opacity=".65" d="M-1200 770h3200v4h-3200z"/>
+<g class="vie">
+<path fill="#1f3f70" fill-opacity=".25" d="M84 806h96v7H84z"/><path fill="#fbf6e8" d="M88 752h86c0 34-16 56-43 56s-43-22-43-56z"/><path fill="#1f3f70" d="M90 766h82l-2 10H92z"/><ellipse cx="131" cy="752" rx="43" ry="6" fill="#6b3f22"/>
+<g class="tas"><path fill="#1f3f70" fill-opacity=".25" d="M200 818h302v8H200z"/><path fill="#d9ceb0" d="M196 811h302v8H196z"/><path fill="#f3ecd8" d="M204 804h292v7H204z"/><path fill="#d9ceb0" d="M198 797h304v7H198z"/><path fill="#fffdf6" d="M198 797l38-30h230l36 30z"/><path fill="none" stroke="#c3b48d" stroke-width="3" d="M200 796l150-15 150 15"/></g>
+<g class="ouvert"><path fill="#1f3f70" fill-opacity=".25" d="M470 818h246v7H470z"/><path fill="#fffdf6" d="M470 818l22-40h110l-4 40z"/><path fill="none" stroke="#1f3f70" stroke-width="3" d="M520 796h56M518 803h40"/><path fill="#fff" d="M612 820l2-44h84l22 44z"/><path fill="none" stroke="#8a93a3" stroke-width="3" d="M626 786h52M626 794h58"/><path stroke="#ae3420" stroke-width="5" d="M628 806h48"/></g>
+<circle cx="296" cy="700" r="25" fill="#ee7a1c"/><circle cx="345" cy="686" r="27" fill="#f58a2c"/><circle cx="398" cy="700" r="25" fill="#e06d12"/><path fill="#4f7d34" d="M342 662c4-14 18-18 28-14-4 10-14 16-28 14z"/><path fill="#fbf6e8" d="M256 704h188c0 48-34 80-94 80s-94-32-94-80z"/><path fill="#ae3420" d="M259 718h182l-3 12H262z"/><path fill="#1f3f70" fill-opacity=".14" clip-path="url(#k-bol)" d="M412 700h40v90h-90c32-14 50-46 50-90z"/>
+<g class="poireaux"><path fill="#4f7d34" d="M640 832l118-42-30 34 48-8-50 26-84 6z"/><path fill="#6f9e48" d="M640 846l130 0-36 12 40 10-134-12z"/><path fill="#f7f8ea" d="M520 846l124-14v24l-122 6z"/><path fill="#dfe6c4" d="M524 858l120-4v10l-118 6z"/></g>
+<g class="pain"><path fill="#b8712a" d="M14 846c60-26 150-38 214-32 14 8 8 18-6 22-72 18-140 30-198 28-16-2-20-12-10-18z"/><path fill="none" stroke="#f1c27a" stroke-width="6" d="M62 842l24-16M106 834l24-16M150 828l22-14"/></g>
+</g>
+</svg>
+<div class="objets" id="objets"></div>
+</div>
+<div class="panneau" id="panneau" hidden></div>
+</div>
+<div class="texte" id="texte" aria-live="polite"></div>
+</div>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const H=(h,m=0)=>h*60+m,heure=t=>Math.floor(t/60)+' h'+(t%60?' '+String(t%60).padStart(2,'0'):'');
+const sobre=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Espaces insécables devant la ponctuation double, dans les guillemets et les heures.
+const insec=r=>{const w=document.createTreeWalker(r,4);for(let n;n=w.nextNode();)if(!/SCRIPT|STYLE|TEXTAREA/.test(n.parentNode.nodeName))n.data=n.data.replace(/ ([?!;:»€])/g,'\u00a0$1').replace(/« /g,'«\u00a0').replace(/(\d) h (\d)/g,'$1\u00a0h\u00a0$2').replace(/(\d) h\b/g,'$1\u00a0h')};
+
+// ───── La balance ─────
+const COND=[['Corps','Quatre heures de sommeil','Une vraie nuit de sommeil'],['Logement','L’évier déborde','L’appartement est rangé'],['Argent','11 € jusqu’à vendredi','La paie est tombée'],['Vêtements','Un pull taché','Ta chemise bleue'],['Passé','La dernière fois, tu as annulé','La dernière fois, vous avez ri']];
+const ISSUES=[['Ça ne vient pas','« Il fait froid, hein », dis-tu. Hélène regarde les étages défiler. Rez-de-chaussée. La phrase est encore dans ta gorge quand les portes de l’ascenseur s’ouvrent sur la rue.'],['Ça sort autrement','« Faudrait qu’on se voie, un de ces quatre. » Hélène dit que oui, ce serait bien. Personne ne sort son agenda. Elle tourne à gauche, toi à droite.'],['Ça te coûte','« Viens dîner à la maison. Jeudi, si tu peux. » Tes oreilles chauffent. Hélène dit oui tout de suite. Sur le trottoir, tu comptes déjà les chaises.'],['Ça va de soi','« Viens dîner jeudi, je fais un gratin. » C’est sorti tout seul, entre le deuxième et le premier. Hélène apporte le dessert.']];
+let demo=[0,0,0,1,1];
+function balance(bouge){
+ const avant=bouge&&bouge.getBoundingClientRect(),n=demo.reduce((a,b)=>a+b,0),i=n<2?0:n<4?1:n<5?2:3;
+ COND.forEach((c,k)=>{const b=$('#c'+k);b.innerHTML='<small>'+c[0]+'</small>'+c[1+demo[k]];b.setAttribute('aria-label',c[0]+' : '+c[1+demo[k]]+'. Changer.');const la=demo[k]?$('#porte'):$('#retient');if(b.parentNode!==la)la.append(b);insec(b)});
+ $('#mobile').style.setProperty('--d',5-2*n);
+ $('#issues').innerHTML=ISSUES.map((x,k)=>'<li'+(k===i?' aria-current="true"':'')+'>'+x[0]+'</li>').join('');
+ $('#demo-scene').textContent=ISSUES[i][1];insec($('#demo-scene'));
+ if(bouge&&!sobre){const a=bouge.getBoundingClientRect();bouge.animate([{transform:`translate(${avant.left-a.left}px,${avant.top-a.top}px)`},{transform:'none'}],{duration:480,easing:'cubic-bezier(.3,1.2,.5,1)'});bouge.focus({preventScroll:true})}
+}
+COND.forEach((c,k)=>{const b=document.createElement('button');b.type='button';b.id='c'+k;b.onclick=()=>{demo[k]=1-demo[k];balance(b)};$('#retient').append(b)});
+
+// ───── À trancher ─────
+const Q=[['bloque','Le personnage peut-il te bloquer ?',['Rarement, et je peux toujours me forcer','Jamais : ça coûte, mais ça passe','Oui, parfois sans recours']],
+['montre','Vois-tu ce qui te porte et ce qui te retient ?',['Seulement quand ça résiste','Avant chaque action','Jamais, tout passe par le récit']],
+['voix','Les trois voix',['Toujours visibles','Sur demande','Aucune suggestion, page blanche']],
+['fin','Une vie a-t-elle une fin ?',['Non : je la quitte quand je veux, et le jeu écrit où elle en est','Oui : une question de départ, et la vie s’arrête quand elle est résolue','Oui : jusqu’à la mort du personnage']],
+['monde','Quels mondes ?',['Toutes les époques et tous les lieux réels, avec le même souci du quotidien','Aujourd’hui seulement','Le fantastique aussi']]];
+$('#choix').innerHTML=Q.map(([id,q,o])=>`<fieldset><legend>${q}</legend>${o.map((x,k)=>`<label><input type="radio" name="${id}" id="${id}-${k}" value="${k}"${k?'':' checked'}><span>${x}</span>${k?'':'<em>ma proposition</em>'}</label>`).join('')}</fieldset>`).join('');
+const choix=()=>Object.fromEntries(Q.map(([id])=>[id,+$('#choix').elements[id].value])),remet=c=>{for(const[id,k]of Object.entries(c||{})){const e=document.getElementById(id+'-'+k);if(e)e.checked=true}};
+const garde=()=>{try{localStorage.setItem('dlp-choix',JSON.stringify({c:choix(),r:$('#remarques').value}))}catch(e){}};
+$('#choix').onchange=garde;$('#remarques').oninput=garde;$('#choix').onsubmit=e=>e.preventDefault();
+$('#copier').onclick=async()=>{
+ const c=choix(),r=$('#remarques').value.trim(),t='Mes choix pour « Dans la peau » :\n'+Q.map(([id,q,o])=>'- '+q+' '+o[c[id]]+'.').join('\n')+(r?'\n- Autre chose : '+r:'');
+ try{await navigator.clipboard.writeText(t);$('#copie').textContent='Copié. Colle-le dans la conversation.'}
+ catch(e){const s=$('#secours');s.hidden=false;s.value=t;s.focus();s.select();$('#copie').textContent='Copie automatique refusée : le texte est sélectionné ci-dessous.'}
+};
+
+// ───── L’extrait : une journée de Nadia ─────
+const neuf=()=>({etape:0,t:H(8,25),dormi:0,mange:0,lavee:0,blouse:0,ouvert:0,tri:0,forceC:0,forceM:0,vif:0,crie:0,ecoute:0,evite:0,karine:'',visite:0,delattre:0,compris:0,vu:214,vuA:0,sous:12,sami:0,signes:[],tour:[],passe:[],notes:1,parti:0,filees:0});
+let S=neuf(),ouvre='',hors='';
+const SIGNES={tas:'Tu poses le courrier à l’envers.',verres:'Tu as sorti deux verres.',message:'Tu gardes un message d’avril que tu n’écoutes pas.',poireaux:'M. Delattre a parlé de ta mère, et tu as cherché un vase pour des poireaux.',reve:'En rêve, quelqu’un répond à ta place dans l’escalier.',compte:'Ton compte, tu le regardes sans trembler.',nom:'Sur trois enveloppes, il y a son nom et ton adresse.'};
+const signe=(s,x)=>s.signes.includes(x)||s.signes.push(x);
+const INCONNU='Quelque chose que tu ne t’expliques pas',LETTRE='régularisation des charges, 187,30 €, à régler avant le vendredi 8 janvier';
+const fatigue=s=>s.dormi===1?[]:[s.dormi?'Une heure de sommeil':'Une nuit de travail dans les jambes'],repos=s=>s.dormi===1?['Du sommeil']:[];
+
+// Chaque action rend : i (issue), m (minutes), p (paragraphes), re / po (ce qui retient, ce qui porte), n (note de conception).
+const A={
+courrier:{d:'J’ouvre le courrier.',f(s,force){
+ if(s.ouvert)return{i:3,m:3,p:['Le tas n’existe plus. Il y a ses lettres à elle d’un côté, et de l’autre : 187,30 €, avant vendredi.']};
+ const poids=(s.compris?0:3)+(s.dormi===1?0:1)+Math.min(s.evite,1)-(s.delattre?2:0),re=[...fatigue(s),s.compris?'Son nom, trois fois':INCONNU,...(s.evite?['Tu as déjà reculé une fois']:[])],po=['L’envie d’en finir',...repos(s),...(s.delattre?['M. Delattre, assis en face']:[]),...(s.compris?['Tu sais ce que tu vas lire']:[])];
+ if(force){s.ouvert=1;s.forceC=1;s.vif=1;signe(s,'nom');return{i:4,m:20,p:['Tu déchires plus que tu n’ouvres. L’agence : '+LETTRE+'. Une autre. Une autre. Puis le nom de ta mère, en entier, à ton adresse, et tes mains s’arrêtent.','Tu finis quand même. Tout est ouvert sur la table. Tu as un goût de métal dans la bouche et plus du tout sommeil.'],n:'Te forcer marche toujours. Le prix vient plus tard : tu dormiras mal, et ça sortira sur quelqu’un.'}}
+ if(s.compris){s.ouvert=1;signe(s,'nom');return{i:2,m:25,re,po,p:['Tu retournes le tas. Mme Zohra Belkacem. Mme Zohra Belkacem. Mme Zohra Belkacem. Tu dis son nom à voix haute, une fois, dans la cuisine. Ça ne fait pas le bruit que tu craignais.','Tu mets ses lettres d’un côté. De l’autre, il en reste trois, dont une de l’agence : '+LETTRE+'.','Tu cherches un stylo.'],n:'Au matin, cette action ne serait pas venue. Le courrier n’a pas changé : c’est toi qui sais ce qui te retenait.'}}
+ if(poids<3){s.ouvert=1;signe(s,'nom');return{i:2,m:25,re,po,p:['Tu lis d’abord la sienne : sa pension augmente de quatre euros par mois. « Champagne », dit-il.','Puis tu retournes le tas. Sur les trois premières enveloppes, il y a le nom de ta mère, Mme Zohra Belkacem, avec ton adresse. La réexpédition, c’est toi qui l’as demandée, en mai. M. Delattre regarde par la fenêtre, très occupé par un pigeon.','La quatrième vient de l’agence : '+LETTRE+'. Tu la lis deux fois. Celle-là, tu sais quoi en faire.'],n:'Quelqu’un d’assis en face, et la même action devient possible. La lettre ouvre une histoire avec une date : il manquera 45,70 €, il reste trois jours.'}}
+ if(poids===3&&!s.tri){s.tri=1;return{i:1,m:20,re,po,p:['Tu t’assieds bien droite, avec un couteau pour les enveloppes. Tu commences par les prospectus. Pizza, volets roulants, pizza. Puis le lycée, une autorisation de sortie, tu signes.','Restent six enveloppes. Tu les remets ensemble, à l’envers, les bords alignés. La table n’a jamais été aussi propre.'],n:'Tu voulais ouvrir le courrier, Nadia a trié les prospectus. Ce n’est pas un échec : quelque chose a été fait, un peu à côté.'}}
+ return{i:0,m:10,bloque:1,re,po,p:s.tri?['Six enveloppes, les bords bien droits. Tu poses la main à plat dessus. Le papier est tiède, c’est ta main.','Tu te lèves pour vérifier que le gaz est fermé.']:['Tu tires le tas vers toi. Une dizaine d’enveloppes, le papier est froid. Tu glisses un ongle sous le premier rabat. Tu ne retournes pas l’enveloppe pour voir de qui elle vient.','Tu te retrouves devant l’évier, à essorer l’éponge. Tu ne sais pas à quel moment tu t’es levée.'],n:'Tu vois ce que Nadia peut sentir, pas la cause cachée. Dormir, être à deux ou comprendre changera l’issue.'}},
+ lache:'Tu reposes le saladier dessus. Ça fait du bien, tout de suite.'},
+clementine:{d:'Je mange une clémentine à la fenêtre.',f(s){
+ if(s.mange)return{i:3,m:8,p:['Une autre. Celle-ci a des pépins. Tu les alignes sur le rebord.']};
+ s.mange=1;signe(s,'verres');return{i:3,m:10,p:['La peau vient d’un seul tenant, tu y arrives une fois sur trois. Tu manges debout, quartier par quartier. En face, la dame du premier pose son chat sur l’appui et le rentre aussitôt. Il fait moins deux.','Tu as sorti deux verres pour ton eau. Tu en remets un dans le placard.'],n:'Un petit plaisir, sans enjeu, qui fait vraiment du bien. Il en faut autant que de soucis.'}}},
+laver:{d:'Je prends une douche et je me change.',f(s){
+ if(s.lavee)return{i:3,m:10,p:['Tu te passes de l’eau sur la figure. Le pull vert a pris l’odeur de la cuisine, ça te va.']};
+ s.lavee=1;return{i:3,m:25,p:['L’eau met une minute à chauffer, tu connais le bruit exact que fait le tuyau quand ça y est. Tu laves la nuit : le désinfectant, le parfum de Mme Lemoine, un peu de café.','Jean, pull vert. Ta blouse finit en boule au pied de la machine, en panne depuis novembre. C’était la dernière propre, et la clinique ne lave plus les tenues depuis la rentrée.'].map((x,i)=>i&&s.blouse?'Jean, pull vert. Ta blouse finit en boule au pied de la machine, en panne depuis novembre. L’autre est pliée sur la chaise, propre.':x),n:'La tenue compte : elle change la façon dont on t’aborde. La machine en panne, elle, crée une tâche.'}}},
+laverie:{d:'Je vais laver une blouse à la laverie.',f(s){
+ if(s.blouse)return{i:3,m:2,p:['La blouse est propre, pliée sur la chaise. Tu lisses le col.']};
+ s.blouse=1;s.sous-=5.5;const fin='Une blouse propre, tiède, pliée sur ton bras.';
+ return s.lavee?{i:3,m:55,p:['Hublot 4, cinq euros cinquante. Tu t’assieds avec tes mots fléchés. Personne ne lève les yeux : en pull vert, tu es une dame qui attend sa machine. Sept lettres, « remis à plus tard ». Tu cherches jusqu’à l’essorage.',fin],n:'En blouse, une inconnue t’aurait demandé un avis médical. Même lieu, même heure, une autre scène.'}
+ :{i:3,m:55,p:['Hublot 4, cinq euros cinquante. Tu as gardé celle d’hier sous ton manteau et le col dépasse. La femme d’à côté le voit. « Excusez-moi, vous qui êtes du métier… » Elle soulève la manche de son petit garçon : des plaques rouges, au pli du coude. Tu regardes, tu réponds, tu restes debout tout l’essorage. Elle t’appelle docteur et tu ne corriges pas.',fin],n:'Ta place dans la société s’entend dans la façon dont on t’aborde. En pull, elle ne t’aurait pas vue.'}}},
+dormir:{d:'Je vais dormir.',f(s){
+ if(s.dormi===1)return{i:3,m:25,p:['Tu t’allonges sur la couverture. Ton corps a eu son compte, il écoute la rue.']};
+ const mal=(s.forceC&&!s.compris)||s.forceM,fin=mal?s.t+185:s.t<H(9,40)?H(14,40):s.t<H(15)?Math.min(s.t+330,H(17,5)):s.t+100,bon=!mal&&fin-s.t>=150,m=fin-s.t;s.dormi=bon?1:2;if(bon)s.vif=0;
+ if(mal)return{i:0,m,p:[s.forceM?'Tu baisses le volet. Quatorze secondes, puis quatorze secondes. Tu connais maintenant chaque bruit de la télé derrière elle.':'Tu baisses le volet. Derrière tes paupières, les enveloppes s’ouvrent l’une après l’autre. Tu refais l’addition. Tu la refais.',heure(fin)+'. Tu as dormi une heure, peut-être. Ta mâchoire te fait mal.'],n:'Le prix de s’être forcée. La fatigue reste, et avec elle tout ce qu’elle rend difficile.'};
+ if(!s.compris)signe(s,'reve');
+ return{i:3,m,p:['Tu baisses le volet, tu mets les bouchons. Le camion-poubelle, une sonnette, puis plus rien.',s.compris?'Tu ne rêves pas, ou tu ne t’en souviens pas.':'Quelqu’un appelle dans l’escalier. Tu veux répondre, et c’est une autre voix que la tienne qui crie : « Je descends ! »',heure(fin)+'. Ta joue a gardé le pli de l’oreiller. Pendant quelques secondes, tu ne sais plus quel jour tu es censée t’inquiéter.'],n:'La journée saute et les autres continuent. Un rêve ramène ce qui est évité, sans l’expliquer.'}}},
+voisin:{d:'Je vais voir M. Delattre, au premier.',f(s){
+ if(s.delattre)return{i:3,m:5,p:['Il est déjà là, les mains autour d’un bol. « Je ne suis pas pressé », dit-il.']};
+ s.delattre=s.t+85;if(s.visite)return{i:3,m:10,p:['« Déjà ? » dit M. Delattre. Il remonte avec toi, sans les poireaux cette fois, et reprend la même chaise.']};
+ s.visite=1;const mot=s.lavee?'« Ça vous va, le vert. »':'« Vous n’avez pas dormi, vous. »',debut='M. Delattre ouvre avant que tu aies sonné, il reconnaît les pas. '+(s.dormi===1&&!s.lavee?'« Vous avez la marque de l’oreiller. »':mot)+' Il remonte avec toi, trois poireaux dans une main, une enveloppe de la caisse de retraite dans l’autre. On l’opère des yeux en février ; d’ici là, il ne lit plus rien.';
+ if(s.ouvert)return{i:3,m:20,p:[debut,'Tu lis pour lui : sa pension augmente de quatre euros par mois. « Champagne », dit-il. Il voit les lettres ouvertes sur la table, trois au nom de ta mère. Il ne dit rien. Du bout du doigt, il redresse la pile.'],n:'Il ne vient pas t’aider : il a besoin de tes yeux. Les autres ont leurs raisons.'};
+ signe(s,'poireaux');return{i:3,m:20,p:[debut,'« On fait un marché, dit-il en s’asseyant à ta table. Vous me lisez la mienne. Et moi, je reste là pendant que vous ouvrez tout ça. » Il montre le tas du menton. « Votre maman, elle triait le dimanche, avec sa loupe. »','Tu cherches un vase pour les poireaux.'],n:'Il ne vient pas t’aider : il a besoin de tes yeux. Sa présence change ce dont tu es capable pendant l’heure qui suit.'}}},
+non:{d:'Je dis non à Karine.',f(s,force){
+ if(s.karine==='non')return{i:3,m:2,p:['C’est dit. Tu relis quand même la conversation depuis le début.']};
+ const re=['Elle t’a déjà remerciée trois fois',...fatigue(s),...(s.karine?['Elle a déjà prévenu la cadre']:[])],po=['Le mot de Sami, sous tes yeux',...repos(s)];
+ if(force){s.karine='non';s.vif=1;return{i:4,m:6,p:['Tu rappelles. « Non », tu dis. « Vendredi, non. » Ta voix est plus dure que prévu. Il y a un blanc, et la console des enfants derrière. « D’accord. Fallait le dire tout de suite », dit Karine.','Tu as les mains froides. C’est fait.'],n:'La phrase est sortie comme tu la voulais. Karine s’en souviendra au prochain service.'}}
+ if(s.karine&&s.dormi!==1)return{i:0,m:12,bloque:1,re,po,p:['Tu appelles. Ça sonne deux fois. « Ma sauveuse ! » dit Karine, et derrière elle ses enfants se disputent une console. Tu ouvres la bouche. Tu t’entends demander si la perfusion de la 12 a tenu.','Quand tu raccroches, vendredi n’a pas bougé.'],n:'Ton « je regarde » a pris du poids : elle a prévenu la cadre. Ce que tu laisses en plan devient plus lourd.'};
+ if(s.karine){s.karine='non';return{i:2,m:15,re,po,p:['Tu écris à la cadre directement, avec Karine en copie. « Je ne pourrai pas vendredi, il y a eu un malentendu. » Le mot malentendu, tu l’as cherché longtemps.','Karine met une heure à répondre « ah ».'],n:'Reposée, ça passe, et ça laisse une trace. La prochaine fois coûtera moins.'}}
+ if(s.dormi!==1){s.karine='prise';return{i:1,m:8,re,po,p:['Tu tapes « Je peux pas ». Tu effaces. Tu tapes « Je peux pas, désolée, Sami a un match ». C’est long, on dirait une excuse. Tu effaces.','Ce qui part : « Je regarde et je te dis ! » Avec le point d’exclamation.','La réponse arrive avant que tu aies reposé le téléphone. « T’es un amour. Je préviens la cadre. »'],n:'Tu voulais dire non, Nadia a dit « je regarde », et Karine a entendu oui. L’histoire repart de ce qui a été fait, pas de ce que tu voulais.'}}
+ s.karine='non';return{i:2,m:8,re,po,p:['« Vendredi je ne peux pas, Sami a un match. » Tu l’envoies avant de relire et tu retournes le téléphone sur la table. Ton ventre se serre quand même.','Trois minutes. « Ok pas grave je demande à Julie. » C’est tout. Tu relis la phrase en cherchant le reproche.'],n:'Épuisée, Nadia aurait écrit « je regarde et je te dis ». Le sommeil a changé la réponse.'}},
+ lache:'Tu verras demain. Le téléphone reprend sa place, écran contre la table.'},
+oui:{d:'J’accepte de remplacer Karine.',f(s){
+ if(s.karine==='non')return{i:3,m:3,p:['Trop tard, Julie a dit oui. Tu es soulagée, et un peu vexée.']};
+ if(s.karine==='oui')return{i:3,m:2,p:['C’est déjà promis. Karine a répondu par un cœur.']};
+ s.karine='oui';return{i:3,m:3,p:['« Pas de souci ! » C’est parti avant que tu aies fini de relire. Karine envoie un cœur. Une nuit de plus, ça fera 130 € sur la paie.','Le mot de Sami est toujours sur la table. Tu le pousses un peu, pour poser ton bol.'],n:'Dire oui ne coûte rien à Nadia. Un caractère se sent aussi dans ce qui est trop facile. Personne ne te signale que tu viens de trancher.'}}},
+compte:{d:'Je regarde mon compte.',f(s){
+ const deja=s.vu!==214;s.vu=141.6;s.vuA=s.t;signe(s,'compte');
+ return s.ouvert?{i:3,m:3,p:['141,60 €. Il en faut 187,30 avant vendredi. Il manque 45,70 €. Voilà au moins un problème que tu sais prendre : qui appeler, à quelle heure, sur quel ton.'],n:'Une dette, une date, un manque : l’histoire de la semaine est lancée.'}
+ :deja?{i:3,m:2,p:['Toujours 141,60 €.']}
+ :{i:3,m:3,p:['Tu ouvres l’appli du pouce, en finissant ton bol. 141,60 €. L’assurance est passée hier. D’ici au 27, ça fait un peu plus de six euros par jour. Tu fais ce calcul depuis vingt ans, il ne te fait ni chaud ni froid.'],n:'Le solde affiché était le dernier que tu avais vu. Le vrai avait bougé sans toi.'}}},
+message:{d:'J’écoute ma messagerie.',f(s,force){
+ const v='« C’est maman. Rappelle pas, c’est rien. C’est pour les draps. »';
+ if(force){s.compris=1;s.ecoute=1;s.forceM=1;s.vif=1;signe(s,'message');return{i:4,m:15,p:[v+' Quatorze secondes, la télé derrière.','Tu es assise par terre, le dos contre le frigo. Il ronronne. Tu penses aux enveloppes sous le saladier, à celles que tu ne retournes pas.'],n:'La vérité est sortie en force. Elle allège le courrier, mais Nadia reste à vif, et ça ressortira.'}}
+ if(s.ecoute)return{i:3,m:3,p:['Une fois de plus. Tu pourrais le dire en même temps qu’elle.']};
+ if(s.compris){s.ecoute=1;return{i:2,m:10,re:['Neuf mois sans l’entendre'],po:['Tu sais ce que tu vas entendre'],p:[v+' Quatorze secondes, la télé derrière, et elle qui cherche le bouton pour raccrocher.','Tu réécoutes. À la troisième fois, tu ris. Les draps, c’étaient les tiens, elle les avait pris pour les repasser. Tu les as retrouvés en mai, pliés, avec ton nom sur un bout de sparadrap.'],n:'Ce que tu as compris de toi ouvre aussi d’autres portes : tout ce qui dépendait de la même vérité s’allège.'}}
+ signe(s,'message');return{i:0,m:5,bloque:1,re:[INCONNU],po:['Quatorze secondes, ce n’est rien'],p:['« Votre messagerie est pleine. » La voix le dit depuis avril. Il y a un seul message que tu n’as pas effacé. Quatorze secondes, écouté une fois.','Ton pouce reste au-dessus de « réécouter ». L’écran s’éteint. Tu te vois dedans.'],n:'La même résistance que devant le courrier. Deux choses qui résistent pareil ont peut-être la même cause.'}},
+ lache:'Tu reposes le téléphone. Dans la rue, un volet se lève.'},
+fils:{d:'Je passe un moment avec Sami.',f(s){if(s.crie===1){s.crie=2;return{i:2,m:50,re:['La honte d’avoir crié'],po:['Il est resté dans la cuisine'],p:['Tu fais des pâtes au beurre. « Tout à l’heure, c’était pas toi », tu dis à la casserole.','« Je sais », dit Sami. Il te laisse le dernier bout de pain.'],n:'Ce qui a été abîmé peut se réparer, avec une vraie action et un vrai coût.'}}return s.sami?{i:3,m:50,p:['Des pâtes au beurre, devant le même écran. Il te raconte un but, avec la salière et le poivrier. Il te laisse le dernier bout de pain.'],n:'Rien ne se passe, et c’est voulu : du temps vide entre les histoires.'}:{i:3,m:4,p:['Il est au lycée. Tu lui écris « bonne journée ». Il répond « ok », puis, une minute après, « merci ».']}}},
+filer:{d:'Je laisse filer.',f(s){const l=['La radio annonce de la neige pour jeudi. Tu restes assise devant ton bol vide. Une heure s’en va.','Tu ranges un tiroir, tu y retrouves un mètre de couturière et trois clés qui n’ouvrent rien. Une heure de plus.','La lumière fait le tour de la table. Tu la regardes partir.'];return{i:3,m:60,p:[l[s.filees++%3]],n:s.filees===1?'Laisser filer : le temps avance jusqu’à ce que quelque chose t’appelle.':''}}},
+rester:{d:'Je reste au chaud.',f(){return{i:3,m:6,p:['Tu restes assise, le manteau sur les genoux. L’horloge, elle, ne reste pas.']}}},
+partir:{d:'Je pars travailler.',f(s){
+ if(s.t<H(18,30))return{i:3,m:0,p:['Il est '+heure(s.t)+'. La relève est à 20 h.']};
+ s.parti=1;return{i:3,m:0,p:[s.blouse?'Manteau, clés, blouse propre dans le sac. Dans la voiture, le chauffage met trois feux à chauffer. Ils sont tous verts.':(s.lavee?'Tu remets':'Tu as gardé')+' la blouse d’hier, la tache tournée sous le gilet. À la relève, la cadre regarde le gilet, puis toi. Elle ne dit rien.']}}}
+};
+const VERDICT=['Ça ne vient pas','Ça sort autrement','Ça te coûte','','Tu te fais violence'];
+const OUVERTURE={dit:'',i:3,t:H(8,25),p:['La lampe de la cuisine est restée allumée. Dehors, la rue est encore bleue. Tu poses ton sac. Tes pieds ont pris une taille dans la nuit.','Sami est parti. Sur la table, un mot au dos d’un ticket de caisse : « ya plus de pain. vendredi 18h30 le match, t’avais dit que tu venais ». À côté, sous le saladier de clémentines, trois semaines de courrier. Le tas est posé à l’envers.','Ton téléphone vibre. Karine, du service : « Tu peux me prendre ma nuit de vendredi ? Tu me sauves la vie, merci merci merci. »'],n:'Une scène pose des choses concrètes et s’arrête quand tu peux agir. Le match et la nuit tombent le même vendredi : c’est un dilemme, et personne ne te le signale.'};
+function sami(s){
+ s.sami=1;if(s.vif)s.crie=1;const debut='La porte claque. Sami pose une baguette sur la table et son sac sur tes mots fléchés. « Le coach me met titulaire vendredi. » Il ouvre le frigo, et c’est au frigo qu’il demande : « Tu viens, hein ? »';
+ return{dit:'',i:3,t:H(17,10),p:s.vif?['La porte claque. Les chaussures de Sami restent au milieu du couloir et tu t’entends crier, pour des chaussures. Il les range. Il pose une baguette sur la table.','Il ne dit rien du match. C’est ça qui t’arrête.']
+ :s.karine==='non'?[debut,'« 18 h 30, tu dis. J’ai ma soirée. » Il hausse les épaules. Il sourit au frigo, tu le vois dans la vitre du micro-ondes.']
+ :s.karine==='oui'?[debut,'« On en reparle », tu dis. Il referme la porte du frigo doucement, plus doucement que d’habitude.']
+ :[debut,'« Normalement », tu dis. Il connaît ce mot-là.'],n:s.vif?'Voilà le prix de tout à l’heure. Il n’y avait que lui sous la main.':'Un événement arrive de lui-même, avec ses raisons. Celui-ci dépend de ce que tu as répondu à Karine.'}
+}
+function agit(id,force,mots){
+ hors='';if(S.etape!==2||S.parti)return;
+ S.passe.push(...S.tour);const a=A[id],r=a.f(S,force),fin=S.t+(r.m||0);
+ S.tour=[{id,dit:mots||(force?'Je me force.':a.d),t:S.t,...r}];S.dernier=id;
+ if(!S.sami&&fin>=H(17,10)&&!S.parti){S.t=Math.max(fin,H(17,20));S.tour.push(sami(S))}else S.t=fin;
+ if(S.delattre&&S.t>S.delattre){S.delattre=0;S.tour.at(-1).p.push('M. Delattre est redescendu, une main sur la rampe.')}
+ if(id!=='compte'&&id!=='message')ouvre='';
+ rend(1);
+}
+function lache(id){S.passe.push(...S.tour);S.evite+=id==='courrier'?1:0;S.tour=[{id,dit:'Je laisse tomber.',t:S.t,i:3,p:[A[id].lache],n:'Renoncer soulage maintenant et alourdit la prochaine fois.'}];S.t+=5;rend(1)}
+function croit(mots){
+ const n=norme(mots);let p,v='',note='Dans le jeu, l’IA jugera si ta phrase touche la vérité cachée. Se tromper ne coûte rien.';
+ if(S.compris)p=['Tu le sais, maintenant. Tu peux le dire sans baisser la voix.'];
+ else if(/\b(mere|maman|deuil|morte?|deces|zohra|son nom)\b/.test(n)){S.compris=1;v='Quelque chose se desserre';p=['Tu le dis au miroir de l’entrée, à mi-voix. Ce ne sont pas les factures. Ce sont les enveloppes à son nom.','Rien ne s’écroule. Tes épaules descendent de deux centimètres, et tu t’aperçois qu’elles étaient remontées depuis un moment.'];note='Une vérité trouvée allège pour de bon tout ce qui en dépendait. C’est la vraie progression du jeu.'}
+ else if(/argent|payer|dette|factur|loyer|moyens|sous\b|pauvre/.test(n))p=['C’est ce que tu te dis depuis trois semaines. Tu le redis. Rien ne bouge.'+(S.signes.includes('compte')?' Et ton compte, pourtant, tu l’as regardé sans trembler.':'')];
+ else p=['Tu essaies la phrase. Elle n’est pas fausse. Elle ne touche rien non plus.'];
+ S.passe.push(...S.tour);S.tour=[{dit:'Je crois que '+mots.trim().replace(/^je crois que\s*/i,''),t:S.t,i:3,v,p,n:note}];S.t+=5;S.dernier='croit';ouvre='';rend(1);
+}
+const norme=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/’/g,"'");
+const LIT=[[/\b(refus|dis? non|dire non|je peux pas|pas vendredi|annul)/,'non'],[/\b(accept|dis? oui|dire oui|remplace|d'accord)/,'oui'],[/messagerie|repondeur|vocal|message d'avril/,'message'],[/\b(compte|solde|banque|appli)\b/,'compte'],[/laverie|blouse|linge|lessive|machine/,'laverie'],[/courrier|lettre|enveloppe|\btas\b|factur|agence/,'courrier'],[/delattre|voisin|poireau/,'voisin'],[/\bsami\b|mon fils/,'fils'],[/clementine|mang|dejeun|fruit|\bfaim\b|fenetre|cafe/,'clementine'],[/douche|\bme (lave|change)|m'habill|\bbain\b/,'laver'],[/\bdor[ms]|dormir|coucher|couche|au lit|sieste|repos/,'dormir'],[/travail|hopital|boulot|\bpar[st]\b|partir/,'partir'],[/attend|rien faire|laisse|radio|mots fleches|m'assoi|m'assie/,'filer']];
+function libre(t){
+ t=t.trim();if(!t)return;const n=norme(t);
+ if(/^je crois que/.test(n))return croit(t);
+ const l=LIT.find(([r])=>r.test(n));
+ if(l)return S.t>=H(19,20)&&l[1]!=='partir'?(hors='Il est '+heure(S.t)+' : la relève est à 20 h.',rend()):agit(l[1],0,t);
+ hors=/karine/.test(n)?'Lui dire oui, ou lui dire non ?':'La maquette ne connaît pas cette action. Dans le jeu, l’IA la jouerait. Essaie une des voix, ou la liste plus bas.';rend();const c=$('#intention');c.value=t;c.focus({preventScroll:true});
+}
+// Les trois voix : la première proposition encore utile de chaque liste.
+function voix(s){
+ if(s.t>=H(19,20))return[s.t<H(19,40)?['Rester au chaud.','rester']:['Se lever, puisqu’il faut.','partir'],['Partir travailler.','partir'],['Rouler, la radio basse.','partir']];
+ const pris=[],un=l=>{const x=l.find(x=>x[2]&&x[1]!==s.dernier&&!pris.includes(x[1]))||l.at(-1);pris.push(x[1]);return x.slice(0,2)};
+ return[un([[s.dormi?'Dormir encore.':'Dormir, tout de suite.','dormir',s.dormi!==1&&s.t<H(15)],['Manger quelque chose.','clementine',!s.mange],['Une douche chaude.','laver',!s.lavee],['T’asseoir. Ne rien faire.','filer',1]]),
+ un([['Ouvrir ce courrier.','courrier',!s.ouvert],['Une blouse propre pour ce soir.','laverie',!s.blouse],['Dire non à Karine.','non',s.karine!=='non'],['Regarder le compte.','compte',s.vu===214||s.ouvert],['Laisser passer l’heure.','filer',1]]),
+ un([['Une clémentine, à la fenêtre.','clementine',!s.mange],['Dire oui à Karine, qu’on n’en parle plus.','oui',!s.karine],['Voir si M. Delattre est là.','voisin',!s.visite||(!s.ouvert&&!s.delattre)],['Réécouter ce message d’avril.','message',s.signes.length>2],['Manger avec Sami.','fils',s.sami],['Regarder la rue.','filer',1]])];
+}
+const euros=n=>n.toFixed(2).replace('.',',').replace(',00','')+' €';
+const PANNEAUX={
+argent:['Argent',s=>[['Sur ton compte',euros(s.vu)+(s.vu===214?', vu samedi au distributeur':', vu à '+heure(s.vuA))],['Dans ton porte-monnaie',euros(s.sous)],['Ce que tu attends','La paie, le 27'+(s.karine==='oui'||s.karine==='prise'?', avec 130 € de plus pour la nuit de vendredi':'')],...(s.ouvert?[['Ce que tu dois','L’agence : 187,30 €, avant vendredi']]:[])],s=>'<button class="bouton pale" data-fait="compte">Regarder ton compte</button>'],
+agenda:['Agenda',s=>[['Ce soir, 20 h','Prise de poste. '+(s.blouse?'Ta blouse est prête.':'Il te faut une blouse propre.')],['Vendredi 8, 18 h 30','Match de Sami. Tu as dit que tu venais.'],...(s.karine==='oui'?[['Vendredi 8, 20 h','La nuit de Karine']]:s.karine==='prise'?[['Vendredi 8, 20 h','La nuit de Karine, d’après Karine']]:[]),...(s.ouvert?[['Vendredi 8','Dernier jour pour l’agence']]:[]),['Mercredi 27','La paie']]],
+gens:['Gens',s=>[['Sami, ton fils',s.sami?'Rentré. Il compte sur toi pour vendredi, il ne le dira pas deux fois.':'Au lycée jusqu’à 17 h. Parle peu le matin.'],['Karine, collègue',{'':'Attend ta réponse pour vendredi.',oui:'T’a envoyé un cœur.',prise:'A prévenu la cadre. Pour elle, c’est oui.',non:'A demandé à Julie.'}[s.karine]],['M. Delattre, premier étage',s.delattre?'Assis à ta table.':s.visite?'Redescendu. Opéré des yeux en février.':'Derrière sa porte, en général.'],['Ta mère',s.compris?'Zohra. Morte en avril.':'Morte en avril. Tu as bien géré.'],['Messagerie',s.ecoute?'Un message, que tu gardes':'Pleine depuis avril']],()=>'<button class="bouton pale" data-fait="message">Écouter la messagerie</button>'],
+chez:['Chez toi',s=>[['Rue de l’Épeule, deuxième étage','Trois pièces. Loyer payé le 2.'],['Ce qui cloche','La machine à laver, en panne depuis novembre'],['Le frigo','Du lait, du beurre, un reste de riz'+(s.sami?'. Il y a du pain.':'. Plus de pain.')],['Tu portes',s.lavee?'Jean, pull vert':'La blouse d’hier, sous ton manteau'],['Dans la penderie',(s.blouse?'Une blouse propre':'Deux blouses à laver, une tachée')+(s.lavee?'. Le manteau, à la patère.':'. Le pull vert, le jean.')]]],
+toi:['Toi',s=>[['Ce que tu sens',[s.dormi===1?'Reposée, ou presque.':s.dormi?'La mâchoire serrée, une heure de sommeil.':'Les jambes lourdes, les yeux qui piquent.',s.mange?'':'Un creux, mais rien qui fasse envie.',s.karine==='oui'?'Quelque chose de pas net quand tu penses à vendredi.':s.karine==='non'?'Un peu de honte, et un vendredi soir à toi.':'',s.vif?'À vif : un rien te ferait crier.':s.compris?'Les épaules plus basses.':''].filter(Boolean).join(' ')],['Ce que les autres voient',s.lavee?'Une femme en pull vert. On ne te demande rien.':'Une blouse sous un manteau, des cheveux attachés depuis hier soir. On te demande l’heure, et ton avis.'],['Ce que tu sais de toi',{h:'<ul><li>Tu as bien géré la mort de ta mère.</li><li>'+(s.compris?'<s>Tu n’ouvres pas le courrier parce que tu ne pourras pas payer.</s></li><li><b>Ce ne sont pas les factures. C’est son nom sur les enveloppes.</b>':'Tu n’ouvres pas le courrier parce que tu ne pourras pas payer.')+'</li>'+(s.karine==='prise'||s.karine==='non'?'<li>Dire non à quelqu’un qui te remercie d’avance : ça ne sort pas tout seul.</li>':'')+'</ul>'}],['Ce que tu as remarqué',{h:'<ul>'+s.signes.map(x=>'<li>'+SIGNES[x]+'</li>').join('')+'</ul>'}]],s=>s.compris?'':'<form id="f-croit"><label for="croit">Quand des signes se ressemblent, essaie une explication.</label><input type="text" id="croit" autocomplete="off" placeholder="Je crois que…"><button class="bouton pale">Te le dire</button></form>']};
+const bilan=s=>[['En toi',s.compris?'Le courrier ne pèse plus que son poids de papier.':s.ouvert&&!s.forceC?'Ouvrir une enveloppe te coûtera moins la prochaine fois.':s.ouvert?'Le courrier est ouvert. Tu as serré les dents, et le prochain tas te fera le même effet.':'Le tas pèse un peu plus lourd que ce matin.'],
+['Vendredi',{non:'Tu as dit non une fois. La deuxième sera moins longue à écrire.',oui:'Tu es attendue à deux endroits à la même heure.',prise:'Tu es attendue à deux endroits, et tu n’as pourtant rien promis.','':'Karine a relancé trois fois. Elle a fini par t’inscrire.'}[s.karine]],
+['Sami, pendant ce temps',s.ouvert?'Il a lu la lettre de l’agence. Il ne t’en parlera pas : il a demandé à la supérette s’ils cherchaient quelqu’un le samedi.':'Il a vu le tas. Il a posé le pain dessus, pour voir si tu le déplacerais.'],
+['M. Delattre',s.visite?'Il a gardé un poireau, au cas où il faudrait une raison de remonter.':'Il est venu jusqu’à ton palier avec trois poireaux. Il n’a pas sonné : tu dormais peut-être.'],
+...(s.dormi===1?[]:[['À 4 h, dans le service','Tu comptes deux fois les mêmes comprimés.']]),...(s.blouse?[]:[['La cadre','Elle a noté la blouse. Elle ne t’en a rien dit.']])];
+
+const dessine=(e,vieux)=>`<article class="tour">${e.dit?`<p class="dit">${esc(e.dit)}</p>`:vieux?'':''}${e.v||VERDICT[e.i]?`<p class="verdict">${e.v||VERDICT[e.i]}</p>`:''}<div class="scene">${e.p.map(x=>`<p>${x}</p>`).join('')}</div>${vieux?'':(e.re&&e.i<3?`<div class="pese"><div><h3>Ce qui te porte</h3>${e.po.map(x=>`<p>${x}</p>`).join('')}</div><div><h3>Ce qui te retient</h3>${e.re.map(x=>`<p>${x}</p>`).join('')}</div></div>`:'')+(e.bloque?`<div class="sorties"><p>Change quelque chose et reviens-y plus tard, ou :</p><div><button class="bouton" data-force="${e.id}">Te forcer</button><button class="bouton pale" data-lache="${e.id}">Laisser tomber</button></div></div>`:'')+(e.n?`<aside class="note"><b>Note de conception</b>${e.n}</aside>`:'')}</article>`;
+function rend(haut){
+ const j=$('#jeu'),s=S,t=s.parti?H(19,40):s.t;
+ j.dataset.phase=s.etape<2?'noir':t<H(9,20)?'aube':t<H(16,20)?'jour':t<H(17,40)?'soir':'nuit';
+ j.dataset.tas=[s.ouvert&&'ouvert',s.visite&&'poireaux',s.sami&&'pain',s.blouse&&'propre',s.compris&&'compris'].filter(Boolean).join(' ');
+ j.classList.toggle('sansnotes',!s.notes);
+ $('#a-heure').setAttribute('transform','rotate('+t/2+')');$('#a-minute').setAttribute('transform','rotate('+t%60*6+')');
+ $('#objets').innerHTML=Object.entries(PANNEAUX).map(([k,[n]])=>`<button type="button" data-ouvre="${k}" aria-expanded="${ouvre===k}"><svg aria-hidden="true"><use href="#o-${k}"/></svg><span>${n}</span></button>`).join('');
+ const p=$('#panneau');p.hidden=!ouvre||s.etape<2||!!s.parti;
+ if(!p.hidden){const[n,f,b]=PANNEAUX[ouvre];p.innerHTML=`<h2>${n}</h2><button class="ferme" type="button" data-ouvre="${ouvre}" aria-label="Fermer">×</button><dl>${f(s).map(([a,c])=>`<dt>${a}</dt><dd>${c.h||c}</dd>`).join('')}</dl>${b?b(s):''}`;insec(p)}
+ let h;
+ if(s.etape===0)h=`<h1>Qui veux-tu être ?</h1><p style="margin:14px 0">Une phrase ou une page, comme elle te vient.</p><form id="f-voeu"><textarea id="voeu" rows="4" readonly>Une infirmière de nuit, à Roubaix. Elle n’a pas ouvert son courrier depuis trois semaines.</textarea><p style="margin:12px 0"><button class="bouton">Entrer dans sa vie</button></p></form><p class="petit">La maquette ne connaît que cette phrase. Tout le texte est écrit d’avance, sans IA.</p>`;
+ else if(s.etape===1)h=`<div class="scene apparait" style="font-size:23px">${['Tu t’appelles Nadia Belkacem. Tu as quarante et un ans.','Tu es infirmière de nuit dans une clinique, en gériatrie. Tu habites rue de l’Épeule, au deuxième étage, avec ton fils, Sami, quinze ans.','Samedi, au distributeur, il te restait 214 €. La paie tombe le 27.','Ta mère est morte en avril. Tout le monde dit que tu as bien géré.','Tu aimes les clémentines, les mots fléchés, et rouler la nuit quand les feux sont verts pour personne.','Il y a deux choses que tu ignores de toi.'].map((x,i)=>`<p style="animation-delay:${i*.55}s">${x}</p>`).join('')}</div><p style="margin:26px 0"><button class="bouton" data-debut="1">Commencer la journée</button></p><aside class="note"><b>Note de conception</b>Le jeu ne te dit que ce que Nadia sait d’elle, avec ses mots à elle. Les deux choses qu’elle ignore existent déjà, écrites quelque part.</aside>`;
+ else if(s.parti)h=`<p class="quand">Mardi 5 janvier, 19 h 40.</p>${s.tour.map(e=>dessine(e)).join('')}<h2 style="margin-top:34px">La nuit a fait les comptes</h2><ul class="bilan">${bilan(s).map(([a,b])=>`<li><small>${a}</small>${b}</li>`).join('')}</ul><details><summary>Coulisses : ce que tu ne verrais jamais en jouant</summary><ul class="bilan"><li><small>La première chose que Nadia ignore${s.compris?' (tu l’as trouvée)':''}</small>Elle n’évite pas les factures. Elle évite le nom de sa mère sur les enveloppes.</li><li><small>La deuxième</small>Elle dit oui parce que, depuis avril, elle a besoin qu’on ait besoin d’elle.</li><li><small>Ce que Sami pense sans le dire</small>Il croit que tu prends des nuits pour ne pas être là.</li><li><small>Ce que Karine pense sans le dire</small>Elle sait très bien que tu ne refuses jamais.</li><li><small>Ce qui arrivait vendredi sans réponse de ta part</small>L’agence ajoutait 35 € de frais et t’appelait au travail.</li><li><small>Dans la cuisine</small>Sur l’étagère, un cadre était tourné contre le mur.${s.compris?' Il s’est retourné quand tu as compris.':' Il l’est toujours.'}</li></ul></details><p style="display:flex;flex-wrap:wrap;gap:8px;margin-top:22px"><button class="bouton" data-refait="1">Rejouer la journée</button><a class="bouton pale" href="#trancher">Donner mon avis</a></p>`;
+ else{
+  const v=voix(s),n=[['corps','Ton corps'],['tete-v','Ta tête'],['envie','Ton envie']];
+  h=`<p class="quand">Mardi 5 janvier, ${heure(s.t)}. Ta cuisine${s.delattre?', avec M. Delattre':''}.</p>${s.tour.map(e=>dessine(e)).join('')}
+<section class="faire"><h2>Que veux-tu faire ?</h2><div class="voix">${v.map(([x,id],i)=>`<button type="button" class="${n[i][0]}" data-fait="${id}"><small>${n[i][1]}</small><b>${x}</b></button>`).join('')}</div>
+${hors?`<p class="hors" role="status">${hors}</p>`:''}<form id="f-faire"><input type="text" id="intention" autocomplete="off" aria-label="Ce que tu veux faire" placeholder="Ou écris ce que tu veux"><button class="bouton">Faire</button></form></section>
+<details><summary>Tout ce que la maquette comprend</summary><div class="puces">${['courrier','clementine','laver','laverie','dormir','voisin','non','oui','compte','message','fils','filer'].map(k=>`<button type="button" data-fait="${k}">${A[k].d}</button>`).join('')}</div></details>
+${s.passe.length?`<details><summary>Relire la journée</summary><div class="relu">${s.passe.map(e=>dessine(e,1)).join('')}</div></details>`:''}
+<div class="pied"><label><input type="checkbox" id="notes"${s.notes?' checked':''}>Notes de conception</label><button type="button" data-refait="1">Recommencer</button></div>`;
+ }
+ $('#texte').innerHTML=h;insec($('#texte'));insec($('#objets'));
+ if(haut)scrollTo({top:$('#extrait').offsetTop,behavior:sobre?'auto':'smooth'});
+}
+$('#extrait').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.ouvre){ouvre=ouvre===d.ouvre?'':d.ouvre;rend()}
+ else if(d.fait)S.t>=H(19,20)&&!/partir|rester/.test(d.fait)?(hors='Il est '+heure(S.t)+' : la relève est à 20 h.',rend()):agit(d.fait);
+ else if(d.force)agit(d.force,1);else if(d.lache)lache(d.lache);
+ else if(d.debut){S.etape=2;signe(S,'tas');S.tour=[OUVERTURE];rend(1)}
+ else if(d.refait){const n=S.notes;S=neuf();S.notes=n;S.etape=2;signe(S,'tas');S.tour=[OUVERTURE];ouvre='';hors='';rend(1)}
+});
+$('#extrait').addEventListener('submit',e=>{e.preventDefault();const f=e.target.id;if(f==='f-voeu'){S.etape=1;rend(1)}else if(f==='f-faire')libre($('#intention').value);else if(f==='f-croit'&&$('#croit').value.trim())croit($('#croit').value)});
+$('#extrait').addEventListener('change',e=>{if(e.target.id==='notes'){S.notes=+e.target.checked;$('#jeu').classList.toggle('sansnotes',!S.notes)}});
+
+// ───── Navigation et reprise ─────
+function vue(){
+ const h=location.hash.slice(1),x=h==='extrait';
+ $('#concepts').hidden=x;$('#extrait').hidden=!x;
+ document.querySelectorAll('[data-vue]').forEach(a=>(a.dataset.vue==='extrait')===x?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ if(x)rend();const c=!x&&h&&h!=='concepts'&&document.getElementById(h);if(c)c.scrollIntoView();else scrollTo(0,0);
+}
+function start(d){
+ if(d.S)S=d.S;if(d.demo)demo=d.demo;let l=null;try{l=JSON.parse(localStorage.getItem('dlp-choix'))}catch(e){}
+ remet(d.c||l?.c);$('#remarques').value=d.r??l?.r??'';balance();insec(document.body);vue();addEventListener('hashchange',vue);
+}
+window.claude?.hot?.snapshot(()=>({S,demo,c:choix(),r:$('#remarques').value}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
