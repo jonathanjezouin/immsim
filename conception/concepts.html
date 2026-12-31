@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dans la peau, concepts</title>
+<meta name="claude:search" content="Document de conception d'un jeu de simulation de vie en texte, écrit à la première personne. Il range ce qui fait une vie en huit sortes de choses (besoin, envie, affaire, mal, capacité, objet, lien, souvenir), montre par des schémas comment elles se touchent et comment elles font monter ou baisser le moral du héros, puis propose quatre choix à cocher et à copier. Grands aplats jaune, blanc et bleu nuit. Autres noms : Dans la peau, game design, life sim, simulateur de vie.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--mur:light-dark(#f5c84c,#3a2e10);--encre:light-dark(#1c1a15,#f8eccb);--papier:light-dark(#fff,#1b170c);--creme:light-dark(#faf2dc,#241d0e);
+--doux:light-dark(#5f5643,#cdbf98);--filet:light-dark(#d9cfb6,#4b4126);--bleu:light-dark(#1f3f70,#24406e);--surbleu:light-dark(#fff,#f8f2e2);
+--bord1:light-dark(#f5c84c,#c79a2c);--bord3:light-dark(#1f3f70,#5b8fd9);--plus:light-dark(#2f62ad,#5b8fd9);--moins:light-dark(#c23a24,#e2674b);
+--serif:Newsreader,Georgia,serif;--sans:Archivo,"Helvetica Neue",Arial,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--papier);color:var(--encre);font:17px/1.5 var(--sans);overflow-x:clip}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--plus);outline-offset:3px}
+.haut{background:#1c1a15;color:#f8eccb;display:flex;align-items:center;gap:20px;padding:0 max(5vw,16px);overflow-x:auto;scrollbar-width:none}
+.haut b{font:600 19px/1 var(--serif);flex:none}
+.haut a{flex:none;display:flex;align-items:center;min-height:50px;text-decoration:none;font-weight:600;font-size:16px}
+.haut a:hover{text-decoration:underline}
+section,.une{padding:clamp(36px,5vw,68px) max(5vw,16px)}
+section>*,.une>*{max-width:1180px;margin-inline:auto}
+.une{background:var(--mur)}
+.pale{background:var(--creme)}
+h1,h2,h3{font-family:var(--sans);line-height:1.06;margin-block:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800;font-stretch:88%}
+h2{font-size:clamp(29px,3.7vw,40px);font-weight:800;font-stretch:88%}
+h3{font-size:24px;font-weight:700;line-height:1.15;margin-top:52px}
+section p,.une p{margin-block:14px 0}
+.txt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;margin-top:22px}
+.txt p{margin:0;font-size:18px}
+.l{padding-right:max(0px,calc(100% - 720px))}
+.j{font-family:var(--serif);font-size:1.14em;line-height:1.3}
+small,.petit{font-size:15px;line-height:1.4;color:var(--doux)}
+figure{margin-block:26px 0}
+figcaption{margin-top:16px;max-width:760px}
+svg text{font-family:var(--serif)}svg .s{font-family:var(--sans)}
+/* la boucle */
+.boucle{display:grid;grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr) 92px minmax(0,1.12fr) 92px minmax(0,1fr);margin-top:34px}
+.boucle>div:not(.retour){background:var(--papier);padding:18px 18px 16px;display:flex;flex-direction:column;gap:8px;border-radius:2px}
+.boucle h2{font-size:21px;font-stretch:100%;line-height:1.12}
+.boucle p{margin:0;font-size:16px;line-height:1.35}
+.boucle .j{margin-top:auto;padding-top:8px;font-size:19px;line-height:1.25}
+.boucle .j b{font:800 19px/1 var(--sans);white-space:nowrap}
+.fl{display:grid;align-content:center;justify-items:center;gap:7px;font-weight:600;font-size:15px;line-height:1.15;text-align:center;padding:0 6px}
+.fl::after{content:"";width:100%;height:12px;background:var(--encre);clip-path:polygon(0 42%,calc(100% - 12px) 42%,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,calc(100% - 12px) 58%,0 58%)}
+.retour{grid-column:1/-1;height:38px;margin:0 9.2% 26px;border:2px solid var(--encre);border-top:0;position:relative;text-align:center;font-weight:600;font-size:15px}
+.retour::before{content:"";position:absolute;left:-8px;top:0;width:14px;height:13px;background:var(--encre);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.retour span{position:relative;top:25px;background:var(--mur);padding:0 14px}
+/* tableaux */
+table{border-collapse:collapse;width:100%;margin-top:24px;font-size:16px;line-height:1.4}
+th,td{text-align:left;vertical-align:top;padding:12px 20px 12px 0;border-top:1px solid var(--filet);font-weight:400}
+tbody tr:last-child>*{border-bottom:1px solid var(--filet)}
+thead th{border-top:0;padding-block:0 8px;color:var(--doux);font-size:15px}
+tbody th b{display:block;font-size:17px}
+.fam th{padding:10px 14px;border:0;font-size:16px}
+.fam th b{display:inline;font-size:19px;margin-right:12px}
+.f1 th{background:var(--mur)}.f2 th{background:var(--papier);box-shadow:inset 0 0 0 2px var(--encre)}.f3 th{background:var(--bleu);color:var(--surbleu)}
+.fam+tr>*{border-top:0}
+.sortes tbody:not(:first-of-type) .fam th{border-top:18px solid var(--papier);background-clip:padding-box}
+.sortes tbody tr:last-child>*{border-bottom:0}
+.sortes thead th:first-child,.sortes tbody th{width:27%}.sortes thead th:nth-child(2){width:24%}.sortes thead th:nth-child(3){width:17%}
+.sortes tbody th .j{display:block;margin:2px 0 3px;font-size:21px}
+.sortes tbody th small{display:block}
+.trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px;margin:22px auto 0}
+.trois div{border-top:2px solid var(--encre);padding:10px 0 0}.trois dt{font-size:21px}.trois dd{margin:4px 0 0}
+.reseau .etroit{display:none}
+.reseau svg{display:block;width:100%;height:auto}
+.quest th:first-child{width:42%}.quest .p{margin-right:10px}
+.issues th:first-child{width:21%}
+.p{display:inline-block;padding:0 7px;border-radius:2px;font-weight:600;line-height:1.45;white-space:nowrap;box-shadow:inset 0 0 0 1.5px var(--encre)}
+.p1{background:var(--mur);box-shadow:inset 0 0 0 1.5px var(--bord1)}.p3{background:var(--bleu);color:var(--surbleu);box-shadow:inset 0 0 0 1.5px var(--bord3)}
+.coupe th:first-child{width:27%}.coupe tbody th{font-weight:600}
+/* même fait, deux héros */
+.deux{margin-top:26px}
+.deux thead th{color:var(--encre);padding:0 24px 14px 0;font-size:16px;border:0}
+.deux thead b{font-size:20px;line-height:1.15;display:block;margin-bottom:8px}
+.deux ol{margin:0;padding:0 0 0 1.25em}.deux ol+span{display:block;margin-top:4px;color:var(--doux)}
+.deux thead th:first-child{width:22%}.deux thead th+th{width:39%}
+.deux tbody th,.deux tbody td{border:0;padding:20px 24px 20px 0}
+.deux tbody th .j{font-size:23px}
+.deux td{background:var(--papier);padding:18px 22px!important;border:6px solid var(--creme)!important}
+.deux td.fort{background:var(--mur)}
+.deux td strong{font:900 54px/1 var(--sans);font-stretch:112%;display:block}
+.deux td small{display:block;margin:4px 0 10px;color:inherit}
+/* l'addition */
+.somme td,.somme tbody th{border-top:0;padding:5px 0;vertical-align:middle}
+.somme tbody tr:last-child>*{border-bottom:0}
+.somme .duree th{padding:22px 0 7px;border-bottom:1px solid var(--encre)}
+.somme .duree b{display:inline;font-size:18px;margin-right:10px}
+.somme .duree td{padding:22px 0 7px;border-bottom:1px solid var(--encre);text-align:right;font-weight:700;vertical-align:bottom}
+.somme tr:not(.duree)>th{width:47%;padding-right:20px}
+.somme .j{font-size:19px}
+.piste{position:relative;height:18px;background:linear-gradient(var(--doux),var(--doux)) 72.727% 0/1px 100% no-repeat}
+.piste i{position:absolute;top:0;height:18px;left:var(--g);width:var(--w);background:var(--plus);border-radius:2px 4px 4px 2px}
+.piste i.m{background:var(--moins);border-radius:4px 2px 2px 4px}
+.piste u{position:absolute;bottom:26px;left:var(--b);transform:translateX(-50%);background:var(--encre);color:var(--papier);font-size:14px;line-height:1.3;padding:3px 9px;border-radius:2px;text-decoration:none;white-space:nowrap;opacity:0;pointer-events:none}
+.somme tr:hover .piste u{opacity:1}
+.somme .n{width:64px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:17px}
+.somme .fin>*{border-top:2px solid var(--encre)!important;padding-top:14px}
+.somme .fin th b{font-size:20px}.somme .fin .n{font:900 54px/1 var(--sans);font-stretch:112%;width:110px}
+.refus th:first-child{width:19%}.refus th:nth-child(2){width:43%}
+.je td:first-child{color:var(--doux)}.je th:first-child{width:30%}.je th:nth-child(2){width:37%}
+.essais{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 30px;margin:26px auto 0}
+.essais div{border-top:2px solid var(--encre);padding-top:12px}
+.essais dt{font:900 38px/1 var(--sans);font-stretch:100%}.essais dt span{font-size:19px;font-weight:700}
+.essais dd{margin:8px 0 0;font-size:16px;line-height:1.42}
+/* les choix */
+#choix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 40px;margin-top:28px}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:700;font-size:20px;line-height:1.2;padding:0;margin-bottom:10px}
+#choix label{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;align-items:start;min-height:48px;padding:12px 14px;margin-bottom:4px;background:var(--papier);border-radius:2px;line-height:1.35;cursor:pointer}
+#choix label:has(:checked){background:var(--encre);color:var(--papier)}
+#choix input{appearance:none;color:inherit;width:22px;height:22px;margin:0;border:2px solid currentColor;border-radius:50%}
+#choix input:checked{background:radial-gradient(currentColor 0 42%,transparent 46%)}
+#choix small{color:inherit;display:block;font-size:14px}
+.envoi{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+button{min-height:52px;padding:0 24px;border:0;border-radius:2px;background:var(--encre);color:var(--papier);font:700 17px var(--sans);cursor:pointer}
+button:hover{text-decoration:underline}
+textarea{width:100%;min-height:150px;padding:12px;border:2px solid var(--encre);border-radius:2px;background:var(--papier);color:inherit;font:16px/1.4 var(--sans)}
+[hidden]{display:none!important}
+@media(max-width:1060px){
+.boucle{grid-template-columns:minmax(0,1fr)}
+.boucle>div:not(.retour){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 22px;padding:14px 18px}
+.boucle .j{grid-column:2;grid-row:1/span 2;margin:0;padding:0;align-self:center}
+.fl{display:flex;justify-content:flex-start;align-items:center;gap:12px;padding:3px 0 3px 26px}
+.fl::before{content:"";width:12px;height:32px;background:var(--encre);clip-path:polygon(42% 0,58% 0,58% calc(100% - 12px),100% calc(100% - 12px),50% 100%,0 calc(100% - 12px),42% calc(100% - 12px))}
+.fl::after{content:none}
+.retour{height:auto;margin:0;border:0;display:flex;align-items:center;gap:12px;padding:3px 0 0 26px;text-align:left}
+.retour::before{position:static;width:12px;height:32px;clip-path:polygon(50% 0,100% 12px,58% 12px,58% 100%,42% 100%,42% 12px,0 12px)}
+.retour span{position:static;padding:0}
+.essais{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){
+.txt{grid-template-columns:minmax(0,1fr);gap:12px}
+.sortes thead,.quest thead,.issues thead,.coupe thead,.refus thead,.je thead{display:none}
+.sortes tbody tr:not(.fam){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:6px 26px;padding:16px 0;border-top:1px solid var(--filet)}
+.sortes .fam+tr{border-top:0!important}
+.sortes tbody tr:not(.fam)>th{grid-row:1/span 3;width:auto}
+.sortes tbody tr:not(.fam)>*{border:0;padding:0}
+.sortes td{grid-column:2}
+.fam th small,.fam th span{display:block}
+.quest tr,.issues tr,.coupe tr,.refus tr,.je tr{display:grid;gap:5px;padding:14px 0;border-top:1px solid var(--filet)}
+.quest tr>*,.issues tr>*,.coupe tr>*,.refus tr>*,.je tr>*{width:auto!important;border:0!important;padding:0}
+.sortes td,.issues td,.refus td{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:12px}
+.sortes td::before,.issues td::before,.refus td::before{content:attr(data-l);color:var(--doux);font-size:15px;line-height:1.5}
+.reseau .large{display:none}.reseau .etroit{display:block;max-width:460px;margin-inline:auto}
+#choix{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+body{font-size:16px}.txt p{font-size:17px}
+.boucle>div:not(.retour){grid-template-columns:minmax(0,1fr)}.boucle .j{grid-column:1;grid-row:auto}
+.sortes tbody tr:not(.fam){grid-template-columns:minmax(0,1fr)}.sortes tbody tr:not(.fam)>th{grid-row:auto;margin-bottom:4px}.sortes td{grid-column:1}
+.trois,.essais{grid-template-columns:minmax(0,1fr);gap:18px}
+.deux thead tr{display:grid;grid-template-columns:1fr 1fr;gap:12px}.deux thead th:first-child{display:none}.deux thead th{width:auto!important;padding:0 0 10px;font-size:15px}.deux thead b{font-size:18px}
+.deux tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.deux tbody th{grid-column:1/-1;padding:8px 0 0}.deux td{border:0!important;padding:14px!important}.deux td .j{font-size:17px}.deux td strong{font-size:46px}
+.somme,.somme tbody{display:block}.somme tr{display:grid;grid-template-columns:minmax(0,1fr) 52px;padding:4px 0}
+.somme tr:not(.duree)>th,.somme .n{width:auto;padding:0}.somme tr:not(.duree):not(.fin)>th{grid-column:1/-1}.somme tr:not(.duree):not(.fin)>*{padding:0}
+.somme .duree{padding:0}.somme .fin{grid-template-columns:minmax(0,1fr) 96px}.somme .fin .n{width:auto}
+.somme .duree b{display:block}}
+@media(prefers-reduced-motion:no-preference){.piste u{transition:opacity .12s}}
+</style>
+</head>
+<body>
+<nav class="haut" aria-label="Sections"><b>Dans la peau</b><a href="#choses">Les choses</a><a href="#liens">Les liens</a><a href="#effet">L’effet</a><a href="#je">En “je”</a><a href="#essais">Les essais</a><a href="#tranche">Tes choix</a></nav>
+
+<header class="une">
+<h1>Les choses, leurs liens et leur effet sur le héros</h1>
+<div class="txt">
+<p>Dans l’onglet “État”, dix barres pareilles montraient six sortes de choses. La satiété se comprenait, parce qu’elle dit d’elle-même ce qu’elle est et quoi en faire. Le vin et l’écriture ne le disaient pas.</p>
+<p>Voici de quoi tout séparer : huit sortes de choses, qu’on reconnaît au début de la phrase, des verbes qui les relient, et un classement de ce qui compte pour le héros, qui décide de ce qu’il ressent. Le jeu dit tout en “je”.</p>
+</div>
+<figure>
+<div class="boucle">
+<div><h2>Ma vie</h2><p>Huit sortes de choses, reliées entre elles.</p><p class="j">Je sais écrire.</p></div>
+<span class="fl">un fait</span>
+<div><h2>Ce qui compte pour moi</h2><p>Trois choses, dans l’ordre. Le reste pèse moins, ou pas du tout.</p><p class="j">Ma mère d’abord.</p></div>
+<span class="fl">un sentiment</span>
+<div><h2>Mon moral</h2><p>Une addition, sur des heures, des jours ou des mois.</p><p class="j">J’écris mieux que mes camarades, et ma mère le saura. <b>+12</b></p></div>
+<span class="fl">de quoi me forcer</span>
+<div><h2>Ce que j’arrive à faire</h2><p>Un geste passe, ou ne passe pas.</p><p class="j">Je m’assieds et j’écris la première ligne.</p></div>
+<div class="retour"><span>un geste, et ma vie change</span></div>
+</div>
+<figcaption>Quatre étages que la maquette mélangeait : ce qui existe, ce qui compte, ce que je ressens, ce que j’arrive à faire.</figcaption>
+</figure>
+</header>
+
+<section id="choses">
+<h2>Huit sortes de choses, à reconnaître au début de la phrase</h2>
+<div class="txt">
+<p>La satiété répond à quatre questions sans qu’on les pose : c’est quoi, où ça en est, qu’est-ce que j’en fais, qu’est-ce que ça me fait. Chaque chose du jeu doit y répondre aussi.</p>
+<p>Deux choses sont de sortes différentes quand on n’en fait pas la même chose. Je comble un besoin, je cède à une envie ou j’y résiste, j’avance une affaire, je soigne un mal.</p>
+</div>
+<table class="sortes">
+<thead><tr><th scope="col">C’est quoi ?</th><th scope="col">Où ça en est ?</th><th scope="col">Qu’est-ce que j’en fais ?</th><th scope="col">Qu’est-ce que ça me fait ?</th></tr></thead>
+<tbody>
+<tr class="fam f1"><th colspan="4" scope="colgroup"><b>Ce qui me réclame</b><span>Je regarde ici pour savoir quoi faire maintenant.</span></th></tr>
+<tr><th scope="row"><b>Un besoin</b><span class="j">J’ai besoin de dormir.</span><small>Dans la maquette : Sommeil 17</small></th><td data-l="Où ça en est"><div>Une barre qui se vide toute seule.</div></td><td data-l="J’en fais quoi"><div>Je le comble.</div></td><td data-l="Ça me fait quoi"><div>Vide, il me pèse et rend tout plus dur. Comblé, il se tait.</div></td></tr>
+<tr><th scope="row"><b>Une envie</b><span class="j">J’ai envie de vin.</span><small>Dans la maquette : Vin chaud 41</small></th><td data-l="Où ça en est"><div>Une barre qui monte, puis retombe toute seule.</div></td><td data-l="J’en fais quoi"><div>Je cède, ou je résiste.</div></td><td data-l="Ça me fait quoi"><div>Céder fait du bien ce soir, laisse du remords demain, et elle revient plus forte. Résister coûte un peu, puis elle passe.</div></td></tr>
+<tr><th scope="row"><b>Une affaire</b><span class="j">Je dois écrire à ma mère.</span><small>Dans la maquette : Lettre écrite 22</small></th><td data-l="Où ça en est"><div>Ce qui est fait, et une date : 22 sur 100, départ dans 8 jours.</div></td><td data-l="J’en fais quoi"><div>J’avance, ou j’attends.</div></td><td data-l="Ça me fait quoi"><div>Elle pèse un peu plus chaque jour. Finie, elle soulage. Manquée, elle fait honte.</div></td></tr>
+<tr><th scope="row"><b>Un mal</b><span class="j">J’ai mal aux doigts.</span><small>Dans la maquette : Doigts souples 76</small></th><td data-l="Où ça en est"><div>Un mot, léger, sérieux ou grave, et ce qu’il m’empêche de faire.</div></td><td data-l="J’en fais quoi"><div>Je soigne, je ménage.</div></td><td data-l="Ça me fait quoi"><div>Une douleur tant qu’il dure. Il est du corps ou de la tête : une peur est un mal aussi.</div></td></tr>
+</tbody>
+<tbody>
+<tr class="fam f2"><th colspan="4" scope="colgroup"><b>Ce que j’ai</b><span>Je regarde ici pour savoir comment le faire.</span></th></tr>
+<tr><th scope="row"><b>Une capacité</b><span class="j">Je sais écrire.</span><small>Dans la maquette : Écriture cursive 46, en rouge</small></th><td data-l="Où ça en est"><div>Un niveau, et ce qu’il me permet. Il monte quand je m’en sers, il rouille sinon.</div></td><td data-l="J’en fais quoi"><div>Je m’en sers, je m’exerce.</div></td><td data-l="Ça me fait quoi"><div>Rien par elle-même. Une fierté qui dure, si ça compte pour moi.</div></td></tr>
+<tr><th scope="row"><b>Un objet</b><span class="j">J’ai une tablette de cire.</span><small>Dans la maquette : +10 au moral</small></th><td data-l="Où ça en est"><div>Un mot sur son état : neuf, usé, fendu.</div></td><td data-l="J’en fais quoi"><div>Je le prends, je m’en sers, je le vends.</div></td><td data-l="Ça me fait quoi"><div>Un effet tant que je m’en sers, comme le froid d’un manteau trop fin ou le plaisir d’être bien habillé.</div></td></tr>
+<tr><th scope="row"><b>Un lien</b><span class="j">Sextus dort contre moi.</span></th><td data-l="Où ça en est"><div>Une barre : ce que je crois qu’il pense de moi.</div></td><td data-l="J’en fais quoi"><div>Je le vois, je l’aide, je refuse.</div></td><td data-l="Ça me fait quoi"><div>Sa chaleur ou sa rancune, pendant des jours. Il demande aussi : ses ennuis deviennent mes affaires.</div></td></tr>
+</tbody>
+<tbody>
+<tr class="fam f3"><th colspan="4" scope="colgroup"><b>Ce que je suis</b><span>Je regarde ici pour comprendre pourquoi ça me touche.</span></th></tr>
+<tr><th scope="row"><b>Un souvenir</b><span class="j">Marcus me manque.</span><span class="j">Je suis fier d’avoir tenu la porte nord.</span><small>Dans la maquette : Son rire d’enfant 18</small></th><td data-l="Où ça en est"><div>Un poids, qui s’efface lentement et revient par bouffées.</div></td><td data-l="J’en fais quoi"><div>Je vis avec. J’en parle, ou je me tais.</div></td><td data-l="Ça me fait quoi"><div>Une peine ou une fierté, pendant des mois.</div></td></tr>
+</tbody>
+</table>
+<p class="l">Une chose n’est pas un sentiment. <span class="j">J’ai envie de vin</span> est une chose : elle a une force, et je peux y répondre. <span class="j">Je m’en veux d’avoir bu</span> est un sentiment : une ligne du moral, qui passera.</p>
+<h3>Ce que Gaius fait de l’écriture</h3>
+<p class="l">La maquette disait qu’il écrit bien, et s’arrêtait là. Une capacité doit toujours montrer ce qu’elle ouvre.</p>
+<dl class="trois">
+<div><dt class="j">J’écris à ma mère.</dt><dd>Dès maintenant, avec mes mots et sans payer le scribe.</dd></div>
+<div><dt class="j">J’écris les lettres des autres.</dt><dd>Dès maintenant, contre une pièce ou contre un service.</dd></div>
+<div><dt class="j">Je demande la place de scribe.</dt><dd>Au niveau 70. Plus de pierres à tailler, les doigts au chaud. Mais je quitte le mur, et un Gaius qui vit pour les armes refusera.</dd></div>
+</dl>
+</section>
+
+<section id="liens" class="pale">
+<h2>Des verbes relient les choses</h2>
+<div class="txt">
+<p>C’est toi qui as relié l’envie de vin et la mort de Marcus. La maquette ne le faisait pas : les deux étaient seulement voisines dans la liste. Ton idée est meilleure, elle devient la règle.</p>
+<p>Chaque chose en touche une autre par un verbe. Elle la réveille ou l’apaise, la permet ou l’empêche. Voici la soirée de Gaius, avec les liens que l’IA a donnés en une seule réponse, sans retouche.</p>
+</div>
+<figure class="reseau">
+<svg class="large" viewBox="0 0 1080 290" role="img" aria-label="La soirée de Gaius en sept choses. Sextus apaise le mal aux doigts. Le mal aux doigts empêche d'écrire. Savoir écrire et la tablette de cire permettent la lettre à sa mère. La lettre réveille le souvenir de Marcus. L'envie de vin le fait taire, un soir.">
+<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect x="1" y="1" width="210" height="90" rx="2" fill="var(--papier)" stroke="var(--encre)" stroke-width="2"/><text class="s" x="16" y="25" font-size="14" fill="var(--encre)">Un lien</text><text x="16" y="50" font-size="20" fill="var(--encre)">Sextus dort</text><text x="16" y="73" font-size="20" fill="var(--encre)">contre moi.</text>
+<rect x="290" y="1" width="210" height="90" rx="2" fill="var(--mur)" stroke="var(--bord1)" stroke-width="2"/><text class="s" x="305" y="25" font-size="14" fill="var(--encre)">Un mal</text><text x="305" y="50" font-size="20" fill="var(--encre)">J’ai mal</text><text x="305" y="73" font-size="20" fill="var(--encre)">aux doigts.</text>
+<rect x="580" y="1" width="210" height="90" rx="2" fill="var(--papier)" stroke="var(--encre)" stroke-width="2"/><text class="s" x="595" y="25" font-size="14" fill="var(--encre)">Une capacité</text><text x="595" y="50" font-size="20" fill="var(--encre)">Je sais écrire.</text>
+<rect x="1" y="197" width="210" height="90" rx="2" fill="var(--mur)" stroke="var(--bord1)" stroke-width="2"/><text class="s" x="16" y="221" font-size="14" fill="var(--encre)">Une envie</text><text x="16" y="246" font-size="20" fill="var(--encre)">J’ai envie de vin.</text>
+<rect x="290" y="197" width="210" height="90" rx="2" fill="var(--bleu)" stroke="var(--bord3)" stroke-width="2"/><text class="s" x="305" y="221" font-size="14" fill="var(--surbleu)">Un souvenir</text><text x="305" y="246" font-size="20" fill="var(--surbleu)">Marcus</text><text x="305" y="269" font-size="20" fill="var(--surbleu)">me manque.</text>
+<rect x="580" y="197" width="210" height="90" rx="2" fill="var(--mur)" stroke="var(--bord1)" stroke-width="2"/><text class="s" x="595" y="221" font-size="14" fill="var(--encre)">Une affaire</text><text x="595" y="246" font-size="20" fill="var(--encre)">Je dois écrire</text><text x="595" y="269" font-size="20" fill="var(--encre)">à ma mère.</text>
+<rect x="869" y="197" width="210" height="90" rx="2" fill="var(--papier)" stroke="var(--encre)" stroke-width="2"/><text class="s" x="884" y="221" font-size="14" fill="var(--encre)">Un objet</text><text x="884" y="246" font-size="20" fill="var(--encre)">J’ai une tablette</text><text x="884" y="269" font-size="20" fill="var(--encre)">de cire.</text>
+<path d="M215 46L286 46" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fl)"/><text class="s" x="250.5" y="35" font-size="16" font-weight="600" text-anchor="middle" fill="currentColor">apaise</text>
+<path d="M504 46L576 46" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fl)"/><text class="s" x="540.0" y="35" font-size="16" font-weight="600" text-anchor="middle" fill="currentColor">empêche</text>
+<path d="M685.0 95L685.0 193" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fl)"/><text class="s" x="699.0" y="150.0" font-size="16" font-weight="600" text-anchor="start" fill="currentColor">permet</text>
+<path d="M576 242L504 242" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fl)"/><text class="s" x="540.0" y="231" font-size="16" font-weight="600" text-anchor="middle" fill="currentColor">réveille</text>
+<path d="M215 242L286 242" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#fl)"/><text class="s" x="250.5" y="231" font-size="16" font-weight="600" text-anchor="middle" fill="currentColor">fait taire</text>
+<text class="s" x="250.5" y="267" font-size="16" font-weight="600" text-anchor="middle" fill="currentColor">un soir</text>
+<path d="M865 242L794 242" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fl)"/><text class="s" x="829.5" y="231" font-size="16" font-weight="600" text-anchor="middle" fill="currentColor">permet</text>
+<rect x="869" y="5" width="20" height="20" rx="2" fill="var(--mur)" stroke="var(--bord1)" stroke-width="2"/><text class="s" x="900" y="21" font-size="16" fill="currentColor">Ce qui me réclame</text>
+<rect x="869" y="36" width="20" height="20" rx="2" fill="var(--papier)" stroke="var(--encre)" stroke-width="2"/><text class="s" x="900" y="52" font-size="16" fill="currentColor">Ce que j’ai</text>
+<rect x="869" y="67" width="20" height="20" rx="2" fill="var(--bleu)" stroke="var(--bord3)" stroke-width="2"/><text class="s" x="900" y="83" font-size="16" fill="currentColor">Ce que je suis</text>
+</svg>
+<svg class="etroit" viewBox="0 0 360 674" role="img" aria-label="La soirée de Gaius en sept choses. Sextus apaise le mal aux doigts. Le mal aux doigts empêche d'écrire. Savoir écrire et la tablette de cire permettent la lettre à sa mère. La lettre réveille le souvenir de Marcus. L'envie de vin le fait taire, un soir.">
+<defs><marker id="fe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect x="1" y="1" width="358" height="72" rx="2" fill="var(--papier)" stroke="var(--encre)" stroke-width="2"/><text class="s" x="15" y="26" font-size="14" fill="var(--encre)">Un lien</text><text x="15" y="53" font-size="20" fill="var(--encre)">Sextus dort contre moi.</text>
+<rect x="1" y="121" width="358" height="72" rx="2" fill="var(--mur)" stroke="var(--bord1)" stroke-width="2"/><text class="s" x="15" y="146" font-size="14" fill="var(--encre)">Un mal</text><text x="15" y="173" font-size="20" fill="var(--encre)">J’ai mal aux doigts.</text>
+<rect x="1" y="241" width="168" height="72" rx="2" fill="var(--papier)" stroke="var(--encre)" stroke-width="2"/><text class="s" x="15" y="266" font-size="14" fill="var(--encre)">Une capacité</text><text x="15" y="293" font-size="20" fill="var(--encre)">Je sais écrire.</text>
+<rect x="191" y="241" width="168" height="72" rx="2" fill="var(--papier)" stroke="var(--encre)" stroke-width="2"/><text class="s" x="205" y="266" font-size="14" fill="var(--encre)">Un objet</text><text x="205" y="293" font-size="20" fill="var(--encre)">J’ai une tablette.</text>
+<rect x="1" y="361" width="358" height="72" rx="2" fill="var(--mur)" stroke="var(--bord1)" stroke-width="2"/><text class="s" x="15" y="386" font-size="14" fill="var(--encre)">Une affaire</text><text x="15" y="413" font-size="20" fill="var(--encre)">Je dois écrire à ma mère.</text>
+<rect x="1" y="481" width="358" height="72" rx="2" fill="var(--bleu)" stroke="var(--bord3)" stroke-width="2"/><text class="s" x="15" y="506" font-size="14" fill="var(--surbleu)">Un souvenir</text><text x="15" y="533" font-size="20" fill="var(--surbleu)">Marcus me manque.</text>
+<rect x="1" y="601" width="358" height="72" rx="2" fill="var(--mur)" stroke="var(--bord1)" stroke-width="2"/><text class="s" x="15" y="626" font-size="14" fill="var(--encre)">Une envie</text><text x="15" y="653" font-size="20" fill="var(--encre)">J’ai envie de vin.</text>
+<path d="M85 77L85 117" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fe)"/><text class="s" x="99" y="103.0" font-size="16" font-weight="600" text-anchor="start" fill="currentColor">apaise</text>
+<path d="M85 197L85 237" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fe)"/><text class="s" x="99" y="223.0" font-size="16" font-weight="600" text-anchor="start" fill="currentColor">empêche</text>
+<path d="M85 317L85 357" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fe)"/><text class="s" x="99" y="343.0" font-size="16" font-weight="600" text-anchor="start" fill="currentColor">permet</text>
+<path d="M85 437L85 477" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fe)"/><text class="s" x="99" y="463.0" font-size="16" font-weight="600" text-anchor="start" fill="currentColor">réveille</text>
+<path d="M275 317L275 357" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fe)"/><text class="s" x="289" y="343.0" font-size="16" font-weight="600" text-anchor="start" fill="currentColor">permet</text>
+<path d="M85 597L85 557" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#fe)"/><text class="s" x="99" y="583.0" font-size="16" font-weight="600" text-anchor="start" fill="currentColor">fait taire, un soir</text>
+</svg>
+<figcaption>Pour écrire à ma mère, je dois repenser à Marcus. Le vin m’en dispense, un soir seulement, et la lettre n’avance pas.</figcaption>
+</figure>
+<h3>L’application pose la question, l’IA répond une fois</h3>
+<p class="l">Laissée libre, l’IA ne pense pas à relier le vin et Marcus. L’application lui pose donc une question par sorte, quand la chose naît, et garde la réponse. Voici celles de Gaius, mot pour mot. La faim et le sommeil n’en ont pas besoin, ils sont les mêmes pour tous.</p>
+<table class="quest">
+<thead><tr><th scope="col">La question, selon la sorte</th><th scope="col">La réponse pour Gaius</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="p p1">Un mal</span> M’empêche de quoi ?</th><td><div>D’écrire. <span class="j">Mes doigts gonflés ne tiennent plus le stylet.</span></div></td></tr>
+<tr><th scope="row"><span class="p p2">Une capacité</span> Me permet quoi ?</th><td><div>La lettre. <span class="j">Je peux enfin coucher mes mots sur le papier.</span></div></td></tr>
+<tr><th scope="row"><span class="p p2">Un objet</span> Me permet, ou me rappelle quoi ?</th><td><div>La lettre. <span class="j">J’ai gratté la cire trois fois, je peux recommencer.</span></div></td></tr>
+<tr><th scope="row"><span class="p p1">Une affaire</span> De quoi a-t-elle besoin ?</th><td><div>De savoir écrire. <span class="j">Il me faut une main qui ne tremble pas.</span></div></td></tr>
+<tr><th scope="row"><span class="p p2">Un lien</span> Apaise, ou réveille quoi ?</th><td><div>Mon mal aux doigts. <span class="j">Sa chaleur contre moi calme mes doigts gelés.</span></div></td></tr>
+<tr><th scope="row"><span class="p p3">Un souvenir</span> Qu’est-ce qui le réveille ?</th><td><div>La lettre. <span class="j">Écrire à ma mère me rappelle qu’il n’est plus là.</span></div></td></tr>
+<tr><th scope="row"><span class="p p1">Une envie</span> Fait taire quoi, pour un soir ?</th><td><div>Marcus. <span class="j">Le vin me fait oublier sa fièvre, un soir seulement.</span></div></td></tr>
+</tbody>
+</table>
+<h3>Que faire d’une envie de vin</h3>
+<p class="l">C’est ce qui te manquait. L’écran dira toujours les deux premiers gestes, céder ou résister. Le troisième apparaît quand j’ai compris ce que le vin fait taire.</p>
+<table class="issues">
+<thead><tr><th scope="col">Je peux</th><th scope="col">Ce soir</th><th scope="col">Demain</th><th scope="col">Dans un mois</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="j">Je cède.</span></th><td data-l="Ce soir"><div>Marcus se tait.</div></td><td data-l="Demain"><div>Du remords, une pièce de moins, et la lettre n’a pas avancé.</div></td><td data-l="Dans un mois"><div>L’envie revient plus souvent, et plus forte.</div></td></tr>
+<tr><th scope="row"><span class="j">Je résiste.</span></th><td data-l="Ce soir"><div>Une heure pénible, puis l’envie retombe.</div></td><td data-l="Demain"><div>Rien à regretter.</div></td><td data-l="Dans un mois"><div>Elle revient moins. Marcus, lui, pèse toujours autant.</div></td></tr>
+<tr><th scope="row"><span class="j">Je m’occupe de Marcus.</span></th><td data-l="Ce soir"><div>Je dis son nom, ou j’en parle à Sextus. C’est le plus dur des trois.</div></td><td data-l="Demain"><div>Sextus sait, il est plus proche.</div></td><td data-l="Dans un mois"><div>Marcus pèse moins, et l’envie n’a plus grand-chose à faire taire.</div></td></tr>
+</tbody>
+</table>
+<h3>Une chose compliquée se découpe en choses simples</h3>
+<p class="l">C’est ce qui permet d’accueillir ce qu’on n’a pas prévu : l’IA découpe, l’application relie.</p>
+<table class="coupe">
+<thead><tr><th scope="col">La notion</th><th scope="col">Ce qu’elle devient</th></tr></thead>
+<tbody>
+<tr><th scope="row">Des chaussures belles mais qui font mal</th><td><div><span class="p p2">Un objet</span> : les chaussures. <span class="p p1">Un mal</span> : mes pieds, tant que je les porte. Et si mon apparence compte pour moi sans que je le sache, un plaisir que je ne m’explique pas.</div></td></tr>
+<tr><th scope="row">Une addiction</th><td><div><span class="p p1">Une envie</span> qui revient plus forte chaque fois que je cède. <span class="p p1">Un mal</span> quand je suis en manque. <span class="p p2">Un lien</span> qui s’use avec ceux à qui je mens.</div></td></tr>
+<tr><th scope="row">La condition d’une athlète</th><td><div><span class="p p2">Une capacité</span> : mon temps au 800 mètres. <span class="p p1">Un mal</span> : le genou qui tire. <span class="p p1">Une affaire</span> : le championnat, dans six semaines.</div></td></tr>
+<tr><th scope="row">Un métier</th><td><div><span class="p p1">Une affaire</span> qui recommence chaque matin. <span class="p p2">Un lien</span> avec qui me paie. <span class="p p2">Une capacité</span> qui monte.</div></td></tr>
+<tr><th scope="row">Un logement</th><td><div><span class="p p2">Un objet</span> qui s’abîme. <span class="p p1">Une affaire</span> chaque mois : le loyer. <span class="p p2">Un lien</span> avec le propriétaire.</div></td></tr>
+<tr><th scope="row">Ma place dans la société</th><td><div><span class="p p2">Un lien</span> avec un groupe, la centurie ou le quartier. Mes vêtements et mes actes le renforcent ou l’abîment.</div></td></tr>
+</tbody>
+</table>
+<p class="l">L’argent et l’heure ne sont pas à ranger : toutes les vies les partagent, et l’application les compte elle-même.</p>
+</section>
+
+<section id="effet">
+<h2>Ce qui compte pour moi décide de ce que je ressens</h2>
+<div class="txt">
+<p>Tu l’as dit : savoir écrire peut le rendre fier, et presque pas s’il préfère les armes. C’est le rôle de ses traits. Ils deviennent un classement : trois choses qui comptent, dans l’ordre, et une qui lui est égale.</p>
+<p>Être coquet, c’est avoir “mon apparence” dans ce classement. Ce n’est pas une barre de plus : il donne leur poids à toutes les autres, et deux héros ne vivent pas la même journée.</p>
+</div>
+<figure>
+<div style="background:var(--creme);padding:clamp(16px,2.6vw,30px)">
+<table class="deux" style="margin-top:0">
+<thead><tr><th scope="col"><span class="petit">Le même fait, deux héros</span></th>
+<th scope="col"><b>Un Gaius qui pense aux siens</b><ol><li>Ma mère</li><li>Mon frère Marcus</li><li>?</li></ol><span>M’est égal : ma réputation</span></th>
+<th scope="col"><b>Un Gaius qui vit pour les armes</b><ol><li>Les armes</li><li>Ma centurie</li><li>Ma solde</li></ol><span>M’est égal : la famille</span></th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="j">Je sais écrire.</span></th>
+<td class="fort"><strong>+12</strong><small>pour ma mère, premier : double</small><span class="j">J’écris mieux que mes camarades, et ma mère le saura.</span></td>
+<td><strong>+3</strong><small>hors classement : moitié</small><span class="j">C’est utile pour les tours de garde.</span></td></tr>
+<tr><th scope="row"><span class="j">J’ai tenu la porte nord.</span></th>
+<td><strong>0</strong><small>ma réputation m’est égale : rien</small><span class="j">On m’a félicité devant tout le monde. Ça ne m’a rien fait.</span></td>
+<td class="fort"><strong>+12</strong><small>pour les armes, premier : double</small><span class="j">J’étais à la porte nord, et personne n’est passé.</span></td></tr>
+</tbody></table>
+</div>
+<figcaption>Chaque fait vaut 6 au départ. Le premier du classement compte double, le deuxième moitié en plus, le troisième tel quel. Hors classement, moitié moins. Égal, rien.</figcaption>
+</figure>
+<p class="l">Le “?” est une chose qui compte pour lui et qu’il ignore. Il la devine à force de la ressentir. Ici, c’est sa liberté : il s’est engagé pour fuir un mariage, et il ne se l’avoue pas. Les autres ont leur classement aussi. Je ne le vois jamais, je le devine à leurs réactions.</p>
+
+<h3>Le moral est une addition, sur trois durées</h3>
+<p class="l">On part de 50. Chaque ligne est un sentiment, dit en une phrase, avec son nombre. Sa durée dit ce que je peux y faire. Voici la même soirée, pour le Gaius qui pense aux siens.</p>
+<table class="somme">
+<tbody>
+<tr class="duree"><th colspan="2" scope="colgroup"><b>Maintenant</b>Des heures. Un geste suffit.</th><td>−8</td></tr>
+<tr><th scope="row"><span class="j">J’ai bien mangé.</span></th><td class="piste-c"><div class="piste" style="--g:72.73%;--w:9.09%;--b:81.82%"><i></i><u aria-hidden="true">50 puis 52</u></div></td><td class="n">+2</td></tr>
+<tr><th scope="row"><span class="j">Je suis propre.</span></th><td class="piste-c"><div class="piste" style="--g:81.82%;--w:4.55%;--b:86.36%"><i></i><u aria-hidden="true">52 puis 53</u></div></td><td class="n">+1</td></tr>
+<tr><th scope="row"><span class="j">Je tombe de sommeil.</span></th><td class="piste-c"><div class="piste" style="--g:50.00%;--w:36.36%;--b:50.00%"><i class=m></i><u aria-hidden="true">53 puis 45</u></div></td><td class="n">−8</td></tr>
+<tr><th scope="row"><span class="j">J’ai mal aux doigts.</span></th><td class="piste-c"><div class="piste" style="--g:40.91%;--w:9.09%;--b:40.91%"><i class=m></i><u aria-hidden="true">45 puis 43</u></div></td><td class="n">−2</td></tr>
+<tr><th scope="row"><span class="j">J’ai envie de vin, et je résiste.</span></th><td class="piste-c"><div class="piste" style="--g:36.36%;--w:4.55%;--b:36.36%"><i class=m></i><u aria-hidden="true">43 puis 42</u></div></td><td class="n">−1</td></tr>
+</tbody>
+<tbody>
+<tr class="duree"><th colspan="2" scope="colgroup"><b>Ces jours-ci</b>Des jours. Il faut finir, payer, revoir quelqu’un.</th><td>−4</td></tr>
+<tr><th scope="row"><span class="j">Sextus me rend le camp un peu plus supportable.</span></th><td class="piste-c"><div class="piste" style="--g:36.36%;--w:9.09%;--b:45.45%"><i></i><u aria-hidden="true">42 puis 44</u></div></td><td class="n">+2</td></tr>
+<tr><th scope="row"><span class="j">Je n’ai toujours pas fini la lettre à ma mère.</span></th><td class="piste-c"><div class="piste" style="--g:27.27%;--w:18.18%;--b:27.27%"><i class=m></i><u aria-hidden="true">44 puis 40</u></div></td><td class="n">−4</td></tr>
+<tr><th scope="row"><span class="j">Je dois huit deniers au marchand de vin.</span></th><td class="piste-c"><div class="piste" style="--g:18.18%;--w:9.09%;--b:18.18%"><i class=m></i><u aria-hidden="true">40 puis 38</u></div></td><td class="n">−2</td></tr>
+</tbody>
+<tbody>
+<tr class="duree"><th colspan="2" scope="colgroup"><b>Au fond</b>Des mois. C’est là que vont les fiertés et les peines.</th><td>−1</td></tr>
+<tr><th scope="row"><span class="j">J’écris mieux que mes camarades, et ma mère le saura.</span></th><td class="piste-c"><div class="piste" style="--g:18.18%;--w:54.55%;--b:72.73%"><i></i><u aria-hidden="true">38 puis 50</u></div></td><td class="n">+12</td></tr>
+<tr><th scope="row"><span class="j">Marcus me manque.</span></th><td class="piste-c"><div class="piste" style="--g:31.82%;--w:40.91%;--b:31.82%"><i class=m></i><u aria-hidden="true">50 puis 41</u></div></td><td class="n">−9</td></tr>
+<tr><th scope="row"><span class="j">Quelque chose me pèse depuis la Gaule. Je ne sais pas quoi.</span></th><td class="piste-c"><div class="piste" style="--g:13.64%;--w:18.18%;--b:13.64%"><i class=m></i><u aria-hidden="true">41 puis 37</u></div></td><td class="n">−4</td></tr>
+</tbody>
+<tbody><tr class="fin"><th scope="row" colspan="2"><b>Mon moral ce soir</b><br><span class="petit">50 au départ, plus ou moins tout ce qui précède. Le trait fin marque 50.</span></th><td class="n">37</td></tr></tbody>
+</table>
+<p class="l">La fierté d’écrire va donc tout au fond, comme tu le proposais, et le classement règle sa taille. Un soir pareil, la maquette donnait 49, dont 10 pour une tablette de cire, sans dire pourquoi. Ces nombres-ci suivent les règles ci-dessus et se règleront en jouant.</p>
+
+<h3>Le moral décide de ce que j’arrive à faire</h3>
+<p class="l">Un geste peut échouer pour trois raisons, et la phrase dit laquelle.</p>
+<table class="refus">
+<thead><tr><th scope="col">Ce que je dis</th><th scope="col">D’où ça vient</th><th scope="col">Ce que j’y peux</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="j">Je ne peux pas.</span></th><td data-l="D’où ça vient"><div>Il me manque quelque chose : du temps, de l’argent, un objet, des mains qui marchent.</div></td><td data-l="J’y peux quoi"><div>L’obtenir, me soigner, demander à quelqu’un.</div></td></tr>
+<tr><th scope="row"><span class="j">Je n’y arrive pas.</span></th><td data-l="D’où ça vient"><div>Mon moral est trop bas pour ce que ce geste me demande.</div></td><td data-l="J’y peux quoi"><div>Dormir, manger, commencer par plus petit.</div></td></tr>
+<tr><th scope="row"><span class="j">Je ne veux pas.</span></th><td data-l="D’où ça vient"><div>Le geste va contre ce qui compte le plus pour moi.</div></td><td data-l="J’y peux quoi"><div>Parfois rien : tu as choisi que ce refus puisse être sans recours.</div></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="je" class="pale">
+<h2>Tout à la première personne</h2>
+<div class="txt">
+<p>Le jeu ne parle plus que par la bouche du héros, dans le récit comme dans l’interface. Il ne peut donc dire que ce que le héros sait.</p>
+<p>La règle : je sais toujours ce que je peux faire d’une chose, je ne sais pas toujours pourquoi elle me fait cet effet.</p>
+</div>
+<table class="je">
+<thead><tr><th scope="col">Dans la maquette</th><th scope="col">En “je”</th><th scope="col">Ce que ça change</th></tr></thead>
+<tbody>
+<tr><td>Moral, Ta vie, Que fais-tu ?</td><td><span class="j">Mon moral, Ma vie, Que vais-je faire ?</span></td><td>L’interface parle avec sa voix.</td></tr>
+<tr><td>Allonge-toi. Maintenant.</td><td><span class="j">J’ai besoin de dormir.</span></td><td>La voix du corps dit le besoin le plus pressant.</td></tr>
+<tr><td>Lettre à ta mère : 21 sur 100, il reste 8 jours.</td><td><span class="j">Je dois écrire à ma mère. Le convoi part dans 8 jours.</span></td><td>La voix de la tête dit l’affaire la plus pressante.</td></tr>
+<tr><td>Un seul gobelet, pas deux.</td><td><span class="j">J’ai envie de vin.</span></td><td>La voix de l’envie dit l’envie la plus forte.</td></tr>
+<tr><td>Il pense que tu exagères.</td><td><span class="j">Je crois que Sextus trouve que j’exagère.</span></td><td>Des autres, je n’ai que mon idée. Je peux me tromper.</td></tr>
+<tr><td>Une ligne sans nom.</td><td><span class="j">Le mot mariage me serre le ventre. Je ne sais pas pourquoi.</span></td><td>Ce que j’ignore de moi, je le sens avant de le comprendre.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="essais">
+<h2>Ce qu’une petite IA a su faire</h2>
+<dl class="essais">
+<div><dt>93 et 91 <span>sur 100</span></dt><dd>notions imprévues rangées dans la bonne sorte, en deux passages. Plusieurs des ratées contiennent deux choses : “le four qui chauffe trop tôt” est un objet et une affaire.</dd></div>
+<div><dt>19 <span>sur 24</span></dt><dd>réponses où le vin fait taire Marcus, quand l’application pose la question. Sans la question, 0 sur 6.</dd></div>
+<div><dt>151 <span>sur 159</span></dt><dd>liens remplis, pour seize vies différentes. Les 8 autres sont restés vides, et l’application peut redemander. Quelques-uns visent à côté.</dd></div>
+<div><dt>23 <span>sur 23</span></dt><dd>classements complets, avec la chose que le héros ignore.</dd></div>
+</dl>
+<p class="l">Elle laisse passer des fautes d’époque, comme ce “papier” chez un Romain. Et rien n’a encore été essayé avec l’IA de Perchance : ces quatre essais seront à refaire avec elle avant d’écrire l’appli.</p>
+</section>
+
+<section id="tranche" class="une">
+<h2>Quatre points à trancher</h2>
+<p class="l">Le reste peut passer en maquette tel quel. Ceux-ci changent la façon de jouer.</p>
+<form id="choix">
+<fieldset><legend>Un lien comme celui du vin et de Marcus</legend>
+<label for="liens-0"><input type="radio" id="liens-0" name="liens" value="0"><span><span class="o">Les évidents s’affichent, les intimes se découvrent en les vivant</span><small>C’est mon conseil.</small></span></label>
+<label for="liens-1"><input type="radio" id="liens-1" name="liens" value="1"><span><span class="o">Tous s’affichent dès le début</span></span></label>
+<label for="liens-2"><input type="radio" id="liens-2" name="liens" value="2"><span><span class="o">Aucun ne s’affiche, le récit les laisse deviner</span></span></label>
+</fieldset>
+<fieldset><legend>Ce qui compte pour moi peut changer</legend>
+<label for="compte-0"><input type="radio" id="compte-0" name="compte" value="0"><span><span class="o">Oui, d’un rang, après un événement fort</span><small>C’est mon conseil.</small></span></label>
+<label for="compte-1"><input type="radio" id="compte-1" name="compte" value="1"><span><span class="o">Oui, peu à peu, selon ce que je fais</span></span></label>
+<label for="compte-2"><input type="radio" id="compte-2" name="compte" value="2"><span><span class="o">Non, c’est mon caractère</span></span></label>
+</fieldset>
+<fieldset><legend>La barre d’un proche montre</legend>
+<label for="autres-0"><input type="radio" id="autres-0" name="autres" value="0"><span><span class="o">Ce que je crois qu’il pense de moi, et je peux me tromper</span><small>C’est mon conseil.</small></span></label>
+<label for="autres-1"><input type="radio" id="autres-1" name="autres" value="1"><span><span class="o">Ce qu’il pense vraiment</span></span></label>
+</fieldset>
+<fieldset><legend>Une fierté, avec le temps</legend>
+<label for="fierte-0"><input type="radio" id="fierte-0" name="fierte" value="0"><span><span class="o">Baisse, puis il en reste un fond pour toujours</span><small>C’est mon conseil.</small></span></label>
+<label for="fierte-1"><input type="radio" id="fierte-1" name="fierte" value="1"><span><span class="o">Reste entière</span></span></label>
+<label for="fierte-2"><input type="radio" id="fierte-2" name="fierte" value="2"><span><span class="o">Finit par s’effacer</span></span></label>
+</fieldset>
+<div class="envoi"><button type="submit" id="copier">Copier mes choix</button><span id="dit" role="status"></span><textarea id="secours" aria-label="Mes choix à copier" readonly hidden></textarea></div>
+</form>
+<p class="l">La maquette n’a pas changé. Son onglet “Règles” décrit encore l’ancien système, elle sera refaite une fois ces concepts validés.</p>
+</section>
+<script>
+{
+const f=document.getElementById('choix'),dit=document.getElementById('dit'),z=document.getElementById('secours'),cle='dlp-concepts';
+let c={};try{c=JSON.parse(localStorage.getItem(cle))||{}}catch(e){}
+for(const n in c){const e=document.getElementById(n+'-'+c[n]);if(e)e.checked=true}
+f.addEventListener('change',e=>{if(e.target.type!=='radio')return;c[e.target.name]=e.target.value;dit.textContent='';try{localStorage.setItem(cle,JSON.stringify(c))}catch(x){}});
+f.addEventListener('submit',async e=>{e.preventDefault();
+ const t='Mes choix pour les concepts de « Dans la peau » :\n'+[...f.querySelectorAll('fieldset')].map(s=>{const o=s.querySelector(':checked');return'- '+s.querySelector('legend').textContent+' : '+(o?o.parentNode.querySelector('.o').textContent:'pas encore choisi')}).join('\n');
+ try{await navigator.clipboard.writeText(t);z.hidden=true;dit.textContent='Copié. Colle-les dans notre conversation.'}
+ catch(x){z.hidden=false;z.value=t;z.focus();z.select();dit.textContent='La copie automatique est refusée ici. Le texte est sélectionné, copie-le à la main.'}});
+}
+</script>
+</body>
+</html>
